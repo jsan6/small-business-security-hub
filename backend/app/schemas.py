@@ -1,0 +1,153 @@
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+# -----------------------------------------
+# SHARED VALIDATION VALUES
+# -----------------------------------------
+
+Criticality = Literal["low", "medium", "high"]
+
+AssetStatus = Literal[
+    "active",
+    "inactive",
+    "maintenance",
+    "retired",
+    "lost",
+]
+
+
+# -----------------------------------------
+# ASSET SCHEMAS
+# -----------------------------------------
+
+class AssetCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=160)
+    asset_type: str = Field(min_length=1, max_length=80)
+
+    manufacturer: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    operating_system: str | None = Field(default=None, max_length=120)
+    os_version: str | None = Field(default=None, max_length=80)
+
+    owner: str | None = Field(default=None, max_length=160)
+
+    criticality: Criticality = "medium"
+    status: AssetStatus = "active"
+
+    notes: str | None = None
+
+
+class AssetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    asset_type: str | None = Field(default=None, min_length=1, max_length=80)
+
+    manufacturer: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    operating_system: str | None = Field(default=None, max_length=120)
+    os_version: str | None = Field(default=None, max_length=80)
+
+    owner: str | None = Field(default=None, max_length=160)
+
+    criticality: Criticality | None = None
+    status: AssetStatus | None = None
+
+    notes: str | None = None
+
+
+class AssetRead(AssetCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+
+# -----------------------------------------
+# SECURITY ASSESSMENT SCHEMAS
+# -----------------------------------------
+
+class AssessmentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    control_key: str = Field(min_length=1, max_length=40)
+    title: str = Field(min_length=1, max_length=200)
+
+    status: Literal[
+        "not_assessed",
+        "in_place",
+        "needs_improvement",
+        "not_in_place",
+        "not_applicable",
+    ] = "not_assessed"
+
+    evidence_status: Literal[
+        "not_provided",
+        "customer_reported",
+        "reviewed",
+    ] = "not_provided"
+
+    notes: str | None = None
+
+
+class AssessmentRead(AssessmentCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    assessed_at: datetime
+
+
+# -----------------------------------------
+# RISK MANAGEMENT SCHEMAS
+# -----------------------------------------
+
+class RiskCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1)
+
+    likelihood: Literal["low", "medium", "high"] = "medium"
+    impact: Literal["low", "medium", "high"] = "medium"
+
+    status: Literal[
+        "open",
+        "in_progress",
+        "mitigated",
+        "accepted",
+    ] = "open"
+
+    action: str | None = None
+
+
+class RiskUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+
+    likelihood: Literal["low", "medium", "high"] | None = None
+    impact: Literal["low", "medium", "high"] | None = None
+
+    status: Literal[
+        "open",
+        "in_progress",
+        "mitigated",
+        "accepted",
+    ] | None = None
+
+    action: str | None = None
+
+
+class RiskRead(RiskCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
