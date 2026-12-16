@@ -1,0 +1,829 @@
+
+import { useEffect, useState } from 'react'
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Bell,
+  Building2,
+  ChevronDown,
+  FileText,
+  LayoutDashboard,
+  LockKeyhole,
+  Menu,
+  Monitor,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Pencil,
+  X,
+} from 'lucide-react'
+
+import {
+  getAssets,
+  getDashboard,
+  createAsset,
+  updateAsset,
+  deleteAsset,
+  type Asset,
+  type AssetPayload,
+  type DashboardData,
+} from './services/api'
+
+const navigation = [
+  { label: 'Overview', icon: LayoutDashboard },
+  { label: 'Asset Inventory', icon: Monitor },
+  { label: 'Security Assessments', icon: ShieldCheck },
+  { label: 'Risk Register', icon: AlertTriangle },
+  { label: 'Remediation', icon: Activity },
+  { label: 'Reports', icon: FileText },
+]
+
+const emptyForm: AssetPayload = {
+  name: '',
+  asset_type: 'Laptop',
+  manufacturer: '',
+  model: '',
+  operating_system: '',
+  os_version: '',
+  owner: '',
+  criticality: 'medium',
+  status: 'active',
+  notes: '',
+}
+
+function App() {
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null)
+  const [assets, setAssets] = useState<Asset[]>([])
+  const [activePage, setActivePage] = useState('Overview')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  const [search, setSearch] = useState('')
+  const [criticalityFilter, setCriticalityFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('all')
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingAsset, setEditingAsset] = useState<Asset | null>(null)
+  const [formData, setFormData] = useState<AssetPayload>(emptyForm)
+
+  async function loadData() {
+    try {
+      setError('')
+      const [dashboardData, assetData] = await Promise.all([
+        getDashboard(),
+        getAssets(),
+      ])
+
+      setDashboard(dashboardData)
+      setAssets(assetData.items)
+    } catch {
+      setError('Unable to connect to the API. Check that your backend is running.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadData()
+  }, [])
+
+  function openNewAsset() {
+    setEditingAsset(null)
+    setFormData({ ...emptyForm })
+    setError('')
+    setSuccess('')
+    setModalOpen(true)
+  }
+
+  function openEditAsset(asset: Asset) {
+    setEditingAsset(asset)
+    setFormData({
+      name: asset.name,
+      asset_type: asset.asset_type,
+      manufacturer: asset.manufacturer ?? '',
+      model: asset.model ?? '',
+      operating_system: asset.operating_system ?? '',
+      os_version: asset.os_version ?? '',
+      owner: asset.owner ?? '',
+      criticality: asset.criticality,
+      status: asset.status as AssetPayload['status'],
+      notes: asset.notes ?? '',
+    })
+    setError('')
+    setSuccess('')
+    setModalOpen(true)
+  }
+
+  function closeModal() {
+    if (saving) return
+    setModalOpen(false)
+    setEditingAsset(null)
+  }
+
+  async function handleSave(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    setSuccess('')
+
+    try {
+      const payload: AssetPayload = {
+        ...formData,
+        name: formData.name.trim(),
+        asset_type: formData.asset_type.trim(),
+        manufacturer: formData.manufacturer?.trim() || null,
+        model: formData.model?.trim() || null,
+        operating_system: formData.operating_system?.trim() || null,
+        os_version: formData.os_version?.trim() || null,
+        owner: formData.owner?.trim() || null,
+        notes: formData.notes?.trim() || null,
+      }
+
+      if (editingAsset) {
+        await updateAsset(editingAsset.id, payload)
+        setSuccess('Asset updated successfully.')
+      } else {
+        await createAsset(payload)
+        setSuccess('Asset created successfully.')
+      }
+
+      setModalOpen(false)
+      setEditingAsset(null)
+      await loadData()
+    } catch {
+      setError('Unable to save the asset. Check the information and try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete(asset: Asset) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${asset.name}"? This cannot be undone.`
+    )
+
+    if (!confirmed) return
+
+    try {
+      setError('')
+      setSuccess('')
+      await deleteAsset(asset.id)
+      setSuccess(`${asset.name} was deleted.`)
+      await loadData()
+    } catch {
+      setError('Unable to delete this asset. Please try again.')
+    }
+  }
+
+  const filteredAssets = assets.filter((asset) => {
+    const searchText = search.toLowerCase()
+
+    const matchesSearch =
+      asset.name.toLowerCase().includes(searchText) ||
+      asset.asset_type.toLowerCase().includes(searchText) ||
+      (asset.manufacturer ?? '').toLowerCase().includes(searchText) ||
+      (asset.model ?? '').toLowerCase().includes(searchText) ||
+      (asset.owner ?? '').toLowerCase().includes(searchText)
+
+    const matchesCriticality =
+      criticalityFilter === 'all' ||
+      asset.criticality === criticalityFilter
+
+    const matchesStatus =
+      statusFilter === 'all' || asset.status === statusFilter
+
+    return matchesSearch && matchesCriticality && matchesStatus
+  })
+
+  const stats = [
+    {
+      label: 'Assets Tracked',
+      value: dashboard?.assets_tracked ?? '—',
+      icon: Monitor,
+      detail: 'Registered business assets',
+    },
+    {
+      label: 'High Criticality',
+      value: dashboard?.high_criticality_assets ?? '—',
+      icon: ShieldAlert,
+      detail: 'Assets requiring attention',
+    },
+    {
+      label: 'Controls Assessed',
+      value: dashboard?.controls_assessed ?? '—',
+      icon: ShieldCheck,
+      detail: 'Security controls reviewed',
+    },
+    {
+      label: 'Open Risks',
+      value: dashboard?.open_risks ?? '—',
+      icon: AlertTriangle,
+      detail: 'Risks awaiting resolution',
+    },
+  ]
+
+  function CriticalityBadge({ value }: { value: string }) {
+    const styles: Record<string, string> = {
+      high: 'bg-red-500/10 text-red-400',
+      medium: 'bg-amber-500/10 text-amber-400',
+      low: 'bg-emerald-500/10 text-emerald-400',
+    }
+
+    return (
+      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
+        {value}
+      </span>
+    )
+  }
+
+  function StatusBadge({ value }: { value: string }) {
+    const styles: Record<string, string> = {
+      active: 'bg-emerald-500/10 text-emerald-400',
+      inactive: 'bg-slate-700 text-slate-300',
+      maintenance: 'bg-amber-500/10 text-amber-400',
+      retired: 'bg-slate-700 text-slate-400',
+      lost: 'bg-red-500/10 text-red-400',
+    }
+
+    return (
+      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
+        {value}
+      </span>
+    )
+  }
+
+  function AssetTable() {
+    return (
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="bg-slate-900/60 text-xs text-slate-500">
+            <tr>
+              <th className="px-5 py-4 font-medium">Asset</th>
+              <th className="px-5 py-4 font-medium">Type</th>
+              <th className="px-5 py-4 font-medium">Manufacturer / Model</th>
+              <th className="px-5 py-4 font-medium">Criticality</th>
+              <th className="px-5 py-4 font-medium">Status</th>
+              <th className="px-5 py-4 text-right font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800">
+            {filteredAssets.map((asset) => (
+              <tr key={asset.id} className="transition hover:bg-slate-800/30">
+                <td className="px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="rounded-lg bg-slate-800 p-2 text-slate-400">
+                      <Monitor size={17} />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-200">{asset.name}</p>
+                      <p className="text-xs text-slate-500">
+                        {asset.owner || 'No assigned owner'}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
+                <td className="px-5 py-4 text-slate-400">
+                  {asset.manufacturer || '—'}
+                  {asset.model ? ` / ${asset.model}` : ''}
+                </td>
+                <td className="px-5 py-4">
+                  <CriticalityBadge value={asset.criticality} />
+                </td>
+                <td className="px-5 py-4">
+                  <StatusBadge value={asset.status} />
+                </td>
+                <td className="px-5 py-4">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() => openEditAsset(asset)}
+                      title="Edit asset"
+                      className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-cyan-500/50 hover:text-cyan-400"
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      onClick={() => void handleDelete(asset)}
+                      title="Delete asset"
+                      className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-red-500/50 hover:text-red-400"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+
+            {filteredAssets.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
+                  No matching assets found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-[#080d18] text-slate-200">
+      <div className="flex min-h-screen">
+
+        {/* Sidebar */}
+        <aside
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 ${
+            mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+              <Shield size={23} />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-wide text-white">SECURITY HUB</h1>
+              <p className="text-xs text-slate-500">Business Security Platform</p>
+            </div>
+            <button onClick={() => setMobileMenuOpen(false)} className="ml-auto text-slate-400 lg:hidden">
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="px-4 py-6">
+            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+              Workspace
+            </p>
+            <nav className="space-y-1">
+              {navigation.map((item) => {
+                const Icon = item.icon
+                const active = activePage === item.label
+
+                return (
+                  <button
+                    key={item.label}
+                    onClick={() => {
+                      setActivePage(item.label)
+                      setMobileMenuOpen(false)
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+                      active
+                        ? 'bg-cyan-500/10 font-semibold text-cyan-400'
+                        : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
+                    }`}
+                  >
+                    <Icon size={18} />
+                    {item.label}
+                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
+                  </button>
+                )
+              })}
+            </nav>
+          </div>
+
+          <div className="mt-auto border-t border-slate-800 p-4">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+              <div className="mb-3 flex items-center gap-2 text-cyan-400">
+                <LockKeyhole size={16} />
+                <span className="text-xs font-semibold">Security Workspace</span>
+              </div>
+              <p className="text-xs leading-5 text-slate-400">
+                Centralized security documentation and risk management.
+              </p>
+            </div>
+            <div className="mt-5 flex items-center gap-3 px-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white">
+                JS
+              </div>
+              <div>
+                <p className="text-sm font-medium text-white">Administrator</p>
+                <p className="text-xs text-slate-500">Workspace owner</p>
+              </div>
+              <ChevronDown size={16} className="ml-auto text-slate-500" />
+            </div>
+          </div>
+        </aside>
+
+        {/* Main content */}
+        <main className="min-w-0 flex-1">
+          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setMobileMenuOpen(true)} className="text-slate-400 lg:hidden">
+                <Menu size={22} />
+              </button>
+              <div>
+                <p className="text-xs text-slate-500">Workspace / {activePage}</p>
+                <h2 className="text-lg font-semibold text-white">{activePage}</h2>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => void loadData()}
+                className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+                title="Refresh data"
+              >
+                <RefreshCw size={17} />
+              </button>
+              <button className="relative rounded-lg border border-slate-700 p-2 text-slate-400 hover:text-white">
+                <Bell size={17} />
+              </button>
+              <div className="hidden items-center gap-2 sm:flex">
+                <Building2 size={17} className="text-slate-500" />
+                <span className="text-sm text-slate-300">My Organization</span>
+              </div>
+            </div>
+          </header>
+
+          <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8">
+
+            {error && (
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+                {error}
+              </div>
+            )}
+
+            {success && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
+                {success}
+                <button onClick={() => setSuccess('')} className="ml-3 underline">
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {/* Overview page */}
+            {activePage === 'Overview' && (
+              <>
+                <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                      <span className="text-xs font-medium text-emerald-400">
+                        Security workspace active
+                      </span>
+                    </div>
+                    <h1 className="text-2xl font-bold tracking-tight text-white md:text-3xl">
+                      Security Overview
+                    </h1>
+                    <p className="mt-2 text-sm text-slate-400">
+                      Monitor your organization's security posture and outstanding risks.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setActivePage('Asset Inventory')
+                      openNewAsset()
+                    }}
+                    className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                  >
+                    <Plus size={17} /> Add Asset
+                  </button>
+                </section>
+
+                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  {stats.map((stat) => {
+                    const Icon = stat.icon
+                    return (
+                      <div key={stat.label} className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm text-slate-400">{stat.label}</p>
+                          <div className="rounded-lg bg-cyan-500/10 p-2 text-cyan-400">
+                            <Icon size={19} />
+                          </div>
+                        </div>
+                        <p className="mt-5 text-3xl font-bold text-white">{stat.value}</p>
+                        <p className="mt-2 text-xs text-slate-500">{stat.detail}</p>
+                      </div>
+                    )
+                  })}
+                </section>
+
+                <section className="grid gap-5 xl:grid-cols-3">
+                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] xl:col-span-2">
+                    <div className="flex items-center justify-between border-b border-slate-800 p-5">
+                      <div>
+                        <h3 className="font-semibold text-white">Asset Inventory</h3>
+                        <p className="mt-1 text-xs text-slate-500">Recently registered assets</p>
+                      </div>
+                      <button
+                        onClick={() => setActivePage('Asset Inventory')}
+                        className="flex items-center gap-1 text-xs text-cyan-400"
+                      >
+                        View inventory <ArrowUpRight size={14} />
+                      </button>
+                    </div>
+                    <AssetTable />
+                  </div>
+
+                  <div className="space-y-5">
+                    <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck size={18} className="text-cyan-400" />
+                        <h3 className="font-semibold text-white">Assessment Status</h3>
+                      </div>
+                      <p className="mt-5 text-3xl font-bold text-white">
+                        {dashboard?.controls_assessed ?? '—'}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">Controls assessed</p>
+                      <p className="mt-4 text-xs text-slate-400">
+                        Needing attention: {dashboard?.controls_needing_attention ?? '—'}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle size={18} className="text-amber-400" />
+                        <h3 className="font-semibold text-white">Risk Monitoring</h3>
+                      </div>
+                      <p className="mt-5 text-3xl font-bold text-white">
+                        {dashboard?.open_risks ?? '—'}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">Open security risks</p>
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {/* Asset inventory page */}
+            {activePage === 'Asset Inventory' && (
+              <>
+                <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div>
+                    <h1 className="text-2xl font-bold text-white">Asset Inventory</h1>
+                    <p className="mt-2 text-sm text-slate-400">
+                      Register and manage the devices and technology your organization uses.
+                    </p>
+                  </div>
+                  <button
+                    onClick={openNewAsset}
+                    className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                  >
+                    <Plus size={17} /> Add New Asset
+                  </button>
+                </section>
+
+                <section className="grid gap-4 sm:grid-cols-3">
+                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                    <p className="text-sm text-slate-400">Total Assets</p>
+                    <p className="mt-3 text-3xl font-bold text-white">{assets.length}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                    <p className="text-sm text-slate-400">Active Assets</p>
+                    <p className="mt-3 text-3xl font-bold text-emerald-400">
+                      {assets.filter((asset) => asset.status === 'active').length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                    <p className="text-sm text-slate-400">High Criticality</p>
+                    <p className="mt-3 text-3xl font-bold text-red-400">
+                      {assets.filter((asset) => asset.criticality === 'high').length}
+                    </p>
+                  </div>
+                </section>
+
+                <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0d1524]">
+                  <div className="flex flex-col gap-4 border-b border-slate-800 p-5 lg:flex-row lg:items-center">
+                    <div>
+                      <h3 className="font-semibold text-white">All Assets</h3>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {filteredAssets.length} of {assets.length} assets displayed
+                      </p>
+                    </div>
+                    <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:justify-end">
+                      <div className="relative flex-1 lg:max-w-xs">
+                        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <input
+                          value={search}
+                          onChange={(event) => setSearch(event.target.value)}
+                          placeholder="Search assets..."
+                          className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-cyan-500"
+                        />
+                      </div>
+                      <select
+                        value={criticalityFilter}
+                        onChange={(event) => setCriticalityFilter(event.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
+                      >
+                        <option value="all">All criticality</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                      </select>
+                      <select
+                        value={statusFilter}
+                        onChange={(event) => setStatusFilter(event.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
+                      >
+                        <option value="all">All statuses</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                        <option value="maintenance">Maintenance</option>
+                        <option value="retired">Retired</option>
+                        <option value="lost">Lost</option>
+                      </select>
+                    </div>
+                  </div>
+                  <AssetTable />
+                </section>
+              </>
+            )}
+
+            {/* Other sections are coming next */}
+            {!['Overview', 'Asset Inventory'].includes(activePage) && (
+              <section className="rounded-xl border border-slate-800 bg-[#0d1524] p-8">
+                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
+                  <ShieldCheck size={24} />
+                </div>
+                <h1 className="text-2xl font-bold text-white">{activePage}</h1>
+                <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">
+                  This module is planned for the next development milestone. The navigation is in place, and we'll connect this section to its backend functionality next.
+                </p>
+              </section>
+            )}
+
+            <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-600 sm:flex-row">
+              <p>Small Business Security Hub · MVP</p>
+              <p>Security documentation and risk management platform</p>
+            </footer>
+          </div>
+        </main>
+      </div>
+
+      {/* Add / Edit Asset Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
+          <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-[#0d1524] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 p-5">
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  {editingAsset ? 'Edit Asset' : 'Register New Asset'}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Enter the asset information below.
+                </p>
+              </div>
+              <button onClick={closeModal} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800">
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSave} className="space-y-5 p-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-2 text-sm text-slate-300">
+                  Asset Name *
+                  <input
+                    required
+                    maxLength={160}
+                    value={formData.name}
+                    onChange={(event) => setFormData({ ...formData, name: event.target.value })}
+                    placeholder="e.g. Office Laptop 03"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  Asset Type *
+                  <select
+                    required
+                    value={formData.asset_type}
+                    onChange={(event) => setFormData({ ...formData, asset_type: event.target.value })}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  >
+                    <option>Laptop</option>
+                    <option>Desktop</option>
+                    <option>Server</option>
+                    <option>Mobile Device</option>
+                    <option>Tablet</option>
+                    <option>Network Equipment</option>
+                    <option>Printer</option>
+                    <option>Cloud Resource</option>
+                    <option>Software</option>
+                    <option>Other</option>
+                  </select>
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  Manufacturer
+                  <input
+                    value={formData.manufacturer ?? ''}
+                    onChange={(event) => setFormData({ ...formData, manufacturer: event.target.value })}
+                    placeholder="e.g. Dell"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  Model
+                  <input
+                    value={formData.model ?? ''}
+                    onChange={(event) => setFormData({ ...formData, model: event.target.value })}
+                    placeholder="e.g. Latitude 5450"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  Operating System
+                  <input
+                    value={formData.operating_system ?? ''}
+                    onChange={(event) => setFormData({ ...formData, operating_system: event.target.value })}
+                    placeholder="e.g. Windows 11 Pro"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  OS Version
+                  <input
+                    value={formData.os_version ?? ''}
+                    onChange={(event) => setFormData({ ...formData, os_version: event.target.value })}
+                    placeholder="e.g. 24H2"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  Assigned Owner
+                  <input
+                    value={formData.owner ?? ''}
+                    onChange={(event) => setFormData({ ...formData, owner: event.target.value })}
+                    placeholder="e.g. Jane Smith"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300">
+                  Criticality
+                  <select
+                    value={formData.criticality}
+                    onChange={(event) => setFormData({ ...formData, criticality: event.target.value as AssetPayload['criticality'] })}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                  </select>
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300 sm:col-span-2">
+                  Asset Status
+                  <select
+                    value={formData.status}
+                    onChange={(event) => setFormData({ ...formData, status: event.target.value as AssetPayload['status'] })}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="retired">Retired</option>
+                    <option value="lost">Lost</option>
+                  </select>
+                </label>
+
+                <label className="space-y-2 text-sm text-slate-300 sm:col-span-2">
+                  Notes
+                  <textarea
+                    rows={3}
+                    value={formData.notes ?? ''}
+                    onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
+                    placeholder="Additional asset details..."
+                    className="w-full resize-y rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={saving}
+                  className="rounded-lg border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : editingAsset ? 'Save Changes' : 'Register Asset'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default App

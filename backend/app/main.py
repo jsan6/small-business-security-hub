@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 from .database import Base, engine, get_db
 from . import models, schemas
 
+#browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
+from fastapi.middleware.cors import CORSMiddleware
 
 Base.metadata.create_all(bind=engine)
 
@@ -18,7 +20,17 @@ app = FastAPI(
         "or provide compliance certification."
     ),
 )
-
+#allows the local React application to communicate with FastAPI. These origins are for local development, not a production deployment
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # -----------------------------------------
 # GENERAL
