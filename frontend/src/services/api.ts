@@ -86,3 +86,45 @@ export async function updateAsset(
 export async function deleteAsset(id: number): Promise<void> {
   await api.delete(`/assets/${id}`)
 }
+
+export interface Risk {
+  id: number
+  title: string
+  description: string
+  likelihood: 'low' | 'medium' | 'high'
+  impact: 'low' | 'medium' | 'high'
+  status: 'open' | 'in_progress' | 'mitigated' | 'accepted'
+  action: string | null
+  created_at: string
+}
+
+export interface RiskPayload {
+  title: string
+  description: string
+  likelihood: 'low' | 'medium' | 'high'
+  impact: 'low' | 'medium' | 'high'
+  status: 'open' | 'in_progress' | 'mitigated' | 'accepted'
+  action?: string | null
+}
+
+export async function getRisks(): Promise<Risk[]> {
+  const response = await api.get('/risks')
+  return response.data
+}
+
+export async function createRisk(data: RiskPayload): Promise<Risk> {
+  const response = await api.post('/risks', data)
+  return response.data
+}
+
+export async function updateRisk(
+  id: number,
+  data: Partial<RiskPayload>,
+): Promise<Risk> {
+  const response = await api.patch(`/risks/${id}`, data)
+  return response.data
+}
+
+export async function deleteRisk(id: number): Promise<void> {
+  await api.delete(`/risks/${id}`)
+}

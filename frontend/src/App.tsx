@@ -33,6 +33,7 @@ import {
   type AssetPayload,
   type DashboardData,
 } from './services/api'
+import RiskRegister from './components/RiskRegister'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -458,9 +459,16 @@ function App() {
                 </button>
               </div>
             )}
-
+            {activePage === 'Overview' && loading && (
+             <div className="flex min-h-[400px] flex-col items-center justify-center">
+              <RefreshCw size={30} className="animate-spin text-cyan-400" />
+              <p className="mt-4 text-sm text-slate-400">
+                Loading security dashboard...
+              </p>
+            </div>
+            )}
             {/* Overview page */}
-            {activePage === 'Overview' && (
+            {activePage === 'Overview' && !loading && (
               <>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
@@ -637,18 +645,28 @@ function App() {
               </>
             )}
 
-            {/* Other sections are coming next */}
-            {!['Overview', 'Asset Inventory'].includes(activePage) && (
+            
+            {/* Risk Register */}
+            {activePage === 'Risk Register' && (
+             <RiskRegister />
+            )}
+
+            {/* Future modules */}
+            {['Security Assessments', 'Remediation', 'Reports'].includes(activePage) && (
               <section className="rounded-xl border border-slate-800 bg-[#0d1524] p-8">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
                   <ShieldCheck size={24} />
                 </div>
+
                 <h1 className="text-2xl font-bold text-white">{activePage}</h1>
+
                 <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">
-                  This module is planned for the next development milestone. The navigation is in place, and we'll connect this section to its backend functionality next.
+                  This module is under development. We'll connect it to the platform's
+                  backend functionality in an upcoming milestone.
                 </p>
               </section>
             )}
+
 
             <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-600 sm:flex-row">
               <p>Small Business Security Hub · MVP</p>
