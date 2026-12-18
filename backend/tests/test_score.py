@@ -39,10 +39,12 @@ def action(db, due, status="todo"):
     db.flush()
 
 
-def test_baseline_matches_the_frontend_catalog():
+def test_checklists_match_the_frontend_catalog():
     source = (BACKEND_DIR.parent / "frontend" / "src" / "data" / "controls.ts").read_text()
-    frontend_keys = re.findall(r"key: '([A-Z]{2}-\d{2})'", source)
-    assert tuple(frontend_keys) == score.BASELINE_CONTROL_KEYS
+    business, personal = source.split("export const PERSONAL_CONTROLS")
+    assert tuple(re.findall(r"key: '([A-Z]{2}-\d{2})'", business)) == score.BUSINESS_CONTROL_KEYS
+    assert tuple(re.findall(r"key: '([A-Z]{2}-\d{2})'", personal)) == score.PERSONAL_CONTROL_KEYS
+    assert not set(score.BUSINESS_CONTROL_KEYS) & set(score.PERSONAL_CONTROL_KEYS)
 
 
 def test_no_score_until_a_control_is_assessed(db):
@@ -80,7 +82,7 @@ def test_latest_assessment_wins_and_custom_controls_count(db):
 
 
 def test_every_control_in_place_with_nothing_open_scores_100(db):
-    for key in score.BASELINE_CONTROL_KEYS:
+    for key in score.BUSINESS_CONTROL_KEYS:
         assess(db, key, "in_place")
     assert score.compute(db, TODAY).score == 100
 

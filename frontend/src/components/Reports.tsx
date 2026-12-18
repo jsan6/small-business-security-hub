@@ -18,6 +18,7 @@ import {
   type Risk,
 } from '../services/api'
 import { todayISO } from '../utils/dates'
+import { useWorkspace } from '../workspace'
 
 import {
   ACTION_STATUS_LABELS,
@@ -182,6 +183,7 @@ function Muted({ children }: { children: ReactNode }) {
 // -----------------------------------------
 
 export default function Reports() {
+  const { profile, wording, displayName } = useWorkspace()
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -231,8 +233,8 @@ export default function Reports() {
   const today = todayISO()
 
   const report = useMemo(
-    () => (data ? buildReport({ ...data, today }) : null),
-    [data, today],
+    () => (data ? buildReport({ ...data, today, profile }) : null),
+    [data, today, profile],
   )
 
   function updatePreparedFor(value: string) {
@@ -330,7 +332,7 @@ export default function Reports() {
               value={preparedFor}
               maxLength={120}
               onChange={(event) => updatePreparedFor(event.target.value)}
-              placeholder="Business name"
+              placeholder={wording.reportForPlaceholder}
               className={inputClass}
             />
           </div>
@@ -371,7 +373,7 @@ export default function Reports() {
               Security Findings Summary
             </p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              {preparedFor.trim() || 'Your Organization'}
+              {preparedFor.trim() || displayName}
             </h1>
             <p className="mt-2 text-sm text-slate-600">
               Prepared {formatDate(report.today)}

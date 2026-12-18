@@ -3,7 +3,8 @@
 It is meant to show direction (is this getting better?), not to certify
 anything. Three parts, each easy to explain:
 
-    Controls      up to 60  Each baseline control, plus any custom control
+    Controls      up to 60  Each control on the workspace's checklist
+                            (business or personal), plus any custom control
                             that has been assessed: in place = full credit,
                             needs improvement = half, not in place or not
                             assessed = none. Not applicable controls don't count.
@@ -30,7 +31,7 @@ from . import models
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
-BASELINE_CONTROL_KEYS = (
+BUSINESS_CONTROL_KEYS = (
     "AC-01", "AC-02", "AC-03", "AC-04",
     "DV-01", "DV-02", "DV-03", "DV-04",
     "DP-01", "DP-02", "DP-03",
@@ -39,6 +40,18 @@ BASELINE_CONTROL_KEYS = (
     "IR-01", "IR-02",
     "VC-01", "VC-02",
 )
+
+PERSONAL_CONTROL_KEYS = (
+    "PA-01", "PA-02", "PA-03", "PA-04",
+    "PD-01", "PD-02", "PD-03", "PD-04",
+    "PB-01", "PB-02", "PB-03",
+    "PS-01", "PS-02", "PS-03",
+    "PH-01", "PH-02", "PH-03",
+    "PR-01", "PR-02",
+)
+
+# The checklist for each workspace profile (see workspace.py).
+BASELINES = {"business": BUSINESS_CONTROL_KEYS, "personal": PERSONAL_CONTROL_KEYS}
 
 CONTROLS_MAX = 60
 RISKS_MAX = 25
@@ -51,7 +64,12 @@ OVERDUE_COST = 5
 _LEVEL_VALUE = {"low": 1, "medium": 2, "high": 3}
 
 # Changes to these can move the score.
-_SCORED_MODELS = (models.ControlAssessment, models.Risk, models.RemediationAction)
+_SCORED_MODELS = (
+    models.ControlAssessment,
+    models.Risk,
+    models.RemediationAction,
+    models.WorkspaceSettings,  # switching checklists changes the score
+)
 
 
 def risk_level(likelihood: str, impact: str) -> str:
@@ -109,11 +127,26 @@ def _latest_status_by_key(db: Session) -> dict[str, str]:
     return {key: value[0] for key, value in latest.items()}
 
 
-def compute(db: Session, today: date | None = None) -> Score | None:
-    today = today or date.today()
-    statuses = _latest_status_by_key(db)
+def current_profile(db: Session) -> str:
+    settings = db.get(models.WorkspaceSettings, 1)
+    return settings.profile if settings else "business"
 
-    keys = set(BASELINE_CONTROL_KEYS) | {
+
+def compute(db: Session, today: date | None = None, profile: str | None = None) -> Score | None:
+    today = today or date.today()
+    profile = profile or current_profile(db)
+    baseline = BASELINES[profile]
+    # Assessments of the other profile's checklist are kept, but don't count:
+    # they come back if the workspace is switched back.
+    other_checklists = {
+        key for name, keys in BASELINES.items() if name != profile for key in keys
+    }
+    statuses = {
+        key: status for key, status in _latest_status_by_key(db).items()
+        if key not in other_checklists
+    }
+
+    keys = set(baseline) | {
         key for key, status in statuses.items() if status != "not_assessed"
     }
     status_of = {key: statuses.get(key, "not_assessed") for key in keys}

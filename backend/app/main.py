@@ -9,6 +9,7 @@ from . import models, schemas, score
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
+from .workspace import router as workspace_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
@@ -594,4 +595,5 @@ app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(audit_router)
 app.include_router(backup_router)
+app.include_router(workspace_router)
 app.include_router(api)

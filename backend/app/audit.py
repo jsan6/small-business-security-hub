@@ -27,6 +27,7 @@ ENTITY_FIELDS: dict[str, tuple[str, ...]] = {
         "risk_id", "control_key",
     ),
     "user": ("email", "name", "role", "is_active"),
+    "workspace": ("profile", "name"),
 }
 
 ENTITY_NAMES = {
@@ -35,6 +36,7 @@ ENTITY_NAMES = {
     "risk": "risk",
     "remediation": "remediation action",
     "user": "user",
+    "workspace": "workspace settings",
 }
 
 
@@ -43,6 +45,8 @@ def _label(kind: str, item) -> str:
         return f"{item.control_key}: {item.title}"
     if kind == "user":
         return item.email
+    if kind == "workspace":
+        return item.name or ("Personal" if item.profile == "personal" else "Business")
     return getattr(item, "name", None) or getattr(item, "title", None) or f"#{item.id}"
 
 

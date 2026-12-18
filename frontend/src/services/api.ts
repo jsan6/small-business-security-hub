@@ -83,6 +83,7 @@ export async function setupOwner(data: {
   name: string
   email: string
   password: string
+  profile: 'personal' | 'business'
 }): Promise<User> {
   const response = await api.post('/auth/setup', data)
   return response.data
@@ -560,5 +561,27 @@ export interface OverviewData {
 
 export async function getOverview(days = 365): Promise<OverviewData> {
   const response = await api.get<OverviewData>('/overview', { params: { days } })
+  return response.data
+}
+
+// -----------------------------------------
+// Workspace settings
+// -----------------------------------------
+
+export type WorkspaceProfile = 'personal' | 'business'
+
+export interface WorkspaceSettings {
+  profile: WorkspaceProfile
+  name: string | null
+}
+
+export async function getWorkspace(): Promise<WorkspaceSettings> {
+  const response = await api.get<WorkspaceSettings>('/workspace')
+  return response.data
+}
+
+/** Owners only. */
+export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise<WorkspaceSettings> {
+  const response = await api.patch<WorkspaceSettings>('/workspace', data)
   return response.data
 }

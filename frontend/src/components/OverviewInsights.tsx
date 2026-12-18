@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ListChecks,
+  Circle,
   Minus,
   ShieldCheck,
   TrendingDown,
@@ -26,12 +27,17 @@ import {
   getOverview,
   getRemediationActions,
   getRisks,
+  type Asset,
+  type Assessment,
   type OverviewData,
+  type RemediationAction,
+  type Risk,
   type SecurityScore,
 } from '../services/api'
 import { todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
+import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 
 // Chart colors, checked with the dataviz palette validator against the card
@@ -58,7 +64,7 @@ const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldChe
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 
-type Page = 'Security Assessments' | 'Risk Register' | 'Remediation'
+type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation'
 
 function shortDate(iso: string) {
   const [year, month, day] = iso.split('-').map(Number)
@@ -85,10 +91,17 @@ function plural(count: number, word: string) {
 // Data
 // -----------------------------------------
 
+interface RawData {
+  assets: Asset[]
+  assessments: Assessment[]
+  risks: Risk[]
+  actions: RemediationAction[]
+}
+
 interface Loaded {
   key: number
   overview: OverviewData | null
-  report: Report | null
+  data: RawData | null
   error: string
 }
 
@@ -99,16 +112,16 @@ function useOverviewData(refreshKey: number) {
     let ignore = false
     Promise.all([getOverview(365), getAllAssets(), getAssessments(), getRisks(), getRemediationActions()])
       .then(([overview, assets, assessments, risks, actions]) => {
-        if (ignore) return
-        const report = buildReport({ assets, assessments, risks, actions, today: todayISO() })
-        setLoaded({ key: refreshKey, overview, report, error: '' })
+        if (!ignore) {
+          setLoaded({ key: refreshKey, overview, data: { assets, assessments, risks, actions }, error: '' })
+        }
       })
       .catch((err) => {
         if (!ignore) {
           setLoaded((current) => ({
             key: refreshKey,
             overview: current?.overview ?? null,
-            report: current?.report ?? null,
+            data: current?.data ?? null,
             error: apiErrorMessage(err, 'Unable to load the security score.'),
           }))
         }
@@ -572,6 +585,91 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
 // Overview insights
 // -----------------------------------------
 
+// -----------------------------------------
+// Getting started
+// -----------------------------------------
+
+function GettingStarted({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const { profile } = useWorkspace()
+  const personal = profile === 'personal'
+  const { total, assessed, attention } = report.controls
+  const planned = report.actions.open.length + report.actions.done
+
+  const steps = [
+    {
+      title: personal ? 'List your phones, computers and tablets' : 'List your devices and systems',
+      detail: report.assets.total
+        ? `${plural(report.assets.total, personal ? 'device' : 'asset')} listed`
+        : personal
+          ? 'So you know what needs updates, a screen lock and a backup.'
+          : 'So you know what needs protecting and who looks after it.',
+      done: report.assets.total > 0,
+      action: 'Open Asset Inventory',
+      page: 'Asset Inventory' as const,
+    },
+    {
+      title: 'Go through the checklist',
+      detail: `${assessed} of ${total} answered. Each answer updates your score.`,
+      done: total > 0 && assessed >= total,
+      action: assessed ? 'Continue the checklist' : 'Start the checklist',
+      page: 'Security Assessments' as const,
+    },
+    {
+      title: 'Plan fixes for the gaps',
+      detail: attention
+        ? `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention. Add an action for each, with a due date.`
+        : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
+      done: assessed > 0 && (attention === 0 || planned > 0),
+      action: 'Open Remediation',
+      page: 'Remediation' as const,
+    },
+  ]
+
+  const remaining = steps.filter((step) => !step.done).length
+  if (remaining === 0) return null
+
+  return (
+    <section aria-labelledby="start-heading" className={card}>
+      <h2 id="start-heading" className="font-semibold text-white">Getting started</h2>
+      <p className="mt-1 text-sm text-slate-400">
+        {3 - remaining} of 3 steps done. This disappears once they're all done.
+      </p>
+      <ol className="mt-4 grid gap-3 lg:grid-cols-3">
+        {steps.map((step, index) => (
+          <li
+            key={step.title}
+            className={`flex flex-col rounded-lg border p-4 ${
+              step.done ? 'border-emerald-400/30 bg-emerald-500/5' : 'border-slate-700'
+            }`}
+          >
+            <p className="flex items-start gap-2 text-sm font-medium text-white">
+              {step.done ? (
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+              ) : (
+                <Circle size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+              )}
+              <span>
+                <span className="sr-only">Step {index + 1}, {step.done ? 'done' : 'to do'}: </span>
+                {step.title}
+              </span>
+            </p>
+            <p className="mt-1.5 flex-1 pl-[26px] text-xs leading-5 text-slate-400">{step.detail}</p>
+            {!step.done && (
+              <button
+                type="button"
+                onClick={() => onNavigate(step.page)}
+                className="mt-3 inline-flex items-center gap-1 self-start pl-[26px] text-sm font-medium text-cyan-300 hover:underline"
+              >
+                {step.action} <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 export default function OverviewInsights({
   refreshKey,
   onNavigate,
@@ -580,6 +678,11 @@ export default function OverviewInsights({
   onNavigate: (page: Page) => void
 }) {
   const { loaded, refreshing } = useOverviewData(refreshKey)
+  const { profile } = useWorkspace()
+  const report = useMemo(
+    () => (loaded?.data ? buildReport({ ...loaded.data, today: todayISO(), profile }) : null),
+    [loaded, profile],
+  )
 
   if (!loaded) {
     return <p role="status" className="text-sm text-slate-400">Loading your security score…</p>
@@ -588,6 +691,8 @@ export default function OverviewInsights({
   return (
     <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
       <FormError message={loaded.error} />
+
+      {report && <GettingStarted report={report} onNavigate={onNavigate} />}
 
       {loaded.overview && (
         <div className="grid gap-5 xl:grid-cols-3">
@@ -598,10 +703,10 @@ export default function OverviewInsights({
         </div>
       )}
 
-      {loaded.report && (
+      {report && (
         <div className="grid gap-5 xl:grid-cols-2">
-          <NextSteps report={loaded.report} onNavigate={onNavigate} />
-          <OverdueActions report={loaded.report} onNavigate={onNavigate} />
+          <NextSteps report={report} onNavigate={onNavigate} />
+          <OverdueActions report={report} onNavigate={onNavigate} />
         </div>
       )}
     </div>

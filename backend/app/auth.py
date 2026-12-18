@@ -162,12 +162,20 @@ def setup(
         role="owner",
     )
     db.add(user)
+
+    # Who this copy is for picks the checklist and wording (see workspace.py).
+    settings = db.get(models.WorkspaceSettings, 1)
+    if settings is None:
+        settings = models.WorkspaceSettings(id=1)
+        db.add(settings)
+    settings.profile = payload.profile
     db.flush()
 
     audit.actor = user
     audit.log(
         "auth.setup",
-        f"Created the first account ({email}) as owner",
+        f"Created the first account ({email}) as owner, for "
+        + ("personal use" if payload.profile == "personal" else "a business or team"),
         entity_type="user",
         entity_id=user.id,
     )

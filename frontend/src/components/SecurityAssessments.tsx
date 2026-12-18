@@ -29,13 +29,15 @@ import {
 } from '../services/api'
 
 import {
-  CONTROL_CATEGORIES,
-  CONTROLS,
+  CATALOGS,
   CUSTOM_CATEGORY,
   categoryForKey,
+  type Catalog,
+  type WorkspaceProfile,
 } from '../data/controls'
 
-import { latestByKey } from '../utils/assessments'
+import { latestForProfile } from '../utils/assessments'
+import { useWorkspace, type Wording } from '../workspace'
 
 // -----------------------------------------
 // Labels and styles
@@ -85,7 +87,7 @@ const EVIDENCE_OPTIONS: {
   },
   {
     value: 'customer_reported',
-    label: 'Customer reported',
+    label: 'Self-reported',
     description: 'Stated by the business, not verified',
   },
   {
@@ -152,13 +154,14 @@ function currentStatus(row: ControlRow): AssessmentStatus {
   return row.assessment?.status ?? 'not_assessed'
 }
 
-function buildRows(assessments: Assessment[]): ControlRow[] {
-  const latest = latestByKey(assessments)
-  const catalogKeys = new Set(CONTROLS.map((control) => control.key))
+function buildRows(assessments: Assessment[], profile: WorkspaceProfile): ControlRow[] {
+  const catalog = CATALOGS[profile]
+  const latest = latestForProfile(assessments, profile)
+  const catalogKeys = new Set(catalog.controls.map((control) => control.key))
 
-  const catalogRows: ControlRow[] = CONTROLS.map((control) => ({
+  const catalogRows: ControlRow[] = catalog.controls.map((control) => ({
     ...control,
-    category: categoryForKey(control.key),
+    category: categoryForKey(control.key, catalog),
     custom: false,
     assessment: latest.get(control.key) ?? null,
   }))
@@ -169,7 +172,7 @@ function buildRows(assessments: Assessment[]): ControlRow[] {
       key,
       title: assessment.title,
       guidance: '',
-      category: categoryForKey(key),
+      category: categoryForKey(key, catalog),
       custom: true,
       assessment,
     }))
@@ -178,10 +181,17 @@ function buildRows(assessments: Assessment[]): ControlRow[] {
   return [...catalogRows, ...customRows]
 }
 
-const CATEGORY_ORDER = [
-  ...CONTROL_CATEGORIES.map((category) => category.name),
-  CUSTOM_CATEGORY,
-]
+function categoryOrder(catalog: Catalog) {
+  return [...catalog.categories.map((category) => category.name), CUSTOM_CATEGORY]
+}
+
+/** Option descriptions that depend on who the workspace is for. */
+function describe(value: string, fallback: string, wording: Wording) {
+  if (value === 'in_place') return wording.inPlace
+  if (value === 'not_applicable') return wording.notApplicable
+  if (value === 'customer_reported') return wording.selfReported
+  return fallback
+}
 
 type StatusFilter = 'all' | 'attention' | AssessmentStatus
 
@@ -297,6 +307,7 @@ function AssessmentModal({
 }) {
   const [form, setForm] = useState<FormState>(() => initialForm(editing))
   const [formError, setFormError] = useState('')
+  const { wording } = useWorkspace()
 
   const row = editing.mode === 'catalog' ? editing.row : null
   const isCustomNew = editing.mode === 'custom'
@@ -412,7 +423,7 @@ function AssessmentModal({
                   maxLength={200}
                   value={form.title}
                   onChange={(event) => update('title', event.target.value)}
-                  placeholder="Example: Background checks for finance staff"
+                  placeholder={wording.customControlPlaceholder}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
                 />
               </div>
@@ -450,7 +461,7 @@ function AssessmentModal({
                         {option.label}
                       </span>
                       <span className="block text-xs text-slate-400">
-                        {option.description}
+                        {describe(option.value, option.description, wording)}
                       </span>
                     </span>
                   </label>
@@ -474,7 +485,7 @@ function AssessmentModal({
             >
               {EVIDENCE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}: {option.description}
+                  {option.label}: {describe(option.value, option.description, wording)}
                 </option>
               ))}
             </select>
@@ -586,10 +597,18 @@ export default function SecurityAssessments() {
     }
   }, [])
 
-  const rows = useMemo(() => buildRows(assessments), [assessments])
+  const { profile, catalog } = useWorkspace()
+  const rows = useMemo(() => buildRows(assessments, profile), [assessments, profile])
+  const categories = useMemo(() => categoryOrder(catalog), [catalog])
 
+  // Keys in use, including the other checklist's: a custom control with one
+  // of those keys would be hidden as part of that checklist.
   const existingKeys = useMemo(
-    () => new Set(rows.map((row) => row.key)),
+    () =>
+      new Set([
+        ...rows.map((row) => row.key),
+        ...Object.values(CATALOGS).flatMap((other) => other.controls.map((control) => control.key)),
+      ]),
     [rows],
   )
 
@@ -637,7 +656,7 @@ export default function SecurityAssessments() {
       return matchesSearch && matchesCategory && matchesStatus
     })
 
-    return CATEGORY_ORDER.map((category) => {
+    return categories.map((category) => {
       const all = rows.filter((row) => row.category === category)
 
       return {
@@ -647,7 +666,7 @@ export default function SecurityAssessments() {
         total: all.length,
       }
     }).filter((group) => group.rows.length > 0)
-  }, [rows, search, categoryFilter, statusFilter])
+  }, [rows, search, categoryFilter, statusFilter, categories])
 
   const visibleCount = groups.reduce((sum, group) => sum + group.rows.length, 0)
 
@@ -855,7 +874,7 @@ export default function SecurityAssessments() {
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
             >
               <option value="all">All categories</option>
-              {CATEGORY_ORDER.map((category) => (
+              {categories.map((category) => (
                 <option key={category} value={category}>
                   {category}
                 </option>

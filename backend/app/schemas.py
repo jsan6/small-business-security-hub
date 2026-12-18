@@ -250,6 +250,8 @@ class SetupRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=256)
+    # Who this copy is for: one person or household, or a business or team.
+    profile: Literal["personal", "business"] = "business"
 
 
 class LoginRequest(BaseModel):
@@ -364,3 +366,17 @@ class ScorePoint(BaseModel):
 class Overview(BaseModel):
     score: SecurityScore | None
     history: list[ScorePoint]
+
+
+class WorkspaceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    profile: Literal["personal", "business"]
+    name: str | None
+
+
+class WorkspaceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    profile: Literal["personal", "business"] | None = None
+    name: str | None = Field(default=None, max_length=120)

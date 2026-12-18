@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Bell,
   Building2,
+  Home,
   FileText,
   History,
   LayoutDashboard,
@@ -31,6 +32,7 @@ import {
   createAsset,
   updateAsset,
   deleteAsset,
+  getWorkspace,
   logout,
   type Asset,
   type AssetPayload,
@@ -45,6 +47,7 @@ import Account from './components/Account'
 import AuditLog from './components/AuditLog'
 import { BackupReminder } from './components/Backups'
 import OverviewInsights from './components/OverviewInsights'
+import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './workspace'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -197,6 +200,24 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
+  const [workspace, setWorkspace] = useState<Workspace>(DEFAULT_WORKSPACE)
+  const wording = WORDING[workspace.profile]
+  const workspaceName = workspace.name || wording.defaultName
+
+  // Who this copy is for: picks the checklist and wording everywhere.
+  useEffect(() => {
+    let ignore = false
+    getWorkspace()
+      .then((settings) => {
+        if (!ignore) setWorkspace(settings)
+      })
+      .catch(() => {
+        // Keep the defaults; the pages show their own errors if the API is down.
+      })
+    return () => {
+      ignore = true
+    }
+  }, [])
   // Bumped by the refresh button so the Overview's score and next steps reload too.
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -389,7 +410,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       label: 'Assets Tracked',
       value: dashboard?.assets_tracked ?? '—',
       icon: Monitor,
-      detail: 'Registered business assets',
+      detail: wording.assetsStatDetail,
     },
     {
       label: 'High Criticality',
@@ -412,6 +433,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   ]
 
   return (
+    <WorkspaceContext.Provider value={workspace}>
     <div className="min-h-screen bg-[#080d18] text-slate-200 print:min-h-0 print:bg-white">
       <div className="flex min-h-screen print:block print:min-h-0">
 
@@ -427,7 +449,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-wide text-white">SECURITY HUB</h1>
-              <p className="text-xs text-slate-400">Business Security Platform</p>
+              <p className="text-xs text-slate-400">{wording.tagline}</p>
             </div>
             <button
               type="button"
@@ -541,8 +563,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <Bell size={17} aria-hidden="true" />
               </button>
               <div className="hidden items-center gap-2 sm:flex">
-                <Building2 size={17} className="text-slate-400" />
-                <span className="text-sm text-slate-300">My Organization</span>
+                {workspace.profile === 'personal' ? (
+                  <Home size={17} className="text-slate-400" aria-hidden="true" />
+                ) : (
+                  <Building2 size={17} className="text-slate-400" aria-hidden="true" />
+                )}
+                <span className="text-sm text-slate-300">{workspaceName}</span>
               </div>
             </div>
           </header>
@@ -586,7 +612,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       Security Overview
                     </h1>
                     <p className="mt-2 text-sm text-slate-400">
-                      Monitor your organization's security posture and outstanding risks.
+                      {wording.overviewIntro}
                     </p>
                   </div>
                   <button
@@ -680,7 +706,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   <div>
                     <h1 className="text-2xl font-bold text-white">Asset Inventory</h1>
                     <p className="mt-2 text-sm text-slate-400">
-                      Register and manage the devices and technology your organization uses.
+                      {wording.assetsIntro}
                     </p>
                   </div>
                   <button
@@ -791,7 +817,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Account */}
             {activePage === 'Account' && (
-              <Account user={user} onUserChange={onUserChange} />
+              <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} />
             )}
 
 
@@ -973,6 +999,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         </div>
       )}
     </div>
+    </WorkspaceContext.Provider>
   )
 }
 
