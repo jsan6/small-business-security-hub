@@ -1,4 +1,9 @@
+"""Legacy one-off migration for databases created before Alembic.
 
+Adds the newer asset columns to an old security_hub.db. New schema changes
+belong in alembic/versions/. See "Upgrading a database created before
+Alembic" in the README for when to run this.
+"""
 from sqlalchemy import inspect, text
 
 from .database import engine
