@@ -264,6 +264,22 @@ def update_risk(
     return item
 
 
+@app.delete("/risks/{risk_id}", status_code=204)
+def delete_risk(
+    risk_id: int,
+    db: Session = Depends(get_db),
+):
+    item = db.get(models.Risk, risk_id)
+
+    if item is None:
+        raise HTTPException(404, "Risk not found")
+
+    db.delete(item)
+    db.commit()
+
+    return None
+
+
 # -----------------------------------------
 # DASHBOARD
 # -----------------------------------------
