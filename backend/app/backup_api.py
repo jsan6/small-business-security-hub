@@ -1,0 +1,143 @@
+"""Owner-only routes for making, downloading and restoring backups."""
+
+import os
+import tempfile
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from . import backup, models, schemas
+from .audit import Audit, request_details
+from .auth import get_audit, require_owner
+from .database import SessionLocal, get_db
+
+router = APIRouter(
+    prefix="/backups",
+    tags=["backups"],
+    dependencies=[Depends(require_owner)],
+)
+
+
+def _read(info: backup.BackupInfo) -> dict:
+    return {
+        "name": info.name,
+        "kind": info.kind,
+        "created_at": info.created_at,
+        "size_bytes": info.size_bytes,
+    }
+
+
+def _bad_request(error: backup.BackupError) -> HTTPException:
+    return HTTPException(status_code=400, detail=str(error))
+
+
+@router.get("", response_model=schemas.BackupStatus)
+def get_backups():
+    if not backup.supported():
+        return {
+            "supported": False,
+            "automatic": False,
+            "keep_automatic": backup.auto_keep(),
+            "directory": None,
+            "last_backup_at": None,
+            "backups": [],
+        }
+
+    backups = backup.list_backups()
+    return {
+        "supported": True,
+        "automatic": backup.automatic_backups_enabled,
+        "keep_automatic": backup.auto_keep(),
+        "directory": str(backup.backup_dir()),
+        "last_backup_at": backups[0].created_at if backups else None,
+        "backups": [_read(info) for info in backups],
+    }
+
+
+@router.post("", response_model=schemas.BackupRead, status_code=201)
+def create_backup(db: Session = Depends(get_db), audit: Audit = Depends(get_audit)):
+    try:
+        info = backup.create_backup("manual")
+    except backup.BackupError as error:
+        raise _bad_request(error) from error
+
+    audit.log("backup.create", f'Created backup "{info.name}"', entity_type="backup", entity_id=info.name)
+    db.commit()
+    return _read(info)
+
+
+@router.get("/{name}")
+def download_backup(name: str, db: Session = Depends(get_db), audit: Audit = Depends(get_audit)):
+    try:
+        info = backup.find_backup(name)
+    except backup.BackupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+    audit.log("backup.download", f'Downloaded backup "{info.name}"', entity_type="backup", entity_id=info.name)
+    db.commit()
+
+    return FileResponse(
+        info.path,
+        media_type="application/vnd.sqlite3",
+        filename=info.name,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/restore", response_model=schemas.RestoreResult)
+async def restore_backup(
+    request: Request,
+    filename: str | None = Query(default=None, max_length=200),
+    user: models.User = Depends(require_owner),
+    db: Session = Depends(get_db),
+):
+    """Replace all data with an uploaded backup (the request body is the file)."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > backup.MAX_RESTORE_BYTES:
+        raise HTTPException(status_code=413, detail="That file is too large to be a Security Hub backup.")
+
+    actor_email = user.email
+    ip_address, user_agent = request_details(request)
+    # Let go of this request's database connection before the data is replaced.
+    db.close()
+
+    upload_dir = await run_in_threadpool(backup.backup_dir)
+    handle, name = tempfile.mkstemp(prefix=".upload-", suffix=".db", dir=upload_dir)
+    upload = Path(name)
+    try:
+        received = 0
+        with os.fdopen(handle, "wb") as file:
+            async for chunk in request.stream():
+                received += len(chunk)
+                if received > backup.MAX_RESTORE_BYTES:
+                    raise HTTPException(
+                        status_code=413, detail="That file is too large to be a Security Hub backup."
+                    )
+                file.write(chunk)
+
+        if received == 0:
+            raise HTTPException(status_code=400, detail="Choose a backup file to restore.")
+
+        try:
+            safety = await run_in_threadpool(backup.restore_backup, upload)
+        except backup.BackupError as error:
+            raise _bad_request(error) from error
+    finally:
+        upload.unlink(missing_ok=True)
+
+    # Recorded in the restored data, so the log shows where it came from.
+    source = f' "{filename}"' if filename else ""
+    with SessionLocal() as restored:
+        Audit(restored, None, ip_address, user_agent).log(
+            "backup.restore",
+            f"Restored all data from backup{source}. The data it replaced was saved as \"{safety.name}\". Everyone was signed out.",
+            entity_type="backup",
+            entity_id=safety.name,
+            actor_email=actor_email,
+        )
+        restored.commit()
+
+    return {"restored": True, "previous_data_backup": safety.name}

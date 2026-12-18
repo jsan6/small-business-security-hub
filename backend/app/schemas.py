@@ -313,3 +313,24 @@ class AuditPage(BaseModel):
     items: list[AuditEventRead]
     # Pass as before_id to get the next (older) page; null when there are no more.
     next_before_id: int | None
+
+
+class BackupRead(BaseModel):
+    name: str
+    kind: str
+    created_at: datetime
+    size_bytes: int
+
+
+class BackupStatus(BaseModel):
+    supported: bool
+    automatic: bool
+    keep_automatic: int
+    directory: str | None
+    last_backup_at: datetime | None
+    backups: list[BackupRead]
+
+
+class RestoreResult(BaseModel):
+    restored: bool
+    previous_data_backup: str

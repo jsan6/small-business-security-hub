@@ -43,6 +43,7 @@ import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
 import AuditLog from './components/AuditLog'
+import { BackupReminder } from './components/Backups'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -195,6 +196,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
+
+  function openBackups() {
+    setActivePage('Account')
+    // Wait for the Account page to render, then move focus to its Backups section.
+    window.setTimeout(() => {
+      const heading = document.getElementById('backups-heading')
+      heading?.scrollIntoView({ block: 'start' })
+      heading?.focus({ preventScroll: true })
+    }, 0)
+  }
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -584,6 +595,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     <Plus size={17} /> Add Asset
                   </button>
                 </section>
+
+                {user.role === 'owner' && <BackupReminder onOpenBackups={openBackups} />}
 
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {stats.map((stat) => {

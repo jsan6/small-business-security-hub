@@ -13,6 +13,7 @@ import {
 } from '../services/api'
 
 import { ChangePasswordForm } from './auth/AuthScreens'
+import Backups from './Backups'
 import { FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 
@@ -462,7 +463,7 @@ export default function Account({
         </div>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">Account</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-          Your sign-in details{user.role === 'owner' ? ', and the people who can use this workspace' : ''}.
+          Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.
         </p>
       </div>
 
@@ -504,6 +505,8 @@ export default function Account({
       </div>
 
       {user.role === 'owner' && <People currentUser={user} />}
+
+      {user.role === 'owner' && <Backups />}
     </div>
   )
 }
