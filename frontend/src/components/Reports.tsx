@@ -17,6 +17,7 @@ import {
   type RemediationAction,
   type Risk,
 } from '../services/api'
+import { todayISO } from '../utils/dates'
 
 import {
   ACTION_STATUS_LABELS,
@@ -33,12 +34,6 @@ import {
 // Helpers
 // -----------------------------------------
 
-function todayISO() {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
 
 const STORAGE_KEYS = {
   preparedFor: 'securityHub.report.preparedFor',

@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from . import models, schemas
+from . import models, schemas, score
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -520,6 +520,19 @@ def delete_remediation(
 # -----------------------------------------
 # DASHBOARD
 # -----------------------------------------
+
+@api.get("/overview", response_model=schemas.Overview)
+def overview(days: int = Query(default=365, ge=1, le=3650), db: Session = Depends(get_db)):
+    """The security score and its history. See score.py for how it's worked out."""
+    # Overdue actions change with the date, not only when data is edited.
+    current = score.record(db)
+    db.commit()
+
+    return {
+        "score": current.as_dict() if current else None,
+        "history": score.history(db, days),
+    }
+
 
 @api.get("/dashboard")
 def dashboard(db: Session = Depends(get_db)):

@@ -523,3 +523,42 @@ export async function restoreBackup(file: File): Promise<{ previous_data_backup:
 export function endSession(notice: string) {
   window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: notice }))
 }
+
+// -----------------------------------------
+// Overview: security score
+// -----------------------------------------
+
+export interface SecurityScore {
+  score: number
+  controls_points: number
+  risks_points: number
+  actions_points: number
+  controls_max: number
+  risks_max: number
+  actions_max: number
+  controls_counted: number
+  controls_in_place: number
+  controls_needs_improvement: number
+  controls_not_in_place: number
+  controls_not_assessed: number
+  controls_not_applicable: number
+  open_risks: { high: number; medium: number; low: number }
+  overdue_actions: number
+}
+
+export interface ScorePoint {
+  recorded_at: string
+  score: number
+}
+
+export interface OverviewData {
+  /** Null until at least one control has been assessed. */
+  score: SecurityScore | null
+  /** Changes in the window, plus the value in force when it began. */
+  history: ScorePoint[]
+}
+
+export async function getOverview(days = 365): Promise<OverviewData> {
+  const response = await api.get<OverviewData>('/overview', { params: { days } })
+  return response.data
+}

@@ -1,0 +1,231 @@
+"""The security score: a rough 0-100 guide to how well the basics are covered.
+
+It is meant to show direction (is this getting better?), not to certify
+anything. Three parts, each easy to explain:
+
+    Controls      up to 60  Each baseline control, plus any custom control
+                            that has been assessed: in place = full credit,
+                            needs improvement = half, not in place or not
+                            assessed = none. Not applicable controls don't count.
+    Open risks    up to 25  Each open or in-progress risk costs points by
+                            level: high 10, medium 5, low 2 (never below 0).
+    Follow-through up to 15 Each overdue remediation action costs 5.
+
+There's no score until at least one control has been assessed, so an empty
+workspace doesn't look partly secure.
+
+Whenever assessments, risks or remediation actions change, the score is
+recomputed in the same transaction and a snapshot is saved if it changed.
+Overdue actions also change with the calendar, so the score is checked again
+whenever the Overview loads and hourly while app.serve runs.
+"""
+
+from dataclasses import asdict, dataclass, field
+from datetime import date, datetime, timedelta, timezone
+
+from sqlalchemy import event, func, select
+from sqlalchemy.orm import Session
+
+from . import models
+from .database import SessionLocal
+
+# Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
+BASELINE_CONTROL_KEYS = (
+    "AC-01", "AC-02", "AC-03", "AC-04",
+    "DV-01", "DV-02", "DV-03", "DV-04",
+    "DP-01", "DP-02", "DP-03",
+    "EM-01", "EM-02", "EM-03",
+    "NW-01", "NW-02", "NW-03",
+    "IR-01", "IR-02",
+    "VC-01", "VC-02",
+)
+
+CONTROLS_MAX = 60
+RISKS_MAX = 25
+ACTIONS_MAX = 15
+
+CONTROL_CREDIT = {"in_place": 1.0, "needs_improvement": 0.5}
+RISK_COST = {"high": 10, "medium": 5, "low": 2}
+OVERDUE_COST = 5
+
+_LEVEL_VALUE = {"low": 1, "medium": 2, "high": 3}
+
+# Changes to these can move the score.
+_SCORED_MODELS = (models.ControlAssessment, models.Risk, models.RemediationAction)
+
+
+def risk_level(likelihood: str, impact: str) -> str:
+    """Same thresholds as the frontend (utils/risks.ts): 6+ high, 3+ medium."""
+    value = _LEVEL_VALUE.get(likelihood, 1) * _LEVEL_VALUE.get(impact, 1)
+    if value >= 6:
+        return "high"
+    if value >= 3:
+        return "medium"
+    return "low"
+
+
+@dataclass
+class Score:
+    score: int
+    controls_points: int
+    risks_points: int
+    actions_points: int
+    controls_counted: int
+    controls_in_place: int
+    controls_needs_improvement: int
+    controls_not_in_place: int
+    controls_not_assessed: int
+    controls_not_applicable: int
+    open_risks: dict[str, int] = field(default_factory=dict)
+    overdue_actions: int = 0
+
+    def as_dict(self) -> dict:
+        return {
+            **asdict(self),
+            "controls_max": CONTROLS_MAX,
+            "risks_max": RISKS_MAX,
+            "actions_max": ACTIONS_MAX,
+        }
+
+
+def _latest_status_by_key(db: Session) -> dict[str, str]:
+    """The newest assessment's status for each control key (as the frontend picks it)."""
+    rows = db.execute(
+        select(
+            models.ControlAssessment.control_key,
+            models.ControlAssessment.status,
+            models.ControlAssessment.assessed_at,
+            models.ControlAssessment.id,
+        )
+    ).all()
+
+    latest: dict[str, tuple] = {}
+    for key, status, assessed_at, row_id in rows:
+        key = key.upper()
+        current = latest.get(key)
+        if current is None or (assessed_at, row_id) > (current[1], current[2]):
+            latest[key] = (status, assessed_at, row_id)
+
+    return {key: value[0] for key, value in latest.items()}
+
+
+def compute(db: Session, today: date | None = None) -> Score | None:
+    today = today or date.today()
+    statuses = _latest_status_by_key(db)
+
+    keys = set(BASELINE_CONTROL_KEYS) | {
+        key for key, status in statuses.items() if status != "not_assessed"
+    }
+    status_of = {key: statuses.get(key, "not_assessed") for key in keys}
+
+    if all(status == "not_assessed" for status in status_of.values()):
+        return None
+
+    counted = [status for status in status_of.values() if status != "not_applicable"]
+    credit = sum(CONTROL_CREDIT.get(status, 0.0) for status in counted)
+    controls_points = round(CONTROLS_MAX * credit / len(counted)) if counted else CONTROLS_MAX
+
+    open_risks = {"high": 0, "medium": 0, "low": 0}
+    for likelihood, impact in db.execute(
+        select(models.Risk.likelihood, models.Risk.impact).where(
+            models.Risk.status.in_(["open", "in_progress"])
+        )
+    ):
+        open_risks[risk_level(likelihood, impact)] += 1
+    risk_cost = sum(RISK_COST[level] * count for level, count in open_risks.items())
+    risks_points = max(0, RISKS_MAX - risk_cost)
+
+    overdue = db.scalar(
+        select(func.count())
+        .select_from(models.RemediationAction)
+        .where(models.RemediationAction.status != "done")
+        .where(models.RemediationAction.due_date < today)
+    ) or 0
+    actions_points = max(0, ACTIONS_MAX - OVERDUE_COST * overdue)
+
+    return Score(
+        score=controls_points + risks_points + actions_points,
+        controls_points=controls_points,
+        risks_points=risks_points,
+        actions_points=actions_points,
+        controls_counted=len(counted),
+        controls_in_place=sum(1 for s in counted if s == "in_place"),
+        controls_needs_improvement=sum(1 for s in counted if s == "needs_improvement"),
+        controls_not_in_place=sum(1 for s in counted if s == "not_in_place"),
+        controls_not_assessed=sum(1 for s in counted if s == "not_assessed"),
+        controls_not_applicable=len(status_of) - len(counted),
+        open_risks=open_risks,
+        overdue_actions=overdue,
+    )
+
+
+def record(db: Session, today: date | None = None) -> Score | None:
+    """Save a snapshot if the score changed since the last one. Doesn't commit."""
+    current = compute(db, today)
+    if current is None:
+        return None
+
+    last = db.scalars(
+        select(models.ScoreSnapshot)
+        .order_by(models.ScoreSnapshot.recorded_at.desc(), models.ScoreSnapshot.id.desc())
+        .limit(1)
+    ).first()
+    parts = (current.score, current.controls_points, current.risks_points, current.actions_points)
+    if last and (last.score, last.controls_points, last.risks_points, last.actions_points) == parts:
+        return current
+
+    db.add(models.ScoreSnapshot(
+        score=current.score,
+        controls_points=current.controls_points,
+        risks_points=current.risks_points,
+        actions_points=current.actions_points,
+    ))
+    return current
+
+
+def history(db: Session, days: int) -> list[models.ScoreSnapshot]:
+    """Snapshots from the last `days` days, plus the one in force when the window began."""
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    in_window = db.scalars(
+        select(models.ScoreSnapshot)
+        .where(models.ScoreSnapshot.recorded_at >= since)
+        .order_by(models.ScoreSnapshot.recorded_at, models.ScoreSnapshot.id)
+    ).all()
+    before = db.scalars(
+        select(models.ScoreSnapshot)
+        .where(models.ScoreSnapshot.recorded_at < since)
+        .order_by(models.ScoreSnapshot.recorded_at.desc(), models.ScoreSnapshot.id.desc())
+        .limit(1)
+    ).all()
+    return [*before, *in_window]
+
+
+def record_now() -> None:
+    """For the app server's hourly check (overdue actions change with the date)."""
+    with SessionLocal() as db:
+        record(db)
+        db.commit()
+
+
+# -----------------------------------------
+# Record automatically when scored data changes
+# -----------------------------------------
+
+_FLAG = "security_score_changed"
+
+
+@event.listens_for(SessionLocal, "after_flush")
+def _note_scored_changes(session: Session, _flush_context) -> None:
+    if any(
+        isinstance(item, _SCORED_MODELS)
+        for item in (*session.new, *session.dirty, *session.deleted)
+    ):
+        session.info[_FLAG] = True
+
+
+@event.listens_for(SessionLocal, "before_commit")
+def _record_on_commit(session: Session) -> None:
+    # Flush first so this commit's own changes are counted.
+    session.flush()
+    if session.info.pop(_FLAG, False):
+        record(session)

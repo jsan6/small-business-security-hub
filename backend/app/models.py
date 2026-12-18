@@ -348,3 +348,24 @@ class AuditEvent(Base):
     user_agent: Mapped[str | None] = mapped_column(
         String(300), nullable=True
     )
+
+
+class ScoreSnapshot(Base):
+    """The security score at a point in time (see score.py).
+
+    A row is added only when the score or one of its parts changes, so the
+    history is a series of steps: each value holds until the next row.
+    """
+
+    __tablename__ = "score_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    recorded_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now, index=True, nullable=False
+    )
+
+    score: Mapped[int] = mapped_column(Integer, nullable=False)
+    controls_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    risks_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    actions_points: Mapped[int] = mapped_column(Integer, nullable=False)

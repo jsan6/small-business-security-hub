@@ -10,7 +10,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 
 | Area | Backend API | Frontend UI |
 |---|---|---|
-| Dashboard summary (record counts) | ✅ `GET /dashboard` | ✅ Overview page |
+| Overview: security score, score over time, what to do next, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: 21-control baseline questionnaire, custom controls |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
@@ -37,6 +37,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── web.py             # Built frontend + API under /api, security headers
 │   │   ├── backup.py          # Backups, restores, start-up migrations
 │   │   ├── backup_api.py      # Owner-only backup routes
+│   │   ├── score.py           # Security score and its history
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
@@ -63,10 +64,13 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Account.tsx
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
+│       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
 │       ├── components/auth/           # Setup, sign-in and password screens
 │       ├── utils/assessments.ts       # Shared assessment helpers
 │       ├── utils/risks.ts             # Risk score and level (likelihood × impact)
 │       ├── utils/report.ts            # Builds the findings report and its Markdown export
+│       ├── utils/score.ts             # Score bands and daily score series for the chart
+│       ├── utils/dates.ts             # Local dates (YYYY-MM-DD)
 │       ├── data/controls.ts          # Baseline control catalog, by category
 │       └── services/api.ts            # Axios client and API types
 └── docs/PRODUCT-BRIEF.md
@@ -230,6 +234,7 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
+| GET | `/overview` | Security score with its parts, and its history (`days`, default 365). Also records the score if it has changed |
 | GET | `/dashboard` | Counts of assets, high-criticality assets, assessments, controls needing attention, and open risks |
 | GET | `/assets` | List assets. Query: `search`, `asset_type`, `status`, `criticality`, `skip`, `limit` (≤100). Returns `{items, total, skip, limit}` |
 | POST | `/assets` | Create an asset |
@@ -256,9 +261,25 @@ All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and r
 - Assessment `status` values counted as needing attention: `needs_improvement`, `not_in_place`
 - Remediation `status`: `todo`, `in_progress`, `blocked`, `done`; `priority`: `low`, `medium`, `high`; `due_date`: `YYYY-MM-DD`
 
+## How the security score works
+
+The Overview page shows a score from 0 to 100 that gives a rough sense of how well the basics are covered, and whether that's improving. It isn't a certification and doesn't guarantee security.
+
+| Part | Points | How it's worked out |
+|---|---|---|
+| Controls | up to 60 | Each of the 21 baseline controls, plus any custom control that has been assessed. In place earns full credit, needs improvement earns half, and not in place or not assessed earns nothing. Not applicable controls aren't counted. |
+| Open risks | up to 25 | Each open or in-progress risk costs points by level (likelihood × impact, as in the Risk Register): high 10, medium 5, low 2. Mitigated and accepted risks cost nothing. Never below 0. |
+| Follow-through | up to 15 | Each overdue remediation action (not done, due date in the past) costs 5. Never below 0. |
+
+- There's no score until at least one control has been assessed, so an empty workspace isn't shown a misleading number.
+- Bands: 90+ Strong, 75–89 Good, 50–74 Fair, below 50 Needs work.
+- **History:** the server records the score whenever it changes, in the same transaction as the change to an assessment, risk or action. Overdue actions also change with the date, so the score is checked again whenever the Overview loads and every hour while `app.serve` runs. The chart shows the last 30 days, 90 days or 12 months, and each day uses the last score recorded by the end of it. The same changes are available as a table.
+- The Overview's **What to do next** uses the same ranking as the Reports page (below), and **Overdue actions** lists actions past their due date in your time zone.
+- The baseline control list lives in both [frontend/src/data/controls.ts](frontend/src/data/controls.ts) and [backend/app/score.py](backend/app/score.py). A test fails if they differ.
+
 ## How the report picks the next three actions
 
-The Reports page ranks open remediation actions together with gaps that have no action yet. A lower rank is more urgent, and ties keep their order (actions by due date, risks by score):
+The Reports page (and the Overview's "What to do next") ranks open remediation actions together with gaps that have no action yet. A lower rank is more urgent, and ties keep their order (actions by due date, risks by score):
 
 | Rank | Item |
 |---|---|

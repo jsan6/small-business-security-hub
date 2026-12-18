@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup
+from . import backup, score
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -34,18 +34,26 @@ CONTENT_SECURITY_POLICY = "; ".join([
     "frame-ancestors 'none'",
 ])
 
-AUTO_BACKUP_CHECK_SECONDS = 60 * 60
+HOURLY_SECONDS = 60 * 60
 
 
-async def _automatic_backups() -> None:
+async def _hourly_tasks(auto_backup: bool) -> None:
     while True:
+        if auto_backup:
+            try:
+                made = await run_in_threadpool(backup.ensure_recent_backup)
+                if made:
+                    logger.info("Automatic backup saved: %s", made.path)
+            except Exception:  # keep the app running; try again next hour
+                logger.exception("Automatic backup failed")
+
         try:
-            made = await run_in_threadpool(backup.ensure_recent_backup)
-            if made:
-                logger.info("Automatic backup saved: %s", made.path)
-        except Exception:  # keep the app running; try again next hour
-            logger.exception("Automatic backup failed")
-        await asyncio.sleep(AUTO_BACKUP_CHECK_SECONDS)
+            # Actions become overdue as days pass, which changes the score.
+            await run_in_threadpool(score.record_now)
+        except Exception:
+            logger.exception("Recording the security score failed")
+
+        await asyncio.sleep(HOURLY_SECONDS)
 
 
 def create_app(
@@ -56,16 +64,14 @@ def create_app(
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        task = None
-        if auto_backup and backup.supported():
-            backup.automatic_backups_enabled = True
-            task = asyncio.create_task(_automatic_backups())
+        backups_on = auto_backup and backup.supported()
+        backup.automatic_backups_enabled = backups_on
+        task = asyncio.create_task(_hourly_tasks(backups_on))
         try:
             yield
         finally:
             backup.automatic_backups_enabled = False
-            if task:
-                task.cancel()
+            task.cancel()
 
     web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 

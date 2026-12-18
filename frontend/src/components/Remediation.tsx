@@ -35,6 +35,7 @@ import {
   type RemediationStatus,
   type Risk,
 } from '../services/api'
+import { todayISO } from '../utils/dates'
 
 import { CONTROLS } from '../data/controls'
 import { latestByKey } from '../utils/assessments'
@@ -80,13 +81,6 @@ function priorityForRisk(risk: Risk): RemediationPriority {
   return riskLevel(risk)
 }
 
-/** Today's date in the browser's time zone, as YYYY-MM-DD. */
-function todayISO() {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
 
 function addDaysISO(iso: string, days: number) {
   const [year, month, day] = iso.split('-').map(Number)
