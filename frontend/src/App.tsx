@@ -44,6 +44,7 @@ import Reports from './components/Reports'
 import Account from './components/Account'
 import AuditLog from './components/AuditLog'
 import { BackupReminder } from './components/Backups'
+import OverviewInsights from './components/OverviewInsights'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -196,6 +197,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
+  // Bumped by the refresh button so the Overview's score and next steps reload too.
+  const [refreshKey, setRefreshKey] = useState(0)
 
   function openBackups() {
     setActivePage('Account')
@@ -221,6 +224,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [formData, setFormData] = useState<AssetPayload>(emptyForm)
 
   async function loadData() {
+    setRefreshKey((value) => value + 1)
     try {
       setError('')
       const [dashboardData, assetData] = await Promise.all([
@@ -597,6 +601,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </section>
 
                 {user.role === 'owner' && <BackupReminder onOpenBackups={openBackups} />}
+
+                <OverviewInsights refreshKey={refreshKey} onNavigate={setActivePage} />
 
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {stats.map((stat) => {

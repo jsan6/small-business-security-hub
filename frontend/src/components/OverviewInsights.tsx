@@ -1,0 +1,609 @@
+import { useEffect, useId, useMemo, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  ListChecks,
+  Minus,
+  ShieldCheck,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react'
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+
+import {
+  apiErrorMessage,
+  getAllAssets,
+  getAssessments,
+  getOverview,
+  getRemediationActions,
+  getRisks,
+  type OverviewData,
+  type SecurityScore,
+} from '../services/api'
+import { todayISO } from '../utils/dates'
+import { buildReport, formatDate, type Report } from '../utils/report'
+import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
+import { FormError } from './auth/fields'
+
+// Chart colors, checked with the dataviz palette validator against the card
+// surface (#0d1524): the line passes the lightness band and 3:1 contrast.
+const LINE_COLOR = '#0891b2'
+const GRID_COLOR = '#1e293b'
+const AXIS_TEXT = '#94a3b8'
+const SURFACE = '#0d1524'
+
+const RANGES = [
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: 365, label: '12 months' },
+] as const
+
+const DELTA_DAYS = 30
+
+const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldCheck }> = {
+  strong: { className: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200', Icon: ShieldCheck },
+  good: { className: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200', Icon: CheckCircle2 },
+  fair: { className: 'border-amber-400/40 bg-amber-500/10 text-amber-200', Icon: AlertTriangle },
+  weak: { className: 'border-red-400/40 bg-red-500/10 text-red-200', Icon: AlertTriangle },
+}
+
+const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+
+type Page = 'Security Assessments' | 'Risk Register' | 'Remediation'
+
+function shortDate(iso: string) {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+function dateTime(value: string) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function daysBetween(fromISO: string, toISO: string) {
+  const [a, b] = [fromISO, toISO].map((iso) => {
+    const [year, month, day] = iso.split('-').map(Number)
+    return Date.UTC(year, month - 1, day)
+  })
+  return Math.round((b - a) / 86_400_000)
+}
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`
+}
+
+// -----------------------------------------
+// Data
+// -----------------------------------------
+
+interface Loaded {
+  key: number
+  overview: OverviewData | null
+  report: Report | null
+  error: string
+}
+
+function useOverviewData(refreshKey: number) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+
+  useEffect(() => {
+    let ignore = false
+    Promise.all([getOverview(365), getAllAssets(), getAssessments(), getRisks(), getRemediationActions()])
+      .then(([overview, assets, assessments, risks, actions]) => {
+        if (ignore) return
+        const report = buildReport({ assets, assessments, risks, actions, today: todayISO() })
+        setLoaded({ key: refreshKey, overview, report, error: '' })
+      })
+      .catch((err) => {
+        if (!ignore) {
+          setLoaded((current) => ({
+            key: refreshKey,
+            overview: current?.overview ?? null,
+            report: current?.report ?? null,
+            error: apiErrorMessage(err, 'Unable to load the security score.'),
+          }))
+        }
+      })
+    return () => {
+      ignore = true
+    }
+  }, [refreshKey])
+
+  return { loaded, refreshing: loaded !== null && loaded.key !== refreshKey }
+}
+
+// -----------------------------------------
+// Score tile
+// -----------------------------------------
+
+function Meter({ value, max }: { value: number; max: number }) {
+  return (
+    <div className="h-2 w-full rounded-full bg-cyan-950" aria-hidden="true">
+      <div
+        className="h-2 rounded-full bg-cyan-600"
+        style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }}
+      />
+    </div>
+  )
+}
+
+function ScoreTile({
+  score,
+  history,
+  onNavigate,
+}: {
+  score: SecurityScore | null
+  history: OverviewData['history']
+  onNavigate: (page: Page) => void
+}) {
+  if (!score) {
+    return (
+      <section aria-labelledby="score-heading" className={card}>
+        <h2 id="score-heading" className="font-semibold text-white">Security score</h2>
+        <p className="mt-4 text-sm leading-6 text-slate-300">
+          No score yet. Assess at least one control and Security Hub will score how well the
+          basics are covered, and track it over time.
+        </p>
+        <button
+          type="button"
+          onClick={() => onNavigate('Security Assessments')}
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+        >
+          Start the assessment <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      </section>
+    )
+  }
+
+  const band = scoreBand(score.score)
+  const { className: bandClass, Icon: BandIcon } = BAND_STYLES[band]
+
+  const days = dailyScores(history, DELTA_DAYS + 1)
+  const baseline = days.find((day) => day.score !== null)
+  const delta = baseline?.score != null ? score.score - baseline.score : 0
+  const since =
+    baseline && baseline.date !== days[0].date ? `since ${shortDate(baseline.date)}` : `in the last ${DELTA_DAYS} days`
+
+  const risks = score.open_risks
+  const openRiskCount = risks.high + risks.medium + risks.low
+  const parts = [
+    {
+      name: 'Controls',
+      value: score.controls_points,
+      max: score.controls_max,
+      detail:
+        `${score.controls_in_place} of ${score.controls_counted} in place` +
+        (score.controls_needs_improvement ? `, ${score.controls_needs_improvement} need improvement` : '') +
+        (score.controls_not_assessed ? `, ${score.controls_not_assessed} not assessed` : ''),
+    },
+    {
+      name: 'Open risks',
+      value: score.risks_points,
+      max: score.risks_max,
+      detail: openRiskCount
+        ? [risks.high && `${risks.high} high`, risks.medium && `${risks.medium} medium`, risks.low && `${risks.low} low`]
+            .filter(Boolean)
+            .join(', ') + ' still open'
+        : 'No open risks',
+    },
+    {
+      name: 'Follow-through',
+      value: score.actions_points,
+      max: score.actions_max,
+      detail: score.overdue_actions ? `${plural(score.overdue_actions, 'action')} overdue` : 'Nothing overdue',
+    },
+  ]
+
+  const DeltaIcon = delta > 0 ? TrendingUp : delta < 0 ? TrendingDown : Minus
+  const deltaText =
+    delta === 0
+      ? `No change ${since}`
+      : `${delta > 0 ? 'Up' : 'Down'} ${plural(Math.abs(delta), 'point')} ${since}`
+
+  return (
+    <section aria-labelledby="score-heading" className={card}>
+      <h2 id="score-heading" className="font-semibold text-white">Security score</h2>
+
+      <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-2">
+        <p className="text-white">
+          <span className="text-6xl font-bold tracking-tight">{score.score}</span>
+          <span className="ml-1 text-lg text-slate-400">/ 100</span>
+        </p>
+        <span className={`mb-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium ${bandClass}`}>
+          <BandIcon size={15} aria-hidden="true" />
+          {SCORE_BAND_LABELS[band]}
+        </span>
+      </div>
+
+      <p
+        className={`mt-2 flex items-center gap-1.5 text-sm ${
+          delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-amber-300' : 'text-slate-400'
+        }`}
+      >
+        <DeltaIcon size={16} aria-hidden="true" />
+        {deltaText}
+      </p>
+
+      <ul className="mt-6 space-y-4">
+        {parts.map((part) => (
+          <li key={part.name}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+              <span className="font-medium text-slate-200">{part.name}</span>
+              <span className="text-slate-300">
+                {part.value} <span className="text-slate-400">of {part.max}</span>
+              </span>
+            </div>
+            <Meter value={part.value} max={part.max} />
+            <p className="mt-1.5 text-xs text-slate-400">{part.detail}</p>
+          </li>
+        ))}
+      </ul>
+
+      <details className="mt-5 text-sm text-slate-300">
+        <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">
+          How is the score worked out?
+        </summary>
+        <div className="mt-3 space-y-2 leading-6 text-slate-300">
+          <p>
+            <strong className="font-semibold text-white">Controls (up to 60):</strong> each baseline
+            control, plus any custom control you've assessed. In place earns full credit, needs
+            improvement earns half. Not applicable controls aren't counted.
+          </p>
+          <p>
+            <strong className="font-semibold text-white">Open risks (up to 25):</strong> each open or
+            in-progress risk costs points: high 10, medium 5, low 2. Mitigated and accepted risks
+            cost nothing.
+          </p>
+          <p>
+            <strong className="font-semibold text-white">Follow-through (up to 15):</strong> each
+            overdue remediation action costs 5.
+          </p>
+          <p className="text-slate-400">
+            It's a rough guide to direction, not a certification or a guarantee of security.
+          </p>
+        </div>
+      </details>
+    </section>
+  )
+}
+
+// -----------------------------------------
+// Score over time
+// -----------------------------------------
+
+interface ChartTooltipProps {
+  active?: boolean
+  payload?: ReadonlyArray<{ value?: unknown }>
+  label?: unknown
+}
+
+function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
+  const value = payload?.[0]?.value
+  if (!active || typeof value !== 'number') return null
+
+  return (
+    <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm shadow-lg">
+      <p className="font-semibold text-white">{value} / 100</p>
+      <p className="text-xs text-slate-400">{shortDate(String(label))}</p>
+    </div>
+  )
+}
+
+function ScoreHistory({ history }: { history: OverviewData['history'] }) {
+  const [days, setDays] = useState<number>(30)
+  const summaryId = useId()
+
+  const series = useMemo(() => dailyScores(history, days), [history, days])
+  const changes = useMemo(() => scoreChanges(history, days), [history, days])
+  const known = series.filter((day) => day.score !== null)
+  const first = known[0]
+  const last = known[known.length - 1]
+  const range = RANGES.find((item) => item.days === days)!
+
+  const summary = first && last
+    ? first.date === last.date
+      ? `Your score is ${last.score}. History starts on ${shortDate(first.date)} and builds up as things change.`
+      : `Over the last ${range.label}, your score went from ${first.score} on ${shortDate(first.date)} to ${last.score} today.`
+    : 'No score history yet.'
+
+  return (
+    <section aria-labelledby="history-heading" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="history-heading" className="font-semibold text-white">Score over time</h2>
+        <div role="group" aria-label="Time range" className="flex rounded-lg border border-slate-700 p-0.5">
+          {RANGES.map((item) => (
+            <button
+              key={item.days}
+              type="button"
+              aria-pressed={days === item.days}
+              onClick={() => setDays(item.days)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                days === item.days ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <p id={summaryId} className="mt-2 text-sm text-slate-400">{summary}</p>
+
+      {known.length > 0 && (
+        <figure aria-describedby={summaryId} className="mt-4 h-64">
+          <LineChart
+            responsive
+            title={`Security score over the last ${range.label}`}
+            desc={summary}
+            data={series}
+            margin={{ top: 12, right: 36, bottom: 0, left: -12 }}
+            style={{ width: '100%', height: '100%' }}
+          >
+              <CartesianGrid vertical={false} stroke={GRID_COLOR} strokeWidth={1} />
+              <XAxis
+                dataKey="date"
+                tickFormatter={shortDate}
+                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
+                tickLine={false}
+                axisLine={{ stroke: GRID_COLOR }}
+                interval="preserveStartEnd"
+                minTickGap={32}
+              />
+              <YAxis
+                domain={[0, 100]}
+                ticks={[0, 25, 50, 75, 100]}
+                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
+                tickLine={false}
+                axisLine={false}
+                width={44}
+              />
+              <Tooltip
+                content={(props) => (
+                  <ChartTooltip active={props.active} payload={props.payload} label={props.label} />
+                )}
+                cursor={{ stroke: '#64748b', strokeWidth: 1 }}
+                isAnimationActive={false}
+              />
+              <Line
+                type="stepAfter"
+                dataKey="score"
+                name="Security score"
+                stroke={LINE_COLOR}
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                dot={false}
+                activeDot={{ r: 5, fill: LINE_COLOR, stroke: SURFACE, strokeWidth: 2 }}
+                connectNulls={false}
+                isAnimationActive={false}
+                label={({ x, y, index, value }) =>
+                  index === series.length - 1 && value !== null && value !== undefined ? (
+                    <text x={Number(x) + 8} y={Number(y)} dy={4} fill="#e2e8f0" fontSize={13} fontWeight={600}>
+                      {value}
+                    </text>
+                  ) : null
+                }
+              />
+          </LineChart>
+        </figure>
+      )}
+
+      {changes.length > 0 && (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">
+            Show score changes as a table
+          </summary>
+          <div
+            // Scrolls when long, so keyboard users need to be able to focus it.
+            tabIndex={0}
+            role="region"
+            aria-label="Score changes"
+            className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-800"
+          >
+            <table className="w-full text-left">
+              <caption className="sr-only">Security score changes, last {range.label}</caption>
+              <thead className="sticky top-0 bg-slate-900 text-xs uppercase tracking-wide text-slate-400">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-semibold">When</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">Score</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">Change</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800 tabular-nums">
+                {[...changes].reverse().map((point) => (
+                  <tr key={point.recorded_at}>
+                    <td className="px-3 py-2 text-slate-300">{dateTime(point.recorded_at)}</td>
+                    <td className="px-3 py-2 text-right text-white">{point.score}</td>
+                    <td className="px-3 py-2 text-right text-slate-300">
+                      {point.change === null ? '—' : point.change > 0 ? `+${point.change}` : point.change}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </section>
+  )
+}
+
+// -----------------------------------------
+// What to do next, and overdue actions
+// -----------------------------------------
+
+function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const today = report.today
+
+  return (
+    <section aria-labelledby="next-heading" className={card}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="next-heading" className="flex items-center gap-2 font-semibold text-white">
+          <ListChecks size={18} className="text-cyan-400" aria-hidden="true" />
+          What to do next
+        </h2>
+        <button
+          type="button"
+          onClick={() => onNavigate('Remediation')}
+          className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
+        >
+          Remediation <ArrowRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+
+      {report.nextActions.length === 0 ? (
+        <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
+          <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+          Nothing urgent. Keep your assessments up to date.
+        </p>
+      ) : (
+        <ol className="mt-4 space-y-3">
+          {report.nextActions.map((item, index) => (
+            <li key={`${item.title}-${index}`} className="flex gap-3 rounded-lg border border-slate-800 p-3">
+              <span
+                aria-hidden="true"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-slate-200"
+              >
+                {index + 1}
+              </span>
+              <div className="min-w-0">
+                <p className="break-words text-sm font-medium text-white">{item.title}</p>
+                <p className="mt-0.5 break-words text-xs text-slate-400">{item.reason}</p>
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+                  {item.overdue && item.dueDate && (
+                    <span className="inline-flex items-center gap-1 font-medium text-red-300">
+                      <AlertTriangle size={13} aria-hidden="true" />
+                      Overdue since {formatDate(item.dueDate)}
+                    </span>
+                  )}
+                  {!item.overdue && item.dueDate && <span>Due {formatDate(item.dueDate)}</span>}
+                  {item.owner && <span>Owner: {item.owner}</span>}
+                  {!item.planned && <span className="text-amber-200">Not planned yet</span>}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="mt-3 text-xs text-slate-400">
+        Ranked the same way as the Reports page, as of {formatDate(today)}.
+      </p>
+    </section>
+  )
+}
+
+const OVERDUE_SHOWN = 5
+
+function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const overdue = report.actions.open.filter(
+    (action) => action.due_date && action.due_date < report.today,
+  )
+
+  return (
+    <section aria-labelledby="overdue-heading" className={card}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="overdue-heading" className="flex items-center gap-2 font-semibold text-white">
+          <CalendarClock size={18} className="text-amber-400" aria-hidden="true" />
+          Overdue actions
+          {overdue.length > 0 && (
+            <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-200">
+              {overdue.length}
+            </span>
+          )}
+        </h2>
+        {overdue.length > 0 && (
+          <button
+            type="button"
+            onClick={() => onNavigate('Remediation')}
+            className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
+          >
+            Remediation <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {overdue.length === 0 ? (
+        <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
+          <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+          Nothing overdue.
+        </p>
+      ) : (
+        <>
+          <ul className="mt-4 divide-y divide-slate-800 rounded-lg border border-slate-800">
+            {overdue.slice(0, OVERDUE_SHOWN).map((action) => {
+              const late = daysBetween(action.due_date!, report.today)
+              return (
+                <li key={action.id} className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-medium text-white">{action.title}</p>
+                    <p className="text-xs text-slate-400">
+                      {action.owner ? `Owner: ${action.owner} · ` : 'No owner · '}
+                      Due {formatDate(action.due_date!)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-medium text-red-300">
+                    {plural(late, 'day')} overdue
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          {overdue.length > OVERDUE_SHOWN && (
+            <p className="mt-3 text-xs text-slate-400">
+              And {overdue.length - OVERDUE_SHOWN} more on the Remediation page.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+// -----------------------------------------
+// Overview insights
+// -----------------------------------------
+
+export default function OverviewInsights({
+  refreshKey,
+  onNavigate,
+}: {
+  refreshKey: number
+  onNavigate: (page: Page) => void
+}) {
+  const { loaded, refreshing } = useOverviewData(refreshKey)
+
+  if (!loaded) {
+    return <p role="status" className="text-sm text-slate-400">Loading your security score…</p>
+  }
+
+  return (
+    <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
+      <FormError message={loaded.error} />
+
+      {loaded.overview && (
+        <div className="grid gap-5 xl:grid-cols-3">
+          <ScoreTile score={loaded.overview.score} history={loaded.overview.history} onNavigate={onNavigate} />
+          <div className="xl:col-span-2">
+            <ScoreHistory history={loaded.overview.history} />
+          </div>
+        </div>
+      )}
+
+      {loaded.report && (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <NextSteps report={loaded.report} onNavigate={onNavigate} />
+          <OverdueActions report={loaded.report} onNavigate={onNavigate} />
+        </div>
+      )}
+    </div>
+  )
+}

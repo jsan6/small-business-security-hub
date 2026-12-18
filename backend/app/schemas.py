@@ -334,3 +334,33 @@ class BackupStatus(BaseModel):
 class RestoreResult(BaseModel):
     restored: bool
     previous_data_backup: str
+
+
+class SecurityScore(BaseModel):
+    score: int
+    controls_points: int
+    risks_points: int
+    actions_points: int
+    controls_max: int
+    risks_max: int
+    actions_max: int
+    controls_counted: int
+    controls_in_place: int
+    controls_needs_improvement: int
+    controls_not_in_place: int
+    controls_not_assessed: int
+    controls_not_applicable: int
+    open_risks: dict[str, int]
+    overdue_actions: int
+
+
+class ScorePoint(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    recorded_at: datetime
+    score: int
+
+
+class Overview(BaseModel):
+    score: SecurityScore | None
+    history: list[ScorePoint]
