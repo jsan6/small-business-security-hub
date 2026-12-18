@@ -57,6 +57,117 @@ const emptyForm: AssetPayload = {
   notes: '',
 }
 
+function CriticalityBadge({ value }: { value: string }) {
+  const styles: Record<string, string> = {
+    high: 'bg-red-500/10 text-red-400',
+    medium: 'bg-amber-500/10 text-amber-400',
+    low: 'bg-emerald-500/10 text-emerald-400',
+  }
+
+  return (
+    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
+      {value}
+    </span>
+  )
+}
+
+function StatusBadge({ value }: { value: string }) {
+  const styles: Record<string, string> = {
+    active: 'bg-emerald-500/10 text-emerald-400',
+    inactive: 'bg-slate-700 text-slate-300',
+    maintenance: 'bg-amber-500/10 text-amber-400',
+    retired: 'bg-slate-700 text-slate-400',
+    lost: 'bg-red-500/10 text-red-400',
+  }
+
+  return (
+    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
+      {value}
+    </span>
+  )
+}
+
+interface AssetTableProps {
+  assets: Asset[]
+  onEdit: (asset: Asset) => void
+  onDelete: (asset: Asset) => void
+}
+
+function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-slate-900/60 text-xs text-slate-500">
+          <tr>
+            <th className="px-5 py-4 font-medium">Asset</th>
+            <th className="px-5 py-4 font-medium">Type</th>
+            <th className="px-5 py-4 font-medium">Manufacturer / Model</th>
+            <th className="px-5 py-4 font-medium">Criticality</th>
+            <th className="px-5 py-4 font-medium">Status</th>
+            <th className="px-5 py-4 text-right font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-800">
+          {assets.map((asset) => (
+            <tr key={asset.id} className="transition hover:bg-slate-800/30">
+              <td className="px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-slate-800 p-2 text-slate-400">
+                    <Monitor size={17} />
+                  </div>
+                  <div>
+                    <p className="font-medium text-slate-200">{asset.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {asset.owner || 'No assigned owner'}
+                    </p>
+                  </div>
+                </div>
+              </td>
+              <td className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
+              <td className="px-5 py-4 text-slate-400">
+                {asset.manufacturer || '—'}
+                {asset.model ? ` / ${asset.model}` : ''}
+              </td>
+              <td className="px-5 py-4">
+                <CriticalityBadge value={asset.criticality} />
+              </td>
+              <td className="px-5 py-4">
+                <StatusBadge value={asset.status} />
+              </td>
+              <td className="px-5 py-4">
+                <div className="flex justify-end gap-2">
+                  <button
+                    onClick={() => onEdit(asset)}
+                    title="Edit asset"
+                    className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-cyan-500/50 hover:text-cyan-400"
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    onClick={() => onDelete(asset)}
+                    title="Delete asset"
+                    className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-red-500/50 hover:text-red-400"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+
+          {assets.length === 0 && (
+            <tr>
+              <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
+                No matching assets found.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function App() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
@@ -92,8 +203,29 @@ function App() {
     }
   }
 
+  // Initial load. State is only set in promise callbacks (loading already
+  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
-    void loadData()
+    let ignore = false
+
+    Promise.all([getDashboard(), getAssets()])
+      .then(([dashboardData, assetData]) => {
+        if (ignore) return
+        setDashboard(dashboardData)
+        setAssets(assetData.items)
+      })
+      .catch(() => {
+        if (!ignore) {
+          setError('Unable to connect to the API. Check that your backend is running.')
+        }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+
+    return () => {
+      ignore = true
+    }
   }, [])
 
   function openNewAsset() {
@@ -230,111 +362,6 @@ function App() {
       detail: 'Risks awaiting resolution',
     },
   ]
-
-  function CriticalityBadge({ value }: { value: string }) {
-    const styles: Record<string, string> = {
-      high: 'bg-red-500/10 text-red-400',
-      medium: 'bg-amber-500/10 text-amber-400',
-      low: 'bg-emerald-500/10 text-emerald-400',
-    }
-
-    return (
-      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
-        {value}
-      </span>
-    )
-  }
-
-  function StatusBadge({ value }: { value: string }) {
-    const styles: Record<string, string> = {
-      active: 'bg-emerald-500/10 text-emerald-400',
-      inactive: 'bg-slate-700 text-slate-300',
-      maintenance: 'bg-amber-500/10 text-amber-400',
-      retired: 'bg-slate-700 text-slate-400',
-      lost: 'bg-red-500/10 text-red-400',
-    }
-
-    return (
-      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
-        {value}
-      </span>
-    )
-  }
-
-  function AssetTable() {
-    return (
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-900/60 text-xs text-slate-500">
-            <tr>
-              <th className="px-5 py-4 font-medium">Asset</th>
-              <th className="px-5 py-4 font-medium">Type</th>
-              <th className="px-5 py-4 font-medium">Manufacturer / Model</th>
-              <th className="px-5 py-4 font-medium">Criticality</th>
-              <th className="px-5 py-4 font-medium">Status</th>
-              <th className="px-5 py-4 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800">
-            {filteredAssets.map((asset) => (
-              <tr key={asset.id} className="transition hover:bg-slate-800/30">
-                <td className="px-5 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="rounded-lg bg-slate-800 p-2 text-slate-400">
-                      <Monitor size={17} />
-                    </div>
-                    <div>
-                      <p className="font-medium text-slate-200">{asset.name}</p>
-                      <p className="text-xs text-slate-500">
-                        {asset.owner || 'No assigned owner'}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
-                <td className="px-5 py-4 text-slate-400">
-                  {asset.manufacturer || '—'}
-                  {asset.model ? ` / ${asset.model}` : ''}
-                </td>
-                <td className="px-5 py-4">
-                  <CriticalityBadge value={asset.criticality} />
-                </td>
-                <td className="px-5 py-4">
-                  <StatusBadge value={asset.status} />
-                </td>
-                <td className="px-5 py-4">
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => openEditAsset(asset)}
-                      title="Edit asset"
-                      className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-cyan-500/50 hover:text-cyan-400"
-                    >
-                      <Pencil size={15} />
-                    </button>
-                    <button
-                      onClick={() => void handleDelete(asset)}
-                      title="Delete asset"
-                      className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-red-500/50 hover:text-red-400"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-
-            {filteredAssets.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
-                  No matching assets found.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    )
-  }
 
   return (
     <div className="min-h-screen bg-[#080d18] text-slate-200">
@@ -528,7 +555,11 @@ function App() {
                         View inventory <ArrowUpRight size={14} />
                       </button>
                     </div>
-                    <AssetTable />
+                    <AssetTable
+                      assets={filteredAssets}
+                      onEdit={openEditAsset}
+                      onDelete={(asset) => void handleDelete(asset)}
+                    />
                   </div>
 
                   <div className="space-y-5">
@@ -640,7 +671,11 @@ function App() {
                       </select>
                     </div>
                   </div>
-                  <AssetTable />
+                  <AssetTable
+                    assets={filteredAssets}
+                    onEdit={openEditAsset}
+                    onDelete={(asset) => void handleDelete(asset)}
+                  />
                 </section>
               </>
             )}
