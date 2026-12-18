@@ -15,6 +15,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: 21-control baseline questionnaire, custom controls |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
 | Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
+| Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
 ## Tech stack
@@ -32,8 +33,10 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── main.py            # FastAPI app, routes, CORS, CSRF check
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
+│   │   ├── audit.py           # Records audit events (who, what, when, before/after)
+│   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
 │   │   ├── manage.py          # CLI: list-users, reset-password
-│   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction)
+│   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction, User, AuditEvent)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
 │   │   └── migrate_assets.py  # Legacy one-off script, only for pre-Alembic databases
@@ -51,6 +54,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Remediation.tsx
 │       ├── components/Reports.tsx
 │       ├── components/Account.tsx
+│       ├── components/AuditLog.tsx
 │       ├── components/auth/           # Setup, sign-in and password screens
 │       ├── utils/assessments.ts       # Shared assessment helpers
 │       ├── utils/risks.ts             # Risk score and level (likelihood × impact)
@@ -139,6 +143,28 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
 
+## Audit log
+
+Security Hub keeps a record of who did what, and when. Owners can review it on the **Audit Log** page and filter it by type of activity, person, date range or text. Each entry can be expanded to show exactly which fields changed, with their before and after values. Members don't see the page, and the API refuses them with `403`.
+
+**What is recorded**
+
+- **Sign-in and passwords:** account setup, sign-ins, failed sign-ins (with the email that was tried), sign-outs and password changes. Attempts already blocked by the rate limit aren't recorded, so a flood of guesses can't fill the log.
+- **People:** adding, changing, resetting the password of, and removing a person. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
+- **Records:** every create, update and delete of assets, assessments, risks and remediation actions, with field-level before and after values. Updates that change nothing aren't recorded.
+- **Exports:** downloading the audit log as CSV is itself recorded, along with the filters used.
+
+Each entry also stores the time (UTC, shown in your local time), the person's email, their IP address and their browser's user agent. Passwords, password hashes and session tokens are never recorded.
+
+**How it behaves**
+
+- An entry is saved in the same database transaction as the change it describes, so a change can't be saved without its entry.
+- The API has no way to edit or delete entries. They are not tamper-proof, though: anyone with direct access to the database file can still change them. Back up the database, and for stronger guarantees, copy exports somewhere the server can't write to.
+- When a person is removed, their entries are kept with their email, and the page marks them "(account removed)".
+- **CSV export** (`Export … (CSV)`) downloads up to 50,000 entries matching the current filters. Text that a spreadsheet would treat as a formula (starting with `=`, `+`, `-` or `@`) is prefixed with `'`, so opening the file can't run anything.
+- Entries are kept indefinitely. There is no automatic clean-up yet.
+- **IP addresses behind the Vite proxy:** the proxy passes the browser's address to the API in `X-Forwarded-For`, and uvicorn trusts that header only when the request comes from the same machine. This means sign-in rate limits and the log see each person's real address, not the proxy's. If you put the API behind a different reverse proxy, set uvicorn's `--forwarded-allow-ips` to that proxy's address.
+
 ## API overview
 
 | Method | Path | Purpose |
@@ -162,8 +188,10 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 | PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
+| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `audit`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET | `/audit/export.csv` | The filtered audit log as CSV, up to 50,000 rows (owners only; the export is itself logged) |
 
-Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
+All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
 
 **Allowed values used by the UI**
 - Asset `criticality`: `low`, `medium`, `high`
@@ -218,8 +246,9 @@ npm run preview   # Serve the production build locally
 
 ## Roadmap
 
-1. Separate workspaces per organization (tenant isolation) and audit logging. **These are required before storing real data for more than one organization.**
-2. PostgreSQL for deployment (migrations already run through Alembic), configurable CORS origins, and a shared store for sign-in rate limits if the API runs as more than one process.
+1. Separate workspaces per organization (tenant isolation). **This is required before storing real data for more than one organization.**
+2. Audit log retention settings, and shipping entries to append-only storage outside the server.
+3. PostgreSQL for deployment (migrations already run through Alembic), configurable CORS origins, and a shared store for sign-in rate limits if the API runs as more than one process.
 
 ## Security and privacy guardrails
 
@@ -227,4 +256,4 @@ npm run preview   # Serve the production build locally
 - Do not store passwords, secrets, access tokens or sensitive client evidence in this prototype.
 - Do not connect to or scan customer systems without explicit written authorization and a defined scope.
 - Do not expose the development servers to the public internet.
-- Before production, add tenant isolation, encryption at rest, backups, audit logs, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.
+- Before production, add tenant isolation, encryption at rest, backups, off-server copies of the audit log, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.

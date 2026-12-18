@@ -48,7 +48,7 @@ function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string
       type="submit"
       disabled={busy}
       aria-disabled={busy}
-      className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+      className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
     >
       {busy ? busyLabel : label}
     </button>

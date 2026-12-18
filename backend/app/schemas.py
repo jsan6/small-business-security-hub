@@ -287,3 +287,29 @@ class PasswordReset(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     temporary_password: str = Field(min_length=1, max_length=256)
+
+
+# -----------------------------------------
+# AUDIT LOG SCHEMAS
+# -----------------------------------------
+
+class AuditEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    occurred_at: datetime
+    actor_user_id: int | None
+    actor_email: str | None
+    action: str
+    entity_type: str | None
+    entity_id: str | None
+    summary: str
+    changes: dict | None
+    ip_address: str | None
+    user_agent: str | None
+
+
+class AuditPage(BaseModel):
+    items: list[AuditEventRead]
+    # Pass as before_id to get the next (older) page; null when there are no more.
+    next_before_id: int | None

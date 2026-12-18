@@ -1,10 +1,11 @@
 """Sign-in, sessions and user management routes, plus the auth dependencies."""
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from . import models, schemas
+from .audit import Audit, request_audit, request_details, snapshot
 from .database import get_db
 from .security import (
     EMAIL_PATTERN,
@@ -54,6 +55,15 @@ def current_user(
         )
 
     return user
+
+
+def get_audit(
+    request: Request,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+) -> Audit:
+    """Audit recorder for signed-in routes; the actor is the current user."""
+    return Audit(db, user, *request_details(request))
 
 
 def require_owner(user: models.User = Depends(current_user)) -> models.User:
@@ -136,6 +146,7 @@ def setup(
     payload: schemas.SetupRequest,
     response: Response,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(request_audit),
 ):
     """Create the first account (an owner). Only works while there are no users."""
     if db.scalar(select(func.count()).select_from(models.User)):
@@ -153,6 +164,14 @@ def setup(
     db.add(user)
     db.flush()
 
+    audit.actor = user
+    audit.log(
+        "auth.setup",
+        f"Created the first account ({email}) as owner",
+        entity_type="user",
+        entity_id=user.id,
+    )
+
     _start_session(db, response, user)
     db.refresh(user)
 
@@ -165,6 +184,7 @@ def login(
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(request_audit),
 ):
     email = normalize_email(payload.email)
     client = _client_id(request)
@@ -186,9 +206,20 @@ def login(
 
     if not valid or user is None or not user.is_active:
         login_limiter.record_failure(email, client)
+        # Blocked attempts (429 above) are not logged, so the rate limit also
+        # caps how fast failures can add rows.
+        audit.log(
+            "auth.login_failed",
+            f"Failed sign-in for {email[:200]}"
+            + (" (account deactivated)" if valid and user and not user.is_active else ""),
+            actor_email=email[:254],
+        )
+        db.commit()
         raise HTTPException(401, "Incorrect email or password.")
 
     login_limiter.record_success(email)
+    audit.actor = user
+    audit.log("auth.login", "Signed in", entity_type="user", entity_id=user.id)
 
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
@@ -204,7 +235,15 @@ def logout(
     response: Response,
     db: Session = Depends(get_db),
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    audit: Audit = Depends(request_audit),
 ):
+    session = session_for_token(db, token)
+    user = db.get(models.User, session.user_id) if session else None
+
+    if user is not None:
+        audit.actor = user
+        audit.log("auth.logout", "Signed out", entity_type="user", entity_id=user.id)
+
     delete_session(db, token)
     db.commit()
     response.delete_cookie(**cookie_settings())
@@ -221,6 +260,7 @@ def change_password(
     db: Session = Depends(get_db),
     user: models.User = Depends(_authenticated_user),
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+    audit: Audit = Depends(request_audit),
 ):
     """Works even when a password change is required. Signs out other sessions."""
     if not verify_password(user.password_hash, payload.current_password):
@@ -230,6 +270,16 @@ def change_password(
         raise HTTPException(422, "Choose a password different from your current one.")
 
     _check_password(payload.new_password, user.email)
+
+    audit.actor = user
+    audit.log(
+        "auth.password_change",
+        "Replaced their temporary password"
+        if user.must_change_password
+        else "Changed their password",
+        entity_type="user",
+        entity_id=user.id,
+    )
 
     user.password_hash = hash_password(payload.new_password)
     user.must_change_password = False
@@ -267,7 +317,11 @@ def list_users(db: Session = Depends(get_db)):
 
 
 @users_router.post("", response_model=schemas.UserRead, status_code=201)
-def create_user(payload: schemas.UserCreate, db: Session = Depends(get_db)):
+def create_user(
+    payload: schemas.UserCreate,
+    db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
+):
     """Add someone with a temporary password they must change at first sign-in."""
     email = _clean_email(payload.email)
 
@@ -284,6 +338,7 @@ def create_user(payload: schemas.UserCreate, db: Session = Depends(get_db)):
         must_change_password=True,
     )
     db.add(user)
+    audit.created("user", user)
     db.commit()
     db.refresh(user)
 
@@ -296,9 +351,11 @@ def update_user(
     payload: schemas.UserUpdate,
     db: Session = Depends(get_db),
     owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
 ):
     user = _get_user(db, user_id)
     changes = payload.model_dump(exclude_unset=True)
+    before = snapshot("user", user)
 
     if user.id == owner.id and (
         changes.get("role", user.role) != user.role
@@ -326,6 +383,7 @@ def update_user(
     if changes.get("is_active") is False:
         delete_user_sessions(db, user.id)
 
+    audit.updated("user", user, before)
     db.commit()
     db.refresh(user)
 
@@ -338,6 +396,7 @@ def reset_password(
     payload: schemas.PasswordReset,
     db: Session = Depends(get_db),
     owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
 ):
     """Set a temporary password and sign the person out everywhere."""
     user = _get_user(db, user_id)
@@ -351,6 +410,13 @@ def reset_password(
     user.must_change_password = True
     delete_user_sessions(db, user.id)
 
+    audit.log(
+        "user.password_reset",
+        f'Reset the password for "{user.email}" and ended their sessions',
+        entity_type="user",
+        entity_id=user.id,
+    )
+
     db.commit()
     db.refresh(user)
 
@@ -362,6 +428,7 @@ def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
     owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
 ):
     user = _get_user(db, user_id)
 
@@ -370,6 +437,15 @@ def delete_user(
 
     if user.role == "owner" and user.is_active and _active_owner_count(db) <= 1:
         raise HTTPException(422, "There must be at least one active owner.")
+
+    audit.deleted("user", user)
+
+    # Keep their history: the email snapshot on each event still says who it was.
+    db.execute(
+        update(models.AuditEvent)
+        .where(models.AuditEvent.actor_user_id == user.id)
+        .values(actor_user_id=None)
+    )
 
     delete_user_sessions(db, user.id)
     db.delete(user)

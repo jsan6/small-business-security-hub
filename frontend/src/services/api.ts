@@ -385,3 +385,79 @@ export async function updateRemediationAction(
 export async function deleteRemediationAction(id: number): Promise<void> {
   await api.delete(`/remediation/${id}`)
 }
+
+// -----------------------------------------
+// Audit log (owners only)
+// -----------------------------------------
+
+export type AuditCategory =
+  | 'auth'
+  | 'user'
+  | 'asset'
+  | 'assessment'
+  | 'risk'
+  | 'remediation'
+  | 'audit'
+
+/** Each changed field as [before, after]. A create has null before; a delete has null after. */
+export type AuditChanges = Record<string, [unknown, unknown]>
+
+export interface AuditEvent {
+  id: number
+  occurred_at: string
+  actor_user_id: number | null
+  actor_email: string | null
+  action: string
+  entity_type: string | null
+  entity_id: string | null
+  summary: string
+  changes: AuditChanges | null
+  ip_address: string | null
+  user_agent: string | null
+}
+
+export interface AuditPage {
+  items: AuditEvent[]
+  next_before_id: number | null
+}
+
+export interface AuditFilters {
+  category?: AuditCategory
+  actor_user_id?: number
+  q?: string
+  /** ISO timestamps; since is inclusive, until is exclusive. */
+  since?: string
+  until?: string
+}
+
+export async function getAuditEvents(
+  filters: AuditFilters,
+  beforeId?: number,
+  limit = 50,
+): Promise<AuditPage> {
+  const response = await api.get<AuditPage>('/audit', {
+    params: { ...filters, before_id: beforeId, limit },
+  })
+  return response.data
+}
+
+/** Downloads the filtered log as a CSV file. The export is itself recorded in the log. */
+export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
+  const response = await api.get<Blob>('/audit/export.csv', {
+    params: filters,
+    responseType: 'blob',
+    timeout: 60000,
+  })
+
+  const disposition = String(response.headers['content-disposition'] ?? '')
+  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'audit-log.csv'
+
+  const url = URL.createObjectURL(response.data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

@@ -522,7 +522,7 @@ function AssessmentModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Assessment'}
               </button>
@@ -980,7 +980,7 @@ export default function SecurityAssessments() {
                           onClick={() => setEditing({ mode: 'catalog', row })}
                           className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition lg:w-24 ${
                             status === 'not_assessed'
-                              ? 'bg-blue-600 text-white hover:bg-blue-500'
+                              ? 'bg-blue-600 text-white hover:bg-blue-700'
                               : 'border border-slate-700 text-slate-300 hover:bg-slate-800'
                           }`}
                         >

@@ -99,7 +99,7 @@ export default function AuthGate() {
                 setState({ phase: 'loading' })
                 setAttempt((count) => count + 1)
               }}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
             >
               <RefreshCw size={16} aria-hidden="true" />
               Try again
