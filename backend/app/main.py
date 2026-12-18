@@ -214,6 +214,50 @@ def list_assessments(db: Session = Depends(get_db)):
     ).all()
 
 
+@app.patch(
+    "/assessments/{assessment_id}",
+    response_model=schemas.AssessmentRead,
+)
+def update_assessment(
+    assessment_id: int,
+    payload: schemas.AssessmentUpdate,
+    db: Session = Depends(get_db),
+):
+    item = db.get(models.ControlAssessment, assessment_id)
+
+    if item is None:
+        raise HTTPException(404, "Assessment not found")
+
+    changes = payload.model_dump(exclude_unset=True)
+
+    for field, value in changes.items():
+        setattr(item, field, value)
+
+    # Any update counts as re-assessing the control.
+    item.assessed_at = models.utc_now()
+
+    db.commit()
+    db.refresh(item)
+
+    return item
+
+
+@app.delete("/assessments/{assessment_id}", status_code=204)
+def delete_assessment(
+    assessment_id: int,
+    db: Session = Depends(get_db),
+):
+    item = db.get(models.ControlAssessment, assessment_id)
+
+    if item is None:
+        raise HTTPException(404, "Assessment not found")
+
+    db.delete(item)
+    db.commit()
+
+    return None
+
+
 # -----------------------------------------
 # RISK REGISTER
 # -----------------------------------------

@@ -128,3 +128,56 @@ export async function updateRisk(
 export async function deleteRisk(id: number): Promise<void> {
   await api.delete(`/risks/${id}`)
 }
+
+export type AssessmentStatus =
+  | 'not_assessed'
+  | 'in_place'
+  | 'needs_improvement'
+  | 'not_in_place'
+  | 'not_applicable'
+
+export type EvidenceStatus = 'not_provided' | 'customer_reported' | 'reviewed'
+
+export interface Assessment {
+  id: number
+  control_key: string
+  title: string
+  status: AssessmentStatus
+  evidence_status: EvidenceStatus
+  notes: string | null
+  assessed_at: string
+}
+
+export interface AssessmentPayload {
+  control_key: string
+  title: string
+  status: AssessmentStatus
+  evidence_status: EvidenceStatus
+  notes?: string | null
+}
+
+export type AssessmentUpdate = Partial<Omit<AssessmentPayload, 'control_key'>>
+
+export async function getAssessments(): Promise<Assessment[]> {
+  const response = await api.get('/assessments')
+  return response.data
+}
+
+export async function createAssessment(
+  data: AssessmentPayload,
+): Promise<Assessment> {
+  const response = await api.post('/assessments', data)
+  return response.data
+}
+
+export async function updateAssessment(
+  id: number,
+  data: AssessmentUpdate,
+): Promise<Assessment> {
+  const response = await api.patch(`/assessments/${id}`, data)
+  return response.data
+}
+
+export async function deleteAssessment(id: number): Promise<void> {
+  await api.delete(`/assessments/${id}`)
+}

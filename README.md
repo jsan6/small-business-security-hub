@@ -12,7 +12,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 |---|---|---|
 | Dashboard summary (record counts) | ✅ `GET /dashboard` | ✅ Overview page |
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
-| Security-control assessments + evidence status | ✅ create, list | 🚧 placeholder page |
+| Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: 21-control baseline questionnaire, custom controls |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
 | Remediation tracking | 🚧 via the risk `action` field | 🚧 placeholder page |
 | Exportable report | ❌ planned | 🚧 placeholder page |
@@ -44,6 +44,8 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   └── src/
 │       ├── App.tsx                    # Layout, navigation, Overview and Asset pages
 │       ├── components/RiskRegister.tsx
+│       ├── components/SecurityAssessments.tsx
+│       ├── data/controls.ts          # Baseline control catalog, by category
 │       └── services/api.ts            # Axios client and API types
 └── docs/PRODUCT-BRIEF.md
 ```
@@ -110,6 +112,7 @@ Alternatively, delete `security_hub.db` and run `alembic upgrade head` to start 
 | POST | `/assets` | Create an asset |
 | GET / PATCH / DELETE | `/assets/{id}` | Read, update or delete one asset |
 | GET / POST | `/assessments` | List or record control assessments |
+| PATCH / DELETE | `/assessments/{id}` | Update (re-stamps `assessed_at`) or delete an assessment |
 | GET / POST | `/risks` | List or create risks |
 | PATCH / DELETE | `/risks/{id}` | Update or delete a risk |
 
@@ -151,11 +154,10 @@ npm run preview   # Serve the production build locally
 
 ## Roadmap
 
-1. Finish the assessments UI: control questionnaire by category, with evidence status.
-2. Remediation tracking: owners, due dates and progress per risk.
-3. Report export: a findings summary and "next three actions" for the business owner.
-4. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
-5. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
+1. Remediation tracking: owners, due dates and progress per risk.
+2. Report export: a findings summary and "next three actions" for the business owner.
+3. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
+4. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
 
 ## Security and privacy guardrails
 

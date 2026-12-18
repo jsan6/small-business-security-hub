@@ -97,6 +97,28 @@ class AssessmentCreate(BaseModel):
     notes: str | None = None
 
 
+class AssessmentUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+    status: Literal[
+        "not_assessed",
+        "in_place",
+        "needs_improvement",
+        "not_in_place",
+        "not_applicable",
+    ] | None = None
+
+    evidence_status: Literal[
+        "not_provided",
+        "customer_reported",
+        "reviewed",
+    ] | None = None
+
+    notes: str | None = None
+
+
 class AssessmentRead(AssessmentCreate):
     model_config = ConfigDict(from_attributes=True)
 
