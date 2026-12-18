@@ -14,7 +14,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: 21-control baseline questionnaire, custom controls |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
-| Remediation tracking | 🚧 via the risk `action` field | 🚧 placeholder page |
+| Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
 | Exportable report | ❌ planned | 🚧 placeholder page |
 
 ## Tech stack
@@ -30,7 +30,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            # FastAPI app, routes, CORS
-│   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk)
+│   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
 │   │   └── migrate_assets.py  # Legacy one-off script, only for pre-Alembic databases
@@ -45,6 +45,8 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── App.tsx                    # Layout, navigation, Overview and Asset pages
 │       ├── components/RiskRegister.tsx
 │       ├── components/SecurityAssessments.tsx
+│       ├── components/Remediation.tsx
+│       ├── utils/assessments.ts       # Shared assessment helpers
 │       ├── data/controls.ts          # Baseline control catalog, by category
 │       └── services/api.ts            # Axios client and API types
 └── docs/PRODUCT-BRIEF.md
@@ -114,7 +116,9 @@ Alternatively, delete `security_hub.db` and run `alembic upgrade head` to start 
 | GET / POST | `/assessments` | List or record control assessments |
 | PATCH / DELETE | `/assessments/{id}` | Update (re-stamps `assessed_at`) or delete an assessment |
 | GET / POST | `/risks` | List or create risks |
-| PATCH / DELETE | `/risks/{id}` | Update or delete a risk |
+| PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
+| GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
+| PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
 
 Full request and response schemas are at `/docs` while the API is running.
 
@@ -124,6 +128,7 @@ Full request and response schemas are at `/docs` while the API is running.
 - Risk `likelihood` / `impact`: `low`, `medium`, `high`
 - Risk `status`: `open`, `in_progress`, `mitigated`, `accepted`
 - Assessment `status` values counted as needing attention: `needs_improvement`, `not_in_place`
+- Remediation `status`: `todo`, `in_progress`, `blocked`, `done`; `priority`: `low`, `medium`, `high`; `due_date`: `YYYY-MM-DD`
 
 ## Development
 
@@ -154,10 +159,9 @@ npm run preview   # Serve the production build locally
 
 ## Roadmap
 
-1. Remediation tracking: owners, due dates and progress per risk.
-2. Report export: a findings summary and "next three actions" for the business owner.
-3. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
-4. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
+1. Report export: a findings summary and "next three actions" for the business owner.
+2. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
+3. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
 
 ## Security and privacy guardrails
 

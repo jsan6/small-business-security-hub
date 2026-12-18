@@ -1,7 +1,7 @@
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -137,4 +137,60 @@ class Risk(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
+    )
+
+
+class RemediationAction(Base):
+    __tablename__ = "remediation_actions"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, index=True
+    )
+
+    title: Mapped[str] = mapped_column(
+        String(200), nullable=False
+    )
+
+    description: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
+
+    owner: Mapped[str | None] = mapped_column(
+        String(160), nullable=True
+    )
+
+    due_date: Mapped[date | None] = mapped_column(
+        Date, nullable=True
+    )
+
+    priority: Mapped[str] = mapped_column(
+        String(20), default="medium", nullable=False
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(30), default="todo", nullable=False
+    )
+
+    # Optional links to what this action addresses. The API clears risk_id
+    # when a risk is deleted (SQLite does not enforce ON DELETE by default).
+    risk_id: Mapped[int | None] = mapped_column(
+        ForeignKey("risks.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+
+    control_key: Mapped[str | None] = mapped_column(
+        String(40), index=True, nullable=True
+    )
+
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )

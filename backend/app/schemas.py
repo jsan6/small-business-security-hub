@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -173,3 +173,47 @@ class RiskRead(RiskCreate):
 
     id: int
     created_at: datetime
+
+
+# -----------------------------------------
+# REMEDIATION SCHEMAS
+# -----------------------------------------
+
+RemediationPriority = Literal["low", "medium", "high"]
+
+RemediationStatus = Literal["todo", "in_progress", "blocked", "done"]
+
+
+class RemediationCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    owner: str | None = Field(default=None, max_length=160)
+    due_date: date | None = None
+    priority: RemediationPriority = "medium"
+    status: RemediationStatus = "todo"
+    risk_id: int | None = None
+    control_key: str | None = Field(default=None, max_length=40)
+
+
+class RemediationUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    owner: str | None = Field(default=None, max_length=160)
+    due_date: date | None = None
+    priority: RemediationPriority | None = None
+    status: RemediationStatus | None = None
+    risk_id: int | None = None
+    control_key: str | None = Field(default=None, max_length=40)
+
+
+class RemediationRead(RemediationCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime

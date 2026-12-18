@@ -35,6 +35,8 @@ import {
   categoryForKey,
 } from '../data/controls'
 
+import { latestByKey } from '../utils/assessments'
+
 // -----------------------------------------
 // Labels and styles
 // -----------------------------------------
@@ -148,26 +150,6 @@ interface ControlRow {
 
 function currentStatus(row: ControlRow): AssessmentStatus {
   return row.assessment?.status ?? 'not_assessed'
-}
-
-function latestByKey(assessments: Assessment[]) {
-  const latest = new Map<string, Assessment>()
-
-  for (const assessment of assessments) {
-    const key = assessment.control_key.toUpperCase()
-    const existing = latest.get(key)
-
-    if (
-      !existing ||
-      assessment.assessed_at > existing.assessed_at ||
-      (assessment.assessed_at === existing.assessed_at &&
-        assessment.id > existing.id)
-    ) {
-      latest.set(key, assessment)
-    }
-  }
-
-  return latest
 }
 
 function buildRows(assessments: Assessment[]): ControlRow[] {
