@@ -9,6 +9,7 @@ import {
   setupOwner,
   type User,
 } from '../../services/api'
+import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
 
 import { FormError, PasswordField, TextField } from './fields'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
@@ -60,6 +61,7 @@ function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string
 // -----------------------------------------
 
 export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
+  const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -70,6 +72,11 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
+    if (!profile) {
+      setError('Choose who Security Hub is for. You can change this later.')
+      return
+    }
+
     const problem = newPasswordProblem(password, confirm, email)
     if (problem) {
       setError(problem)
@@ -79,7 +86,7 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
     try {
       setBusy(true)
       setError('')
-      onDone(await setupOwner({ name: name.trim(), email: email.trim(), password }))
+      onDone(await setupOwner({ name: name.trim(), email: email.trim(), password, profile }))
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to create the account.'))
     } finally {
@@ -101,12 +108,46 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <FormError message={error} />
 
+        <fieldset aria-describedby="profile-hint">
+          <legend className="mb-1 text-sm font-medium text-slate-200">Who is Security Hub for?</legend>
+          <p id="profile-hint" className="mb-3 text-sm text-slate-400">
+            This picks your checklist and wording. You can change it later on the Account page.
+          </p>
+          <div className="grid gap-3">
+            {PROFILE_CHOICES.map((choice) => {
+              const selected = profile === choice.value
+              return (
+                <label
+                  key={choice.value}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
+                    selected ? 'border-blue-500 bg-blue-500/10' : 'border-slate-600 hover:bg-slate-800/50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="profile"
+                    value={choice.value}
+                    checked={selected}
+                    required
+                    aria-invalid={!!error && !profile}
+                    onChange={() => setProfile(choice.value)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-blue-500"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-white">{choice.title}</span>
+                    <span className="block text-sm text-slate-400">{choice.description}</span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+
         <TextField
           label="Your name"
           required
           maxLength={120}
           autoComplete="name"
-          autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
         />

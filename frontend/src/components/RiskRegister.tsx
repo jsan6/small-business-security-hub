@@ -25,6 +25,7 @@ import {
   type Risk,
   type RiskPayload,
 } from '../services/api'
+import { useWorkspace } from '../workspace'
 
 type RiskLevel = 'Low' | 'Medium' | 'High'
 
@@ -128,6 +129,7 @@ function SummaryCard({
 }
 
 export default function RiskRegister() {
+  const { wording } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -281,7 +283,7 @@ export default function RiskRegister() {
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-            Identify, assess, and manage security risks across your organization.
+            {wording.risksIntro}
           </p>
         </div>
 
@@ -551,7 +553,7 @@ export default function RiskRegister() {
                   onChange={(event) =>
                     updateForm('title', event.target.value)
                   }
-                  placeholder="Example: Employee accounts lack MFA"
+                  placeholder={wording.riskTitlePlaceholder}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
                 />
               </div>

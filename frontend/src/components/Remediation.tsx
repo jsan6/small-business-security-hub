@@ -37,8 +37,9 @@ import {
 } from '../services/api'
 import { todayISO } from '../utils/dates'
 
-import { CONTROLS } from '../data/controls'
-import { latestByKey } from '../utils/assessments'
+import { CATALOGS } from '../data/controls'
+import { latestForProfile } from '../utils/assessments'
+import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
 
 // -----------------------------------------
@@ -107,9 +108,12 @@ function isOverdue(action: RemediationAction, today: string) {
   return isOpen(action) && !!action.due_date && action.due_date < today
 }
 
+// Titles from both checklists, so actions linked to the other one still read well.
+const ALL_CONTROLS = Object.values(CATALOGS).flatMap((catalog) => catalog.controls)
+
 function controlTitle(key: string, latest: Map<string, Assessment>) {
   return (
-    CONTROLS.find((control) => control.key === key)?.title ??
+    ALL_CONTROLS.find((control) => control.key === key)?.title ??
     latest.get(key)?.title ??
     key
   )
@@ -650,7 +654,8 @@ export default function Remediation() {
     }
   }, [])
 
-  const latest = useMemo(() => latestByKey(assessments), [assessments])
+  const { profile, catalog: workspaceCatalog } = useWorkspace()
+  const latest = useMemo(() => latestForProfile(assessments, profile), [assessments, profile])
 
   const risksById = useMemo(
     () => new Map(risks.map((risk) => [risk.id, risk])),
@@ -658,7 +663,7 @@ export default function Remediation() {
   )
 
   const controlOptions = useMemo(() => {
-    const catalog = CONTROLS.map(({ key, title }) => ({ key, title }))
+    const catalog = workspaceCatalog.controls.map(({ key, title }) => ({ key, title }))
     const catalogKeys = new Set(catalog.map((control) => control.key))
 
     const custom = [...latest.entries()]
@@ -667,7 +672,7 @@ export default function Remediation() {
       .sort((a, b) => a.key.localeCompare(b.key))
 
     return [...catalog, ...custom]
-  }, [latest])
+  }, [latest, workspaceCatalog])
 
   const summary = useMemo(() => {
     const weekAhead = addDaysISO(today, 7)

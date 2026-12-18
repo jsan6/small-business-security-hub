@@ -12,7 +12,8 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 |---|---|---|
 | Overview: security score, score over time, what to do next, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
-| Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: 21-control baseline questionnaire, custom controls |
+| Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
+| Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
 | Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
 | Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
@@ -37,6 +38,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── web.py             # Built frontend + API under /api, security headers
 │   │   ├── backup.py          # Backups, restores, start-up migrations
 │   │   ├── backup_api.py      # Owner-only backup routes
+│   │   ├── workspace.py       # Who this copy is for: personal or business
 │   │   ├── score.py           # Security score and its history
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
@@ -62,6 +64,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Remediation.tsx
 │       ├── components/Reports.tsx
 │       ├── components/Account.tsx
+│       ├── components/WorkspaceSettings.tsx  # Personal or business, and display name
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
@@ -71,7 +74,8 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── utils/report.ts            # Builds the findings report and its Markdown export
 │       ├── utils/score.ts             # Score bands and daily score series for the chart
 │       ├── utils/dates.ts             # Local dates (YYYY-MM-DD)
-│       ├── data/controls.ts          # Baseline control catalog, by category
+│       ├── data/controls.ts          # Business and personal checklists, by category
+│       ├── workspace.ts               # Workspace context and personal/business wording
 │       └── services/api.ts            # Axios client and API types
 └── docs/PRODUCT-BRIEF.md
 ```
@@ -177,11 +181,24 @@ alembic check                            # should print "No new upgrade operatio
 
 Alternatively, delete `security_hub.db` and run `alembic upgrade head` to start fresh. You will lose any data in it.
 
+## Personal or business
+
+Security Hub works for one person or a household as well as for a business or team. When the first account is created, the owner picks one:
+
+- **Just me, or my household:** a 19-item checklist about your own accounts and devices. It covers two-step verification on email and banking, a password manager, recovery details, automatic updates, screen locks, encryption, finding lost devices, backups (including a tested, separate copy), scams and bank alerts, social media, home Wi-Fi and the router, and what to do if an account is taken over.
+- **A business or team:** the original 21-item checklist (staff accounts and MFA, offboarding, admin rights, company devices, email security, remote access, incident plans and vendors).
+
+The choice also sets the wording across the app, for example "Personal security" and "Devices on your list" instead of business terms. Owners can change it, and give the workspace a name such as "Rivera household" or "Acme Ltd", in **Who Security Hub is for** on the Account page. Switching keeps every answer already given: the other checklist's answers are hidden and come back if you switch back. Assets, risks and remediation actions don't change. The score immediately follows the new checklist, and the switch is recorded in the audit log.
+
+Installs from before this setting existed are treated as **business**, so nothing changes for them until an owner switches.
+
+Until the basics are done, the Overview shows **Getting started**, three steps with progress: list your devices, go through the checklist, and plan fixes for any gaps. It disappears once all three are done.
+
 ## Accounts and sign-in
 
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
 
-- **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**. This works whether one person runs Security Hub for themselves or a team shares it. There is no public sign-up.
+- **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up.
 - **Adding people (optional):** an owner adds someone on the **Account** page with a temporary password (one is generated for you) and shares it with them. They must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
 - **Forgotten passwords:** there is no email reset, because many installs have no mail server. An owner can reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
@@ -227,10 +244,11 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 |---|---|---|
 | GET | `/`, `/health` | Service info and health check (public) |
 | GET | `/auth/status` | Whether setup is needed, and the signed-in user, if any (public) |
-| POST | `/auth/setup` | Create the first account (owner); only works while there are no accounts |
+| POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user |
 | POST | `/auth/change-password` | Change your password; ends your other sessions |
+| GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
@@ -267,7 +285,7 @@ The Overview page shows a score from 0 to 100 that gives a rough sense of how we
 
 | Part | Points | How it's worked out |
 |---|---|---|
-| Controls | up to 60 | Each of the 21 baseline controls, plus any custom control that has been assessed. In place earns full credit, needs improvement earns half, and not in place or not assessed earns nothing. Not applicable controls aren't counted. |
+| Controls | up to 60 | Each control on the workspace's checklist (19 personal or 21 business), plus any custom control that has been assessed. In place earns full credit, needs improvement earns half, and not in place or not assessed earns nothing. Not applicable controls aren't counted. |
 | Open risks | up to 25 | Each open or in-progress risk costs points by level (likelihood × impact, as in the Risk Register): high 10, medium 5, low 2. Mitigated and accepted risks cost nothing. Never below 0. |
 | Follow-through | up to 15 | Each overdue remediation action (not done, due date in the past) costs 5. Never below 0. |
 
@@ -275,7 +293,7 @@ The Overview page shows a score from 0 to 100 that gives a rough sense of how we
 - Bands: 90+ Strong, 75–89 Good, 50–74 Fair, below 50 Needs work.
 - **History:** the server records the score whenever it changes, in the same transaction as the change to an assessment, risk or action. Overdue actions also change with the date, so the score is checked again whenever the Overview loads and every hour while `app.serve` runs. The chart shows the last 30 days, 90 days or 12 months, and each day uses the last score recorded by the end of it. The same changes are available as a table.
 - The Overview's **What to do next** uses the same ranking as the Reports page (below), and **Overdue actions** lists actions past their due date in your time zone.
-- The baseline control list lives in both [frontend/src/data/controls.ts](frontend/src/data/controls.ts) and [backend/app/score.py](backend/app/score.py). A test fails if they differ.
+- The checklists live in both [frontend/src/data/controls.ts](frontend/src/data/controls.ts) and [backend/app/score.py](backend/app/score.py). A test fails if they differ.
 
 ## How the report picks the next three actions
 

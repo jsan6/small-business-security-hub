@@ -369,3 +369,27 @@ class ScoreSnapshot(Base):
     controls_points: Mapped[int] = mapped_column(Integer, nullable=False)
     risks_points: Mapped[int] = mapped_column(Integer, nullable=False)
     actions_points: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class WorkspaceSettings(Base):
+    """Settings for this copy of Security Hub. There is at most one row (id 1).
+
+    profile picks the checklist and wording: "personal" for one person or a
+    household, "business" for a business or team. Installs from before this
+    setting existed have no row and are treated as "business".
+    """
+
+    __tablename__ = "workspace_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    profile: Mapped[str] = mapped_column(
+        String(20), default="business", nullable=False
+    )
+
+    # Shown in the header and on reports, e.g. "Rivera household" or "Acme Ltd".
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
+    )

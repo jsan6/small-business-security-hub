@@ -9,13 +9,13 @@ import type {
 } from '../services/api'
 
 import {
-  CONTROL_CATEGORIES,
-  CONTROLS,
+  CATALOGS,
   CUSTOM_CATEGORY,
   categoryForKey,
+  type WorkspaceProfile,
 } from '../data/controls'
 
-import { latestByKey } from './assessments'
+import { latestForProfile } from './assessments'
 import { isOpenRisk, riskLevel, riskScore, type RiskLevel } from './risks'
 
 // -----------------------------------------
@@ -28,6 +28,8 @@ export interface ReportInput {
   risks: Risk[]
   actions: RemediationAction[]
   today: string // YYYY-MM-DD
+  /** Picks the checklist (see data/controls.ts). */
+  profile: WorkspaceProfile
 }
 
 export interface CategorySummary {
@@ -110,7 +112,7 @@ export const ASSESSMENT_LABELS: Record<AssessmentStatus, string> = {
 
 export const EVIDENCE_LABELS: Record<EvidenceStatus, string> = {
   not_provided: 'Not provided',
-  customer_reported: 'Customer reported',
+  customer_reported: 'Self-reported',
   reviewed: 'Reviewed',
 }
 
@@ -174,22 +176,24 @@ export function buildReport({
   risks,
   actions,
   today,
+  profile,
 }: ReportInput): Report {
-  const latest = latestByKey(assessments)
+  const catalog = CATALOGS[profile]
+  const latest = latestForProfile(assessments, profile)
   const openActions = actions
     .filter((action) => action.status !== 'done')
     .sort(compareActions(today))
 
   // Controls: the catalog plus any custom controls that have an assessment.
-  const catalogKeys = new Set(CONTROLS.map((control) => control.key))
+  const catalogKeys = new Set(catalog.controls.map((control) => control.key))
   const controls = [
-    ...CONTROLS.map((control) => ({ key: control.key, title: control.title })),
+    ...catalog.controls.map((control) => ({ key: control.key, title: control.title })),
     ...[...latest.entries()]
       .filter(([key]) => !catalogKeys.has(key))
       .map(([key, assessment]) => ({ key, title: assessment.title })),
   ].map((control) => ({
     ...control,
-    category: categoryForKey(control.key),
+    category: categoryForKey(control.key, catalog),
     assessment: latest.get(control.key) ?? null,
   }))
 
@@ -197,7 +201,7 @@ export function buildReport({
     control.assessment?.status ?? 'not_assessed'
 
   const categories: CategorySummary[] = [
-    ...CONTROL_CATEGORIES.map((category) => category.name),
+    ...catalog.categories.map((category) => category.name),
     CUSTOM_CATEGORY,
   ]
     .map((name) => {

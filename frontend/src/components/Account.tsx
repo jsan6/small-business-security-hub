@@ -10,10 +10,12 @@ import {
   updateUser,
   type User,
   type UserRole,
+  type WorkspaceSettings as WorkspaceSettingsData,
 } from '../services/api'
 
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups from './Backups'
+import WorkspaceSettings from './WorkspaceSettings'
 import { FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 
@@ -447,9 +449,11 @@ function People({ currentUser }: { currentUser: User }) {
 export default function Account({
   user,
   onUserChange,
+  onWorkspaceChange,
 }: {
   user: User
   onUserChange: (user: User) => void
+  onWorkspaceChange: (settings: WorkspaceSettingsData) => void
 }) {
   const [passwordChanged, setPasswordChanged] = useState(false)
 
@@ -503,6 +507,8 @@ export default function Account({
           </div>
         </section>
       </div>
+
+      <WorkspaceSettings user={user} onChange={onWorkspaceChange} />
 
       {user.role === 'owner' && <People currentUser={user} />}
 
