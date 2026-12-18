@@ -48,3 +48,45 @@ def test_delete_risk():
     assert all(r["id"] != risk_id for r in client.get("/risks").json())
 
     assert client.delete(f"/risks/{risk_id}").status_code == 404
+
+def test_update_assessment():
+    created = client.post("/assessments", json={
+        "control_key": "DV-01",
+        "title": "Operating systems update automatically",
+    })
+    assessment = created.json()
+    assert assessment["status"] == "not_assessed"
+
+    updated = client.patch(f"/assessments/{assessment['id']}", json={
+        "status": "in_place",
+        "evidence_status": "reviewed",
+        "notes": "Checked update policy in device management.",
+    })
+    assert updated.status_code == 200
+    body = updated.json()
+    assert body["status"] == "in_place"
+    assert body["evidence_status"] == "reviewed"
+    assert body["control_key"] == "DV-01"
+    assert body["assessed_at"] >= assessment["assessed_at"]
+
+    assert client.patch(
+        f"/assessments/{assessment['id']}", json={"status": "resolved"}
+    ).status_code == 422
+    assert client.patch(
+        f"/assessments/{assessment['id']}", json={"control_key": "XX-01"}
+    ).status_code == 422
+    assert client.patch(
+        "/assessments/999999", json={"status": "in_place"}
+    ).status_code == 404
+
+
+def test_delete_assessment():
+    created = client.post("/assessments", json={
+        "control_key": "IR-01",
+        "title": "Incident response contacts are documented",
+    })
+    assessment_id = created.json()["id"]
+
+    assert client.delete(f"/assessments/{assessment_id}").status_code == 204
+    assert all(a["id"] != assessment_id for a in client.get("/assessments").json())
+    assert client.delete(f"/assessments/{assessment_id}").status_code == 404

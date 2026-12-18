@@ -34,6 +34,7 @@ import {
   type DashboardData,
 } from './services/api'
 import RiskRegister from './components/RiskRegister'
+import SecurityAssessments from './components/SecurityAssessments'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -681,13 +682,18 @@ function App() {
             )}
 
             
+            {/* Security Assessments */}
+            {activePage === 'Security Assessments' && (
+              <SecurityAssessments />
+            )}
+
             {/* Risk Register */}
             {activePage === 'Risk Register' && (
              <RiskRegister />
             )}
 
             {/* Future modules */}
-            {['Security Assessments', 'Remediation', 'Reports'].includes(activePage) && (
+            {['Remediation', 'Reports'].includes(activePage) && (
               <section className="rounded-xl border border-slate-800 bg-[#0d1524] p-8">
                 <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
                   <ShieldCheck size={24} />
