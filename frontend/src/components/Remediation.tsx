@@ -38,6 +38,7 @@ import {
 
 import { CONTROLS } from '../data/controls'
 import { latestByKey } from '../utils/assessments'
+import { riskLevel, riskScore } from '../utils/risks'
 
 // -----------------------------------------
 // Labels, styles and date helpers
@@ -75,17 +76,8 @@ const PRIORITY_RANK: Record<RemediationPriority, number> = {
   low: 2,
 }
 
-const RISK_SCORE = { low: 1, medium: 2, high: 3 }
-
-function riskScore(risk: Risk) {
-  return RISK_SCORE[risk.likelihood] * RISK_SCORE[risk.impact]
-}
-
 function priorityForRisk(risk: Risk): RemediationPriority {
-  const score = riskScore(risk)
-  if (score >= 6) return 'high'
-  if (score >= 3) return 'medium'
-  return 'low'
+  return riskLevel(risk)
 }
 
 /** Today's date in the browser's time zone, as YYYY-MM-DD. */

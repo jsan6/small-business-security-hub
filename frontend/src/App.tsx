@@ -36,6 +36,7 @@ import {
 import RiskRegister from './components/RiskRegister'
 import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
+import Reports from './components/Reports'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -366,12 +367,12 @@ function App() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-200">
-      <div className="flex min-h-screen">
+    <div className="min-h-screen bg-[#080d18] text-slate-200 print:min-h-0 print:bg-white">
+      <div className="flex min-h-screen print:block print:min-h-0">
 
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 print:hidden ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -444,7 +445,7 @@ function App() {
 
         {/* Main content */}
         <main className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8">
+          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8 print:hidden">
             <div className="flex items-center gap-3">
               <button onClick={() => setMobileMenuOpen(true)} className="text-slate-400 lg:hidden">
                 <Menu size={22} />
@@ -472,7 +473,7 @@ function App() {
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8">
+          <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8 print:max-w-none print:p-0">
 
             {error && (
               <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
@@ -698,24 +699,13 @@ function App() {
              <RiskRegister />
             )}
 
-            {/* Future modules */}
+            {/* Reports */}
             {activePage === 'Reports' && (
-              <section className="rounded-xl border border-slate-800 bg-[#0d1524] p-8">
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400">
-                  <ShieldCheck size={24} />
-                </div>
-
-                <h1 className="text-2xl font-bold text-white">{activePage}</h1>
-
-                <p className="mt-3 max-w-xl text-sm leading-6 text-slate-400">
-                  This module is under development. We'll connect it to the platform's
-                  backend functionality in an upcoming milestone.
-                </p>
-              </section>
+              <Reports />
             )}
 
 
-            <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-600 sm:flex-row">
+            <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-600 sm:flex-row print:hidden">
               <p>Small Business Security Hub · MVP</p>
               <p>Security documentation and risk management platform</p>
             </footer>

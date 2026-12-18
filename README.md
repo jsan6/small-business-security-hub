@@ -15,7 +15,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: 21-control baseline questionnaire, custom controls |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
 | Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
-| Exportable report | ❌ planned | 🚧 placeholder page |
+| Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
 ## Tech stack
 
@@ -46,7 +46,10 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/RiskRegister.tsx
 │       ├── components/SecurityAssessments.tsx
 │       ├── components/Remediation.tsx
+│       ├── components/Reports.tsx
 │       ├── utils/assessments.ts       # Shared assessment helpers
+│       ├── utils/risks.ts             # Risk score and level (likelihood × impact)
+│       ├── utils/report.ts            # Builds the findings report and its Markdown export
 │       ├── data/controls.ts          # Baseline control catalog, by category
 │       └── services/api.ts            # Axios client and API types
 └── docs/PRODUCT-BRIEF.md
@@ -130,6 +133,22 @@ Full request and response schemas are at `/docs` while the API is running.
 - Assessment `status` values counted as needing attention: `needs_improvement`, `not_in_place`
 - Remediation `status`: `todo`, `in_progress`, `blocked`, `done`; `priority`: `low`, `medium`, `high`; `due_date`: `YYYY-MM-DD`
 
+## How the report picks the next three actions
+
+The Reports page ranks open remediation actions together with gaps that have no action yet. A lower rank is more urgent, and ties keep their order (actions by due date, risks by score):
+
+| Rank | Item |
+|---|---|
+| 0 | Overdue action |
+| 1 | High-priority action |
+| 2 | High risk, or a control that is not in place, with no action yet |
+| 3 | Medium-priority action |
+| 4 | Medium risk, or a control that needs improvement, with no action yet |
+| 5 | Low-priority action |
+| 6 | Low risk with no action yet |
+
+"Prepared for" and "Prepared by" are saved in the browser (localStorage), not on the server.
+
 ## Development
 
 ```bash
@@ -159,9 +178,8 @@ npm run preview   # Serve the production build locally
 
 ## Roadmap
 
-1. Report export: a findings summary and "next three actions" for the business owner.
-2. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
-3. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
+1. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
+2. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
 
 ## Security and privacy guardrails
 
