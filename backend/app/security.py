@@ -1,0 +1,234 @@
+"""Password hashing, sessions and sign-in rate limiting."""
+
+import hashlib
+import os
+import re
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
+
+from . import models
+
+# -----------------------------------------
+# Settings
+# -----------------------------------------
+
+SESSION_COOKIE = "sh_session"
+SESSION_LIFETIME = timedelta(days=14)
+
+# Browsers only send cookies marked Secure over HTTPS. Leave this off for
+# local http://localhost development and turn it on for any HTTPS deployment.
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() in {"1", "true", "yes"}
+
+# Every state-changing request must carry this header. Browsers cannot add a
+# custom header to a cross-site request without a CORS preflight, and CORS only
+# allows the app's own frontend, so other sites cannot forge requests that ride
+# on the session cookie (CSRF).
+CSRF_HEADER = "X-Requested-With"
+CSRF_HEADER_VALUE = "SecurityHub"
+
+PASSWORD_MIN_LENGTH = 12
+PASSWORD_MAX_LENGTH = 256
+
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+# -----------------------------------------
+# Passwords
+# -----------------------------------------
+
+_hasher = PasswordHasher()  # Argon2id with the library's recommended costs
+
+# Verified against when an email is unknown, so a failed sign-in takes about
+# as long whether or not the account exists.
+_DUMMY_HASH = _hasher.hash(secrets.token_urlsafe(16))
+
+
+def normalize_email(email: str) -> str:
+    return email.strip().lower()
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def verify_password(password_hash: str | None, password: str) -> bool:
+    try:
+        return _hasher.verify(password_hash or _DUMMY_HASH, password) and bool(
+            password_hash
+        )
+    except (VerificationError, InvalidHashError):
+        return False
+
+
+def needs_rehash(password_hash: str) -> bool:
+    return _hasher.check_needs_rehash(password_hash)
+
+
+def password_problem(password: str, email: str | None = None) -> str | None:
+    """A human-readable reason the password is not acceptable, or None."""
+    if len(password) < PASSWORD_MIN_LENGTH:
+        return f"Use at least {PASSWORD_MIN_LENGTH} characters."
+    if len(password) > PASSWORD_MAX_LENGTH:
+        return f"Use at most {PASSWORD_MAX_LENGTH} characters."
+    if not password.strip():
+        return "The password cannot be only spaces."
+    if email and password.strip().lower() == normalize_email(email):
+        return "The password cannot be your email address."
+    return None
+
+
+# -----------------------------------------
+# Sessions
+# -----------------------------------------
+
+def _utc(value: datetime) -> datetime:
+    # SQLite returns naive datetimes; they are stored in UTC.
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def _token_id(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def create_session(db: Session, user: models.User) -> str:
+    """Create a session and return the token to put in the cookie."""
+    token = secrets.token_urlsafe(32)
+    now = models.utc_now()
+
+    db.add(
+        models.UserSession(
+            id=_token_id(token),
+            user_id=user.id,
+            created_at=now,
+            expires_at=now + SESSION_LIFETIME,
+            last_seen_at=now,
+        )
+    )
+
+    return token
+
+
+def session_for_token(db: Session, token: str | None) -> models.UserSession | None:
+    if not token:
+        return None
+
+    session = db.get(models.UserSession, _token_id(token))
+
+    if session is None:
+        return None
+
+    now = models.utc_now()
+
+    if _utc(session.expires_at) <= now:
+        db.delete(session)
+        db.commit()
+        return None
+
+    # Avoid a write on every request.
+    if now - _utc(session.last_seen_at) > timedelta(minutes=5):
+        session.last_seen_at = now
+        db.commit()
+
+    return session
+
+
+def delete_session(db: Session, token: str | None) -> None:
+    if token:
+        db.execute(
+            delete(models.UserSession).where(
+                models.UserSession.id == _token_id(token)
+            )
+        )
+
+
+def delete_user_sessions(
+    db: Session, user_id: int, keep_token: str | None = None
+) -> None:
+    statement = delete(models.UserSession).where(
+        models.UserSession.user_id == user_id
+    )
+
+    if keep_token:
+        statement = statement.where(models.UserSession.id != _token_id(keep_token))
+
+    db.execute(statement)
+
+
+def cookie_settings() -> dict:
+    return {
+        "key": SESSION_COOKIE,
+        "httponly": True,
+        "secure": COOKIE_SECURE,
+        "samesite": "lax",
+        "path": "/",
+    }
+
+
+# -----------------------------------------
+# Sign-in rate limiting
+# -----------------------------------------
+
+class LoginLimiter:
+    """Counts failed sign-ins per email and per client address.
+
+    Kept in memory, so it resets when the API restarts and is per process.
+    That is enough to slow down password guessing against a single
+    self-hosted instance.
+    """
+
+    def __init__(
+        self,
+        window_seconds: int = 15 * 60,
+        max_per_email: int = 5,
+        max_per_client: int = 20,
+    ):
+        self.window = window_seconds
+        self.max_per_email = max_per_email
+        self.max_per_client = max_per_client
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def _recent(self, key: str, now: float) -> deque[float]:
+        attempts = self._failures[key]
+        while attempts and attempts[0] <= now - self.window:
+            attempts.popleft()
+        return attempts
+
+    def retry_after(self, email: str, client: str) -> int:
+        """Seconds until another attempt is allowed; 0 if allowed now."""
+        now = time.monotonic()
+        with self._lock:
+            waits = []
+            for key, limit in (
+                (f"email:{email}", self.max_per_email),
+                (f"client:{client}", self.max_per_client),
+            ):
+                attempts = self._recent(key, now)
+                if len(attempts) >= limit:
+                    waits.append(attempts[0] + self.window - now)
+            return max(1, int(max(waits)) + 1) if waits else 0
+
+    def record_failure(self, email: str, client: str) -> None:
+        now = time.monotonic()
+        with self._lock:
+            self._failures[f"email:{email}"].append(now)
+            self._failures[f"client:{client}"].append(now)
+
+    def record_success(self, email: str) -> None:
+        with self._lock:
+            self._failures.pop(f"email:{email}", None)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._failures.clear()
+
+
+login_limiter = LoginLimiter()

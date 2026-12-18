@@ -1,7 +1,7 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -193,4 +193,77 @@ class RemediationAction(Base):
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, index=True
+    )
+
+    # Stored trimmed and lower-cased; used to sign in.
+    email: Mapped[str] = mapped_column(
+        String(254), unique=True, index=True, nullable=False
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(120), nullable=False
+    )
+
+    # Argon2id hash; the password itself is never stored.
+    password_hash: Mapped[str] = mapped_column(
+        String(255), nullable=False
+    )
+
+    # "owner" can manage users; "member" can use everything else.
+    role: Mapped[str] = mapped_column(
+        String(20), default="member", nullable=False
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False
+    )
+
+    # Set for accounts created or reset by an owner with a temporary password.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+    last_login_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    # SHA-256 of the session token. The token itself only lives in the
+    # user's HttpOnly cookie, so a copy of the database cannot be used to
+    # sign in.
+    id: Mapped[str] = mapped_column(
+        String(64), primary_key=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
     )

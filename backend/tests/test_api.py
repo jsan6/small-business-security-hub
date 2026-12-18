@@ -1,14 +1,9 @@
-from fastapi.testclient import TestClient
-from app.main import app
-
-client = TestClient(app)
-
-def test_health():
+def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
-def test_create_and_list_asset():
+def test_create_and_list_asset(client):
     created = client.post("/assets", json={"name": "Demo laptop", "asset_type": "laptop"})
     assert created.status_code == 201
     assert created.json()["name"] == "Demo laptop"
@@ -18,7 +13,7 @@ def test_create_and_list_asset():
     assert body["total"] >= 1
     assert any(item["name"] == "Demo laptop" for item in body["items"])
 
-def test_create_assessment():
+def test_create_assessment(client):
     response = client.post("/assessments", json={
         "control_key": "AC-01",
         "title": "Administrative accounts use MFA",
@@ -28,7 +23,7 @@ def test_create_assessment():
     assert response.status_code == 201
     assert response.json()["evidence_status"] == "customer_reported"
 
-def test_create_risk():
+def test_create_risk(client):
     response = client.post("/risks", json={
         "title": "Unreviewed user access",
         "description": "Former staff access has not been reviewed."
@@ -36,7 +31,7 @@ def test_create_risk():
     assert response.status_code == 201
     assert response.json()["status"] == "open"
 
-def test_delete_risk():
+def test_delete_risk(client):
     created = client.post("/risks", json={
         "title": "Shared admin password",
         "description": "Admin credentials are shared between staff."
@@ -49,7 +44,7 @@ def test_delete_risk():
 
     assert client.delete(f"/risks/{risk_id}").status_code == 404
 
-def test_update_assessment():
+def test_update_assessment(client):
     created = client.post("/assessments", json={
         "control_key": "DV-01",
         "title": "Operating systems update automatically",
@@ -80,7 +75,7 @@ def test_update_assessment():
     ).status_code == 404
 
 
-def test_delete_assessment():
+def test_delete_assessment(client):
     created = client.post("/assessments", json={
         "control_key": "IR-01",
         "title": "Incident response contacts are documented",

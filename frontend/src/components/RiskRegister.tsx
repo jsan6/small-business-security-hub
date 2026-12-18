@@ -116,7 +116,7 @@ function SummaryCard({
           <p className="mt-3 text-3xl font-semibold tracking-tight text-white">
             {value}
           </p>
-          <p className="mt-2 text-xs text-slate-500">{description}</p>
+          <p className="mt-2 text-xs text-slate-400">{description}</p>
         </div>
 
         <div className="rounded-lg bg-slate-800 p-3">
@@ -348,7 +348,7 @@ export default function RiskRegister() {
             <div className="relative">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
 
               <input
@@ -360,6 +360,7 @@ export default function RiskRegister() {
             </div>
 
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
@@ -417,7 +418,7 @@ export default function RiskRegister() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left">
-              <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-500">
+              <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-5 py-4 font-medium">Risk</th>
                   <th className="px-5 py-4 font-medium">Likelihood</th>
@@ -450,7 +451,7 @@ export default function RiskRegister() {
                         </p>
 
                         {risk.action && (
-                          <p className="mt-2 text-xs text-slate-500">
+                          <p className="mt-2 text-xs text-slate-400">
                             Action: {risk.action}
                           </p>
                         )}
@@ -474,6 +475,7 @@ export default function RiskRegister() {
 
                       <td className="px-5 py-5">
                         <select
+                          aria-label={`Status for ${risk.title}`}
                           value={risk.status}
                           onChange={(event) =>
                             void handleStatusChange(
@@ -498,11 +500,11 @@ export default function RiskRegister() {
         )}
 
         <div className="flex items-center justify-between border-t border-slate-800 px-5 py-4">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             Risk levels are calculated from likelihood × impact.
           </p>
 
-          <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-1 text-xs text-slate-400">
             <ArrowUpRight size={13} />
             Based on recorded assessments
           </span>
@@ -537,11 +539,12 @@ export default function RiskRegister() {
             <form onSubmit={handleCreateRisk} className="space-y-5 p-6">
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="risk-risk-title" className="mb-2 block text-sm font-medium text-slate-300">
                   Risk title
                 </label>
 
                 <input
+                  id="risk-risk-title"
                   required
                   maxLength={200}
                   value={form.title}
@@ -554,11 +557,12 @@ export default function RiskRegister() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="risk-description" className="mb-2 block text-sm font-medium text-slate-300">
                   Description
                 </label>
 
                 <textarea
+                  id="risk-description"
                   required
                   rows={4}
                   value={form.description}
@@ -572,11 +576,12 @@ export default function RiskRegister() {
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-300">
+                  <label htmlFor="risk-likelihood" className="mb-2 block text-sm font-medium text-slate-300">
                     Likelihood
                   </label>
 
                   <select
+                    id="risk-likelihood"
                     value={form.likelihood}
                     onChange={(event) =>
                       updateForm(
@@ -593,11 +598,12 @@ export default function RiskRegister() {
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-300">
+                  <label htmlFor="risk-impact" className="mb-2 block text-sm font-medium text-slate-300">
                     Impact
                   </label>
 
                   <select
+                    id="risk-impact"
                     value={form.impact}
                     onChange={(event) =>
                       updateForm(
@@ -615,11 +621,12 @@ export default function RiskRegister() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="risk-proposed-remediation" className="mb-2 block text-sm font-medium text-slate-300">
                   Proposed remediation
                 </label>
 
                 <textarea
+                  id="risk-proposed-remediation"
                   rows={3}
                   value={form.action ?? ''}
                   onChange={(event) =>
@@ -631,11 +638,12 @@ export default function RiskRegister() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="risk-initial-status" className="mb-2 block text-sm font-medium text-slate-300">
                   Initial status
                 </label>
 
                 <select
+                  id="risk-initial-status"
                   value={form.status}
                   onChange={(event) =>
                     updateForm(

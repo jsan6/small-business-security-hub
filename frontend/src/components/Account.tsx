@@ -1,0 +1,509 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Copy, KeyRound, RefreshCw, UserPlus, Users } from 'lucide-react'
+
+import {
+  apiErrorMessage,
+  createUser,
+  deleteUser,
+  getUsers,
+  resetUserPassword,
+  updateUser,
+  type User,
+  type UserRole,
+} from '../services/api'
+
+import { ChangePasswordForm } from './auth/AuthScreens'
+import { FormError, TextField } from './auth/fields'
+import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
+
+const ROLE_LABELS: Record<UserRole, string> = {
+  owner: 'Owner',
+  member: 'Member',
+}
+
+function formatDateTime(value: string | null) {
+  if (!value) return 'Never'
+  return new Date(value).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
+/** Shows a temporary password once, with a copy button. */
+function TemporaryPasswordNotice({
+  name,
+  password,
+  onDismiss,
+}: {
+  name: string
+  password: string
+  onDismiss: () => void
+}) {
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(password)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
+      <p>
+        Share this temporary password with {name}. They'll choose their own
+        password the first time they sign in. It won't be shown again.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <code className="rounded-md bg-slate-950 px-3 py-2 font-mono text-base tracking-wide text-white">
+          {password}
+        </code>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10"
+        >
+          <Copy size={15} aria-hidden="true" />
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="rounded-lg px-3 py-2 font-medium text-emerald-100 underline-offset-2 hover:underline"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// -----------------------------------------
+// People (owners only)
+// -----------------------------------------
+
+function AddPersonForm({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (user: User, temporaryPassword: string) => void
+  onCancel: () => void
+}) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<UserRole>('member')
+  const [password, setPassword] = useState(() => generateTemporaryPassword())
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      setError(`The temporary password needs at least ${PASSWORD_MIN_LENGTH} characters.`)
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError('')
+      const user = await createUser({
+        name: name.trim(),
+        email: email.trim(),
+        role,
+        temporary_password: password,
+      })
+      onCreated(user, password)
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to add this person.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      aria-labelledby="add-person-heading"
+      className="space-y-5 rounded-xl border border-slate-700 bg-slate-950/40 p-5"
+    >
+      <h3 id="add-person-heading" className="font-semibold text-white">
+        Add a person
+      </h3>
+
+      <FormError message={error} />
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <TextField
+          label="Name"
+          required
+          maxLength={120}
+          autoComplete="off"
+          autoFocus
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <TextField
+          label="Email"
+          type="email"
+          required
+          maxLength={254}
+          autoComplete="off"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+      </div>
+
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium text-slate-200">Role</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(['member', 'owner'] as UserRole[]).map((value) => (
+            <label
+              key={value}
+              className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
+                role === value ? 'border-blue-400 bg-blue-500/10' : 'border-slate-600'
+              }`}
+            >
+              <input
+                type="radio"
+                name="role"
+                value={value}
+                checked={role === value}
+                onChange={() => setRole(value)}
+                className="mt-1 accent-blue-500"
+              />
+              <span>
+                <span className="block text-sm font-medium text-white">{ROLE_LABELS[value]}</span>
+                <span className="block text-sm text-slate-400">
+                  {value === 'member'
+                    ? 'Can view and edit all records.'
+                    : 'Also manages people and their access.'}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div>
+        <TextField
+          label="Temporary password"
+          required
+          autoComplete="off"
+          spellCheck={false}
+          className="w-full rounded-lg border border-slate-600 bg-slate-950 px-4 py-3 font-mono text-base text-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/40"
+          hint="They'll be asked to replace it the first time they sign in."
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <button
+          type="button"
+          onClick={() => setPassword(generateTemporaryPassword())}
+          className="mt-2 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-blue-300 hover:bg-slate-800"
+        >
+          <RefreshCw size={14} aria-hidden="true" />
+          Generate a new one
+        </button>
+      </div>
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg border border-slate-600 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
+        >
+          {busy ? 'Adding…' : 'Add person'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function People({ currentUser }: { currentUser: User }) {
+  const [users, setUsers] = useState<User[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [shared, setShared] = useState<{ name: string; password: string } | null>(null)
+
+  useEffect(() => {
+    let ignore = false
+
+    getUsers()
+      .then((data) => {
+        if (!ignore) setUsers(data)
+      })
+      .catch((err) => {
+        if (!ignore) setError(apiErrorMessage(err, 'Unable to load people.'))
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  function replace(updated: User) {
+    setUsers((current) => current.map((user) => (user.id === updated.id ? updated : user)))
+  }
+
+  async function run(action: () => Promise<void>, fallback: string) {
+    try {
+      setError('')
+      await action()
+    } catch (err) {
+      setError(apiErrorMessage(err, fallback))
+    }
+  }
+
+  function changeRole(user: User, role: UserRole) {
+    void run(async () => replace(await updateUser(user.id, { role })), 'Unable to change the role.')
+  }
+
+  function toggleActive(user: User) {
+    if (
+      user.is_active &&
+      !window.confirm(`Deactivate ${user.name}? They'll be signed out and can't sign in until you reactivate them.`)
+    ) {
+      return
+    }
+
+    void run(
+      async () => replace(await updateUser(user.id, { is_active: !user.is_active })),
+      'Unable to update this person.',
+    )
+  }
+
+  function resetPassword(user: User) {
+    if (!window.confirm(`Reset ${user.name}'s password? They'll be signed out and given a temporary password.`)) {
+      return
+    }
+
+    const password = generateTemporaryPassword()
+
+    void run(async () => {
+      replace(await resetUserPassword(user.id, password))
+      setShared({ name: user.name, password })
+    }, 'Unable to reset the password.')
+  }
+
+  function remove(user: User) {
+    if (!window.confirm(`Remove ${user.name}'s account? This can't be undone. Records they created stay.`)) {
+      return
+    }
+
+    void run(async () => {
+      await deleteUser(user.id)
+      setUsers((current) => current.filter((item) => item.id !== user.id))
+    }, 'Unable to remove this person.')
+  }
+
+  return (
+    <section aria-labelledby="people-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 id="people-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+            <Users size={19} aria-hidden="true" />
+            People
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Everyone here can see and edit all records. Only owners can manage people.
+          </p>
+        </div>
+
+        {!adding && (
+          <button
+            type="button"
+            onClick={() => {
+              setShared(null)
+              setAdding(true)
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+          >
+            <UserPlus size={16} aria-hidden="true" />
+            Add person
+          </button>
+        )}
+      </div>
+
+      <div className="mt-5 space-y-5">
+        <FormError message={error} />
+
+        {shared && (
+          <TemporaryPasswordNotice
+            name={shared.name}
+            password={shared.password}
+            onDismiss={() => setShared(null)}
+          />
+        )}
+
+        {adding && (
+          <AddPersonForm
+            onCancel={() => setAdding(false)}
+            onCreated={(user, password) => {
+              setUsers((current) => [...current, user])
+              setAdding(false)
+              setShared({ name: user.name, password })
+            }}
+          />
+        )}
+
+        {loading ? (
+          <p role="status" className="text-sm text-slate-400">Loading people…</p>
+        ) : (
+          <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+            {users.map((user) => {
+              const isMe = user.id === currentUser.id
+
+              return (
+                <li key={user.id} className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-white">
+                      {user.name}
+                      {isMe && <span className="ml-2 text-sm font-normal text-slate-400">(you)</span>}
+                    </p>
+                    <p className="break-all text-sm text-slate-300">{user.email}</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {!user.is_active
+                        ? 'Deactivated'
+                        : user.must_change_password
+                          ? 'Waiting to choose their password'
+                          : `Last sign-in: ${formatDateTime(user.last_login_at)}`}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="sr-only" htmlFor={`role-${user.id}`}>
+                      Role for {user.name}
+                    </label>
+                    <select
+                      id={`role-${user.id}`}
+                      value={user.role}
+                      disabled={isMe}
+                      onChange={(event) => changeRole(user, event.target.value as UserRole)}
+                      className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 disabled:opacity-60"
+                    >
+                      <option value="member">Member</option>
+                      <option value="owner">Owner</option>
+                    </select>
+
+                    {!isMe && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => resetPassword(user)}
+                          aria-label={`Reset password for ${user.name}`}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                        >
+                          <KeyRound size={14} aria-hidden="true" />
+                          Reset password
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleActive(user)}
+                          aria-label={`${user.is_active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
+                          className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                        >
+                          {user.is_active ? 'Deactivate' : 'Reactivate'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(user)}
+                          aria-label={`Remove ${user.name}`}
+                          className="rounded-lg px-3 py-2 text-sm text-red-300 hover:bg-red-500/10"
+                        >
+                          Remove
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
+  )
+}
+
+// -----------------------------------------
+// Page
+// -----------------------------------------
+
+export default function Account({
+  user,
+  onUserChange,
+}: {
+  user: User
+  onUserChange: (user: User) => void
+}) {
+  const [passwordChanged, setPasswordChanged] = useState(false)
+
+  return (
+    <div className="space-y-8 text-slate-100">
+      <div>
+        <div className="flex items-center gap-2 text-sm text-slate-400">
+          <span>Workspace</span>
+          <span aria-hidden="true">/</span>
+          <span className="text-slate-200">Account</span>
+        </div>
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">Account</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          Your sign-in details{user.role === 'owner' ? ', and the people who can use this workspace' : ''}.
+        </p>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
+        <section aria-labelledby="profile-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+          <h2 id="profile-heading" className="text-lg font-semibold text-white">Your account</h2>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+            <dt className="text-slate-400">Name</dt>
+            <dd className="text-white">{user.name}</dd>
+            <dt className="text-slate-400">Email</dt>
+            <dd className="break-all text-white">{user.email}</dd>
+            <dt className="text-slate-400">Role</dt>
+            <dd className="text-white">{ROLE_LABELS[user.role]}</dd>
+            <dt className="text-slate-400">Last sign-in</dt>
+            <dd className="text-white">{formatDateTime(user.last_login_at)}</dd>
+          </dl>
+        </section>
+
+        <section aria-labelledby="password-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+          <h2 id="password-heading" className="text-lg font-semibold text-white">Change password</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Changing your password signs you out on other devices.
+          </p>
+          <div className="mt-5 space-y-4">
+            {passwordChanged && (
+              <p role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+                Password changed. You've been signed out everywhere else.
+              </p>
+            )}
+            <ChangePasswordForm
+              user={user}
+              onDone={(updated) => {
+                setPasswordChanged(true)
+                onUserChange(updated)
+              }}
+            />
+          </div>
+        </section>
+      </div>
+
+      {user.role === 'owner' && <People currentUser={user} />}
+    </div>
+  )
+}
