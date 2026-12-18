@@ -181,3 +181,57 @@ export async function updateAssessment(
 export async function deleteAssessment(id: number): Promise<void> {
   await api.delete(`/assessments/${id}`)
 }
+
+export type RemediationStatus = 'todo' | 'in_progress' | 'blocked' | 'done'
+
+export type RemediationPriority = 'low' | 'medium' | 'high'
+
+export interface RemediationAction {
+  id: number
+  title: string
+  description: string | null
+  owner: string | null
+  due_date: string | null // YYYY-MM-DD
+  priority: RemediationPriority
+  status: RemediationStatus
+  risk_id: number | null
+  control_key: string | null
+  completed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface RemediationPayload {
+  title: string
+  description?: string | null
+  owner?: string | null
+  due_date?: string | null
+  priority: RemediationPriority
+  status: RemediationStatus
+  risk_id?: number | null
+  control_key?: string | null
+}
+
+export async function getRemediationActions(): Promise<RemediationAction[]> {
+  const response = await api.get('/remediation')
+  return response.data
+}
+
+export async function createRemediationAction(
+  data: RemediationPayload,
+): Promise<RemediationAction> {
+  const response = await api.post('/remediation', data)
+  return response.data
+}
+
+export async function updateRemediationAction(
+  id: number,
+  data: Partial<RemediationPayload>,
+): Promise<RemediationAction> {
+  const response = await api.patch(`/remediation/${id}`, data)
+  return response.data
+}
+
+export async function deleteRemediationAction(id: number): Promise<void> {
+  await api.delete(`/remediation/${id}`)
+}

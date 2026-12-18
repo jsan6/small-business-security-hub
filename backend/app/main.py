@@ -1,6 +1,6 @@
 
 from fastapi import Depends, FastAPI, HTTPException, Query
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import get_db
@@ -318,6 +318,135 @@ def delete_risk(
 
     if item is None:
         raise HTTPException(404, "Risk not found")
+
+    # Keep remediation actions, but unlink them from the deleted risk.
+    db.execute(
+        update(models.RemediationAction)
+        .where(models.RemediationAction.risk_id == risk_id)
+        .values(risk_id=None)
+    )
+
+    db.delete(item)
+    db.commit()
+
+    return None
+
+
+# -----------------------------------------
+# REMEDIATION
+# -----------------------------------------
+
+def _check_risk_exists(db: Session, risk_id: int | None):
+    if risk_id is not None and db.get(models.Risk, risk_id) is None:
+        raise HTTPException(422, f"Risk {risk_id} does not exist")
+
+
+def _normalize_control_key(changes: dict):
+    if changes.get("control_key"):
+        changes["control_key"] = changes["control_key"].strip().upper()
+    elif "control_key" in changes:
+        changes["control_key"] = None
+
+
+def _sync_completed_at(item: models.RemediationAction):
+    if item.status == "done":
+        item.completed_at = item.completed_at or models.utc_now()
+    else:
+        item.completed_at = None
+
+
+@app.get(
+    "/remediation",
+    response_model=list[schemas.RemediationRead],
+)
+def list_remediation(
+    status: str | None = None,
+    risk_id: int | None = None,
+    control_key: str | None = None,
+    db: Session = Depends(get_db),
+):
+    statement = select(models.RemediationAction)
+
+    if status:
+        statement = statement.where(models.RemediationAction.status == status)
+
+    if risk_id is not None:
+        statement = statement.where(models.RemediationAction.risk_id == risk_id)
+
+    if control_key:
+        statement = statement.where(
+            models.RemediationAction.control_key == control_key.strip().upper()
+        )
+
+    return db.scalars(
+        statement.order_by(models.RemediationAction.id)
+    ).all()
+
+
+@app.post(
+    "/remediation",
+    response_model=schemas.RemediationRead,
+    status_code=201,
+)
+def create_remediation(
+    payload: schemas.RemediationCreate,
+    db: Session = Depends(get_db),
+):
+    data = payload.model_dump()
+    _check_risk_exists(db, data["risk_id"])
+    _normalize_control_key(data)
+
+    item = models.RemediationAction(**data)
+    _sync_completed_at(item)
+
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+
+    return item
+
+
+@app.patch(
+    "/remediation/{action_id}",
+    response_model=schemas.RemediationRead,
+)
+def update_remediation(
+    action_id: int,
+    payload: schemas.RemediationUpdate,
+    db: Session = Depends(get_db),
+):
+    item = db.get(models.RemediationAction, action_id)
+
+    if item is None:
+        raise HTTPException(404, "Remediation action not found")
+
+    changes = payload.model_dump(exclude_unset=True)
+
+    if "risk_id" in changes:
+        _check_risk_exists(db, changes["risk_id"])
+
+    _normalize_control_key(changes)
+
+    for field, value in changes.items():
+        setattr(item, field, value)
+
+    _sync_completed_at(item)
+
+    db.commit()
+    db.refresh(item)
+
+    return item
+
+
+@app.delete("/remediation/{action_id}", status_code=204)
+def delete_remediation(
+    action_id: int,
+    db: Session = Depends(get_db),
+):
+    item = db.get(models.RemediationAction, action_id)
+
+    if item is None:
+        raise HTTPException(404, "Remediation action not found")
 
     db.delete(item)
     db.commit()
