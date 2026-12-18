@@ -32,3 +32,18 @@ button:focus-visible {
   background: #164e63;
   color: white;
 }
+
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  :root {
+    background: #fff;
+    color: #1e293b;
+  }
+
+  body {
+    min-height: 0;
+  }
+}

@@ -57,6 +57,20 @@ export async function getAssets(
   return response.data
 }
 
+/** Every asset, following the API's pagination (max 100 per page). */
+export async function getAllAssets(): Promise<Asset[]> {
+  const pageSize = 100
+  const assets: Asset[] = []
+
+  for (let skip = 0; ; skip += pageSize) {
+    const page = await getAssets(skip, pageSize)
+    assets.push(...page.items)
+    if (page.items.length < pageSize || assets.length >= page.total) break
+  }
+
+  return assets
+}
+
 export interface AssetPayload {
   name: string
   asset_type: string
