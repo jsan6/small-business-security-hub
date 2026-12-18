@@ -28,7 +28,7 @@ import {
 
 type RiskLevel = 'Low' | 'Medium' | 'High'
 
-type StatusFilter = 'all' | 'open' | 'in_progress' | 'resolved'
+type StatusFilter = 'all' | 'open' | 'in_progress' | 'mitigated' | 'accepted'
 
 const emptyForm: RiskPayload = {
   title: '',
@@ -60,6 +60,7 @@ function calculateRiskLevel(
 function formatStatus(status: Risk['status']) {
   if (status === 'in_progress') return 'In Progress'
   if (status === 'mitigated') return 'Mitigated'
+  if (status === 'accepted') return 'Accepted'
   return 'Open'
 }
 
@@ -152,8 +153,27 @@ export default function RiskRegister() {
     }
   }
 
+  // Initial load. State is only set in promise callbacks (loading already
+  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
-    void loadRisks()
+    let ignore = false
+
+    getRisks()
+      .then((data) => {
+        if (!ignore) setRisks(data)
+      })
+      .catch((err) => {
+        if (ignore) return
+        console.error('Unable to load risks:', err)
+        setError('Unable to load risks. Check that the API is running.')
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+
+    return () => {
+      ignore = true
+    }
   }, [])
 
   const filteredRisks = useMemo(() => {
@@ -179,14 +199,15 @@ export default function RiskRegister() {
       (risk) => risk.status === 'in_progress',
     ).length
 
-    const resolved = risks.filter(
-      (risk) => risk.status === 'mitigated',
-    ).length
+    const isClosed = (risk: Risk) =>
+      risk.status === 'mitigated' || risk.status === 'accepted'
+
+    const resolved = risks.filter(isClosed).length
 
     const high = risks.filter(
       (risk) =>
         calculateRiskLevel(risk.likelihood, risk.impact) === 'High' &&
-        risk.status !== 'mitigated',
+        !isClosed(risk),
     ).length
 
     return { open, inProgress, resolved, high }
@@ -308,7 +329,7 @@ export default function RiskRegister() {
           label="Resolved"
           value={summary.resolved}
           icon={CheckCircle2}
-          description="Marked as resolved"
+          description="Mitigated or accepted"
         />
       </div>
 
@@ -464,7 +485,8 @@ export default function RiskRegister() {
                         >
                           <option value="open">Open</option>
                           <option value="in_progress">In Progress</option>
-                          <option value="resolved">Resolved</option>
+                          <option value="mitigated">Mitigated</option>
+                          <option value="accepted">Accepted</option>
                         </select>
                       </td>
                     </tr>
@@ -625,7 +647,8 @@ export default function RiskRegister() {
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
-                  <option value="resolved">Resolved</option>
+                  <option value="mitigated">Mitigated</option>
+                  <option value="accepted">Accepted</option>
                 </select>
               </div>
 
