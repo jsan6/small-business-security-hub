@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from .database import get_db
 from . import models, schemas
-from .auth import current_user, router as auth_router, users_router
+from .audit import Audit, snapshot
+from .audit_api import router as audit_router
+from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
 #browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
@@ -90,10 +92,12 @@ api = APIRouter(dependencies=[Depends(current_user)])
 def create_asset(
     payload: schemas.AssetCreate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = models.Asset(**payload.model_dump())
 
     db.add(item)
+    audit.created("asset", item)
     db.commit()
     db.refresh(item)
 
@@ -176,6 +180,7 @@ def update_asset(
     asset_id: int,
     payload: schemas.AssetUpdate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.Asset, asset_id)
 
@@ -183,10 +188,12 @@ def update_asset(
         raise HTTPException(404, "Asset not found")
 
     changes = payload.model_dump(exclude_unset=True)
+    before = snapshot("asset", item)
 
     for field, value in changes.items():
         setattr(item, field, value)
 
+    audit.updated("asset", item, before)
     db.commit()
     db.refresh(item)
 
@@ -197,12 +204,14 @@ def update_asset(
 def delete_asset(
     asset_id: int,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.Asset, asset_id)
 
     if item is None:
         raise HTTPException(404, "Asset not found")
 
+    audit.deleted("asset", item)
     db.delete(item)
     db.commit()
 
@@ -221,10 +230,12 @@ def delete_asset(
 def create_assessment(
     payload: schemas.AssessmentCreate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = models.ControlAssessment(**payload.model_dump())
 
     db.add(item)
+    audit.created("assessment", item)
     db.commit()
     db.refresh(item)
 
@@ -248,6 +259,7 @@ def update_assessment(
     assessment_id: int,
     payload: schemas.AssessmentUpdate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.ControlAssessment, assessment_id)
 
@@ -255,6 +267,7 @@ def update_assessment(
         raise HTTPException(404, "Assessment not found")
 
     changes = payload.model_dump(exclude_unset=True)
+    before = snapshot("assessment", item)
 
     for field, value in changes.items():
         setattr(item, field, value)
@@ -262,6 +275,7 @@ def update_assessment(
     # Any update counts as re-assessing the control.
     item.assessed_at = models.utc_now()
 
+    audit.updated("assessment", item, before)
     db.commit()
     db.refresh(item)
 
@@ -272,12 +286,14 @@ def update_assessment(
 def delete_assessment(
     assessment_id: int,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.ControlAssessment, assessment_id)
 
     if item is None:
         raise HTTPException(404, "Assessment not found")
 
+    audit.deleted("assessment", item)
     db.delete(item)
     db.commit()
 
@@ -296,10 +312,12 @@ def delete_assessment(
 def create_risk(
     payload: schemas.RiskCreate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = models.Risk(**payload.model_dump())
 
     db.add(item)
+    audit.created("risk", item)
     db.commit()
     db.refresh(item)
 
@@ -318,6 +336,7 @@ def update_risk(
     risk_id: int,
     payload: schemas.RiskUpdate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.Risk, risk_id)
 
@@ -325,10 +344,12 @@ def update_risk(
         raise HTTPException(404, "Risk not found")
 
     changes = payload.model_dump(exclude_unset=True)
+    before = snapshot("risk", item)
 
     for field, value in changes.items():
         setattr(item, field, value)
 
+    audit.updated("risk", item, before)
     db.commit()
     db.refresh(item)
 
@@ -339,6 +360,7 @@ def update_risk(
 def delete_risk(
     risk_id: int,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.Risk, risk_id)
 
@@ -346,10 +368,17 @@ def delete_risk(
         raise HTTPException(404, "Risk not found")
 
     # Keep remediation actions, but unlink them from the deleted risk.
-    db.execute(
+    unlinked = db.execute(
         update(models.RemediationAction)
         .where(models.RemediationAction.risk_id == risk_id)
         .values(risk_id=None)
+    ).rowcount
+
+    audit.deleted(
+        "risk",
+        item,
+        note=f" ({unlinked} linked action{'s' if unlinked != 1 else ''} kept, unlinked)"
+        if unlinked else "",
     )
 
     db.delete(item)
@@ -417,6 +446,7 @@ def list_remediation(
 def create_remediation(
     payload: schemas.RemediationCreate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     data = payload.model_dump()
     _check_risk_exists(db, data["risk_id"])
@@ -426,6 +456,7 @@ def create_remediation(
     _sync_completed_at(item)
 
     db.add(item)
+    audit.created("remediation", item)
     db.commit()
     db.refresh(item)
 
@@ -440,6 +471,7 @@ def update_remediation(
     action_id: int,
     payload: schemas.RemediationUpdate,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.RemediationAction, action_id)
 
@@ -452,11 +484,13 @@ def update_remediation(
         _check_risk_exists(db, changes["risk_id"])
 
     _normalize_control_key(changes)
+    before = snapshot("remediation", item)
 
     for field, value in changes.items():
         setattr(item, field, value)
 
     _sync_completed_at(item)
+    audit.updated("remediation", item, before)
 
     db.commit()
     db.refresh(item)
@@ -468,12 +502,14 @@ def update_remediation(
 def delete_remediation(
     action_id: int,
     db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
 ):
     item = db.get(models.RemediationAction, action_id)
 
     if item is None:
         raise HTTPException(404, "Remediation action not found")
 
+    audit.deleted("remediation", item)
     db.delete(item)
     db.commit()
 
@@ -542,4 +578,5 @@ def dashboard(db: Session = Depends(get_db)):
 # include_router copies routes, so this must come after they are defined.
 app.include_router(auth_router)
 app.include_router(users_router)
+app.include_router(audit_router)
 app.include_router(api)

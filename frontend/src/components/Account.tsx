@@ -220,7 +220,7 @@ function AddPersonForm({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
+          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
           {busy ? 'Adding…' : 'Add person'}
         </button>
@@ -330,7 +330,7 @@ function People({ currentUser }: { currentUser: User }) {
               setShared(null)
               setAdding(true)
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
           >
             <UserPlus size={16} aria-hidden="true" />
             Add person

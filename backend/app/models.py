@@ -1,7 +1,8 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -9,6 +10,30 @@ from .database import Base
 
 def utc_now():
     return datetime.now(timezone.utc)
+
+
+class UTCDateTime(TypeDecorator):
+    """A timezone-aware UTC datetime on every database.
+
+    SQLite drops the timezone when storing, so values would come back naive
+    and the API would send times without a "Z" that browsers read as local
+    time. This stores UTC and always returns aware UTC datetimes.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(timezone.utc)
+            if dialect.name == "sqlite":
+                value = value.replace(tzinfo=None)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value
 
 
 class Asset(Base):
@@ -59,13 +84,13 @@ class Asset(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=utc_now,
         nullable=False
     )
 
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         default=utc_now,
         onupdate=utc_now,
         nullable=False
@@ -100,7 +125,7 @@ class ControlAssessment(Base):
     )
 
     assessed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now
+        UTCDateTime(), default=utc_now
     )
 
 
@@ -136,7 +161,7 @@ class Risk(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now
+        UTCDateTime(), default=utc_now
     )
 
 
@@ -184,15 +209,15 @@ class RemediationAction(Base):
     )
 
     completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        UTCDateTime(), nullable=True
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now
+        UTCDateTime(), default=utc_now
     )
 
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+        UTCDateTime(), default=utc_now, onupdate=utc_now
     )
 
 
@@ -232,11 +257,11 @@ class User(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now
+        UTCDateTime(), default=utc_now
     )
 
     last_login_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        UTCDateTime(), nullable=True
     )
 
 
@@ -257,13 +282,69 @@ class UserSession(Base):
     )
 
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now
+        UTCDateTime(), default=utc_now
     )
 
     expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
+        UTCDateTime(), nullable=False
     )
 
     last_seen_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now
+        UTCDateTime(), default=utc_now
+    )
+
+
+class AuditEvent(Base):
+    """Append-only record of who did what. The API never updates or deletes these."""
+
+    __tablename__ = "audit_events"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, index=True
+    )
+
+    occurred_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now, index=True, nullable=False
+    )
+
+    # Who acted. The id is cleared if the account is deleted, but the email
+    # snapshot stays so the history still says who it was. Both are empty for
+    # actions taken from the command line, and the id is empty for failed
+    # sign-ins (the email then holds the address that was tried).
+    actor_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+    actor_email: Mapped[str | None] = mapped_column(
+        String(254), nullable=True
+    )
+
+    # Dotted name such as "asset.update" or "auth.login_failed".
+    action: Mapped[str] = mapped_column(
+        String(60), index=True, nullable=False
+    )
+
+    entity_type: Mapped[str | None] = mapped_column(
+        String(40), index=True, nullable=True
+    )
+
+    entity_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+
+    summary: Mapped[str] = mapped_column(
+        String(300), nullable=False
+    )
+
+    # {"field": [old, new], ...}. Never contains passwords or their hashes.
+    changes: Mapped[dict | None] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+
+    ip_address: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+
+    user_agent: Mapped[str | None] = mapped_column(
+        String(300), nullable=True
     )

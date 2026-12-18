@@ -15,6 +15,7 @@ import sys
 from sqlalchemy import select
 
 from . import models
+from .audit import cli_audit
 from .database import SessionLocal
 from .security import (
     delete_user_sessions,
@@ -64,6 +65,14 @@ def reset_password(email: str) -> int:
         user.must_change_password = False
         user.is_active = True
         delete_user_sessions(db, user.id)
+
+        cli_audit(db).log(
+            "user.password_reset",
+            f'Reset the password for "{user.email}" from the command line',
+            entity_type="user",
+            entity_id=user.id,
+        )
+
         db.commit()
 
     print(f"Password updated for {email}. Other sign-ins for this account were ended.")

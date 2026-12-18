@@ -9,6 +9,10 @@ const apiProxy = {
   '/api': {
     target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000',
     changeOrigin: true,
+    // Pass the browser's address in X-Forwarded-For. Uvicorn trusts that
+    // header only from 127.0.0.1, so the API logs and rate-limits by the real
+    // client instead of treating every request as coming from the proxy.
+    xfwd: true,
     rewrite: (path: string) => path.replace(/^\/api/, ''),
   },
 }

@@ -7,6 +7,7 @@ import {
   Bell,
   Building2,
   FileText,
+  History,
   LayoutDashboard,
   LockKeyhole,
   LogOut,
@@ -41,6 +42,7 @@ import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
+import AuditLog from './components/AuditLog'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -49,6 +51,7 @@ const navigation = [
   { label: 'Risk Register', icon: AlertTriangle },
   { label: 'Remediation', icon: Activity },
   { label: 'Reports', icon: FileText },
+  { label: 'Audit Log', icon: History, ownerOnly: true },
   { label: 'Account', icon: UserCog },
 ]
 
@@ -426,13 +429,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               Workspace
             </p>
             <nav className="space-y-1">
-              {navigation.map((item) => {
+              {navigation.filter((item) => !item.ownerOnly || user.role === 'owner').map((item) => {
                 const Icon = item.icon
                 const active = activePage === item.label
 
                 return (
                   <button
                     key={item.label}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       setActivePage(item.label)
                       setMobileMenuOpen(false)
@@ -443,7 +447,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
                     }`}
                   >
-                    <Icon size={18} />
+                    <Icon size={18} aria-hidden="true" />
                     {item.label}
                     {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
                   </button>
@@ -759,6 +763,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {/* Reports */}
             {activePage === 'Reports' && (
               <Reports />
+            )}
+
+            {/* Audit Log (owners only) */}
+            {activePage === 'Audit Log' && user.role === 'owner' && (
+              <AuditLog />
             )}
 
             {/* Account */}
