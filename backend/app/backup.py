@@ -1,0 +1,397 @@
+"""Backups, restores and start-up migrations for the SQLite database.
+
+Backups are complete copies of the database file, made with SQLite's online
+backup API, so they are consistent even while the app is in use. They're
+saved in backups/ next to the database (or BACKUP_DIR), readable only by the
+account that runs the app, because they include password hashes.
+
+File names say what made them and when (UTC):
+
+    security-hub-auto-20261218-093000.db         daily, while the app runs
+    security-hub-manual-20261218-093000.db       "Back up now" or the CLI
+    security-hub-pre-upgrade-20261218-093000.db  before a schema migration
+    security-hub-pre-restore-20261218-093000.db  before a restore replaces data
+"""
+
+import os
+import re
+import shutil
+import sqlite3
+import tempfile
+import threading
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from sqlalchemy import create_engine, delete
+
+from . import models
+from .database import BACKEND_DIR, SessionLocal, engine
+
+KINDS = ("auto", "manual", "pre-upgrade", "pre-restore")
+
+# How many of each kind to keep. Automatic backups use BACKUP_KEEP (default 7).
+KEEP = {"manual": 20, "pre-upgrade": 5, "pre-restore": 5}
+
+AUTO_INTERVAL = timedelta(hours=24)
+
+# Largest backup file accepted for a restore.
+MAX_RESTORE_BYTES = 512 * 1024 * 1024
+
+NAME_PATTERN = re.compile(
+    r"^security-hub-(auto|manual|pre-upgrade|pre-restore)-(\d{8}-\d{6})(?:-(\d+))?\.db$"
+)
+
+SQLITE_HEADER = b"SQLite format 3\x00"
+
+# Set by the app server (app.web) when it is running automatic backups.
+automatic_backups_enabled = False
+
+# One backup or restore at a time.
+_lock = threading.RLock()
+
+
+class BackupError(Exception):
+    """A problem to show the person, in plain words."""
+
+
+@dataclass(frozen=True)
+class BackupInfo:
+    name: str
+    kind: str
+    created_at: datetime
+    size_bytes: int
+    path: Path
+
+
+# -----------------------------------------
+# Locations
+# -----------------------------------------
+
+def supported() -> bool:
+    database = engine.url.database
+    return engine.dialect.name == "sqlite" and bool(database) and database != ":memory:"
+
+
+def database_path() -> Path:
+    if not supported():
+        raise BackupError(
+            "Built-in backups only work with a SQLite database file. "
+            "Use your database server's own backup tools."
+        )
+    return Path(engine.url.database).resolve()
+
+
+def backup_dir() -> Path:
+    configured = os.getenv("BACKUP_DIR")
+    path = Path(configured).expanduser() if configured else database_path().parent / "backups"
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return path.resolve()
+
+
+def auto_keep() -> int:
+    try:
+        return max(1, int(os.getenv("BACKUP_KEEP", "7")))
+    except ValueError:
+        return 7
+
+
+# -----------------------------------------
+# Listing
+# -----------------------------------------
+
+def _info(path: Path) -> BackupInfo | None:
+    match = NAME_PATTERN.match(path.name)
+    if not match or not path.is_file():
+        return None
+
+    created = datetime.strptime(match.group(2), "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
+    return BackupInfo(path.name, match.group(1), created, path.stat().st_size, path)
+
+
+def _sort_key(info: BackupInfo):
+    match = NAME_PATTERN.match(info.name)
+    return info.created_at, int(match.group(3) or 1) if match else 0
+
+
+def list_backups() -> list[BackupInfo]:
+    """All backups, newest first."""
+    found = (_info(path) for path in backup_dir().iterdir())
+    return sorted((info for info in found if info), key=_sort_key, reverse=True)
+
+
+def latest(kind: str | None = None) -> BackupInfo | None:
+    for info in list_backups():
+        if kind is None or info.kind == kind:
+            return info
+    return None
+
+
+def find_backup(name: str) -> BackupInfo:
+    # Only names this module creates; this also rules out paths like ../x.
+    info = _info(backup_dir() / name) if NAME_PATTERN.match(name) else None
+    if info is None:
+        raise BackupError("That backup doesn't exist.")
+    return info
+
+
+# -----------------------------------------
+# Making backups
+# -----------------------------------------
+
+def _sqlite_uri(path: Path, mode: str) -> str:
+    return f"{path.resolve().as_uri()}?mode={mode}"
+
+
+def _copy_database(source: Path, destination: Path) -> None:
+    """Copy a SQLite database consistently, even while it is in use."""
+    src = sqlite3.connect(_sqlite_uri(source, "ro"), uri=True)
+    dst = sqlite3.connect(destination)
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+
+
+def create_backup(kind: str) -> BackupInfo:
+    if kind not in KINDS:
+        raise ValueError(f"Unknown backup kind: {kind}")
+
+    with _lock:
+        source = database_path()
+        if not source.exists():
+            raise BackupError("There is no database to back up yet.")
+
+        directory = backup_dir()
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+        name = f"security-hub-{kind}-{stamp}.db"
+        counter = 2
+        while (directory / name).exists():
+            name = f"security-hub-{kind}-{stamp}-{counter}.db"
+            counter += 1
+
+        partial = directory / f".{name}.partial"
+        try:
+            _copy_database(source, partial)
+            os.chmod(partial, 0o600)
+            os.replace(partial, directory / name)
+        finally:
+            partial.unlink(missing_ok=True)
+
+        prune(kind)
+        info = _info(directory / name)
+        assert info is not None
+        return info
+
+
+def prune(kind: str) -> None:
+    keep = auto_keep() if kind == "auto" else KEEP[kind]
+    for old in [info for info in list_backups() if info.kind == kind][keep:]:
+        old.path.unlink(missing_ok=True)
+
+
+def ensure_recent_backup() -> BackupInfo | None:
+    """Make an automatic backup if the last one is more than a day old."""
+    if not supported() or not database_path().exists():
+        return None
+
+    last = latest("auto")
+    if last and datetime.now(timezone.utc) - last.created_at < AUTO_INTERVAL:
+        return None
+
+    return create_backup("auto")
+
+
+# -----------------------------------------
+# Schema versions (Alembic)
+# -----------------------------------------
+
+def _alembic_config() -> Config:
+    # No ini file: alembic.ini's logging setup would reconfigure (and silence)
+    # the running server's loggers.
+    config = Config()
+    config.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    return config
+
+
+def head_revision() -> str:
+    head = ScriptDirectory.from_config(_alembic_config()).get_current_head()
+    assert head is not None
+    return head
+
+
+def known_revisions() -> set[str]:
+    script = ScriptDirectory.from_config(_alembic_config())
+    return {revision.revision for revision in script.walk_revisions()}
+
+
+def _read_revision(connection: sqlite3.Connection) -> str | None:
+    tables = _tables(connection)
+    if "alembic_version" not in tables:
+        return None
+    row = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+    return row[0] if row else None
+
+
+def _tables(connection: sqlite3.Connection) -> set[str]:
+    rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+    return {row[0] for row in rows}
+
+
+def upgrade_file(path: Path) -> None:
+    """Bring a SQLite database file up to the current schema."""
+    file_engine = create_engine(f"sqlite:///{path}")
+    try:
+        with file_engine.begin() as connection:
+            config = _alembic_config()
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+    finally:
+        file_engine.dispose()
+
+
+def prepare_database() -> list[str]:
+    """Create or upgrade the database before the app starts.
+
+    Makes a pre-upgrade backup before changing an existing database. Returns
+    notes to show the person.
+    """
+    if not supported():
+        config = _alembic_config()
+        with engine.begin() as connection:
+            config.attributes["connection"] = connection
+            command.upgrade(config, "head")
+        return []
+
+    path = database_path()
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # Create it readable only by this account: it holds password hashes.
+        path.touch(mode=0o600)
+        upgrade_file(path)
+        return [f"Created a new database at {path}"]
+
+    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+    try:
+        revision = _read_revision(connection)
+        has_tables = bool(_tables(connection))
+    finally:
+        connection.close()
+
+    if revision == head_revision():
+        return []
+
+    if revision is None and has_tables:
+        raise BackupError(
+            f"{path} was created before database migrations were added. "
+            "See \"Upgrading a database created before Alembic\" in the README."
+        )
+
+    if revision is not None and revision not in known_revisions():
+        raise BackupError(
+            f"{path} was created by a newer version of Security Hub. "
+            "Update Security Hub, or restore a backup made with this version."
+        )
+
+    notes = []
+    if revision is not None:
+        safety = create_backup("pre-upgrade")
+        notes.append(f"Backed up the database before updating it: {safety.path}")
+
+    upgrade_file(path)
+    notes.append("Updated the database to the latest version.")
+    return notes
+
+
+# -----------------------------------------
+# Restoring
+# -----------------------------------------
+
+def validate_backup(path: Path) -> str:
+    """Check that a file is a readable Security Hub backup; return its schema revision."""
+    with open(path, "rb") as file:
+        if file.read(len(SQLITE_HEADER)) != SQLITE_HEADER:
+            raise BackupError("This file isn't a Security Hub backup.")
+
+    try:
+        connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+        try:
+            if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise BackupError("This backup is damaged and can't be restored.")
+            if "users" not in _tables(connection):
+                raise BackupError("This file isn't a Security Hub backup.")
+            revision = _read_revision(connection)
+        finally:
+            connection.close()
+    except sqlite3.DatabaseError as error:
+        raise BackupError("This backup is damaged and can't be restored.") from error
+
+    if revision is None:
+        raise BackupError("This file isn't a Security Hub backup.")
+    if revision not in known_revisions():
+        raise BackupError(
+            "This backup was made by a newer version of Security Hub. "
+            "Update Security Hub, then restore it."
+        )
+
+    return revision
+
+
+def _has_active_owner(path: Path) -> bool:
+    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+    try:
+        row = connection.execute(
+            "SELECT COUNT(*) FROM users WHERE role = 'owner' AND is_active = 1"
+        ).fetchone()
+        return bool(row and row[0])
+    finally:
+        connection.close()
+
+
+def restore_backup(source: Path) -> BackupInfo:
+    """Replace all data with a backup. Returns the backup made of the data it replaced.
+
+    The backup is checked and brought up to the current schema on a copy
+    first, so a bad file never touches the live database. Everyone is signed
+    out afterwards, because accounts may differ in the restored data.
+    """
+    with _lock:
+        validate_backup(source)
+
+        work_dir = Path(tempfile.mkdtemp(prefix=".restore-", dir=backup_dir()))
+        try:
+            work = work_dir / "restore.db"
+            shutil.copyfile(source, work)
+            upgrade_file(work)
+
+            if not _has_active_owner(work):
+                raise BackupError(
+                    "This backup has no active owner account, so nobody could "
+                    "manage Security Hub after restoring it."
+                )
+
+            safety = create_backup("pre-restore")
+
+            # Copy into the live file rather than swapping files, so open
+            # connections and file permissions stay valid.
+            engine.dispose()
+            src = sqlite3.connect(_sqlite_uri(work, "ro"), uri=True)
+            dst = sqlite3.connect(database_path())
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+                src.close()
+            engine.dispose()
+
+            with SessionLocal() as db:
+                db.execute(delete(models.UserSession))
+                db.commit()
+
+            return safety
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)

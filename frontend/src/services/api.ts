@@ -397,6 +397,7 @@ export type AuditCategory =
   | 'assessment'
   | 'risk'
   | 'remediation'
+  | 'backup'
   | 'audit'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
@@ -449,10 +450,14 @@ export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
     timeout: 60000,
   })
 
-  const disposition = String(response.headers['content-disposition'] ?? '')
-  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'audit-log.csv'
+  saveDownload(response.data, response.headers['content-disposition'], 'audit-log.csv')
+}
 
-  const url = URL.createObjectURL(response.data)
+/** Save a downloaded file, using the server's file name when it sent one. */
+function saveDownload(data: Blob, disposition: unknown, fallbackName: string) {
+  const filename = /filename="?([^";]+)"?/.exec(String(disposition ?? ''))?.[1] ?? fallbackName
+
+  const url = URL.createObjectURL(data)
   const link = document.createElement('a')
   link.href = url
   link.download = filename
@@ -460,4 +465,61 @@ export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+// -----------------------------------------
+// Backups (owners only)
+// -----------------------------------------
+
+export type BackupKind = 'auto' | 'manual' | 'pre-upgrade' | 'pre-restore'
+
+export interface BackupFile {
+  name: string
+  kind: BackupKind
+  created_at: string
+  size_bytes: number
+}
+
+export interface BackupStatus {
+  /** False when the app uses a database server instead of a SQLite file. */
+  supported: boolean
+  /** True while the app server is making daily backups. */
+  automatic: boolean
+  keep_automatic: number
+  directory: string | null
+  last_backup_at: string | null
+  backups: BackupFile[]
+}
+
+export async function getBackups(): Promise<BackupStatus> {
+  const response = await api.get<BackupStatus>('/backups')
+  return response.data
+}
+
+export async function createBackup(): Promise<BackupFile> {
+  const response = await api.post<BackupFile>('/backups')
+  return response.data
+}
+
+export async function downloadBackup(name: string): Promise<void> {
+  const response = await api.get<Blob>(`/backups/${encodeURIComponent(name)}`, {
+    responseType: 'blob',
+    timeout: 300000,
+  })
+  saveDownload(response.data, response.headers['content-disposition'], name)
+}
+
+/** Replaces ALL data with the backup. Everyone is signed out afterwards. */
+export async function restoreBackup(file: File): Promise<{ previous_data_backup: string }> {
+  const response = await api.post<{ previous_data_backup: string }>('/backups/restore', file, {
+    params: { filename: file.name },
+    headers: { 'Content-Type': 'application/octet-stream' },
+    timeout: 600000,
+  })
+  return response.data
+}
+
+/** Show the sign-in screen with a message explaining why. */
+export function endSession(notice: string) {
+  window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT, { detail: notice }))
 }

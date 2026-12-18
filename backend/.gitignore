@@ -33,3 +33,6 @@ Thumbs.db
 # Editors
 .vscode/
 .idea/
+
+# Backups made by the app (they contain all data, including password hashes)
+backups/

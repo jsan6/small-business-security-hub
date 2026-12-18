@@ -54,12 +54,13 @@ export default function AuthGate() {
 
   // Any API call that comes back 401 means the session ended elsewhere.
   useEffect(() => {
-    function handleExpired() {
-      setState((current) =>
-        current.phase === 'signed-in'
-          ? { phase: 'login', notice: 'Your session ended. Sign in again to continue.' }
-          : current,
-      )
+    function handleExpired(event: Event) {
+      // A sender can explain why, e.g. after restoring a backup.
+      const detail = event instanceof CustomEvent ? event.detail : undefined
+      const notice =
+        typeof detail === 'string' && detail ? detail : 'Your session ended. Sign in again to continue.'
+
+      setState((current) => (current.phase === 'signed-in' ? { phase: 'login', notice } : current))
     }
 
     window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired)

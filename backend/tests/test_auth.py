@@ -273,3 +273,7 @@ def test_cli_reset_password(owner, monkeypatch, capsys):
         assert login(client, TEST_OWNER["email"], "recovered password 1").status_code == 200
 
     assert manage.main(["reset-password", "missing@example.com"]) == 1
+
+    # Put the owner's password back for the test modules that run after this one.
+    passwords = iter([TEST_OWNER["password"], TEST_OWNER["password"]])
+    assert manage.main(["reset-password", TEST_OWNER["email"]]) == 0

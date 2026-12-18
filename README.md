@@ -2,7 +2,7 @@
 
 > "Small Business Security Hub" is a working name. Screen the business name, domain and trademark before any public launch.
 
-A lightweight security management workspace for small businesses (5–50 people). It records **assets**, **security-control assessments**, **risks** and **remediation**, so an owner or their IT consultant can see the gaps and what to do next.
+A lightweight security management workspace for small businesses (5–50 people), and for individuals looking after their own devices and accounts. It records **assets**, **security-control assessments**, **risks** and **remediation**, so an owner or their IT consultant can see the gaps and what to do next.
 
 It is a documentation and workflow tool. It is **not** a vulnerability scanner or a compliance certification, and it does not guarantee security. See [docs/PRODUCT-BRIEF.md](docs/PRODUCT-BRIEF.md) for the problem, target user and non-goals.
 
@@ -16,6 +16,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
 | Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
 | Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
+| Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
 ## Tech stack
@@ -28,14 +29,19 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 
 ```
 .
+├── start.py                   # One command: install, build and run
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            # FastAPI app, routes, CORS, CSRF check
+│   │   ├── serve.py           # Runs the whole app on one port (python -m app.serve)
+│   │   ├── web.py             # Built frontend + API under /api, security headers
+│   │   ├── backup.py          # Backups, restores, start-up migrations
+│   │   ├── backup_api.py      # Owner-only backup routes
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
 │   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
-│   │   ├── manage.py          # CLI: list-users, reset-password
+│   │   ├── manage.py          # CLI: users, password reset, backups
 │   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction, User, AuditEvent)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
@@ -45,7 +51,8 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   └── versions/          # Migration scripts, applied in order
 │   ├── alembic.ini
 │   ├── tests/                 # API tests and migration checks
-│   └── requirements.txt
+│   ├── requirements.txt       # What the app needs to run
+│   └── requirements-dev.txt   # Plus the test tools
 ├── frontend/
 │   └── src/
 │       ├── App.tsx                    # Layout, navigation, Overview and Asset pages
@@ -55,6 +62,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Reports.tsx
 │       ├── components/Account.tsx
 │       ├── components/AuditLog.tsx
+│       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/auth/           # Setup, sign-in and password screens
 │       ├── utils/assessments.ts       # Shared assessment helpers
 │       ├── utils/risks.ts             # Risk score and level (likelihood × impact)
@@ -66,15 +74,59 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 
 ## Getting started
 
-You need **Python 3.11+** and **Node.js 20+**. Run the backend and frontend in two terminals.
+### Install and run (one command)
 
-### 1. Backend (API on port 8000)
+You need **Python 3.11 or newer** ([python.org](https://www.python.org/downloads/)) and, for the first run, **Node.js 20.19 or newer** ([nodejs.org](https://nodejs.org), the LTS version). Download or clone this project, open a terminal in its folder, and run:
+
+```bash
+python3 start.py        # Windows: py start.py
+```
+
+The first run takes a minute or two. It:
+
+1. sets up a private Python environment in `backend/.venv` and installs what the app needs,
+2. builds the web interface into `frontend/dist`,
+3. creates the database (`backend/security_hub.db`), or updates an existing one after backing it up,
+4. starts Security Hub at **http://localhost:8000** and opens it in your browser.
+
+The first time, you'll be asked to create your account (see [Accounts and sign-in](#accounts-and-sign-in)). Press **Ctrl+C** in the terminal to stop. Run the same command to start it again; steps that are already done are skipped. After you download a newer version, the same command rebuilds what changed and updates the database.
+
+Useful options (`python3 start.py --help` lists them all):
+
+| Option | What it does |
+|---|---|
+| `--port 8080` | Use another port |
+| `--no-browser` | Don't open a browser window |
+| `--host 0.0.0.0` | Let other devices on your network connect. Add `--certfile` and `--keyfile` so passwords don't cross the network unencrypted. |
+| `--certfile cert.pem --keyfile key.pem` | Serve over HTTPS. Session cookies are then sent only over HTTPS. |
+| `--forwarded-allow-ips 10.0.0.5` | Only behind a reverse proxy: trust `X-Forwarded-For` from that proxy. Without it, the header is ignored, so nobody can fake their address. |
+| `--no-auto-backup` | Turn off daily backups |
+| `--api-docs` | Serve the interactive API docs at `/api/docs` (off by default) |
+
+If you'd rather not use `start.py`, build the frontend (`npm ci && npm run build` in `frontend/`) and run `python -m app.serve` from `backend/` with its venv active. It accepts the same options.
+
+### Backups
+
+A backup is a complete copy of the database: every record, account and audit entry.
+
+- **Automatic:** while Security Hub runs, it saves a backup once a day and keeps the last 7 (set `BACKUP_KEEP` to change that). It also saves one before updating the database to a new version, and before a restore replaces your data.
+- **By hand:** owners can use **Back up now and download** on the **Account** page. That page also lists saved backups for download. Or, from `backend/`, run `python -m app.manage backup`.
+- **Where:** `backend/backups/` (set `BACKUP_DIR` to change it). Backups stored on the same computer don't protect you if that computer fails or is lost, so **keep a downloaded copy somewhere else**, such as a USB drive or cloud storage. The Overview page warns owners when the last backup is more than two days old.
+- **Restoring:** on the Account page, choose a backup file under **Restore from a backup**, or run `python -m app.manage restore <file>`. Security Hub checks the file first, updates backups from older versions, and refuses files that are damaged, from a newer version, or have no active owner. Your current data is saved as a "before a restore" backup, so a restore can be undone. Everyone is signed out afterwards, because accounts may differ in the backup.
+- Backups contain password hashes and all your data, so they are created readable only by the account that runs Security Hub. Store copies as carefully as the data itself. Making, downloading and restoring backups are all recorded in the audit log.
+- Built-in backups work with the default SQLite database. If you set `DATABASE_URL` to a database server, use that server's own backup tools.
+
+### Development setup (two servers, live reload)
+
+For working on the code, run the API and the Vite dev server separately.
+
+**Backend (API on port 8000)**
 
 ```bash
 cd backend
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 alembic upgrade head               # create or update the database schema
 uvicorn app.main:app --reload
 ```
@@ -82,7 +134,7 @@ uvicorn app.main:app --reload
 - Health check: http://127.0.0.1:8000/health
 - Interactive API docs: http://127.0.0.1:8000/docs
 
-The API does not create tables on its own. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) on first run and applies any new migrations after that. Run it again whenever you pull changes that add a migration.
+In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) on first run and applies any new migrations after that. Run it again whenever you pull changes that add a migration.
 
 To use a different database, set `DATABASE_URL` for both Alembic and the API, for example:
 
@@ -92,7 +144,7 @@ export DATABASE_URL="postgresql+psycopg://user:pass@localhost/security_hub"
 
 (PostgreSQL also needs a driver such as `psycopg` installed.)
 
-### 2. Frontend (UI on port 5173)
+**Frontend (UI on port 5173)**
 
 ```bash
 cd frontend
@@ -100,9 +152,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The first time, you'll be asked to create an account (see [Accounts and sign-in](#accounts-and-sign-in)).
+Open http://localhost:5173.
 
-The frontend calls the API at `/api` on its own origin, and Vite forwards those requests to `http://127.0.0.1:8000` ([frontend/vite.config.ts](frontend/vite.config.ts)). Keeping one origin makes the session cookie first-party. To point elsewhere:
+The frontend calls the API at `/api` on its own origin, and Vite forwards those requests to `http://127.0.0.1:8000` ([frontend/vite.config.ts](frontend/vite.config.ts)). Keeping one origin makes the session cookie first-party, which is also how `app.serve` works. To point elsewhere:
 
 - `API_PROXY_TARGET=http://host:port npm run dev` changes where Vite forwards `/api`.
 - `VITE_API_URL=https://api.example.com` (at build time) makes the frontend call that URL directly. The API must then allow that origin in its CORS settings and use `COOKIE_SECURE=true`.
@@ -152,7 +204,7 @@ Security Hub keeps a record of who did what, and when. Owners can review it on t
 - **Sign-in and passwords:** account setup, sign-ins, failed sign-ins (with the email that was tried), sign-outs and password changes. Attempts already blocked by the rate limit aren't recorded, so a flood of guesses can't fill the log.
 - **People:** adding, changing, resetting the password of, and removing a person. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
 - **Records:** every create, update and delete of assets, assessments, risks and remediation actions, with field-level before and after values. Updates that change nothing aren't recorded.
-- **Exports:** downloading the audit log as CSV is itself recorded, along with the filters used.
+- **Exports and backups:** downloading the audit log as CSV is itself recorded, along with the filters used, as are making, downloading and restoring backups. A restore is recorded in the restored data.
 
 Each entry also stores the time (UTC, shown in your local time), the person's email, their IP address and their browser's user agent. Passwords, password hashes and session tokens are never recorded.
 
@@ -163,7 +215,7 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 - When a person is removed, their entries are kept with their email, and the page marks them "(account removed)".
 - **CSV export** (`Export … (CSV)`) downloads up to 50,000 entries matching the current filters. Text that a spreadsheet would treat as a formula (starting with `=`, `+`, `-` or `@`) is prefixed with `'`, so opening the file can't run anything.
 - Entries are kept indefinitely. There is no automatic clean-up yet.
-- **IP addresses behind the Vite proxy:** the proxy passes the browser's address to the API in `X-Forwarded-For`, and uvicorn trusts that header only when the request comes from the same machine. This means sign-in rate limits and the log see each person's real address, not the proxy's. If you put the API behind a different reverse proxy, set uvicorn's `--forwarded-allow-ips` to that proxy's address.
+- **IP addresses:** `app.serve` (and `start.py`) records the address each request comes from and ignores `X-Forwarded-For` unless you pass `--forwarded-allow-ips`. In development, the Vite proxy passes the browser's address in `X-Forwarded-For`, and uvicorn trusts that header only from the same machine. Either way, sign-in rate limits and the log see each person's real address.
 
 ## API overview
 
@@ -188,7 +240,10 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 | PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
-| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `audit`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `backup`, `audit`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
+| GET | `/backups/{name}` | Download a saved backup (owners only) |
+| POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |
 | GET | `/audit/export.csv` | The filtered audit log as CSV, up to 50,000 rows (owners only; the export is itself logged) |
 
 All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
@@ -220,7 +275,7 @@ The Reports page ranks open remediation actions together with gaps that have no 
 ## Development
 
 ```bash
-# Backend tests (from backend/, with the venv active).
+# Backend tests (from backend/, with the venv active and requirements-dev.txt installed).
 # tests/conftest.py points DATABASE_URL at a temporary SQLite file and builds
 # it with `alembic upgrade head`, so tests never touch security_hub.db.
 pytest
@@ -248,7 +303,8 @@ npm run preview   # Serve the production build locally
 
 1. Separate workspaces per organization (tenant isolation). **This is required before storing real data for more than one organization.**
 2. Audit log retention settings, and shipping entries to append-only storage outside the server.
-3. PostgreSQL for deployment (migrations already run through Alembic), configurable CORS origins, and a shared store for sign-in rate limits if the API runs as more than one process.
+3. Downloadable releases with the web interface already built, so installing doesn't need Node.js, and an option to send automatic backups to a second location.
+4. PostgreSQL for deployment (migrations already run through Alembic), configurable CORS origins, and a shared store for sign-in rate limits if the API runs as more than one process.
 
 ## Security and privacy guardrails
 
@@ -256,4 +312,4 @@ npm run preview   # Serve the production build locally
 - Do not store passwords, secrets, access tokens or sensitive client evidence in this prototype.
 - Do not connect to or scan customer systems without explicit written authorization and a defined scope.
 - Do not expose the development servers to the public internet.
-- Before production, add tenant isolation, encryption at rest, backups, off-server copies of the audit log, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.
+- Before production, add tenant isolation, encryption at rest, off-site copies of backups and the audit log, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.

@@ -6,15 +6,22 @@ database, so this does not weaken security.
 
     python -m app.manage list-users
     python -m app.manage reset-password you@example.com
+
+Backups (see app/backup.py):
+
+    python -m app.manage backup
+    python -m app.manage list-backups
+    python -m app.manage restore path/to/security-hub-manual-20261218-093000.db
 """
 
 import argparse
 import getpass
 import sys
+from pathlib import Path
 
 from sqlalchemy import select
 
-from . import models
+from . import backup, models
 from .audit import cli_audit
 from .database import SessionLocal
 from .security import (
@@ -79,6 +86,80 @@ def reset_password(email: str) -> int:
     return 0
 
 
+def make_backup() -> int:
+    try:
+        info = backup.create_backup("manual")
+    except backup.BackupError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    with SessionLocal() as db:
+        cli_audit(db).log(
+            "backup.create",
+            f'Created backup "{info.name}" from the command line',
+            entity_type="backup",
+            entity_id=info.name,
+        )
+        db.commit()
+
+    print(f"Backup saved: {info.path}")
+    return 0
+
+
+def list_backups() -> int:
+    try:
+        backups = backup.list_backups()
+        directory = backup.backup_dir()
+    except backup.BackupError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    if not backups:
+        print(f"No backups yet in {directory}")
+        return 0
+
+    print(f"Backups in {directory} (newest first):")
+    for info in backups:
+        size = f"{info.size_bytes / 1024:,.0f} KB"
+        print(f"  {info.name}  {info.kind:<11}  {size:>10}")
+    return 0
+
+
+def restore(file: str, assume_yes: bool) -> int:
+    source = Path(file).expanduser()
+    if not source.is_file():
+        print(f"No such file: {source}", file=sys.stderr)
+        return 1
+
+    if not assume_yes:
+        print(
+            "This replaces ALL data in Security Hub with the backup, and signs everyone out.\n"
+            "The current data is backed up first."
+        )
+        if input("Type RESTORE to continue: ").strip() != "RESTORE":
+            print("Nothing changed.")
+            return 1
+
+    try:
+        safety = backup.restore_backup(source)
+    except backup.BackupError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    with SessionLocal() as db:
+        cli_audit(db).log(
+            "backup.restore",
+            f'Restored all data from backup "{source.name}" on the command line. '
+            f'The data it replaced was saved as "{safety.name}". Everyone was signed out.',
+            entity_type="backup",
+            entity_id=safety.name,
+        )
+        db.commit()
+
+    print(f"Restored {source.name}. The previous data was saved as {safety.path}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.manage")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -91,10 +172,26 @@ def main(argv: list[str] | None = None) -> int:
     )
     reset.add_argument("email")
 
+    commands.add_parser("backup", help="Save a backup of all data now")
+    commands.add_parser("list-backups", help="Show saved backups")
+
+    restore_parser = commands.add_parser(
+        "restore",
+        help="Replace all data with a backup (the current data is backed up first)",
+    )
+    restore_parser.add_argument("file")
+    restore_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
+
     args = parser.parse_args(argv)
 
     if args.command == "list-users":
         return list_users()
+    if args.command == "backup":
+        return make_backup()
+    if args.command == "list-backups":
+        return list_backups()
+    if args.command == "restore":
+        return restore(args.file, args.yes)
 
     return reset_password(args.email)
 
