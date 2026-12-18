@@ -1,0 +1,362 @@
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Info, Shield } from 'lucide-react'
+
+import {
+  apiErrorMessage,
+  changePassword,
+  login,
+  logout,
+  setupOwner,
+  type User,
+} from '../../services/api'
+
+import { FormError, PasswordField, TextField } from './fields'
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
+
+function AuthLayout({
+  title,
+  intro,
+  children,
+}: {
+  title: string
+  intro: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#080d18] px-4 py-10 text-slate-200">
+      <main className="w-full max-w-md">
+        <div className="mb-8 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+            <Shield size={24} aria-hidden="true" />
+          </div>
+          <p className="text-sm font-bold tracking-wide text-white">SECURITY HUB</p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl sm:p-8">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
+          <div className="mt-2 text-sm leading-6 text-slate-300">{intro}</div>
+          <div className="mt-6">{children}</div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string; busyLabel: string }) {
+  return (
+    <button
+      type="submit"
+      disabled={busy}
+      aria-disabled={busy}
+      className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {busy ? busyLabel : label}
+    </button>
+  )
+}
+
+// -----------------------------------------
+// First run
+// -----------------------------------------
+
+export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const problem = newPasswordProblem(password, confirm, email)
+    if (problem) {
+      setError(problem)
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError('')
+      onDone(await setupOwner({ name: name.trim(), email: email.trim(), password }))
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to create the account.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthLayout
+      title="Create your account"
+      intro={
+        <>
+          This is the first time Security Hub has been opened. Create the
+          account you'll use to sign in. You'll be its owner, and you can add
+          other people later if you want to.
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <FormError message={error} />
+
+        <TextField
+          label="Your name"
+          required
+          maxLength={120}
+          autoComplete="name"
+          autoFocus
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+
+        <TextField
+          label="Email"
+          type="email"
+          required
+          maxLength={254}
+          autoComplete="email"
+          hint="You'll use this to sign in. Nothing is emailed to it."
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+
+        <PasswordField
+          label="Password"
+          required
+          autoComplete="new-password"
+          hint={PASSWORD_HINT}
+          invalid={!!error && password.length > 0 && password.length < PASSWORD_MIN_LENGTH}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+
+        <PasswordField
+          label="Confirm password"
+          required
+          autoComplete="new-password"
+          invalid={!!error && confirm !== password}
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+        />
+
+        <p className="flex gap-2 rounded-lg bg-slate-800/60 p-3 text-sm leading-6 text-slate-300">
+          <Info size={18} className="mt-1 shrink-0 text-cyan-300" aria-hidden="true" />
+          <span>
+            There's no email reset. If you forget this password, whoever runs
+            the app can reset it with{' '}
+            <code className="rounded bg-slate-950 px-1 py-0.5 text-xs">
+              python -m app.manage reset-password
+            </code>
+            .
+          </span>
+        </p>
+
+        <SubmitButton busy={busy} label="Create account" busyLabel="Creating account…" />
+      </form>
+    </AuthLayout>
+  )
+}
+
+// -----------------------------------------
+// Sign in
+// -----------------------------------------
+
+export function LoginScreen({
+  notice,
+  onDone,
+}: {
+  notice?: string
+  onDone: (user: User) => void
+}) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.')
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError('')
+      onDone(await login(email.trim(), password))
+    } catch (err) {
+      setPassword('')
+      setError(apiErrorMessage(err, 'Unable to sign in.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthLayout title="Sign in" intro="Sign in to your Security Hub workspace.">
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        {notice && !error && (
+          <p role="status" className="rounded-lg border border-blue-400/30 bg-blue-500/10 p-3 text-sm text-blue-100">
+            {notice}
+          </p>
+        )}
+
+        <FormError message={error} />
+
+        <TextField
+          label="Email"
+          type="email"
+          required
+          autoComplete="username"
+          autoFocus
+          invalid={!!error}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+
+        <PasswordField
+          label="Password"
+          required
+          autoComplete="current-password"
+          invalid={!!error}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+
+        <SubmitButton busy={busy} label="Sign in" busyLabel="Signing in…" />
+
+        <p className="text-sm leading-6 text-slate-400">
+          Forgot your password? Ask the workspace owner to reset it. If you run
+          this copy yourself, use{' '}
+          <code className="rounded bg-slate-950 px-1 py-0.5 text-xs text-slate-300">
+            python -m app.manage reset-password
+          </code>{' '}
+          from the backend folder.
+        </p>
+      </form>
+    </AuthLayout>
+  )
+}
+
+// -----------------------------------------
+// Change password (form shared with the Account page)
+// -----------------------------------------
+
+export function ChangePasswordForm({
+  user,
+  submitLabel = 'Change password',
+  onDone,
+}: {
+  user: User
+  submitLabel?: string
+  onDone: (user: User) => void
+}) {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const problem = newPasswordProblem(next, confirm, user.email)
+    if (problem) {
+      setError(problem)
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError('')
+      const updated = await changePassword(current, next)
+      setCurrent('')
+      setNext('')
+      setConfirm('')
+      onDone(updated)
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to change the password.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <FormError message={error} />
+
+      {/* Lets password managers save the new password to the right account. */}
+      <input type="email" name="username" autoComplete="username" value={user.email} readOnly hidden />
+
+      <PasswordField
+        label={user.must_change_password ? 'Temporary password' : 'Current password'}
+        required
+        autoComplete="current-password"
+        value={current}
+        onChange={(event) => setCurrent(event.target.value)}
+      />
+
+      <PasswordField
+        label="New password"
+        required
+        autoComplete="new-password"
+        hint={PASSWORD_HINT}
+        value={next}
+        onChange={(event) => setNext(event.target.value)}
+      />
+
+      <PasswordField
+        label="Confirm new password"
+        required
+        autoComplete="new-password"
+        value={confirm}
+        onChange={(event) => setConfirm(event.target.value)}
+      />
+
+      <SubmitButton busy={busy} label={submitLabel} busyLabel="Saving…" />
+    </form>
+  )
+}
+
+export function ForcedPasswordChangeScreen({
+  user,
+  onDone,
+  onSignOut,
+}: {
+  user: User
+  onDone: (user: User) => void
+  onSignOut: () => void
+}) {
+  async function handleSignOut() {
+    try {
+      await logout()
+    } finally {
+      onSignOut()
+    }
+  }
+
+  return (
+    <AuthLayout
+      title="Choose a new password"
+      intro={
+        <>
+          Welcome, {user.name}. You signed in with a temporary password. Choose
+          your own password to continue.
+        </>
+      }
+    >
+      <ChangePasswordForm user={user} submitLabel="Save and continue" onDone={onDone} />
+
+      <button
+        type="button"
+        onClick={() => void handleSignOut()}
+        className="mt-4 w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        Sign out instead
+      </button>
+    </AuthLayout>
+  )
+}

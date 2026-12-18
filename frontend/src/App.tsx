@@ -6,10 +6,10 @@ import {
   ArrowUpRight,
   Bell,
   Building2,
-  ChevronDown,
   FileText,
   LayoutDashboard,
   LockKeyhole,
+  LogOut,
   Menu,
   Monitor,
   Plus,
@@ -19,6 +19,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  UserCog,
   Pencil,
   X,
 } from 'lucide-react'
@@ -29,14 +30,17 @@ import {
   createAsset,
   updateAsset,
   deleteAsset,
+  logout,
   type Asset,
   type AssetPayload,
   type DashboardData,
+  type User,
 } from './services/api'
 import RiskRegister from './components/RiskRegister'
 import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
 import Reports from './components/Reports'
+import Account from './components/Account'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -45,6 +49,7 @@ const navigation = [
   { label: 'Risk Register', icon: AlertTriangle },
   { label: 'Remediation', icon: Activity },
   { label: 'Reports', icon: FileText },
+  { label: 'Account', icon: UserCog },
 ]
 
 const emptyForm: AssetPayload = {
@@ -100,7 +105,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-900/60 text-xs text-slate-500">
+        <thead className="bg-slate-900/60 text-xs text-slate-400">
           <tr>
             <th className="px-5 py-4 font-medium">Asset</th>
             <th className="px-5 py-4 font-medium">Type</th>
@@ -120,7 +125,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   </div>
                   <div>
                     <p className="font-medium text-slate-200">{asset.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-400">
                       {asset.owner || 'No assigned owner'}
                     </p>
                   </div>
@@ -160,7 +165,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
 
           {assets.length === 0 && (
             <tr>
-              <td colSpan={6} className="px-5 py-12 text-center text-slate-500">
+              <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
                 No matching assets found.
               </td>
             </tr>
@@ -171,7 +176,19 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
   )
 }
 
-function App() {
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  const letters = parts.length > 1 ? [parts[0][0], parts[parts.length - 1][0]] : [parts[0]?.[0] ?? '?']
+  return letters.join('').toUpperCase()
+}
+
+interface AppProps {
+  user: User
+  onUserChange: (user: User) => void
+  onSignedOut: () => void
+}
+
+function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
@@ -230,6 +247,16 @@ function App() {
       ignore = true
     }
   }, [])
+
+  async function handleSignOut() {
+    try {
+      await logout()
+    } catch {
+      // Even if the request fails, leave the app; the session cookie is
+      // HttpOnly and expires on its own.
+    }
+    onSignedOut()
+  }
 
   function openNewAsset() {
     setEditingAsset(null)
@@ -382,15 +409,20 @@ function App() {
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-wide text-white">SECURITY HUB</h1>
-              <p className="text-xs text-slate-500">Business Security Platform</p>
+              <p className="text-xs text-slate-400">Business Security Platform</p>
             </div>
-            <button onClick={() => setMobileMenuOpen(false)} className="ml-auto text-slate-400 lg:hidden">
-              <X size={20} />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close menu"
+              className="ml-auto text-slate-400 lg:hidden"
+            >
+              <X size={20} aria-hidden="true" />
             </button>
           </div>
 
           <div className="px-4 py-6">
-            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
               Workspace
             </p>
             <nav className="space-y-1">
@@ -431,14 +463,27 @@ function App() {
               </p>
             </div>
             <div className="mt-5 flex items-center gap-3 px-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white">
-                JS
+              <div
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white"
+              >
+                {initials(user.name)}
               </div>
-              <div>
-                <p className="text-sm font-medium text-white">Administrator</p>
-                <p className="text-xs text-slate-500">Workspace owner</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-white">{user.name}</p>
+                <p className="text-xs text-slate-400">
+                  {user.role === 'owner' ? 'Owner' : 'Member'}
+                </p>
               </div>
-              <ChevronDown size={16} className="ml-auto text-slate-500" />
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                title="Sign out"
+                aria-label="Sign out"
+                className="ml-auto rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <LogOut size={17} aria-hidden="true" />
+              </button>
             </div>
           </div>
         </aside>
@@ -447,11 +492,16 @@ function App() {
         <main className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8 print:hidden">
             <div className="flex items-center gap-3">
-              <button onClick={() => setMobileMenuOpen(true)} className="text-slate-400 lg:hidden">
-                <Menu size={22} />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                className="text-slate-400 lg:hidden"
+              >
+                <Menu size={22} aria-hidden="true" />
               </button>
               <div>
-                <p className="text-xs text-slate-500">Workspace / {activePage}</p>
+                <p className="text-xs text-slate-400">Workspace / {activePage}</p>
                 <h2 className="text-lg font-semibold text-white">{activePage}</h2>
               </div>
             </div>
@@ -463,11 +513,16 @@ function App() {
               >
                 <RefreshCw size={17} />
               </button>
-              <button className="relative rounded-lg border border-slate-700 p-2 text-slate-400 hover:text-white">
-                <Bell size={17} />
+              <button
+                type="button"
+                title="Notifications (coming soon)"
+                aria-label="Notifications (coming soon)"
+                className="relative rounded-lg border border-slate-700 p-2 text-slate-400 hover:text-white"
+              >
+                <Bell size={17} aria-hidden="true" />
               </button>
               <div className="hidden items-center gap-2 sm:flex">
-                <Building2 size={17} className="text-slate-500" />
+                <Building2 size={17} className="text-slate-400" />
                 <span className="text-sm text-slate-300">My Organization</span>
               </div>
             </div>
@@ -538,7 +593,7 @@ function App() {
                           </div>
                         </div>
                         <p className="mt-5 text-3xl font-bold text-white">{stat.value}</p>
-                        <p className="mt-2 text-xs text-slate-500">{stat.detail}</p>
+                        <p className="mt-2 text-xs text-slate-400">{stat.detail}</p>
                       </div>
                     )
                   })}
@@ -549,7 +604,7 @@ function App() {
                     <div className="flex items-center justify-between border-b border-slate-800 p-5">
                       <div>
                         <h3 className="font-semibold text-white">Asset Inventory</h3>
-                        <p className="mt-1 text-xs text-slate-500">Recently registered assets</p>
+                        <p className="mt-1 text-xs text-slate-400">Recently registered assets</p>
                       </div>
                       <button
                         onClick={() => setActivePage('Asset Inventory')}
@@ -574,7 +629,7 @@ function App() {
                       <p className="mt-5 text-3xl font-bold text-white">
                         {dashboard?.controls_assessed ?? '—'}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">Controls assessed</p>
+                      <p className="mt-1 text-xs text-slate-400">Controls assessed</p>
                       <p className="mt-4 text-xs text-slate-400">
                         Needing attention: {dashboard?.controls_needing_attention ?? '—'}
                       </p>
@@ -588,7 +643,7 @@ function App() {
                       <p className="mt-5 text-3xl font-bold text-white">
                         {dashboard?.open_risks ?? '—'}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">Open security risks</p>
+                      <p className="mt-1 text-xs text-slate-400">Open security risks</p>
                     </div>
                   </div>
                 </section>
@@ -636,13 +691,13 @@ function App() {
                   <div className="flex flex-col gap-4 border-b border-slate-800 p-5 lg:flex-row lg:items-center">
                     <div>
                       <h3 className="font-semibold text-white">All Assets</h3>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-slate-400">
                         {filteredAssets.length} of {assets.length} assets displayed
                       </p>
                     </div>
                     <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:justify-end">
                       <div className="relative flex-1 lg:max-w-xs">
-                        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                           value={search}
                           onChange={(event) => setSearch(event.target.value)}
@@ -651,6 +706,7 @@ function App() {
                         />
                       </div>
                       <select
+                        aria-label="Filter by criticality"
                         value={criticalityFilter}
                         onChange={(event) => setCriticalityFilter(event.target.value)}
                         className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
@@ -661,6 +717,7 @@ function App() {
                         <option value="low">Low</option>
                       </select>
                       <select
+                        aria-label="Filter by status"
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value)}
                         className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
@@ -704,8 +761,13 @@ function App() {
               <Reports />
             )}
 
+            {/* Account */}
+            {activePage === 'Account' && (
+              <Account user={user} onUserChange={onUserChange} />
+            )}
 
-            <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-600 sm:flex-row print:hidden">
+
+            <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">
               <p>Small Business Security Hub · MVP</p>
               <p>Security documentation and risk management platform</p>
             </footer>
@@ -722,12 +784,17 @@ function App() {
                 <h2 className="text-lg font-semibold text-white">
                   {editingAsset ? 'Edit Asset' : 'Register New Asset'}
                 </h2>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-400">
                   Enter the asset information below.
                 </p>
               </div>
-              <button onClick={closeModal} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800">
-                <X size={20} />
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Close form"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-800"
+              >
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 

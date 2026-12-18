@@ -19,7 +19,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 
 ## Tech stack
 
-**Backend** ([backend/](backend/)): Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic (migrations), Pydantic 2, SQLite (local dev), pytest.
+**Backend** ([backend/](backend/)): Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic (migrations), Pydantic 2, Argon2 (password hashing), SQLite (local dev), pytest.
 
 **Frontend** ([frontend/](frontend/)): React 19, TypeScript, Vite, Tailwind CSS 4, Axios, Recharts, lucide-react icons.
 
@@ -29,7 +29,10 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 .
 ├── backend/
 │   ├── app/
-│   │   ├── main.py            # FastAPI app, routes, CORS
+│   │   ├── main.py            # FastAPI app, routes, CORS, CSRF check
+│   │   ├── auth.py            # Sign-in, sessions and user management routes
+│   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
+│   │   ├── manage.py          # CLI: list-users, reset-password
 │   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
@@ -47,6 +50,8 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/SecurityAssessments.tsx
 │       ├── components/Remediation.tsx
 │       ├── components/Reports.tsx
+│       ├── components/Account.tsx
+│       ├── components/auth/           # Setup, sign-in and password screens
 │       ├── utils/assessments.ts       # Shared assessment helpers
 │       ├── utils/risks.ts             # Risk score and level (likelihood × impact)
 │       ├── utils/report.ts            # Builds the findings report and its Markdown export
@@ -91,7 +96,12 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The frontend calls the API at `http://127.0.0.1:8000` (set in [frontend/src/services/api.ts](frontend/src/services/api.ts)). The backend allows CORS from `localhost:5173` and `127.0.0.1:5173` only.
+Open http://localhost:5173. The first time, you'll be asked to create an account (see [Accounts and sign-in](#accounts-and-sign-in)).
+
+The frontend calls the API at `/api` on its own origin, and Vite forwards those requests to `http://127.0.0.1:8000` ([frontend/vite.config.ts](frontend/vite.config.ts)). Keeping one origin makes the session cookie first-party. To point elsewhere:
+
+- `API_PROXY_TARGET=http://host:port npm run dev` changes where Vite forwards `/api`.
+- `VITE_API_URL=https://api.example.com` (at build time) makes the frontend call that URL directly. The API must then allow that origin in its CORS settings and use `COOKIE_SECURE=true`.
 
 ### Upgrading a database created before Alembic
 
@@ -107,11 +117,41 @@ alembic check                            # should print "No new upgrade operatio
 
 Alternatively, delete `security_hub.db` and run `alembic upgrade head` to start fresh. You will lose any data in it.
 
+## Accounts and sign-in
+
+Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
+
+- **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**. This works whether one person runs Security Hub for themselves or a team shares it. There is no public sign-up.
+- **Adding people (optional):** an owner adds someone on the **Account** page with a temporary password (one is generated for you) and shares it with them. They must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
+- **Forgotten passwords:** there is no email reset, because many installs have no mail server. An owner can reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
+
+  ```bash
+  python -m app.manage list-users
+  python -m app.manage reset-password you@example.com
+  ```
+
+**How it is protected**
+
+- Passwords are hashed with Argon2id and must be at least 12 characters. They're never stored or logged in plain text.
+- Sessions use a random token in an `HttpOnly`, `SameSite=Lax` cookie. Page JavaScript can't read it, and the database stores only its SHA-256 hash. Sessions last 14 days.
+- Signing out, changing your password, or an owner deactivating or resetting someone ends the relevant sessions. Changing your own password keeps your current session.
+- Every state-changing request must send `X-Requested-With: SecurityHub`, which blocks cross-site request forgery (CSRF).
+- After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
+- Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
+
 ## API overview
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/`, `/health` | Service info and health check |
+| GET | `/`, `/health` | Service info and health check (public) |
+| GET | `/auth/status` | Whether setup is needed, and the signed-in user, if any (public) |
+| POST | `/auth/setup` | Create the first account (owner); only works while there are no accounts |
+| POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
+| GET | `/auth/me` | The signed-in user |
+| POST | `/auth/change-password` | Change your password; ends your other sessions |
+| GET / POST | `/users` | List or add people (owners only) |
+| PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
+| POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
 | GET | `/dashboard` | Counts of assets, high-criticality assets, assessments, controls needing attention, and open risks |
 | GET | `/assets` | List assets. Query: `search`, `asset_type`, `status`, `criticality`, `skip`, `limit` (≤100). Returns `{items, total, skip, limit}` |
 | POST | `/assets` | Create an asset |
@@ -123,7 +163,7 @@ Alternatively, delete `security_hub.db` and run `alembic upgrade head` to start 
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
 
-Full request and response schemas are at `/docs` while the API is running.
+Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
 
 **Allowed values used by the UI**
 - Asset `criticality`: `low`, `medium`, `high`
@@ -178,8 +218,8 @@ npm run preview   # Serve the production build locally
 
 ## Roadmap
 
-1. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
-2. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
+1. Separate workspaces per organization (tenant isolation) and audit logging. **These are required before storing real data for more than one organization.**
+2. PostgreSQL for deployment (migrations already run through Alembic), configurable CORS origins, and a shared store for sign-in rate limits if the API runs as more than one process.
 
 ## Security and privacy guardrails
 
@@ -187,4 +227,4 @@ npm run preview   # Serve the production build locally
 - Do not store passwords, secrets, access tokens or sensitive client evidence in this prototype.
 - Do not connect to or scan customer systems without explicit written authorization and a defined scope.
 - Do not expose the development servers to the public internet.
-- Before production, add authentication, role-based access, tenant isolation, encryption, backups, audit logs, secure secret management, vulnerability management, privacy terms, and an independent security review.
+- Before production, add tenant isolation, encryption at rest, backups, audit logs, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.

@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
+
+import App from '../../App'
+import {
+  AUTH_EXPIRED_EVENT,
+  apiErrorMessage,
+  getAuthStatus,
+  type User,
+} from '../../services/api'
+
+import {
+  ForcedPasswordChangeScreen,
+  LoginScreen,
+  SetupScreen,
+} from './AuthScreens'
+
+type State =
+  | { phase: 'loading' }
+  | { phase: 'unreachable'; message: string }
+  | { phase: 'setup' }
+  | { phase: 'login'; notice?: string }
+  | { phase: 'signed-in'; user: User }
+
+/** Shows first-run setup, sign-in, or the app, depending on the session. */
+export default function AuthGate() {
+  const [state, setState] = useState<State>({ phase: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+
+  // Load the session status (again after "Try again"). State is only set in
+  // promise callbacks, and late responses are ignored.
+  useEffect(() => {
+    let ignore = false
+
+    getAuthStatus()
+      .then((status) => {
+        if (ignore) return
+        if (status.setup_required) setState({ phase: 'setup' })
+        else if (status.user) setState({ phase: 'signed-in', user: status.user })
+        else setState({ phase: 'login' })
+      })
+      .catch((err) => {
+        if (ignore) return
+        setState({
+          phase: 'unreachable',
+          message: apiErrorMessage(err, 'Unable to reach the API.'),
+        })
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [attempt])
+
+  // Any API call that comes back 401 means the session ended elsewhere.
+  useEffect(() => {
+    function handleExpired() {
+      setState((current) =>
+        current.phase === 'signed-in'
+          ? { phase: 'login', notice: 'Your session ended. Sign in again to continue.' }
+          : current,
+      )
+    }
+
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleExpired)
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired)
+  }, [])
+
+  function signedIn(user: User) {
+    setState({ phase: 'signed-in', user })
+  }
+
+  function signedOut() {
+    setState({ phase: 'login', notice: 'You have signed out.' })
+  }
+
+  switch (state.phase) {
+    case 'loading':
+      return (
+        <div
+          role="status"
+          className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300"
+        >
+          Loading Security Hub…
+        </div>
+      )
+
+    case 'unreachable':
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-[#080d18] px-4 text-slate-200">
+          <div className="max-w-md text-center">
+            <h1 className="text-xl font-semibold text-white">Can't reach Security Hub</h1>
+            <p role="alert" className="mt-3 text-sm leading-6 text-slate-300">
+              {state.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setState({ phase: 'loading' })
+                setAttempt((count) => count + 1)
+              }}
+              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500"
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              Try again
+            </button>
+          </div>
+        </main>
+      )
+
+    case 'setup':
+      return <SetupScreen onDone={signedIn} />
+
+    case 'login':
+      return <LoginScreen notice={state.notice} onDone={signedIn} />
+
+    case 'signed-in':
+      if (state.user.must_change_password) {
+        return (
+          <ForcedPasswordChangeScreen
+            user={state.user}
+            onDone={signedIn}
+            onSignOut={signedOut}
+          />
+        )
+      }
+
+      return <App user={state.user} onUserChange={signedIn} onSignedOut={signedOut} />
+  }
+}

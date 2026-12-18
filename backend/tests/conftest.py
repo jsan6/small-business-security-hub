@@ -25,3 +25,45 @@ def migrated_database():
 
     command.upgrade(alembic_config(), "head")
     yield
+
+
+CSRF_HEADERS = {"X-Requested-With": "SecurityHub"}
+
+TEST_OWNER = {
+    "name": "Test Owner",
+    "email": "owner@example.com",
+    "password": "correct horse battery staple",
+}
+
+
+def make_client(**kwargs):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    return TestClient(app, headers=CSRF_HEADERS, **kwargs)
+
+
+def sign_in_owner(client):
+    """Create the owner on an empty database, otherwise sign in as them."""
+    from app.security import login_limiter
+
+    login_limiter.reset()
+
+    if client.get("/auth/status").json()["setup_required"]:
+        response = client.post("/auth/setup", json=TEST_OWNER)
+    else:
+        response = client.post("/auth/login", json={
+            "email": TEST_OWNER["email"],
+            "password": TEST_OWNER["password"],
+        })
+
+    assert response.status_code in (200, 201), response.text
+    return client
+
+
+@pytest.fixture(scope="module")
+def client(migrated_database):
+    """A client signed in as the owner, fresh for each test module."""
+    with make_client() as test_client:
+        yield sign_in_owner(test_client)

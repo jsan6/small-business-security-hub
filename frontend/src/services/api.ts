@@ -2,12 +2,148 @@
 import axios from 'axios'
 
 export const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000',
+  // Same-origin by default (Vite proxies /api to FastAPI; see vite.config.ts).
+  // Set VITE_API_URL to call an API elsewhere.
+  baseURL: import.meta.env.VITE_API_URL ?? '/api',
   headers: {
     'Content-Type': 'application/json',
+    // Required by the API on every state-changing request (CSRF protection).
+    'X-Requested-With': 'SecurityHub',
   },
+  // Send the HttpOnly session cookie with every request.
+  withCredentials: true,
   timeout: 10000,
 })
+
+/** Fired when the API says the session is gone, so the app can show sign-in. */
+export const AUTH_EXPIRED_EVENT = 'securityhub:auth-expired'
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const url: string = error?.config?.url ?? ''
+
+    if (error?.response?.status === 401 && !url.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT))
+    }
+
+    return Promise.reject(error)
+  },
+)
+
+/** The API's error message, if it sent one. */
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError(error)) {
+    if (!error.response) {
+      return 'Unable to reach the API. Check that the backend is running.'
+    }
+
+    const detail = error.response.data?.detail
+
+    if (typeof detail === 'string') return detail
+    if (detail && typeof detail.message === 'string') return detail.message
+
+    if (Array.isArray(detail) && detail.length > 0) {
+      // FastAPI validation errors: [{ loc, msg }, ...]
+      return detail.map((item: { msg?: string }) => item.msg).filter(Boolean).join(' ')
+    }
+  }
+
+  return fallback
+}
+
+// -----------------------------------------
+// Authentication
+// -----------------------------------------
+
+export type UserRole = 'owner' | 'member'
+
+export interface User {
+  id: number
+  email: string
+  name: string
+  role: UserRole
+  is_active: boolean
+  must_change_password: boolean
+  created_at: string
+  last_login_at: string | null
+}
+
+export interface AuthStatus {
+  setup_required: boolean
+  user: User | null
+}
+
+export async function getAuthStatus(): Promise<AuthStatus> {
+  const response = await api.get('/auth/status')
+  return response.data
+}
+
+export async function setupOwner(data: {
+  name: string
+  email: string
+  password: string
+}): Promise<User> {
+  const response = await api.post('/auth/setup', data)
+  return response.data
+}
+
+export async function login(email: string, password: string): Promise<User> {
+  const response = await api.post('/auth/login', { email, password })
+  return response.data
+}
+
+export async function logout(): Promise<void> {
+  await api.post('/auth/logout')
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<User> {
+  const response = await api.post('/auth/change-password', {
+    current_password: currentPassword,
+    new_password: newPassword,
+  })
+  return response.data
+}
+
+export async function getUsers(): Promise<User[]> {
+  const response = await api.get('/users')
+  return response.data
+}
+
+export async function createUser(data: {
+  name: string
+  email: string
+  role: UserRole
+  temporary_password: string
+}): Promise<User> {
+  const response = await api.post('/users', data)
+  return response.data
+}
+
+export async function updateUser(
+  id: number,
+  data: Partial<Pick<User, 'name' | 'role' | 'is_active'>>,
+): Promise<User> {
+  const response = await api.patch(`/users/${id}`, data)
+  return response.data
+}
+
+export async function resetUserPassword(
+  id: number,
+  temporaryPassword: string,
+): Promise<User> {
+  const response = await api.post(`/users/${id}/reset-password`, {
+    temporary_password: temporaryPassword,
+  })
+  return response.data
+}
+
+export async function deleteUser(id: number): Promise<void> {
+  await api.delete(`/users/${id}`)
+}
 
 export interface Asset {
   id: number

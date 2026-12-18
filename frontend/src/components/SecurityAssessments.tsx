@@ -106,7 +106,7 @@ const STATUS_STYLES: Record<AssessmentStatus, string> = {
 const EVIDENCE_STYLES: Record<EvidenceStatus, string> = {
   reviewed: 'bg-blue-500/10 text-blue-400 ring-blue-500/20',
   customer_reported: 'bg-slate-700/40 text-slate-300 ring-slate-600/40',
-  not_provided: 'bg-transparent text-slate-500 ring-slate-700',
+  not_provided: 'bg-transparent text-slate-400 ring-slate-700',
 }
 
 function statusLabel(status: AssessmentStatus) {
@@ -229,7 +229,7 @@ function SummaryCard({
           <p className="mt-3 text-3xl font-semibold tracking-tight text-white">
             {value}
           </p>
-          <p className="mt-2 text-xs text-slate-500">{description}</p>
+          <p className="mt-2 text-xs text-slate-400">{description}</p>
         </div>
 
         <div className="rounded-lg bg-slate-800 p-3">
@@ -341,7 +341,7 @@ function AssessmentModal({
           <div>
             {row ? (
               <>
-                <p className="font-mono text-xs text-slate-500">
+                <p className="font-mono text-xs text-slate-400">
                   {row.key} · {row.category}
                 </p>
                 <h2 className="mt-1 text-xl font-semibold text-white">
@@ -386,10 +386,11 @@ function AssessmentModal({
           {isCustomNew && (
             <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="assessment-control-id" className="mb-2 block text-sm font-medium text-slate-300">
                   Control ID
                 </label>
                 <input
+                  id="assessment-control-id"
                   required
                   maxLength={40}
                   value={form.control_key}
@@ -402,10 +403,11 @@ function AssessmentModal({
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="assessment-control-title" className="mb-2 block text-sm font-medium text-slate-300">
                   Control title
                 </label>
                 <input
+                  id="assessment-control-title"
                   required
                   maxLength={200}
                   value={form.title}
@@ -458,11 +460,12 @@ function AssessmentModal({
           </fieldset>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="assessment-evidence-status" className="mb-2 block text-sm font-medium text-slate-300">
               Evidence status
             </label>
 
             <select
+              id="assessment-evidence-status"
               value={form.evidence_status}
               onChange={(event) =>
                 update('evidence_status', event.target.value as EvidenceStatus)
@@ -478,11 +481,12 @@ function AssessmentModal({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="assessment-notes" className="mb-2 block text-sm font-medium text-slate-300">
               Notes
             </label>
 
             <textarea
+              id="assessment-notes"
               rows={3}
               value={form.notes}
               onChange={(event) => update('notes', event.target.value)}
@@ -833,7 +837,7 @@ export default function SecurityAssessments() {
             <div className="relative">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
 
               <input
@@ -845,6 +849,7 @@ export default function SecurityAssessments() {
             </div>
 
             <select
+              aria-label="Filter by category"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
               className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
@@ -858,6 +863,7 @@ export default function SecurityAssessments() {
             </select>
 
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
@@ -913,7 +919,7 @@ export default function SecurityAssessments() {
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     {group.category}
                   </h3>
-                  <span className="text-xs tabular-nums text-slate-500">
+                  <span className="text-xs tabular-nums text-slate-400">
                     {group.assessed}/{group.total} assessed
                   </span>
                 </div>
@@ -929,7 +935,7 @@ export default function SecurityAssessments() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-slate-500">
+                            <span className="font-mono text-xs text-slate-400">
                               {row.key}
                             </span>
                             {row.custom && (
@@ -948,7 +954,7 @@ export default function SecurityAssessments() {
                               {row.assessment.notes}
                             </p>
                           ) : row.guidance ? (
-                            <p className="mt-1 line-clamp-2 text-sm text-slate-500">
+                            <p className="mt-1 line-clamp-2 text-sm text-slate-400">
                               {row.guidance}
                             </p>
                           ) : null}
@@ -964,7 +970,7 @@ export default function SecurityAssessments() {
                           )}
 
                           {row.assessment && (
-                            <span className="whitespace-nowrap text-xs text-slate-500">
+                            <span className="whitespace-nowrap text-xs text-slate-400">
                               {formatDate(row.assessment.assessed_at)}
                             </span>
                           )}
@@ -990,7 +996,7 @@ export default function SecurityAssessments() {
         )}
 
         <div className="border-t border-slate-800 px-5 py-4">
-          <p className="text-xs leading-5 text-slate-500">
+          <p className="text-xs leading-5 text-slate-400">
             Statuses are recorded answers, not verified test results. "Reviewed"
             means someone looked at supporting evidence; it is not an audit or a
             compliance certification.

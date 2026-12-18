@@ -1,10 +1,13 @@
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import get_db
 from . import models, schemas
+from .auth import current_user, router as auth_router, users_router
+from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
 #browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +24,21 @@ app = FastAPI(
         "or provide compliance certification."
     ),
 )
+# Reject state-changing requests that lack the CSRF header (see security.py).
+# Registered before CORS so that CORS wraps it and its 403s carry CORS headers.
+@app.middleware("http")
+async def require_csrf_header(request: Request, call_next):
+    if (
+        request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and request.headers.get(CSRF_HEADER) != CSRF_HEADER_VALUE
+    ):
+        return JSONResponse(
+            {"detail": f"Missing {CSRF_HEADER} header"}, status_code=403
+        )
+
+    return await call_next(request)
+
+
 #allows the local React application to communicate with FastAPI. These origins are for local development, not a production deployment
 app.add_middleware(
     CORSMiddleware,
@@ -53,10 +71,18 @@ def health():
 
 
 # -----------------------------------------
+# SIGNED-IN ROUTES
+# -----------------------------------------
+
+# Every route on this router requires a signed-in user (see auth.py).
+api = APIRouter(dependencies=[Depends(current_user)])
+
+
+# -----------------------------------------
 # ASSET INVENTORY
 # -----------------------------------------
 
-@app.post(
+@api.post(
     "/assets",
     response_model=schemas.AssetRead,
     status_code=201,
@@ -74,7 +100,7 @@ def create_asset(
     return item
 
 
-@app.get("/assets")
+@api.get("/assets")
 def list_assets(
     search: str | None = None,
     asset_type: str | None = None,
@@ -132,7 +158,7 @@ def list_assets(
     }
 
 
-@app.get("/assets/{asset_id}", response_model=schemas.AssetRead)
+@api.get("/assets/{asset_id}", response_model=schemas.AssetRead)
 def get_asset(
     asset_id: int,
     db: Session = Depends(get_db),
@@ -145,7 +171,7 @@ def get_asset(
     return item
 
 
-@app.patch("/assets/{asset_id}", response_model=schemas.AssetRead)
+@api.patch("/assets/{asset_id}", response_model=schemas.AssetRead)
 def update_asset(
     asset_id: int,
     payload: schemas.AssetUpdate,
@@ -167,7 +193,7 @@ def update_asset(
     return item
 
 
-@app.delete("/assets/{asset_id}", status_code=204)
+@api.delete("/assets/{asset_id}", status_code=204)
 def delete_asset(
     asset_id: int,
     db: Session = Depends(get_db),
@@ -187,7 +213,7 @@ def delete_asset(
 # SECURITY ASSESSMENTS
 # -----------------------------------------
 
-@app.post(
+@api.post(
     "/assessments",
     response_model=schemas.AssessmentRead,
     status_code=201,
@@ -205,7 +231,7 @@ def create_assessment(
     return item
 
 
-@app.get("/assessments", response_model=list[schemas.AssessmentRead])
+@api.get("/assessments", response_model=list[schemas.AssessmentRead])
 def list_assessments(db: Session = Depends(get_db)):
     return db.scalars(
         select(models.ControlAssessment).order_by(
@@ -214,7 +240,7 @@ def list_assessments(db: Session = Depends(get_db)):
     ).all()
 
 
-@app.patch(
+@api.patch(
     "/assessments/{assessment_id}",
     response_model=schemas.AssessmentRead,
 )
@@ -242,7 +268,7 @@ def update_assessment(
     return item
 
 
-@app.delete("/assessments/{assessment_id}", status_code=204)
+@api.delete("/assessments/{assessment_id}", status_code=204)
 def delete_assessment(
     assessment_id: int,
     db: Session = Depends(get_db),
@@ -262,7 +288,7 @@ def delete_assessment(
 # RISK REGISTER
 # -----------------------------------------
 
-@app.post(
+@api.post(
     "/risks",
     response_model=schemas.RiskRead,
     status_code=201,
@@ -280,14 +306,14 @@ def create_risk(
     return item
 
 
-@app.get("/risks", response_model=list[schemas.RiskRead])
+@api.get("/risks", response_model=list[schemas.RiskRead])
 def list_risks(db: Session = Depends(get_db)):
     return db.scalars(
         select(models.Risk).order_by(models.Risk.id)
     ).all()
 
 
-@app.patch("/risks/{risk_id}", response_model=schemas.RiskRead)
+@api.patch("/risks/{risk_id}", response_model=schemas.RiskRead)
 def update_risk(
     risk_id: int,
     payload: schemas.RiskUpdate,
@@ -309,7 +335,7 @@ def update_risk(
     return item
 
 
-@app.delete("/risks/{risk_id}", status_code=204)
+@api.delete("/risks/{risk_id}", status_code=204)
 def delete_risk(
     risk_id: int,
     db: Session = Depends(get_db),
@@ -355,7 +381,7 @@ def _sync_completed_at(item: models.RemediationAction):
         item.completed_at = None
 
 
-@app.get(
+@api.get(
     "/remediation",
     response_model=list[schemas.RemediationRead],
 )
@@ -383,7 +409,7 @@ def list_remediation(
     ).all()
 
 
-@app.post(
+@api.post(
     "/remediation",
     response_model=schemas.RemediationRead,
     status_code=201,
@@ -406,7 +432,7 @@ def create_remediation(
     return item
 
 
-@app.patch(
+@api.patch(
     "/remediation/{action_id}",
     response_model=schemas.RemediationRead,
 )
@@ -438,7 +464,7 @@ def update_remediation(
     return item
 
 
-@app.delete("/remediation/{action_id}", status_code=204)
+@api.delete("/remediation/{action_id}", status_code=204)
 def delete_remediation(
     action_id: int,
     db: Session = Depends(get_db),
@@ -458,7 +484,7 @@ def delete_remediation(
 # DASHBOARD
 # -----------------------------------------
 
-@app.get("/dashboard")
+@api.get("/dashboard")
 def dashboard(db: Session = Depends(get_db)):
 
     total_assets = db.scalar(
@@ -507,3 +533,13 @@ def dashboard(db: Session = Depends(get_db)):
             "security rating."
         ),
     }
+
+
+# -----------------------------------------
+# ROUTERS
+# -----------------------------------------
+
+# include_router copies routes, so this must come after they are defined.
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(api)

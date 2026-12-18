@@ -1,11 +1,4 @@
-from fastapi.testclient import TestClient
-
-from app.main import app
-
-client = TestClient(app)
-
-
-def make_risk(title="Laptops not encrypted"):
+def make_risk(client, title="Laptops not encrypted"):
     response = client.post("/risks", json={
         "title": title,
         "description": "Two laptops have no disk encryption.",
@@ -15,8 +8,8 @@ def make_risk(title="Laptops not encrypted"):
     return response.json()
 
 
-def test_create_remediation_with_links():
-    risk = make_risk()
+def test_create_remediation_with_links(client):
+    risk = make_risk(client)
 
     response = client.post("/remediation", json={
         "title": "Enable FileVault on all Macs",
@@ -41,7 +34,7 @@ def test_create_remediation_with_links():
     assert body["id"] in [a["id"] for a in by_control]
 
 
-def test_remediation_validation():
+def test_remediation_validation(client):
     assert client.post("/remediation", json={
         "title": "Unknown risk", "risk_id": 999999,
     }).status_code == 422
@@ -54,7 +47,7 @@ def test_remediation_validation():
     ).status_code == 404
 
 
-def test_completed_at_follows_status():
+def test_completed_at_follows_status(client):
     action = client.post("/remediation", json={"title": "Test restore"}).json()
 
     done = client.patch(f"/remediation/{action['id']}", json={"status": "done"}).json()
@@ -72,8 +65,8 @@ def test_completed_at_follows_status():
     assert reopened["completed_at"] is None
 
 
-def test_clearing_links_and_due_date():
-    risk = make_risk("Shared admin account")
+def test_clearing_links_and_due_date(client):
+    risk = make_risk(client, "Shared admin account")
     action = client.post("/remediation", json={
         "title": "Create named admin accounts",
         "risk_id": risk["id"],
@@ -89,8 +82,8 @@ def test_clearing_links_and_due_date():
     assert cleared["due_date"] is None
 
 
-def test_deleting_risk_unlinks_actions():
-    risk = make_risk("No offboarding checklist")
+def test_deleting_risk_unlinks_actions(client):
+    risk = make_risk(client, "No offboarding checklist")
     action = client.post("/remediation", json={
         "title": "Write offboarding checklist", "risk_id": risk["id"],
     }).json()
@@ -102,7 +95,7 @@ def test_deleting_risk_unlinks_actions():
     assert remaining[action["id"]]["risk_id"] is None
 
 
-def test_delete_remediation():
+def test_delete_remediation(client):
     action = client.post("/remediation", json={"title": "Temporary"}).json()
 
     assert client.delete(f"/remediation/{action['id']}").status_code == 204

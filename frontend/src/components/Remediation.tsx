@@ -156,7 +156,7 @@ function SummaryCard({
           >
             {value}
           </p>
-          <p className="mt-2 text-xs text-slate-500">{description}</p>
+          <p className="mt-2 text-xs text-slate-400">{description}</p>
         </div>
 
         <div className="rounded-lg bg-slate-800 p-3">
@@ -185,7 +185,7 @@ function DueDate({
   today: string
 }) {
   if (!action.due_date) {
-    return <span className="text-sm text-slate-500">No due date</span>
+    return <span className="text-sm text-slate-400">No due date</span>
   }
 
   if (isOverdue(action, today)) {
@@ -200,7 +200,7 @@ function DueDate({
   return (
     <span
       className={`text-sm ${
-        action.status === 'done' ? 'text-slate-500' : 'text-slate-300'
+        action.status === 'done' ? 'text-slate-400' : 'text-slate-300'
       }`}
     >
       {formatDueDate(action.due_date)}
@@ -397,10 +397,11 @@ function ActionModal({
 
         <form onSubmit={handleSubmit} className="space-y-5 p-6">
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="action-action" className="mb-2 block text-sm font-medium text-slate-300">
               Action
             </label>
             <input
+              id="action-action"
               required
               maxLength={200}
               value={form.title}
@@ -411,10 +412,11 @@ function ActionModal({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="action-details" className="mb-2 block text-sm font-medium text-slate-300">
               Details
             </label>
             <textarea
+              id="action-details"
               rows={3}
               value={form.description}
               onChange={(event) => update('description', event.target.value)}
@@ -425,10 +427,11 @@ function ActionModal({
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-owner" className="mb-2 block text-sm font-medium text-slate-300">
                 Owner
               </label>
               <input
+                id="action-owner"
                 maxLength={160}
                 value={form.owner}
                 onChange={(event) => update('owner', event.target.value)}
@@ -438,10 +441,11 @@ function ActionModal({
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-due-date" className="mb-2 block text-sm font-medium text-slate-300">
                 Due date
               </label>
               <input
+                id="action-due-date"
                 type="date"
                 value={form.due_date}
                 onChange={(event) => update('due_date', event.target.value)}
@@ -450,10 +454,11 @@ function ActionModal({
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-priority" className="mb-2 block text-sm font-medium text-slate-300">
                 Priority
               </label>
               <select
+                id="action-priority"
                 value={form.priority}
                 onChange={(event) =>
                   update('priority', event.target.value as RemediationPriority)
@@ -469,10 +474,11 @@ function ActionModal({
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-status" className="mb-2 block text-sm font-medium text-slate-300">
                 Status
               </label>
               <select
+                id="action-status"
                 value={form.status}
                 onChange={(event) =>
                   update('status', event.target.value as RemediationStatus)
@@ -488,10 +494,11 @@ function ActionModal({
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-linked-risk" className="mb-2 block text-sm font-medium text-slate-300">
                 Linked risk
               </label>
               <select
+                id="action-linked-risk"
                 value={form.risk_id}
                 onChange={(event) => update('risk_id', event.target.value)}
                 className={inputClass}
@@ -506,10 +513,11 @@ function ActionModal({
             </div>
 
             <div>
-              <label className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-linked-control" className="mb-2 block text-sm font-medium text-slate-300">
                 Linked control
               </label>
               <select
+                id="action-linked-control"
                 value={form.control_key}
                 onChange={(event) => update('control_key', event.target.value)}
                 className={inputClass}
@@ -960,7 +968,7 @@ export default function Remediation() {
                   <p className="mt-0.5 font-medium text-white">
                     {suggestion.title}
                   </p>
-                  <p className="mt-0.5 line-clamp-1 text-sm text-slate-500">
+                  <p className="mt-0.5 line-clamp-1 text-sm text-slate-400">
                     {suggestion.detail}
                   </p>
                 </div>
@@ -1008,7 +1016,7 @@ export default function Remediation() {
             <div className="relative">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
                 value={search}
@@ -1019,6 +1027,7 @@ export default function Remediation() {
             </div>
 
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
@@ -1113,7 +1122,7 @@ export default function Remediation() {
           {/* Table layout */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[860px] text-left">
-              <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-500">
+              <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-5 py-4 font-medium">Action</th>
                   <th className="px-5 py-4 font-medium">Owner</th>
@@ -1147,7 +1156,7 @@ export default function Remediation() {
                         </p>
 
                         {action.description && (
-                          <p className="mt-1 line-clamp-1 text-sm text-slate-500">
+                          <p className="mt-1 line-clamp-1 text-sm text-slate-400">
                             {action.description}
                           </p>
                         )}
