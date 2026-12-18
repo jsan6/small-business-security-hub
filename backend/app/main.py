@@ -3,13 +3,14 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from .database import Base, engine, get_db
+from .database import get_db
 from . import models, schemas
 
 #browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
 from fastapi.middleware.cors import CORSMiddleware
 
-Base.metadata.create_all(bind=engine)
+# The schema is managed by Alembic. Run `alembic upgrade head` from backend/
+# before starting the API; the app no longer creates tables on startup.
 
 app = FastAPI(
     title="Small Business Security Hub API",

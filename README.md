@@ -19,7 +19,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 
 ## Tech stack
 
-**Backend** ([backend/](backend/)): Python 3.11+, FastAPI, SQLAlchemy 2.x, Pydantic 2, SQLite (local dev), pytest.
+**Backend** ([backend/](backend/)): Python 3.11+, FastAPI, SQLAlchemy 2.x, Alembic (migrations), Pydantic 2, SQLite (local dev), pytest.
 
 **Frontend** ([frontend/](frontend/)): React 19, TypeScript, Vite, Tailwind CSS 4, Axios, Recharts, lucide-react icons.
 
@@ -33,8 +33,12 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
-│   │   └── migrate_assets.py  # One-off migration that adds new asset columns
-│   ├── tests/test_api.py
+│   │   └── migrate_assets.py  # Legacy one-off script, only for pre-Alembic databases
+│   ├── alembic/
+│   │   ├── env.py             # Uses app.database's DATABASE_URL and the app's models
+│   │   └── versions/          # Migration scripts, applied in order
+│   ├── alembic.ini
+│   ├── tests/                 # API tests and migration checks
 │   └── requirements.txt
 ├── frontend/
 │   └── src/
@@ -55,13 +59,16 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+alembic upgrade head               # create or update the database schema
 uvicorn app.main:app --reload
 ```
 
 - Health check: http://127.0.0.1:8000/health
 - Interactive API docs: http://127.0.0.1:8000/docs
 
-On first start the API creates the tables in `backend/security_hub.db` (SQLite). To use a different database, set `DATABASE_URL`, for example:
+The API does not create tables on its own. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) on first run and applies any new migrations after that. Run it again whenever you pull changes that add a migration.
+
+To use a different database, set `DATABASE_URL` for both Alembic and the API, for example:
 
 ```bash
 export DATABASE_URL="postgresql+psycopg://user:pass@localhost/security_hub"
@@ -79,15 +86,19 @@ npm run dev
 
 Open http://localhost:5173. The frontend calls the API at `http://127.0.0.1:8000` (set in [frontend/src/services/api.ts](frontend/src/services/api.ts)). The backend allows CORS from `localhost:5173` and `127.0.0.1:5173` only.
 
-### Upgrading an older local database
+### Upgrading a database created before Alembic
 
-`create_all` does not add columns to tables that already exist. If your `security_hub.db` predates the newer asset fields (manufacturer, model, OS, criticality, status, `updated_at`), run once from `backend/`:
+A `security_hub.db` made by an older version of the app has tables but no Alembic version record, so `alembic upgrade head` would try to create the tables again and fail. Bring it under Alembic once, from `backend/`:
 
 ```bash
-python -m app.migrate_assets
+cp security_hub.db security_hub.db.bak   # keep a backup
+python -m app.migrate_assets             # only if assets lacks manufacturer/model/OS/criticality/status/updated_at
+alembic stamp aa1032941b31               # mark it as matching the baseline migration
+alembic upgrade head                     # apply everything after the baseline
+alembic check                            # should print "No new upgrade operations detected."
 ```
 
-Alternatively, delete `security_hub.db` and restart the API to recreate it. You will lose any data in it.
+Alternatively, delete `security_hub.db` and run `alembic upgrade head` to start fresh. You will lose any data in it.
 
 ## API overview
 
@@ -115,8 +126,8 @@ Full request and response schemas are at `/docs` while the API is running.
 
 ```bash
 # Backend tests (from backend/, with the venv active).
-# tests/conftest.py points DATABASE_URL at a temporary SQLite file,
-# so tests never touch security_hub.db.
+# tests/conftest.py points DATABASE_URL at a temporary SQLite file and builds
+# it with `alembic upgrade head`, so tests never touch security_hub.db.
 pytest
 
 # Frontend
@@ -125,9 +136,18 @@ npm run build     # Type-check and production build
 npm run preview   # Serve the production build locally
 ```
 
+### Changing the database schema
+
+1. Edit the models in [backend/app/models.py](backend/app/models.py).
+2. From `backend/`, generate a migration: `alembic revision --autogenerate -m "add asset location"`.
+3. Read the generated file in `alembic/versions/` and fix anything autogenerate missed. For example, it can't detect renames, and it doesn't backfill data for new NOT NULL columns.
+4. Apply it with `alembic upgrade head`, then run `pytest`.
+
+`tests/test_migrations.py` fails if the models and migrations disagree, and checks that every migration can be downgraded and re-applied. On SQLite, migrations run in Alembic's batch mode, which rebuilds a table to change a column.
+
 ## Known issues
 
-- **No real migrations.** Schema changes need a manual script such as `migrate_assets.py`. Adopt Alembic before the schema grows further.
+- None currently tracked. See the roadmap below.
 
 ## Roadmap
 
@@ -135,7 +155,7 @@ npm run preview   # Serve the production build locally
 2. Remediation tracking: owners, due dates and progress per risk.
 3. Report export: a findings summary and "next three actions" for the business owner.
 4. Authentication, tenant isolation, role-based authorization and audit logging. **These are required before any real customer data is stored.**
-5. PostgreSQL plus Alembic migrations, and a configurable API base URL and CORS origins for deployment.
+5. PostgreSQL for deployment (migrations already run through Alembic), plus a configurable API base URL and CORS origins.
 
 ## Security and privacy guardrails
 
