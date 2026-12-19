@@ -1,8 +1,12 @@
-"""Workspace settings: who this copy of Security Hub is for (see models.WorkspaceSettings)."""
+"""Workspace settings: who a workspace is for (see models.WorkspaceSettings).
+
+Queries here only see the current workspace's row (see tenancy.py).
+"""
 
 from typing import Literal
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models, schemas
@@ -13,13 +17,11 @@ from .database import get_db
 Profile = Literal["personal", "business"]
 DEFAULT_PROFILE: Profile = "business"
 
-SETTINGS_ID = 1
-
 
 def current(db: Session) -> models.WorkspaceSettings:
     """The saved settings, or unsaved defaults if there are none yet."""
-    return db.get(models.WorkspaceSettings, SETTINGS_ID) or models.WorkspaceSettings(
-        id=SETTINGS_ID, profile=DEFAULT_PROFILE, name=None
+    return db.scalar(select(models.WorkspaceSettings)) or models.WorkspaceSettings(
+        profile=DEFAULT_PROFILE, name=None
     )
 
 
@@ -29,9 +31,9 @@ def current_profile(db: Session) -> str:
 
 def for_update(db: Session) -> models.WorkspaceSettings:
     """The settings row, created (with defaults) if it doesn't exist yet."""
-    settings = db.get(models.WorkspaceSettings, SETTINGS_ID)
+    settings = db.scalar(select(models.WorkspaceSettings))
     if settings is None:
-        settings = models.WorkspaceSettings(id=SETTINGS_ID, profile=DEFAULT_PROFILE)
+        settings = models.WorkspaceSettings(profile=DEFAULT_PROFILE)
         db.add(settings)
         db.flush()
     return settings

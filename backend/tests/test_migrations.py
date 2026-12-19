@@ -65,3 +65,84 @@ def test_risk_updated_at_backfills_from_the_audit_log(tmp_path):
 
     assert rows[1].startswith("2026-03-01")  # latest audit entry for risk 1
     assert rows[2].startswith("2026-02-01")  # no audit entries: created_at
+
+
+def _file_database(tmp_path, name):
+    from sqlalchemy import create_engine
+
+    file_engine = create_engine(f"sqlite:///{tmp_path / name}")
+
+    def migrate(revision, down=False):
+        with file_engine.begin() as connection:
+            config = alembic_config()
+            config.attributes["connection"] = connection
+            (command.downgrade if down else command.upgrade)(config, revision)
+
+    return file_engine, migrate
+
+
+BEFORE_WORKSPACES = "ffe9f15eaa3c"
+
+
+def test_workspaces_migration_keeps_existing_data_together(tmp_path):
+    """Data from before workspaces, including a paired device, all joins one workspace."""
+    from sqlalchemy import text
+
+    file_engine, migrate = _file_database(tmp_path, "existing.db")
+    try:
+        migrate(BEFORE_WORKSPACES)
+        with file_engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO users (id, email, name, password_hash, role, is_active, must_change_password, created_at) "
+                "VALUES (1, 'me@example.com', 'Me', 'x', 'owner', 1, 0, '2026-12-01 00:00:00')"
+            ))
+            connection.execute(text(
+                "INSERT INTO devices (id, name, platform, model, os_name, os_version, token_hash, paired_at) "
+                "VALUES (1, 'Mac', 'macos', 'Mac', 'macOS', '27', :hash, '2026-12-01 00:00:00')"
+            ), {"hash": "a" * 64})
+            connection.execute(text(
+                "INSERT INTO audit_events (occurred_at, action, summary) VALUES ('2026-12-01 00:00:00', 'auth.login', 'x')"
+            ))
+        migrate("head")
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT id FROM workspaces")).scalars().all() == [1]
+            for table in ("users", "devices", "audit_events"):
+                assert connection.execute(text(f"SELECT DISTINCT workspace_id FROM {table}")).scalars().all() == [1]
+            assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
+
+        migrate(BEFORE_WORKSPACES, down=True)
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT token_hash FROM devices")).scalar() == "a" * 64
+    finally:
+        file_engine.dispose()
+
+
+def test_a_new_empty_database_gets_no_workspace_until_setup(tmp_path):
+    from sqlalchemy import text
+
+    file_engine, migrate = _file_database(tmp_path, "empty.db")
+    try:
+        migrate("head")
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT COUNT(*) FROM workspaces")).scalar() == 0
+    finally:
+        file_engine.dispose()
+
+
+def test_downgrade_refuses_to_merge_workspaces(tmp_path):
+    import pytest
+    from sqlalchemy import text
+
+    file_engine, migrate = _file_database(tmp_path, "two.db")
+    try:
+        migrate("head")
+        with file_engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01'), (2, '2026-12-02')"
+            ))
+        with pytest.raises(RuntimeError, match="2 workspaces"):
+            migrate(BEFORE_WORKSPACES, down=True)
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT COUNT(*) FROM workspaces")).scalar() == 2
+    finally:
+        file_engine.dispose()

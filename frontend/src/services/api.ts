@@ -71,6 +71,8 @@ export interface User {
 
 export interface AuthStatus {
   setup_required: boolean
+  // Anyone can create their own workspace (a shared, hosted server).
+  signup_open: boolean
   user: User | null
 }
 
@@ -86,6 +88,12 @@ export async function setupOwner(data: {
   profile: 'personal' | 'business'
 }): Promise<User> {
   const response = await api.post('/auth/setup', data)
+  return response.data
+}
+
+/** Create a new workspace with this person as its owner (only when sign-up is open). */
+export async function signUp(data: Parameters<typeof setupOwner>[0]): Promise<User> {
+  const response = await api.post('/auth/signup', data)
   return response.data
 }
 

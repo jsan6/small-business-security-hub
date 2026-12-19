@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app import backup, models, reminders
-from tests.conftest import make_client
+from tests.conftest import in_new_workspace, make_client
 
 TODAY = date.today()
 NOW = datetime.now(timezone.utc)
@@ -18,6 +18,7 @@ def db(tmp_path):
     backup.upgrade_file(path)
     engine = create_engine(f"sqlite:///{path}")
     with Session(engine) as session:
+        in_new_workspace(session)
         yield session
     engine.dispose()
 

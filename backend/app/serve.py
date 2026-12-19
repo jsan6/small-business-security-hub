@@ -102,6 +102,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from . import backup, models
     from .database import SessionLocal
+    from .tenancy import unscoped
     from .web import create_app
 
     frontend_dir = Path(os.getenv("FRONTEND_DIST", DEFAULT_FRONTEND_DIR)).resolve()
@@ -128,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Can't start: {error}", file=sys.stderr)
         return 1
 
-    with SessionLocal() as db:
+    with SessionLocal() as db, unscoped(db):
         user_count = db.scalar(select(func.count()).select_from(models.User)) or 0
 
     scheme = "https" if args.certfile else "http"

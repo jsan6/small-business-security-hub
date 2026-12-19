@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app import models
 from app.database import SessionLocal
+from app.tenancy import unscoped
 from tests.conftest import TEST_OWNER, make_client
 
 
@@ -73,6 +74,7 @@ def test_every_record_type_is_logged(client):
 def test_sign_in_events_and_no_passwords_logged(client):
     with make_client() as other:
         other.post("/auth/login", json={"email": "Nobody@Example.com", "password": "guess guess 123"})
+        other.post("/auth/login", json={"email": TEST_OWNER["email"].upper(), "password": "guess guess 123"})
         other.post("/auth/login", json={"email": TEST_OWNER["email"], "password": TEST_OWNER["password"]})
         other.post("/auth/change-password", json={
             "current_password": TEST_OWNER["password"],
@@ -89,14 +91,17 @@ def test_sign_in_events_and_no_passwords_logged(client):
 
     failed = latest(client, "auth.login_failed")
     assert failed["actor_user_id"] is None
-    assert failed["actor_email"] == "nobody@example.com"
+    assert failed["actor_email"] == TEST_OWNER["email"]
     assert failed["ip_address"]
+    # An email with no account belongs to no workspace, so no one is shown it.
+    shown = [event["actor_email"] for event in events(client, limit=200)["items"]]
+    assert "nobody@example.com" not in shown
 
     auth_actions = [event["action"] for event in events(client, category="auth", limit=200)["items"]]
     for name in ["auth.login", "auth.login_failed", "auth.password_change", "auth.logout"]:
         assert name in auth_actions
 
-    with SessionLocal() as db:
+    with SessionLocal() as db, unscoped(db):  # every event, in every workspace
         for event in db.scalars(select(models.AuditEvent)):
             text = f"{event.summary} {event.changes}"
             assert TEST_OWNER["password"] not in text

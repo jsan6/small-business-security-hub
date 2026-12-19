@@ -9,15 +9,30 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from . import backup, models, schemas
+from . import backup, models, schemas, tenancy
 from .audit import Audit, request_details
 from .auth import get_audit, require_owner
 from .database import SessionLocal, get_db
+from .reminders import backup_api_allowed
+
+
+def _only_for_a_single_workspace(db: Session = Depends(get_db)) -> None:
+    """A backup is the whole database. With more than one workspace in it,
+    downloading or restoring one would cross between customers."""
+    if tenancy.hosted():
+        raise HTTPException(404, "Not Found")
+    if not backup_api_allowed(db):
+        raise HTTPException(
+            409,
+            "Backups in the app are only for a copy with one workspace. "
+            "Whoever runs this server can back it up with python -m app.manage backup.",
+        )
+
 
 router = APIRouter(
     prefix="/backups",
     tags=["backups"],
-    dependencies=[Depends(require_owner)],
+    dependencies=[Depends(require_owner), Depends(_only_for_a_single_workspace)],
 )
 
 
@@ -131,13 +146,14 @@ async def restore_backup(
     # Recorded in the restored data, so the log shows where it came from.
     source = f' "{filename}"' if filename else ""
     with SessionLocal() as restored:
-        Audit(restored, None, ip_address, user_agent).log(
-            "backup.restore",
-            f"Restored all data from backup{source}. The data it replaced was saved as \"{safety.name}\". Everyone was signed out.",
-            entity_type="backup",
-            entity_id=safety.name,
-            actor_email=actor_email,
-        )
-        restored.commit()
+        with tenancy.server_wide(restored):
+            Audit(restored, None, ip_address, user_agent).log(
+                "backup.restore",
+                f"Restored all data from backup{source}. The data it replaced was saved as \"{safety.name}\". Everyone was signed out.",
+                entity_type="backup",
+                entity_id=safety.name,
+                actor_email=actor_email,
+            )
+            restored.commit()
 
     return {"restored": True, "previous_data_backup": safety.name}

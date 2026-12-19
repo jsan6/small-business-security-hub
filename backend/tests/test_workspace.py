@@ -3,10 +3,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import backup, models, score
+from app import backup, models, score, tenancy
 from app.database import SessionLocal, get_db
 from app.main import app
-from tests.conftest import CSRF_HEADERS, make_client
+from tests.conftest import CSRF_HEADERS, in_new_workspace, make_client, owner_db
 from tests.test_score import TODAY, assess
 
 
@@ -60,7 +60,8 @@ def test_installs_from_before_the_setting_are_business(fresh_client):
     # Remove the row setup created, as if the install predates the setting.
     override = app.dependency_overrides[get_db]
     db = next(override())
-    db.query(models.WorkspaceSettings).delete()
+    with tenancy.unscoped(db):  # this test's database has only this one workspace
+        db.query(models.WorkspaceSettings).delete()
     db.commit()
     db.close()
     assert fresh_client.get("/workspace").json() == {"profile": "business", "name": None}
@@ -109,6 +110,7 @@ def test_score_uses_the_workspace_checklist(tmp_path):
     engine = create_engine(f"sqlite:///{path}")
     try:
         with Session(engine) as db:
+            in_new_workspace(db)
             assess(db, "AC-01", "in_place")   # business checklist
             assess(db, "PA-01", "in_place")   # personal checklist
             assess(db, "PB-01", "not_in_place")
@@ -120,7 +122,7 @@ def test_score_uses_the_workspace_checklist(tmp_path):
             assert business.controls_in_place == 2
             assert business.controls_not_in_place == 0
 
-            db.add(models.WorkspaceSettings(id=1, profile="personal"))
+            db.add(models.WorkspaceSettings(profile="personal"))
             db.flush()
             personal = score.compute(db, TODAY)
             assert personal.controls_counted == 19 + 1
@@ -135,7 +137,7 @@ def test_switching_checklists_records_a_new_score(client):
     client.post("/assessments", json={"control_key": "DV-02", "title": "Disk encryption", "status": "in_place"})
 
     def latest():
-        with SessionLocal() as db:
+        with owner_db() as db:
             return db.scalars(
                 select(models.ScoreSnapshot)
                 .order_by(models.ScoreSnapshot.recorded_at.desc(), models.ScoreSnapshot.id.desc())

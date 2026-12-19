@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import backup, models, score
 from app.database import BACKEND_DIR, SessionLocal
-from tests.conftest import make_client
+from tests.conftest import in_new_workspace, make_client, owner_db
 
 TODAY = date(2026, 12, 18)
 
@@ -19,6 +19,7 @@ def db(tmp_path):
     backup.upgrade_file(path)
     engine = create_engine(f"sqlite:///{path}")
     with Session(engine) as session:
+        in_new_workspace(session)
         yield session
     engine.dispose()
 
@@ -220,7 +221,7 @@ def test_device_changes_are_recorded(db):
 
 
 def latest_snapshot():
-    with SessionLocal() as session:
+    with owner_db() as session:
         return session.scalars(
             select(models.ScoreSnapshot).order_by(models.ScoreSnapshot.id.desc()).limit(1)
         ).first()
@@ -266,7 +267,7 @@ def test_overview_returns_score_and_history(client):
 
 def test_history_window_keeps_the_value_in_force_at_its_start(client):
     now = datetime.now(timezone.utc)
-    with SessionLocal() as session:
+    with owner_db() as session:
         for days_ago, value in [(400, 11), (100, 22), (10, 33)]:
             session.add(models.ScoreSnapshot(
                 recorded_at=now - timedelta(days=days_ago), score=value,

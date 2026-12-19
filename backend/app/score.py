@@ -23,6 +23,8 @@ Follow-through 15):
 There's no score until at least one control has been assessed, so an empty
 workspace doesn't look partly secure.
 
+Each workspace has its own score and history (see tenancy.py).
+
 Whenever assessments, risks or remediation actions change, the score is
 recomputed in the same transaction and a snapshot is saved if it changed.
 Overdue actions also change with the calendar, so the score is checked again
@@ -35,7 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
-from . import models
+from . import models, tenancy
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
@@ -169,7 +171,7 @@ def _device_checks(db: Session) -> tuple[int, int, int]:
 
 
 def current_profile(db: Session) -> str:
-    settings = db.get(models.WorkspaceSettings, 1)
+    settings = db.scalar(select(models.WorkspaceSettings))
     return settings.profile if settings else "business"
 
 
@@ -300,8 +302,12 @@ def history(db: Session, days: int) -> list[models.ScoreSnapshot]:
 def record_now() -> None:
     """For the app server's hourly check (overdue actions change with the date)."""
     with SessionLocal() as db:
-        record(db)
-        db.commit()
+        workspace_ids = db.scalars(select(models.Workspace.id)).all()
+    for workspace_id in workspace_ids:
+        with SessionLocal() as db:
+            tenancy.use_workspace(db, workspace_id)
+            record(db)
+            db.commit()
 
 
 # -----------------------------------------
@@ -324,5 +330,6 @@ def _note_scored_changes(session: Session, _flush_context) -> None:
 def _record_on_commit(session: Session) -> None:
     # Flush first so this commit's own changes are counted.
     session.flush()
-    if session.info.pop(_FLAG, False):
+    # A session with no workspace (command line, restores) has no score to update.
+    if session.info.pop(_FLAG, False) and tenancy.workspace_id(session) is not None:
         record(session)

@@ -26,6 +26,7 @@ from .audit import Audit, request_details, snapshot
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
 from .security import LoginLimiter, _utc
+from .tenancy import unscoped, use_workspace
 
 PAIRING_CODE_LIFETIME = timedelta(minutes=15)
 REPORTS_KEPT_PER_DEVICE = 90
@@ -205,16 +206,20 @@ def pair_device(payload: schemas.DevicePairRequest, request: Request, db: Sessio
     if wait:
         raise HTTPException(429, "Too many pairing attempts. Try again later.", headers={"Retry-After": str(wait)})
 
-    pairing = db.scalar(
-        select(models.DevicePairingCode).where(
-            models.DevicePairingCode.code_hash == _hash(normalize_code(payload.code))
+    with unscoped(db):  # the code is the only thing that says which workspace
+        pairing = db.scalar(
+            select(models.DevicePairingCode).where(
+                models.DevicePairingCode.code_hash == _hash(normalize_code(payload.code))
+            )
         )
-    )
     now = models.utc_now()
     if pairing is None or pairing.used_at is not None or _utc(pairing.expires_at) <= now:
         pairing_limiter.record_failure(_PAIRING_KEY, client)
         # One message for all three, so it doesn't reveal which codes exist.
         raise HTTPException(400, "That pairing code isn't valid. Codes work once, for 15 minutes.")
+
+    # The device joins the workspace whose owner made the code.
+    use_workspace(db, pairing.workspace_id)
 
     _check_report(payload.report)
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
@@ -254,13 +259,17 @@ def device_from_token(
     scheme, _, token = (authorization or "").partition(" ")
     device = None
     if scheme.lower() == "bearer" and token.startswith(TOKEN_PREFIX):
-        device = db.scalar(select(models.Device).where(models.Device.token_hash == _hash(token.strip())))
+        with unscoped(db):  # the token is the only thing that says which device
+            device = db.scalar(select(models.Device).where(models.Device.token_hash == _hash(token.strip())))
     if device is None:
         raise HTTPException(
             401,
             "This device isn't paired, or it was removed. Pair it again from the Devices page.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # A device only ever reports into its own workspace: nothing in the
+    # request can choose another.
+    use_workspace(db, device.workspace_id)
     return device
 
 

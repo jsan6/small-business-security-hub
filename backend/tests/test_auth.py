@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app import models
 from app.database import SessionLocal
 from app.security import login_limiter
-from tests.conftest import TEST_OWNER, alembic_config, make_client, sign_in_owner
+from tests.conftest import TEST_OWNER, alembic_config, make_client, owner_db, sign_in_owner
 
 MEMBER = {
     "name": "Sam Member",
@@ -73,7 +73,7 @@ def test_state_changes_require_csrf_header(owner):
 def test_first_run_setup(empty_database):
     with make_client() as client:
         status = client.get("/auth/status").json()
-        assert status == {"setup_required": True, "user": None}
+        assert status == {"setup_required": True, "signup_open": False, "user": None}
 
         weak = client.post("/auth/setup", json={**TEST_OWNER, "password": "short"})
         assert weak.status_code == 422
@@ -101,7 +101,7 @@ def test_first_run_setup(empty_database):
 
 
 def test_password_is_hashed(owner):
-    with SessionLocal() as db:
+    with owner_db() as db:
         user = db.scalar(select(models.User))
         assert user.password_hash.startswith("$argon2id$")
         assert TEST_OWNER["password"] not in user.password_hash

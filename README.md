@@ -44,6 +44,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── reminders.py       # Reminders for the header bell, and dismiss/snooze routes
 │   │   ├── devices.py         # Device pairing, report upload, and the Devices page's routes
 │   │   ├── score.py           # Security score and its history
+│   │   ├── tenancy.py         # Workspace isolation: filters every query by workspace
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
@@ -224,7 +225,7 @@ Reminders are worked out from your data each time, using your browser's date so 
 
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
 
-- **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up.
+- **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up unless the server is shared (see Workspaces below).
 - **Adding people (optional):** an owner adds someone on the **Account** page with a temporary password (one is generated for you) and shares it with them. They must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
 - **Forgotten passwords:** there is no email reset, because many installs have no mail server. An owner can reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
@@ -241,6 +242,22 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - Every state-changing request must send `X-Requested-With: SecurityHub`, which blocks cross-site request forgery (CSRF).
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
+
+## Workspaces
+
+Every record belongs to a **workspace**: one person, household, business or team. People only ever see their own workspace's data. That includes assets, assessments, risks, remediation, devices and their reports, pairing codes, people, the audit log, the score and its history, reminders, and settings. A copy you install for yourself has a single workspace, and works as it always has.
+
+**Running a shared server.** Set `SECURITY_HUB_HOSTED=1` to let anyone sign up. It's off by default.
+- **Sign-up:** the sign-in screen offers **Create an account**. Each sign-up gets a new workspace with that person as its owner. Emails are unique across the server. Sign-ups are limited to 5 an hour from one address.
+- **Backups:** backups and restores are hidden from customers, because a backup is the whole database. Whoever runs the server backs it up with `python -m app.manage backup`.
+- **Several workspaces without sign-up:** in-app backups are refused whenever a database holds more than one workspace, even without `SECURITY_HUB_HOSTED`.
+
+**How isolation works.** It is enforced in one place, [backend/app/tenancy.py](backend/app/tenancy.py), not by each route remembering to filter.
+- **Which workspace:** a request's workspace comes from the signed-in user, or for a device's checker from its token. Never from anything in the request.
+- **Reads:** every database query on workspace data, including lookups by id, joins, subqueries and bulk changes, only sees that workspace's rows. Another workspace's record isn't found, so the API answers `404`, exactly as for an id that doesn't exist.
+- **Writes:** new rows are stamped with the workspace. Saving a row from another workspace, or moving one between workspaces, is refused.
+- **Fail closed:** code that queries workspace data without a workspace fails with an error instead of seeing everything. The few lookups that must search every workspace are marked `with unscoped(db):`: sign-in by email, session and device tokens, pairing codes, the hourly score job, and the command line.
+- **Tests:** [backend/tests/test_isolation.py](backend/tests/test_isolation.py) creates two workspaces with data in every feature and checks that neither can list, read, change or delete the other's records.
 
 ## Audit log
 
@@ -270,6 +287,7 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 |---|---|---|
 | GET | `/`, `/health` | Service info and health check (public) |
 | GET | `/auth/status` | Whether setup is needed, and the signed-in user, if any (public) |
+| POST | `/auth/signup` | Only with `SECURITY_HUB_HOSTED=1`: create a new workspace with this person as owner (same fields as setup). Limited to 5 an hour per address |
 | POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user |
@@ -400,7 +418,7 @@ npm run preview   # Serve the production build locally
 
 ## Roadmap
 
-1. Separate workspaces per organization (tenant isolation). **This is required before storing real data for more than one organization.**
+1. Inviting someone into an existing workspace with a link they accept themselves, and letting one person belong to several workspaces.
 2. Audit log retention settings, and shipping entries to append-only storage outside the server.
 3. Downloadable releases with the web interface already built, so installing doesn't need Node.js, and an option to send automatic backups to a second location.
 4. PostgreSQL for deployment (migrations already run through Alembic), configurable CORS origins, and a shared store for sign-in rate limits if the API runs as more than one process.
@@ -411,4 +429,4 @@ npm run preview   # Serve the production build locally
 - Do not store passwords, secrets, access tokens or sensitive client evidence in this prototype.
 - Do not connect to or scan customer systems without explicit written authorization and a defined scope.
 - Do not expose the development servers to the public internet.
-- Before production, add tenant isolation, encryption at rest, off-site copies of backups and the audit log, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.
+- Before production, add encryption at rest, off-site copies of backups and the audit log, secure secret management, vulnerability management, privacy terms, and an independent security review. Serve it over HTTPS with `COOKIE_SECURE=true`.
