@@ -1,0 +1,355 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  AlarmClock,
+  AlertTriangle,
+  ArrowRight,
+  Bell,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  DatabaseBackup,
+  Hourglass,
+  X,
+} from 'lucide-react'
+
+import {
+  apiErrorMessage,
+  dismissReminder,
+  getReminders,
+  restoreAllReminders,
+  restoreReminder,
+  snoozeReminder,
+  type Reminder,
+  type ReminderPage,
+  type Reminders,
+} from '../services/api'
+import { localDateISO, todayISO } from '../utils/dates'
+
+const SNOOZE_DAYS = 7
+
+// Backup reminders open the Backups section of the Account page.
+const PAGE_LABELS: Record<ReminderPage, string> = {
+  Remediation: 'Remediation',
+  'Risk Register': 'Risk Register',
+  'Security Assessments': 'Security Assessments',
+  Account: 'Backups',
+}
+const RELOAD_EVERY_MS = 10 * 60 * 1000
+
+const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
+  task_overdue: AlertTriangle,
+  task_due_soon: CalendarClock,
+  risk_stale: Hourglass,
+  checklist_review: ClipboardCheck,
+  backup: DatabaseBackup,
+}
+
+const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {
+  urgent: { label: 'Urgent', icon: 'text-red-300', bar: 'bg-red-400' },
+  warning: { label: 'Soon', icon: 'text-amber-300', bar: 'bg-amber-300' },
+  info: { label: 'For review', icon: 'text-cyan-300', bar: 'bg-cyan-400' },
+}
+
+function addDaysISO(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return localDateISO(date)
+}
+
+function useReminders(refreshKey: number) {
+  const [data, setData] = useState<Reminders | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    return getReminders(todayISO())
+      .then((result) => {
+        setData(result)
+        setError('')
+      })
+      .catch((err) => setError(apiErrorMessage(err, 'Unable to load reminders.')))
+  }, [])
+
+  useEffect(() => {
+    let ignore = false
+    getReminders(todayISO())
+      .then((result) => {
+        if (!ignore) {
+          setData(result)
+          setError('')
+        }
+      })
+      .catch((err) => {
+        if (!ignore) setError(apiErrorMessage(err, 'Unable to load reminders.'))
+      })
+    return () => {
+      ignore = true
+    }
+  }, [refreshKey])
+
+  // Dates move on, so check again now and then, and when the tab comes back.
+  useEffect(() => {
+    const timer = window.setInterval(() => void load(), RELOAD_EVERY_MS)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [load])
+
+  return { data, error, load }
+}
+
+interface Undo {
+  key: string
+  message: string
+}
+
+export default function ReminderBell({
+  refreshKey,
+  onNavigate,
+}: {
+  refreshKey: number
+  onNavigate: (page: ReminderPage) => void
+}) {
+  const { data, error, load } = useReminders(refreshKey)
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const [undo, setUndo] = useState<Undo | null>(null)
+  const [announcement, setAnnouncement] = useState('')
+
+  const panelId = useId()
+  const headingId = useId()
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  const items = data?.items ?? []
+  const count = items.length
+  const urgent = items.some((item) => item.severity === 'urgent')
+
+  function close(returnFocus: boolean) {
+    setOpen(false)
+    setUndo(null)
+    setActionError('')
+    if (returnFocus) buttonRef.current?.focus()
+  }
+
+  function toggle() {
+    if (open) {
+      close(false)
+      return
+    }
+    setOpen(true)
+    void load()
+    window.setTimeout(() => headingRef.current?.focus(), 0)
+  }
+
+  // Escape and clicks outside close the panel.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+        setUndo(null)
+        buttonRef.current?.focus()
+      }
+    }
+    const onPointer = (event: PointerEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
+        setOpen(false)
+        setUndo(null)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [open])
+
+  async function run(task: () => Promise<void>, message: string, undoKey: string | null) {
+    setBusy(true)
+    setActionError('')
+    try {
+      await task()
+      await load()
+      setUndo(undoKey ? { key: undoKey, message } : null)
+      setAnnouncement(message)
+      // The item has gone, so keep focus in the panel.
+      headingRef.current?.focus()
+    } catch (err) {
+      setActionError(apiErrorMessage(err, 'Unable to update that reminder.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function go(item: Reminder) {
+    close(false)
+    onNavigate(item.page)
+  }
+
+  const label = count
+    ? `Reminders, ${count} ${urgent ? 'including urgent ones' : 'to look at'}`
+    : 'Reminders, none right now'
+
+  return (
+    <div ref={wrapperRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={label}
+        title="Reminders"
+        className="relative rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+      >
+        <Bell size={17} aria-hidden="true" />
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            className={`absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ${
+              urgent ? 'bg-red-500 text-white' : 'bg-amber-300 text-slate-950'
+            }`}
+          >
+            {count > 9 ? '9+' : count}
+          </span>
+        )}
+      </button>
+
+      {/* Announced when a dismiss or snooze finishes, even if the panel closes. */}
+      <p role="status" className="sr-only">{announcement}</p>
+
+      {open && (
+        <section
+          id={panelId}
+          aria-labelledby={headingId}
+          className="absolute right-0 top-full z-40 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-700 bg-slate-950 shadow-2xl"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
+            <h2
+              id={headingId}
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-semibold text-white focus:outline-none"
+            >
+              Reminders
+              {count > 0 && <span className="ml-1.5 text-sm font-normal text-slate-400">({count})</span>}
+            </h2>
+            <button
+              type="button"
+              onClick={() => close(true)}
+              aria-label="Close reminders"
+              className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+
+          {undo && (
+            <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-2 text-sm text-slate-200">
+              <span>{undo.message}</span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(() => restoreReminder(undo.key), 'Reminder restored.', null)}
+                className="font-medium text-cyan-300 hover:underline disabled:opacity-50"
+              >
+                Undo
+              </button>
+            </div>
+          )}
+
+          {(error || actionError) && (
+            <p role="alert" className="border-b border-slate-800 px-4 py-2 text-sm text-red-300">
+              {actionError || error}
+            </p>
+          )}
+
+          {count === 0 ? (
+            <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-300">
+              <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+              {data ? "You're all caught up." : 'Loading…'}
+            </p>
+          ) : (
+            <ul className="max-h-[60vh] divide-y divide-slate-800 overflow-y-auto">
+              {items.map((item) => {
+                const Icon = KIND_ICONS[item.kind]
+                const severity = SEVERITY_STYLES[item.severity]
+                return (
+                  <li key={item.key} className="relative px-4 py-3">
+                    <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r ${severity.bar}`} />
+                    <div className="flex gap-3">
+                      <Icon size={17} className={`mt-0.5 shrink-0 ${severity.icon}`} aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium text-white">
+                          <span className="sr-only">{severity.label}: </span>
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 break-words text-xs leading-5 text-slate-400">{item.detail}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => go(item)}
+                            className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
+                          >
+                            Open {PAGE_LABELS[item.page]} <ArrowRight size={13} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              run(
+                                () => snoozeReminder(item.key, addDaysISO(SNOOZE_DAYS)),
+                                `Snoozed for a week: ${item.title}`,
+                                item.key,
+                              )
+                            }
+                            aria-label={`Snooze for a week: ${item.title}`}
+                            className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
+                          >
+                            <AlarmClock size={13} aria-hidden="true" /> Snooze a week
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run(() => dismissReminder(item.key), `Dismissed: ${item.title}`, item.key)}
+                            aria-label={`Dismiss: ${item.title}`}
+                            className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
+                          >
+                            <X size={13} aria-hidden="true" /> Dismiss
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          {(data?.hidden ?? 0) > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-4 py-2.5 text-xs text-slate-400">
+              <span>{data!.hidden} dismissed or snoozed</span>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => run(restoreAllReminders, 'All reminders are showing again.', null)}
+                className="font-medium text-cyan-300 hover:underline disabled:opacity-50"
+              >
+                Show them again
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

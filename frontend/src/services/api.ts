@@ -586,3 +586,48 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
   const response = await api.patch<WorkspaceSettings>('/workspace', data)
   return response.data
 }
+
+// -----------------------------------------
+// Reminders (the header bell)
+// -----------------------------------------
+
+export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account'
+
+export interface Reminder {
+  key: string
+  kind: 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+  severity: 'urgent' | 'warning' | 'info'
+  title: string
+  detail: string
+  page: ReminderPage
+  on: string | null // YYYY-MM-DD
+}
+
+export interface Reminders {
+  items: Reminder[]
+  /** How many are dismissed or snoozed right now. */
+  hidden: number
+}
+
+/** today is the browser's own date (YYYY-MM-DD), so due dates follow local time. */
+export async function getReminders(today: string): Promise<Reminders> {
+  const response = await api.get<Reminders>('/reminders', { params: { today } })
+  return response.data
+}
+
+export async function dismissReminder(key: string): Promise<void> {
+  await api.post('/reminders/dismiss', { key })
+}
+
+/** Hide until the given date (YYYY-MM-DD), in the browser's own calendar. */
+export async function snoozeReminder(key: string, until: string): Promise<void> {
+  await api.post('/reminders/snooze', { key, until })
+}
+
+export async function restoreReminder(key: string): Promise<void> {
+  await api.post('/reminders/restore', { key })
+}
+
+export async function restoreAllReminders(): Promise<void> {
+  await api.post('/reminders/restore-all')
+}

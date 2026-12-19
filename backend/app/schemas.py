@@ -381,3 +381,36 @@ class WorkspaceUpdate(BaseModel):
 
     profile: Literal["personal", "business"] | None = None
     name: str | None = Field(default=None, max_length=120)
+
+
+# -----------------------------------------
+# REMINDERS
+# -----------------------------------------
+
+class ReminderRead(BaseModel):
+    key: str
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup"]
+    severity: Literal["urgent", "warning", "info"]
+    title: str
+    detail: str
+    # The page that deals with it, by its name in the app's navigation.
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account"]
+    # The date it is about: a due date, a last update, the oldest answer, the last backup.
+    on: date | None = None
+
+
+class RemindersRead(BaseModel):
+    items: list[ReminderRead]
+    # How many are dismissed or snoozed right now.
+    hidden: int
+
+
+class ReminderKey(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9_:.\-]+$")
+
+
+class ReminderSnooze(ReminderKey):
+    # Show it again on this date (in the person's own calendar).
+    until: date

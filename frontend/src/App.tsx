@@ -4,7 +4,6 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
-  Bell,
   Building2,
   Home,
   FileText,
@@ -47,6 +46,7 @@ import Account from './components/Account'
 import AuditLog from './components/AuditLog'
 import { BackupReminder } from './components/Backups'
 import OverviewInsights from './components/OverviewInsights'
+import ReminderBell from './components/ReminderBell'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './workspace'
 
 const navigation = [
@@ -554,14 +554,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               >
                 <RefreshCw size={17} />
               </button>
-              <button
-                type="button"
-                title="Notifications (coming soon)"
-                aria-label="Notifications (coming soon)"
-                className="relative rounded-lg border border-slate-700 p-2 text-slate-400 hover:text-white"
-              >
-                <Bell size={17} aria-hidden="true" />
-              </button>
+              <ReminderBell
+                refreshKey={refreshKey}
+                // Only backup reminders point at Account: go straight to its Backups section.
+                onNavigate={(page) => (page === 'Account' ? openBackups() : setActivePage(page))}
+              />
               <div className="hidden items-center gap-2 sm:flex">
                 {workspace.profile === 'personal' ? (
                   <Home size={17} className="text-slate-400" aria-hidden="true" />

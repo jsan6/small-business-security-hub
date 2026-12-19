@@ -1,7 +1,7 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -394,6 +394,36 @@ class WorkspaceSettings(Base):
 
     # Shown in the header and on reports, e.g. "Rivera household" or "Acme Ltd".
     name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class ReminderState(Base):
+    """One person's choice about one reminder: dismissed, or snoozed until a date.
+
+    Reminders themselves aren't stored; they are worked out from current data
+    (see app/reminders.py). Their keys include what they're about and when, so
+    a dismissed reminder comes back if the situation changes (a new due date,
+    a fresh update to a risk, a new assessment).
+    """
+
+    __tablename__ = "reminder_states"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_reminder_states_user_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+
+    key: Mapped[str] = mapped_column(String(160), nullable=False)
+
+    dismissed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Hidden until this date (in the person's own calendar), then shown again.
+    snoozed_until: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
