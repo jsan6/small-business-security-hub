@@ -414,3 +414,102 @@ class ReminderKey(BaseModel):
 class ReminderSnooze(ReminderKey):
     # Show it again on this date (in the person's own calendar).
     until: date
+
+
+# -----------------------------------------
+# DEVICES
+# -----------------------------------------
+#
+# The checker's report format (agent/checker/report.py). Every level forbids
+# extra fields: the server only accepts what the checker promises to collect,
+# so a report carrying anything more (a serial number, a user name) is refused.
+
+CheckStatus = Literal["pass", "fail", "unknown"]
+
+
+class DeviceCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9_]{1,60}$")
+    title: str = Field(min_length=1, max_length=120)
+    status: CheckStatus
+    evidence: str = Field(max_length=300)
+    fix: str | None = Field(default=None, max_length=1000)
+
+
+class DeviceIdentity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model: str = Field(min_length=1, max_length=120)
+    os_name: str = Field(min_length=1, max_length=40)
+    os_version: str = Field(min_length=1, max_length=40)
+
+
+class DeviceReportSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    passed: int = Field(ge=0, le=100, alias="pass")
+    fail: int = Field(ge=0, le=100)
+    unknown: int = Field(ge=0, le=100)
+
+
+class DeviceReportUpload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checker_version: str = Field(min_length=1, max_length=20, pattern=r"^[0-9A-Za-z.\-+]+$")
+    collected_at: datetime
+    platform: Literal["macos"]
+    device: DeviceIdentity
+    summary: DeviceReportSummary
+    checks: list[DeviceCheck] = Field(min_length=1, max_length=50)
+
+
+class DevicePairRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=8, max_length=20)
+    report: DeviceReportUpload
+
+
+class DevicePaired(BaseModel):
+    device_id: int
+    name: str
+    # Shown once, to the checker. Only its hash is kept.
+    token: str
+
+
+class PairingCodeCreated(BaseModel):
+    code: str
+    expires_at: datetime
+
+
+class DeviceRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+
+
+class DeviceLatestReport(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    received_at: datetime
+    collected_at: datetime
+    checker_version: str
+    passed: int
+    failed: int
+    unknown: int
+    checks: list[DeviceCheck]
+
+
+class DeviceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    platform: str
+    model: str
+    os_name: str
+    os_version: str
+    paired_at: datetime
+    last_report_at: datetime | None
+    latest_report: DeviceLatestReport | None = None

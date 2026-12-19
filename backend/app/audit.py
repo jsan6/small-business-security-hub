@@ -28,6 +28,7 @@ ENTITY_FIELDS: dict[str, tuple[str, ...]] = {
     ),
     "user": ("email", "name", "role", "is_active"),
     "workspace": ("profile", "name"),
+    "device": ("name", "platform", "model", "os_name", "os_version"),
 }
 
 ENTITY_NAMES = {
@@ -37,6 +38,7 @@ ENTITY_NAMES = {
     "remediation": "remediation action",
     "user": "user",
     "workspace": "workspace settings",
+    "device": "device",
 }
 
 

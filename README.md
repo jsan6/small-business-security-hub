@@ -18,6 +18,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
 | Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
 | Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
+| Devices | ✅ `/devices`: pairing codes, device tokens, report upload (checked against the checker's format), rename, remove | ✅ Devices page: add a device with a one-time code, latest results and fixes per device. The read-only checker is in [`agent/`](agent/README.md) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
@@ -41,6 +42,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── backup_api.py      # Owner-only backup routes
 │   │   ├── workspace.py       # Who this copy is for: personal or business
 │   │   ├── reminders.py       # Reminders for the header bell, and dismiss/snooze routes
+│   │   ├── devices.py         # Device pairing, report upload, and the Devices page's routes
 │   │   ├── score.py           # Security score and its history
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
@@ -68,6 +70,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Account.tsx
 │       ├── components/WorkspaceSettings.tsx  # Personal or business, and display name
 │       ├── components/ReminderBell.tsx  # Header bell and reminders panel
+│       ├── components/Devices.tsx     # Devices page: pairing and each device's results
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
@@ -269,6 +272,11 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user |
 | POST | `/auth/change-password` | Change your password; ends your other sessions |
+| GET | `/devices` | Paired devices, each with its latest report |
+| POST | `/devices/pairing-codes` | A one-time pairing code, valid for 15 minutes (owners only) |
+| PATCH / DELETE | `/devices/{id}` | Rename, or remove a device and its reports, which stops its token (owners only) |
+| POST | `/devices/pair` | For the checker: trade a code and the first report for a device token. Failed attempts are rate-limited |
+| POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
 | POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
