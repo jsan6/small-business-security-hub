@@ -399,6 +399,7 @@ export type AuditCategory =
   | 'assessment'
   | 'risk'
   | 'remediation'
+  | 'device'
   | 'backup'
   | 'audit'
 
@@ -630,4 +631,66 @@ export async function restoreReminder(key: string): Promise<void> {
 
 export async function restoreAllReminders(): Promise<void> {
   await api.post('/reminders/restore-all')
+}
+
+// -----------------------------------------
+// Devices (paired with the checker in agent/)
+// -----------------------------------------
+
+export type DeviceCheckStatus = 'pass' | 'fail' | 'unknown'
+
+export interface DeviceCheck {
+  id: string
+  title: string
+  status: DeviceCheckStatus
+  evidence: string
+  fix: string | null
+}
+
+export interface DeviceReport {
+  received_at: string
+  collected_at: string
+  checker_version: string
+  passed: number
+  failed: number
+  unknown: number
+  checks: DeviceCheck[]
+}
+
+export interface Device {
+  id: number
+  name: string
+  platform: string
+  model: string
+  os_name: string
+  os_version: string
+  paired_at: string
+  last_report_at: string | null
+  latest_report: DeviceReport | null
+}
+
+export interface PairingCode {
+  code: string
+  expires_at: string
+}
+
+export async function getDevices(): Promise<Device[]> {
+  const response = await api.get<Device[]>('/devices')
+  return response.data
+}
+
+/** Owners only. A one-time code for the checker's --pair option, valid for 15 minutes. */
+export async function createPairingCode(): Promise<PairingCode> {
+  const response = await api.post<PairingCode>('/devices/pairing-codes')
+  return response.data
+}
+
+export async function renameDevice(id: number, name: string): Promise<Device> {
+  const response = await api.patch<Device>(`/devices/${id}`, { name })
+  return response.data
+}
+
+/** Removes the device and its reports; its token stops working. */
+export async function removeDevice(id: number): Promise<void> {
+  await api.delete(`/devices/${id}`)
 }

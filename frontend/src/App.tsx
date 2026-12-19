@@ -8,6 +8,7 @@ import {
   Home,
   FileText,
   History,
+  Laptop,
   LayoutDashboard,
   LockKeyhole,
   LogOut,
@@ -44,6 +45,7 @@ import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
 import AuditLog from './components/AuditLog'
+import Devices from './components/Devices'
 import { BackupReminder } from './components/Backups'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
@@ -52,6 +54,7 @@ import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
   { label: 'Asset Inventory', icon: Monitor },
+  { label: 'Devices', icon: Laptop },
   { label: 'Security Assessments', icon: ShieldCheck },
   { label: 'Risk Register', icon: AlertTriangle },
   { label: 'Remediation', icon: Activity },
@@ -787,6 +790,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             
+            {/* Devices */}
+            {activePage === 'Devices' && <Devices user={user} />}
+
             {/* Security Assessments */}
             {activePage === 'Security Assessments' && (
               <SecurityAssessments />

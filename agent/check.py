@@ -4,7 +4,13 @@
     python3 agent/check.py --pretty         # readable summary
     python3 agent/check.py --check-updates  # also ask Apple for waiting updates (slow, needs internet)
 
-Nothing is written to disk and nothing is sent anywhere.
+    python3 agent/check.py --pair CODE --server URL   # pair with Security Hub (see the Devices page)
+    python3 agent/check.py --send                     # check, then send the report to Security Hub
+    python3 agent/check.py --unpair                   # forget the pairing on this Mac
+
+Checking writes nothing to disk and sends nothing. Pairing saves one Keychain
+item (the device's token); --pair and --send send exactly the JSON report this
+prints without --pretty.
 """
 
 import sys
@@ -20,7 +26,7 @@ import os  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from checker import CHECKER_VERSION  # noqa: E402
+from checker import CHECKER_VERSION, client  # noqa: E402
 from checker.macos import UPDATES_TIMEOUT  # noqa: E402
 from checker.report import build_report, format_pretty  # noqa: E402
 
@@ -42,15 +48,52 @@ def main(argv=None) -> int:
         metavar="SECONDS",
         help=f"how long to wait for the update check (default {UPDATES_TIMEOUT})",
     )
+    sending = parser.add_argument_group("sending reports to Security Hub")
+    actions = sending.add_mutually_exclusive_group()
+    actions.add_argument("--pair", metavar="CODE", help="pair this Mac using a code from the Devices page (needs --server)")
+    actions.add_argument("--send", action="store_true", help="send the report to the Security Hub this Mac is paired with")
+    actions.add_argument("--unpair", action="store_true", help="delete this Mac's pairing (its Keychain item)")
+    sending.add_argument("--server", metavar="URL", help="Security Hub's address, as shown on the Devices page")
     parser.add_argument("--version", action="version", version=f"%(prog)s {CHECKER_VERSION}")
     args = parser.parse_args(argv)
+
+    if args.server and not args.pair:
+        parser.error("--server is only used with --pair")
+    if args.pair and not args.server:
+        parser.error("--pair needs --server, e.g. --server https://hub.example.com")
 
     if sys.platform != "darwin":
         print("This checker only supports macOS for now.", file=sys.stderr)
         return 2
 
+    if args.unpair:
+        if client.forget_pairing():
+            print("This Mac's pairing was deleted. To stop it showing in Security Hub, remove it on the Devices page.")
+        else:
+            print("This Mac wasn't paired.")
+        return 0
+
+    if args.pair:
+        try:  # check the address before spending time on the checks
+            client.normalize_server(args.server)
+        except client.ClientError as error:
+            print(f"Not paired: {error}", file=sys.stderr)
+            return 1
+
     report = build_report(check_updates=args.check_updates, updates_timeout=args.updates_timeout)
     print(format_pretty(report) if args.pretty else json.dumps(report, indent=2, ensure_ascii=False))
+
+    try:
+        if args.pair:
+            paired = client.pair(args.server, args.pair, report)
+            print(f'\nPaired as "{paired["name"]}" and sent this report to {paired["server"]}.', file=sys.stderr)
+            print("From now on, run with --send to send a new report.", file=sys.stderr)
+        elif args.send:
+            server = client.send(report)
+            print(f"\nSent this report to {server}.", file=sys.stderr)
+    except client.ClientError as error:
+        print(f"\nNot sent: {error}", file=sys.stderr)
+        return 1
     return 0
 
 

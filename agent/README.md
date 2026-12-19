@@ -2,7 +2,9 @@
 
 A small, read-only program that looks at this Mac's security settings and prints a report. It's the first step towards Security Hub keeping track of every device and checking that each one is protected.
 
-**Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password, writes nothing to disk, and (for now) sends nothing anywhere: the report is printed on screen and that's all.
+**Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password.
+
+Checking on its own writes nothing to disk and sends nothing: the report is printed on screen and that's all. Pairing with Security Hub (below) is the only time it stores anything: one Keychain item holding this device's token. With `--pair` or `--send` it sends exactly the JSON report it prints, and nothing else.
 
 ## Run it
 
@@ -13,6 +15,25 @@ python3 agent/check.py --pretty --check-updates  # also look for updates waiting
 ```
 
 It runs with the Python that comes with macOS (3.9 or later) and uses only Python's standard library. It works on macOS only for now.
+
+### Send results to Security Hub
+
+1. In Security Hub, open **Devices** and click **Add a device** (owners only). It shows a one-time pairing code and the exact command, for example:
+
+   ```bash
+   python3 agent/check.py --pair K7QM-3XPD --server http://localhost:5173
+   ```
+
+   Codes work once, for 15 minutes. The checker runs its checks, pairs, and sends this first report.
+2. After that, send fresh results whenever you like:
+
+   ```bash
+   python3 agent/check.py --send --pretty
+   ```
+
+3. To forget the pairing on this Mac: `python3 agent/check.py --unpair`. Removing the device on the Devices page stops its token working on the server.
+
+The server address must be `https://`, except for this computer itself (`localhost`), so the token never crosses a network unencrypted. The checker doesn't follow redirects, so its token can't be passed on to another address. Running it on a schedule is a later step; for now, run `--send` yourself.
 
 `--check-updates` is off by default because it asks Apple's servers, so it needs internet and can take a minute. `--updates-timeout SECONDS` changes how long it waits (default 180).
 
@@ -46,6 +67,12 @@ The report contains only:
 
 It does **not** include the serial number, hardware UUID, provisioning UDID, computer name, user name, network details or IP address. `system_profiler` prints the serial number and hardware IDs alongside the model, but the checker keeps only the model name. For Time Machine it reports only the date of the last backup, not the backup's location, which can contain the disk's or computer's name.
 
+## What it stores and sends (when paired)
+
+- **Stored:** one item in your login Keychain. Its service is "Security Hub device checker", its account is the server address, and its password is the device token. You can see it in Keychain Access. The token goes into the Keychain through `security -i` on standard input, so it never appears in the list of running processes. `--unpair` deletes it.
+- **Sent:** the JSON report above, to `<server>/api/devices/pair` (once, with the code) and `<server>/api/devices/reports`. The server rejects any report with fields beyond that format, so even a changed checker couldn't send more.
+- **On the server:** the device's name (the model, which owners can rename), model, macOS version, and the newest 90 reports. Only a hash of the token is stored.
+
 ## Limits worth knowing
 
 - **Screen lock** reports how soon a password is needed *after* the screen saver starts or the display turns off. It doesn't check *when* that happens, so a Mac whose display never sleeps could still pass. If macOS ever stops reporting this, or words it differently, the result is "unknown". The "screenLock is off" wording comes from Apple's documentation and wasn't seen on a real Mac during development.
@@ -62,8 +89,10 @@ agent/
     __init__.py         # CHECKER_VERSION
     macos.py            # one check_*/parse_* pair per check
     report.py           # puts the checks together; JSON and --pretty output
+    client.py           # pairing, sending, and the Keychain item
     supported_os.py     # supported macOS versions (data, with its source)
   tests/test_macos.py   # recorded command output → expected results
+  tests/test_client.py  # pairing and sending (a local test server; the Keychain is faked)
 ```
 
 Each check is split in two. `check_*` runs the command(s), through a `run` function that is passed in. `parse_*` turns the output into a result, without touching the system. Tests give the parsers recorded output (on, off, unexpected, errors and timeouts), so they never run real commands.

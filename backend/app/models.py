@@ -428,3 +428,82 @@ class ReminderState(Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
     )
+
+
+class Device(Base):
+    """A computer paired with Security Hub. Its checker sends reports with its own token.
+
+    Only a hash of the token is stored (like sessions), so the database alone
+    can't be used to send reports. Deleting the row is how a device is removed:
+    its token stops working and its reports go with it.
+    """
+
+    __tablename__ = "devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    # A name people recognise, e.g. "Sam's MacBook Air". Defaults to the model.
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    model: Mapped[str] = mapped_column(String(120), nullable=False)
+    os_name: Mapped[str] = mapped_column(String(40), nullable=False)
+    os_version: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    # SHA-256 of the device token.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+
+    paired_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+    paired_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    last_report_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class DeviceReport(Base):
+    """One report from a device's checker, as received. The newest few are kept per device."""
+
+    __tablename__ = "device_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("devices.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+    # When the checker ran, by the device's clock.
+    collected_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    checker_version: Mapped[str] = mapped_column(String(20), nullable=False)
+    os_version: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    passed: Mapped[int] = mapped_column(Integer, nullable=False)
+    failed: Mapped[int] = mapped_column(Integer, nullable=False)
+    unknown: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # [{id, title, status, evidence, fix}], checked against schemas.DeviceCheck.
+    checks: Mapped[list] = mapped_column(JSON, nullable=False)
+
+
+class DevicePairingCode(Base):
+    """A one-time code an owner creates so a device can pair. Only its hash is stored."""
+
+    __tablename__ = "device_pairing_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    # Set when a device pairs with it; a used code can't be used again.
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

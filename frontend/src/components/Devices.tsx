@@ -1,0 +1,501 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  HelpCircle,
+  Laptop,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from 'lucide-react'
+
+import {
+  apiErrorMessage,
+  createPairingCode,
+  getDevices,
+  removeDevice,
+  renameDevice,
+  type Device,
+  type DeviceCheckStatus,
+  type PairingCode,
+  type User,
+} from '../services/api'
+import { FormError } from './auth/fields'
+
+const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+const POLL_WHILE_PAIRING_MS = 4000
+const STALE_AFTER_DAYS = 7
+
+const STATUS: Record<DeviceCheckStatus, { label: string; Icon: typeof CheckCircle2; className: string }> = {
+  pass: { label: 'Passed', Icon: CheckCircle2, className: 'text-emerald-400' },
+  fail: { label: 'Needs fixing', Icon: XCircle, className: 'text-red-400' },
+  unknown: { label: "Couldn't check", Icon: HelpCircle, className: 'text-slate-400' },
+}
+
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`
+}
+
+function ago(iso: string) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${plural(hours, 'hour')} ago`
+  return `${plural(Math.round(hours / 24), 'day')} ago`
+}
+
+function daysSince(iso: string) {
+  return (Date.now() - new Date(iso).getTime()) / 86_400_000
+}
+
+function isLocal(hostname: string) {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
+}
+
+// -----------------------------------------
+// Pairing
+// -----------------------------------------
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setCopied(true)
+          window.setTimeout(() => setCopied(false), 2000)
+        })
+      }}
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-400"
+    >
+      <Copy size={13} aria-hidden="true" />
+      {copied ? 'Copied' : label}
+    </button>
+  )
+}
+
+function PairingPanel({
+  pairing,
+  paired,
+  onClose,
+}: {
+  pairing: PairingCode
+  paired: Device | null
+  onClose: () => void
+}) {
+  const server = window.location.origin
+  const insecure = window.location.protocol === 'http:' && !isLocal(window.location.hostname)
+  const pairCommand = `python3 agent/check.py --pair ${pairing.code} --server ${server}`
+  const sendCommand = 'python3 agent/check.py --send'
+  const expires = new Date(pairing.expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
+
+  return (
+    <section aria-labelledby="pair-heading" className={`${card} border-cyan-800`}>
+      <h2 id="pair-heading" ref={headingRef} tabIndex={-1} className="font-semibold text-white focus:outline-none">
+        Add a device
+      </h2>
+
+      {paired ? (
+        <div role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-200">
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+          <p>
+            <strong className="font-semibold">{paired.name}</strong> is paired and its first report is below.
+            To send new results later, run <code className="rounded bg-slate-900 px-1.5 py-0.5">{sendCommand}</code> on it.
+          </p>
+        </div>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-slate-400">
+            The checker runs on the Mac and only reads its settings. It never changes anything.
+          </p>
+
+          {insecure && (
+            <p role="alert" className="mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+              This page is open over http://, so the checker will refuse to send its token here. Open Security Hub
+              over https:// (see the README) before pairing a device from another computer.
+            </p>
+          )}
+
+          <ol className="mt-4 space-y-4 text-sm text-slate-200">
+            <li>
+              <p className="font-medium text-white">1. On the Mac, open Terminal in the Security Hub folder.</p>
+              <p className="mt-1 text-xs text-slate-400">The checker is the agent folder inside it.</p>
+            </li>
+            <li>
+              <p className="font-medium text-white">2. Run this command:</p>
+              <div className="mt-2 flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <code className="break-all font-mono text-xs text-cyan-100">{pairCommand}</code>
+                <CopyButton text={pairCommand} label="Copy command" />
+              </div>
+              <p className="mt-2 text-xs text-slate-400">
+                Pairing code <strong className="font-mono text-sm tracking-wider text-white">{pairing.code}</strong>.
+                It works once, until {expires}.
+              </p>
+            </li>
+            <li>
+              <p className="font-medium text-white">3. Keep this page open.</p>
+              <p className="mt-1 text-xs text-slate-400" aria-live="polite">
+                Waiting for the device… It appears here once it pairs.
+              </p>
+            </li>
+          </ol>
+        </>
+      )}
+
+      <button
+        type="button"
+        onClick={onClose}
+        className="mt-4 rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-100 hover:border-slate-400"
+      >
+        {paired ? 'Done' : 'Cancel'}
+      </button>
+    </section>
+  )
+}
+
+// -----------------------------------------
+// One device
+// -----------------------------------------
+
+function DeviceCard({
+  device,
+  canManage,
+  onChanged,
+}: {
+  device: Device
+  canManage: boolean
+  onChanged: (message: string) => void
+}) {
+  const report = device.latest_report
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(device.name)
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const nameId = useId()
+  const stale = device.last_report_at && daysSince(device.last_report_at) > STALE_AFTER_DAYS
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await renameDevice(device.id, name.trim())
+      setEditing(false)
+      onChanged(`Renamed to ${name.trim()}.`)
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to rename this device.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    setBusy(true)
+    setError('')
+    try {
+      await removeDevice(device.id)
+      onChanged(`Removed ${device.name}.`)
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to remove this device.'))
+      setBusy(false)
+    }
+  }
+
+  const failing = report?.checks.filter((check) => check.status === 'fail') ?? []
+
+  return (
+    <li className={card}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 gap-3">
+          <Laptop size={22} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <div className="min-w-0">
+            {editing ? (
+              <form onSubmit={save} className="flex flex-wrap items-center gap-2">
+                <label htmlFor={nameId} className="sr-only">Device name</label>
+                <input
+                  id={nameId}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  maxLength={120}
+                  required
+                  autoFocus
+                  className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-1.5 text-sm text-white"
+                />
+                <button type="submit" disabled={busy || !name.trim()} className="rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-cyan-500 disabled:opacity-50">
+                  Save
+                </button>
+                <button type="button" onClick={() => { setEditing(false); setName(device.name) }} className="text-sm text-slate-300 hover:underline">
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <h3 className="break-words font-semibold text-white">{device.name}</h3>
+            )}
+            <p className="mt-0.5 text-sm text-slate-400">
+              {device.model} · {device.os_name} {device.os_version}
+            </p>
+            <p className={`mt-0.5 text-xs ${stale ? 'font-medium text-amber-200' : 'text-slate-400'}`}>
+              {!device.last_report_at
+                ? 'No report yet'
+                : stale
+                  ? `No report in the last week (the last was ${ago(device.last_report_at)})`
+                  : `Last report ${ago(device.last_report_at)}`}
+            </p>
+          </div>
+        </div>
+
+        {canManage && !editing && !confirming && (
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label={`Rename ${device.name}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+            >
+              <Pencil size={13} aria-hidden="true" /> Rename
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirming(true)}
+              aria-label={`Remove ${device.name}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-red-400 hover:text-red-200"
+            >
+              <Trash2 size={13} aria-hidden="true" /> Remove
+            </button>
+          </div>
+        )}
+      </div>
+
+      {confirming && (
+        <div role="alertdialog" aria-labelledby={`remove-${device.id}`} className="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-100">
+          <p id={`remove-${device.id}`}>
+            Remove {device.name}? Its reports are deleted and it can't send more until it's paired again.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={remove} disabled={busy} autoFocus className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
+              Remove
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm text-slate-100">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      <FormError message={error} />
+
+      {report && (
+        <>
+          <ul className="mt-4 flex flex-wrap gap-2 text-xs" aria-label="Latest results">
+            {(['fail', 'unknown', 'pass'] as const).map((status) => {
+              const count = status === 'pass' ? report.passed : status === 'fail' ? report.failed : report.unknown
+              const { label, Icon, className } = STATUS[status]
+              return (
+                <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2.5 py-1 text-slate-200">
+                  <Icon size={14} className={className} aria-hidden="true" />
+                  {count} {label.toLowerCase()}
+                </li>
+              )
+            })}
+          </ul>
+
+          {failing.length > 0 && (
+            <div className="mt-4">
+              <h4 className="text-sm font-medium text-white">To fix</h4>
+              <ul className="mt-2 space-y-2">
+                {failing.map((check) => (
+                  <li key={check.id} className="rounded-lg border border-red-400/30 bg-red-500/5 p-3 text-sm">
+                    <p className="flex items-center gap-2 font-medium text-white">
+                      <XCircle size={15} className="shrink-0 text-red-400" aria-hidden="true" />
+                      {check.title}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">{check.evidence}</p>
+                    {check.fix && <p className="mt-1.5 text-slate-200">{check.fix}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <details className="group mt-4 text-sm">
+            <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-cyan-300 hover:underline">
+              <ChevronDown size={15} className="transition group-open:rotate-180" aria-hidden="true" />
+              All {report.checks.length} checks
+            </summary>
+            <ul className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
+              {report.checks.map((check) => {
+                const { label, Icon, className } = STATUS[check.status]
+                return (
+                  <li key={check.id} className="flex gap-3 p-3">
+                    <Icon size={16} className={`mt-0.5 shrink-0 ${className}`} aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="text-slate-100">
+                        <span className="sr-only">{label}: </span>
+                        {check.title}
+                      </p>
+                      <p className="break-words text-xs text-slate-400">{check.evidence}</p>
+                      {check.status === 'unknown' && check.fix && (
+                        <p className="mt-1 text-xs text-slate-300">{check.fix}</p>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-slate-400">
+              Checked {new Date(report.collected_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} by
+              checker {report.checker_version}.
+            </p>
+          </details>
+        </>
+      )}
+    </li>
+  )
+}
+
+// -----------------------------------------
+// Page
+// -----------------------------------------
+
+export default function Devices({ user }: { user: Pick<User, 'role'> }) {
+  const canManage = user.role === 'owner'
+  const [devices, setDevices] = useState<Device[] | null>(null)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [pairing, setPairing] = useState<PairingCode | null>(null)
+  const [paired, setPaired] = useState<Device | null>(null)
+  const [creating, setCreating] = useState(false)
+  const knownIds = useRef<Set<number> | null>(null)
+  const addButtonRef = useRef<HTMLButtonElement>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const list = await getDevices()
+      setDevices(list)
+      setError('')
+      return list
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to load devices.'))
+      return null
+    }
+  }, [])
+
+  useEffect(() => {
+    let ignore = false
+    getDevices()
+      .then((list) => {
+        if (!ignore) setDevices(list)
+      })
+      .catch((err) => {
+        if (!ignore) setError(apiErrorMessage(err, 'Unable to load devices.'))
+      })
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  // While a code is waiting, look for the new device every few seconds.
+  useEffect(() => {
+    if (!pairing || paired) return
+    const timer = window.setInterval(() => {
+      void load().then((list) => {
+        const fresh = list?.find((device) => !knownIds.current?.has(device.id))
+        if (fresh) setPaired(fresh)
+      })
+    }, POLL_WHILE_PAIRING_MS)
+    return () => window.clearInterval(timer)
+  }, [pairing, paired, load])
+
+  async function startPairing() {
+    setCreating(true)
+    setError('')
+    setMessage('')
+    try {
+      knownIds.current = new Set((devices ?? []).map((device) => device.id))
+      setPaired(null)
+      setPairing(await createPairingCode())
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to create a pairing code.'))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  function closePairing() {
+    setPairing(null)
+    setPaired(null)
+    addButtonRef.current?.focus()
+  }
+
+  async function changed(text: string) {
+    setMessage(text)
+    await load()
+  }
+
+  return (
+    <div className="space-y-5">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="max-w-2xl">
+          <p className="text-sm leading-6 text-slate-300">
+            Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
+            updates, backups, screen lock and more) and sends the results here. It only reads: it never changes
+            settings, runs commands sent to it, or looks at files, browsing, messages or location.
+          </p>
+          <p className="mt-2 text-xs text-slate-400">The checker works on macOS for now.</p>
+        </div>
+        {canManage && !pairing && (
+          <button
+            ref={addButtonRef}
+            type="button"
+            onClick={startPairing}
+            disabled={creating}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
+          >
+            <Plus size={17} aria-hidden="true" /> Add a device
+          </button>
+        )}
+      </section>
+
+      <FormError message={error} />
+      <p role="status" className="sr-only">{message}</p>
+
+      {pairing && <PairingPanel pairing={pairing} paired={paired} onClose={closePairing} />}
+
+      {devices === null ? (
+        <p role="status" className="text-sm text-slate-400">Loading devices…</p>
+      ) : devices.length === 0 ? (
+        <section className={`${card} text-center`}>
+          <ShieldCheck size={28} className="mx-auto text-slate-500" aria-hidden="true" />
+          <h2 className="mt-3 font-semibold text-white">No devices yet</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            {canManage
+              ? 'Add a device to see whether it is protected, and what to fix if it isn’t.'
+              : 'An owner can add devices from this page.'}
+          </p>
+        </section>
+      ) : (
+        <section aria-labelledby="devices-heading">
+          <h2 id="devices-heading" className="mb-3 font-semibold text-white">
+            {plural(devices.length, 'device')}
+          </h2>
+          <ul className="grid gap-4 xl:grid-cols-2">
+            {devices.map((device) => (
+              <DeviceCard key={device.id} device={device} canManage={canManage} onChanged={changed} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
