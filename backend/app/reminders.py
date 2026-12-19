@@ -10,6 +10,7 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Stale risk        an open risk not updated in over 90 days
     Checklist review  answers on your checklist more than a year old (one reminder)
     Backup            owners only: no backup in the last 2 days, or none yet
+    Quiet device      owners only: a paired device hasn't reported in 3 days
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
@@ -29,6 +30,7 @@ DUE_SOON_DAYS = 7
 STALE_RISK_DAYS = 90
 REVIEW_AFTER_DAYS = 365
 BACKUP_STALE_DAYS = 2
+DEVICE_QUIET_DAYS = 3  # a daily schedule, with room for a long weekend
 MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
 
@@ -174,6 +176,25 @@ def _backup(user: models.User, now: datetime) -> list[dict]:
     )]
 
 
+def _quiet_devices(db: Session, user: models.User, now: datetime) -> list[dict]:
+    if user.role != "owner":
+        return []
+    found = []
+    for device in db.scalars(select(models.Device)):
+        last = device.last_report_at or device.paired_at
+        last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+        days = (now - last).days
+        if days < DEVICE_QUIET_DAYS:
+            continue
+        found.append(_reminder(
+            f"device:{device.id}:quiet:{last.date().isoformat()}", "device_quiet", "warning",
+            f"{device.name} hasn't reported in {_plural(days, 'day')}",
+            "It may be switched off, or not scheduled. On it, run: python3 agent/check.py --schedule",
+            "Devices", last.date(),
+        ))
+    return found
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first."""
     now = now or datetime.now(timezone.utc)
@@ -182,6 +203,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _stale_risks(db, today)
         + _checklist_review(db, today)
         + _backup(user, now)
+        + _quiet_devices(db, user, now)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
 

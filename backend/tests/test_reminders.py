@@ -219,3 +219,38 @@ def test_reminders_need_sign_in():
     with make_client() as anonymous:
         assert anonymous.get("/reminders").status_code == 401
         assert anonymous.post("/reminders/dismiss", json={"key": "a"}).status_code == 401
+
+
+# -----------------------------------------
+# Quiet devices
+# -----------------------------------------
+
+def device(db, name, last_report_days_ago):
+    item = models.Device(
+        name=name, platform="macos", model="MacBook Air", os_name="macOS", os_version="27.2.1",
+        token_hash=name.ljust(64, "0")[:64], paired_at=NOW - timedelta(days=30),
+        last_report_at=None if last_report_days_ago is None else NOW - timedelta(days=last_report_days_ago),
+    )
+    db.add(item)
+    db.flush()
+    return item
+
+
+def test_devices_that_stop_reporting_remind_owners(db, sam):
+    quiet = device(db, "Old laptop", 5)
+    device(db, "Daily Mac", 1)
+    device(db, "Weekend Mac", 2.9)       # under 3 days: not yet
+    device(db, "Never reported", None)  # paired 30 days ago, nothing since
+
+    assert reminders.current(db, sam, TODAY) == []   # members don't manage devices
+
+    sam.role = "owner"
+    items = [item for item in reminders.current(db, sam, TODAY, NOW) if item["kind"] == "device_quiet"]
+    assert [item["title"] for item in items] == [
+        "Never reported hasn't reported in 30 days",
+        "Old laptop hasn't reported in 5 days",
+    ]
+    old = items[1]
+    assert old["key"] == f"device:{quiet.id}:quiet:{(NOW - timedelta(days=5)).date().isoformat()}"
+    assert old["page"] == "Devices" and old["severity"] == "warning"
+    assert "--schedule" in old["detail"]

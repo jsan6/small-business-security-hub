@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   DatabaseBackup,
   Hourglass,
+  Laptop,
   X,
 } from 'lucide-react'
 
@@ -33,6 +34,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Risk Register': 'Risk Register',
   'Security Assessments': 'Security Assessments',
   Account: 'Backups',
+  Devices: 'Devices',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -42,6 +44,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   risk_stale: Hourglass,
   checklist_review: ClipboardCheck,
   backup: DatabaseBackup,
+  device_quiet: Laptop,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {
