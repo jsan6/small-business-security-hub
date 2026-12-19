@@ -202,6 +202,18 @@ function ScoreTile({
         (score.controls_needs_improvement ? `, ${score.controls_needs_improvement} need improvement` : '') +
         (score.controls_not_assessed ? `, ${score.controls_not_assessed} not assessed` : ''),
     },
+    ...(score.devices_points === null
+      ? []
+      : [
+          {
+            name: 'Devices',
+            value: score.devices_points,
+            max: score.devices_max,
+            detail:
+              `${score.device_checks_passed} of ${score.device_checks_passed + score.device_checks_failed} checks pass` +
+              ` on ${plural(score.devices_reporting, 'device')}`,
+          },
+        ]),
     {
       name: 'Open risks',
       value: score.risks_points,
@@ -271,17 +283,30 @@ function ScoreTile({
         </summary>
         <div className="mt-3 space-y-2 leading-6 text-slate-300">
           <p>
-            <strong className="font-semibold text-white">Controls (up to 60):</strong> each baseline
+            <strong className="font-semibold text-white">Controls (up to {score.controls_max}):</strong> each baseline
             control, plus any custom control you've assessed. In place earns full credit, needs
             improvement earns half. Not applicable controls aren't counted.
           </p>
+          {score.devices_points === null ? (
+            <p>
+              <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the
+              Devices page, its checks become a fourth part worth up to 20 points, and the other parts make
+              room for it (Controls 45, Open risks 20).
+            </p>
+          ) : (
+            <p>
+              <strong className="font-semibold text-white">Devices (up to {score.devices_max}):</strong> the
+              share of checks that pass in each paired device's latest report. Checks that couldn't run
+              don't count either way.
+            </p>
+          )}
           <p>
-            <strong className="font-semibold text-white">Open risks (up to 25):</strong> each open or
+            <strong className="font-semibold text-white">Open risks (up to {score.risks_max}):</strong> each open or
             in-progress risk costs points: critical or high 10, medium 5, low 2. Mitigated and accepted risks
             cost nothing.
           </p>
           <p>
-            <strong className="font-semibold text-white">Follow-through (up to 15):</strong> each
+            <strong className="font-semibold text-white">Follow-through (up to {score.actions_max}):</strong> each
             overdue remediation action costs 5.
           </p>
           <p className="text-slate-400">

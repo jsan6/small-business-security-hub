@@ -10,6 +10,7 @@ import {
   DatabaseBackup,
   Hourglass,
   Laptop,
+  ShieldAlert,
   X,
 } from 'lucide-react'
 
@@ -45,6 +46,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   checklist_review: ClipboardCheck,
   backup: DatabaseBackup,
   device_quiet: Laptop,
+  device_failing: ShieldAlert,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

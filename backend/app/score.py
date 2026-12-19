@@ -13,6 +13,13 @@ anything. Three parts, each easy to explain:
                             (never below 0).
     Follow-through up to 15 Each overdue remediation action costs 5.
 
+Once a paired device has reported a pass or fail, its checks become a fourth
+part and the others make room for it (Controls 45, Devices 20, Open risks 20,
+Follow-through 15):
+
+    Devices       up to 20  The share of checks that pass in each device's
+                            latest report. "Couldn't check" counts neither way.
+
 There's no score until at least one control has been assessed, so an empty
 workspace doesn't look partly secure.
 
@@ -58,6 +65,9 @@ CONTROLS_MAX = 60
 RISKS_MAX = 25
 ACTIONS_MAX = 15
 
+# The parts' maximums once device checks count (see the docstring).
+WITH_DEVICES_MAX = {"controls": 45, "devices": 20, "risks": 20, "actions": 15}
+
 CONTROL_CREDIT = {"in_place": 1.0, "needs_improvement": 0.5}
 RISK_COST = {"critical": 10, "high": 10, "medium": 5, "low": 2}
 OVERDUE_COST = 5
@@ -70,6 +80,8 @@ _SCORED_MODELS = (
     models.Risk,
     models.RemediationAction,
     models.WorkspaceSettings,  # switching checklists changes the score
+    models.Device,  # removing a device takes its checks out of the score
+    models.DeviceReport,
 )
 
 
@@ -99,14 +111,18 @@ class Score:
     controls_not_applicable: int
     open_risks: dict[str, int] = field(default_factory=dict)
     overdue_actions: int = 0
+    controls_max: int = CONTROLS_MAX
+    risks_max: int = RISKS_MAX
+    actions_max: int = ACTIONS_MAX
+    # None until a device has reported a pass or fail.
+    devices_points: int | None = None
+    devices_max: int = 0
+    devices_reporting: int = 0
+    device_checks_passed: int = 0
+    device_checks_failed: int = 0
 
     def as_dict(self) -> dict:
-        return {
-            **asdict(self),
-            "controls_max": CONTROLS_MAX,
-            "risks_max": RISKS_MAX,
-            "actions_max": ACTIONS_MAX,
-        }
+        return asdict(self)
 
 
 def _latest_status_by_key(db: Session) -> dict[str, str]:
@@ -128,6 +144,28 @@ def _latest_status_by_key(db: Session) -> dict[str, str]:
             latest[key] = (status, assessed_at, row_id)
 
     return {key: value[0] for key, value in latest.items()}
+
+
+def _device_checks(db: Session) -> tuple[int, int, int]:
+    """(devices reporting, checks passed, checks failed) from each device's latest report."""
+    latest: dict[int, tuple] = {}
+    for device_id, received_at, row_id, passed, failed in db.execute(
+        select(
+            models.DeviceReport.device_id,
+            models.DeviceReport.received_at,
+            models.DeviceReport.id,
+            models.DeviceReport.passed,
+            models.DeviceReport.failed,
+        )
+    ):
+        current = latest.get(device_id)
+        if current is None or (received_at, row_id) > current[:2]:
+            latest[device_id] = (received_at, row_id, passed, failed)
+    return (
+        len(latest),
+        sum(row[2] for row in latest.values()),
+        sum(row[3] for row in latest.values()),
+    )
 
 
 def current_profile(db: Session) -> str:
@@ -157,9 +195,17 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
     if all(status == "not_assessed" for status in status_of.values()):
         return None
 
+    devices_reporting, checks_passed, checks_failed = _device_checks(db)
+    if checks_passed + checks_failed:
+        maxes = WITH_DEVICES_MAX
+        devices_points = round(maxes["devices"] * checks_passed / (checks_passed + checks_failed))
+    else:
+        maxes = {"controls": CONTROLS_MAX, "devices": 0, "risks": RISKS_MAX, "actions": ACTIONS_MAX}
+        devices_points = None
+
     counted = [status for status in status_of.values() if status != "not_applicable"]
     credit = sum(CONTROL_CREDIT.get(status, 0.0) for status in counted)
-    controls_points = round(CONTROLS_MAX * credit / len(counted)) if counted else CONTROLS_MAX
+    controls_points = round(maxes["controls"] * credit / len(counted)) if counted else maxes["controls"]
 
     open_risks = {"critical": 0, "high": 0, "medium": 0, "low": 0}
     for likelihood, impact in db.execute(
@@ -169,7 +215,7 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
     ):
         open_risks[risk_level(likelihood, impact)] += 1
     risk_cost = sum(RISK_COST[level] * count for level, count in open_risks.items())
-    risks_points = max(0, RISKS_MAX - risk_cost)
+    risks_points = max(0, maxes["risks"] - risk_cost)
 
     overdue = db.scalar(
         select(func.count())
@@ -177,10 +223,10 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
         .where(models.RemediationAction.status != "done")
         .where(models.RemediationAction.due_date < today)
     ) or 0
-    actions_points = max(0, ACTIONS_MAX - OVERDUE_COST * overdue)
+    actions_points = max(0, maxes["actions"] - OVERDUE_COST * overdue)
 
     return Score(
-        score=controls_points + risks_points + actions_points,
+        score=controls_points + (devices_points or 0) + risks_points + actions_points,
         controls_points=controls_points,
         risks_points=risks_points,
         actions_points=actions_points,
@@ -192,6 +238,14 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
         controls_not_applicable=len(status_of) - len(counted),
         open_risks=open_risks,
         overdue_actions=overdue,
+        controls_max=maxes["controls"],
+        risks_max=maxes["risks"],
+        actions_max=maxes["actions"],
+        devices_points=devices_points,
+        devices_max=maxes["devices"],
+        devices_reporting=devices_reporting,
+        device_checks_passed=checks_passed,
+        device_checks_failed=checks_failed,
     )
 
 
@@ -206,8 +260,14 @@ def record(db: Session, today: date | None = None) -> Score | None:
         .order_by(models.ScoreSnapshot.recorded_at.desc(), models.ScoreSnapshot.id.desc())
         .limit(1)
     ).first()
-    parts = (current.score, current.controls_points, current.risks_points, current.actions_points)
-    if last and (last.score, last.controls_points, last.risks_points, last.actions_points) == parts:
+    parts = (
+        current.score, current.controls_points, current.risks_points,
+        current.actions_points, current.devices_points,
+    )
+    if last and (
+        last.score, last.controls_points, last.risks_points,
+        last.actions_points, last.devices_points,
+    ) == parts:
         return current
 
     db.add(models.ScoreSnapshot(
@@ -215,6 +275,7 @@ def record(db: Session, today: date | None = None) -> Score | None:
         controls_points=current.controls_points,
         risks_points=current.risks_points,
         actions_points=current.actions_points,
+        devices_points=current.devices_points,
     ))
     return current
 

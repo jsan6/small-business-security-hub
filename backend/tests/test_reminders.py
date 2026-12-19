@@ -254,3 +254,65 @@ def test_devices_that_stop_reporting_remind_owners(db, sam):
     assert old["key"] == f"device:{quiet.id}:quiet:{(NOW - timedelta(days=5)).date().isoformat()}"
     assert old["page"] == "Devices" and old["severity"] == "warning"
     assert "--schedule" in old["detail"]
+
+
+def report(db, item, checks, when=NOW):
+    statuses = [check[2] for check in checks]
+    db.add(models.DeviceReport(
+        device_id=item.id, received_at=when, collected_at=when, checker_version="0.1.0",
+        os_version="27.2.1", passed=statuses.count("pass"), failed=statuses.count("fail"),
+        unknown=statuses.count("unknown"),
+        checks=[{"id": i, "title": t, "status": s, "evidence": "e", "fix": None} for i, t, s in checks],
+    ))
+    db.flush()
+
+
+def failing(db, sam):
+    return [item for item in reminders.current(db, sam, TODAY, NOW) if item["kind"] == "device_failing"]
+
+
+def test_devices_with_failing_checks_remind_owners(db, sam):
+    mac = device(db, "MacBook Neo", 0)
+    report(db, mac, [("disk_encryption", "FileVault disk encryption", "fail")], when=NOW - timedelta(days=1))
+    # Only the latest report counts.
+    report(db, mac, [
+        ("disk_encryption", "FileVault disk encryption", "pass"),
+        ("firewall", "Firewall", "fail"),
+        ("time_machine", "Time Machine backups", "fail"),
+        ("screen_lock", "Screen lock", "unknown"),
+    ])
+    healthy = device(db, "Healthy Mac", 0)
+    report(db, healthy, [("firewall", "Firewall", "pass")])
+    device(db, "New Mac", 0)   # no report yet: nothing to say
+
+    assert failing(db, sam) == []   # members don't manage devices
+
+    sam.role = "owner"
+    [item] = failing(db, sam)
+    assert item["title"] == "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)"
+    assert item["severity"] == "warning" and item["page"] == "Devices"
+    assert item["on"] == NOW.date()
+    assert len(item["key"]) <= 160 and item["key"].startswith(f"device:{mac.id}:failing:")
+
+
+def test_core_protections_failing_are_urgent_and_a_new_set_gets_a_new_key(db, sam):
+    sam.role = "owner"
+    mac = device(db, "MacBook Neo", 0)
+    report(db, mac, [("firewall", "Firewall", "fail")], when=NOW - timedelta(hours=2))
+    before = failing(db, sam)[0]
+
+    # The same failure again keeps the key, so a dismiss sticks.
+    report(db, mac, [("firewall", "Firewall", "fail")], when=NOW - timedelta(hours=1))
+    assert failing(db, sam)[0]["key"] == before["key"]
+
+    report(db, mac, [("firewall", "Firewall", "fail"), ("gatekeeper", "Gatekeeper", "fail")])
+    after = failing(db, sam)[0]
+    assert after["severity"] == "urgent"
+    assert after["key"] != before["key"]
+
+
+def test_many_failing_checks_are_summarised(db, sam):
+    sam.role = "owner"
+    mac = device(db, "Busy Mac", 0)
+    report(db, mac, [(f"check_{n}", f"Check {n}", "fail") for n in range(5)])
+    assert failing(db, sam)[0]["title"] == "Busy Mac: 5 things to fix (Check 0, Check 1, Check 2 and 2 more)"
