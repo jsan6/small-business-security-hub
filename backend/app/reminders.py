@@ -1,0 +1,290 @@
+"""Reminders for the header bell, worked out from current data for each person.
+
+Nothing is sent anywhere: reminders only show inside the app. Each one has a
+key that names what it's about and when (for example "task:12:overdue:2026-12-10"),
+so dismissing or snoozing it is remembered per person (models.ReminderState),
+and a new situation (a changed due date, a fresh update) brings it back.
+
+    Task overdue      an open action you own, or nobody owns, past its due date
+    Task due soon     the same, due within the next 7 days
+    Stale risk        an open risk not updated in over 90 days
+    Checklist review  answers on your checklist more than a year old (one reminder)
+    Backup            owners only: no backup in the last 2 days, or none yet
+
+"today" comes from the browser so due dates follow the person's own calendar.
+"""
+
+from datetime import date, datetime, timedelta, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from . import backup, models, schemas, score
+from .auth import current_user
+from .database import get_db
+
+DUE_SOON_DAYS = 7
+STALE_RISK_DAYS = 90
+REVIEW_AFTER_DAYS = 365
+BACKUP_STALE_DAYS = 2
+MAX_SNOOZE_DAYS = 90
+REVIEW_TITLES_SHOWN = 3
+
+Severity = Literal["urgent", "warning", "info"]
+SEVERITY_ORDER = {"urgent": 0, "warning": 1, "info": 2}
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def _format(day: date) -> str:
+    return f"{day:%b} {day.day}, {day.year}"
+
+
+def _normalise(value: str | None) -> str:
+    return (value or "").strip().lower()
+
+
+def _is_for(action: models.RemediationAction, user: models.User) -> bool:
+    """Same rule as My tasks on the Overview: yours by name or email, or nobody's."""
+    owner = _normalise(action.owner)
+    return owner in ("", _normalise(user.name), _normalise(user.email))
+
+
+def _reminder(key, kind, severity: Severity, title, detail, page, when: date | None = None) -> dict:
+    return {
+        "key": key,
+        "kind": kind,
+        "severity": severity,
+        "title": title,
+        "detail": detail,
+        "page": page,
+        "on": when,
+    }
+
+
+def _tasks(db: Session, user: models.User, today: date) -> list[dict]:
+    found = []
+    actions = db.scalars(
+        select(models.RemediationAction)
+        .where(models.RemediationAction.status != "done")
+        .where(models.RemediationAction.due_date.is_not(None))
+    )
+    for action in actions:
+        if not _is_for(action, user):
+            continue
+        due = action.due_date
+        days = (due - today).days
+        mine = "" if _normalise(action.owner) else " · No owner yet"
+        if days < 0:
+            found.append(_reminder(
+                f"task:{action.id}:overdue:{due.isoformat()}", "task_overdue", "urgent",
+                f"Overdue: {action.title}",
+                f"Was due {_format(due)}, {_plural(-days, 'day')} ago{mine}",
+                "Remediation", due,
+            ))
+        elif days <= DUE_SOON_DAYS:
+            when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
+            found.append(_reminder(
+                f"task:{action.id}:due:{due.isoformat()}", "task_due_soon", "warning",
+                f"Due {when}: {action.title}",
+                f"Due {_format(due)}{mine}",
+                "Remediation", due,
+            ))
+    return found
+
+
+def _stale_risks(db: Session, today: date) -> list[dict]:
+    found = []
+    risks = db.scalars(select(models.Risk).where(models.Risk.status.in_(["open", "in_progress"])))
+    for risk in risks:
+        updated = risk.updated_at.date()
+        days = (today - updated).days
+        if days <= STALE_RISK_DAYS:
+            continue
+        level = score.risk_level(risk.likelihood, risk.impact)
+        found.append(_reminder(
+            f"risk:{risk.id}:stale:{updated.isoformat()}", "risk_stale",
+            "urgent" if level in ("critical", "high") else "warning",
+            f"Review risk: {risk.title}",
+            f"{level.capitalize()} risk, not updated in {_plural(days, 'day')}. "
+            "Check it's still accurate, or update its status.",
+            "Risk Register", updated,
+        ))
+    return found
+
+
+def _checklist_review(db: Session, today: date) -> list[dict]:
+    profile = score.current_profile(db)
+    other = {key for name, keys in score.BASELINES.items() if name != profile for key in keys}
+
+    latest: dict[str, models.ControlAssessment] = {}
+    for item in db.scalars(select(models.ControlAssessment)):
+        key = item.control_key.upper()
+        if key in other:
+            continue
+        current = latest.get(key)
+        if current is None or (item.assessed_at, item.id) > (current.assessed_at, current.id):
+            latest[key] = item
+
+    cutoff = today - timedelta(days=REVIEW_AFTER_DAYS)
+    old = sorted(
+        (item for item in latest.values()
+         if item.status != "not_assessed" and item.assessed_at.date() < cutoff),
+        key=lambda item: item.assessed_at,
+    )
+    if not old:
+        return []
+
+    oldest = old[0].assessed_at.date()
+    names = ", ".join(item.title for item in old[:REVIEW_TITLES_SHOWN])
+    more = f" and {len(old) - REVIEW_TITLES_SHOWN} more" if len(old) > REVIEW_TITLES_SHOWN else ""
+    return [_reminder(
+        # Count in the key: another answer going stale brings it back.
+        f"checklist:review:{oldest.isoformat()}:{len(old)}", "checklist_review", "info",
+        f"{_plural(len(old), 'checklist answer')} over a year old",
+        f"Things change: check these are still right. {names}{more}.",
+        "Security Assessments", oldest,
+    )]
+
+
+def _backup(user: models.User, now: datetime) -> list[dict]:
+    if user.role != "owner" or not backup.supported():
+        return []
+    last = backup.latest()
+    if last is None:
+        return [_reminder(
+            "backup:never", "backup", "warning",
+            "Make your first backup",
+            "Back up now and download a copy to keep somewhere other than this computer.",
+            "Account",
+        )]
+    created = last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc)
+    age = now - created
+    if age <= timedelta(days=BACKUP_STALE_DAYS):
+        return []
+    return [_reminder(
+        f"backup:{created.date().isoformat()}", "backup", "warning",
+        "Time for a backup",
+        f"Your last backup was {_plural(age.days, 'day')} ago.",
+        "Account", created.date(),
+    )]
+
+
+def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
+    """Every reminder that applies to this person today, most urgent first."""
+    now = now or datetime.now(timezone.utc)
+    items = (
+        _tasks(db, user, today)
+        + _stale_risks(db, today)
+        + _checklist_review(db, today)
+        + _backup(user, now)
+    )
+    return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
+
+
+# -----------------------------------------
+# Routes
+# -----------------------------------------
+
+router = APIRouter(prefix="/reminders", tags=["reminders"])
+
+
+def _today(value: date | None) -> date:
+    server_today = date.today()
+    if value is None:
+        return server_today
+    # Time zones differ by at most a day or so; anything further is a mistake.
+    if abs((value - server_today).days) > 2:
+        raise HTTPException(422, "today must be the current date")
+    return value
+
+
+def _states(db: Session, user: models.User) -> dict[str, models.ReminderState]:
+    rows = db.scalars(select(models.ReminderState).where(models.ReminderState.user_id == user.id))
+    return {row.key: row for row in rows}
+
+
+@router.get("", response_model=schemas.RemindersRead)
+def list_reminders(
+    today: date | None = Query(default=None, description="The person's own date, YYYY-MM-DD"),
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+):
+    today = _today(today)
+    states = _states(db, user)
+    shown, hidden = [], 0
+    for item in current(db, user, today):
+        state = states.get(item["key"])
+        if state and (state.dismissed or (state.snoozed_until and state.snoozed_until > today)):
+            hidden += 1
+        else:
+            shown.append(item)
+    return {"items": shown, "hidden": hidden}
+
+
+def _state_for(db: Session, user: models.User, key: str) -> models.ReminderState:
+    state = db.scalar(
+        select(models.ReminderState)
+        .where(models.ReminderState.user_id == user.id)
+        .where(models.ReminderState.key == key)
+    )
+    if state is None:
+        state = models.ReminderState(user_id=user.id, key=key)
+        db.add(state)
+    return state
+
+
+@router.post("/dismiss", status_code=204)
+def dismiss(
+    payload: schemas.ReminderKey,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+):
+    state = _state_for(db, user, payload.key)
+    state.dismissed = True
+    state.snoozed_until = None
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/snooze", status_code=204)
+def snooze(
+    payload: schemas.ReminderSnooze,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+):
+    if not 0 < (payload.until - date.today()).days <= MAX_SNOOZE_DAYS + 1:
+        raise HTTPException(422, f"Snooze for between 1 and {MAX_SNOOZE_DAYS} days")
+    state = _state_for(db, user, payload.key)
+    state.dismissed = False
+    state.snoozed_until = payload.until
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/restore", status_code=204)
+def restore(
+    payload: schemas.ReminderKey,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+):
+    """Undo a dismiss or snooze."""
+    db.execute(
+        delete(models.ReminderState)
+        .where(models.ReminderState.user_id == user.id)
+        .where(models.ReminderState.key == payload.key)
+    )
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/restore-all", status_code=204)
+def restore_all(db: Session = Depends(get_db), user: models.User = Depends(current_user)):
+    """Show every dismissed and snoozed reminder again."""
+    db.execute(delete(models.ReminderState).where(models.ReminderState.user_id == user.id))
+    db.commit()
+    return Response(status_code=204)

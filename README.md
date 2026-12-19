@@ -18,6 +18,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Remediation tracking | ✅ full CRUD, linked to risks and controls | ✅ Remediation page: owners, due dates, overdue tracking, "needs a plan" suggestions |
 | Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
 | Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
+| Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
 ## Tech stack
@@ -39,6 +40,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── backup.py          # Backups, restores, start-up migrations
 │   │   ├── backup_api.py      # Owner-only backup routes
 │   │   ├── workspace.py       # Who this copy is for: personal or business
+│   │   ├── reminders.py       # Reminders for the header bell, and dismiss/snooze routes
 │   │   ├── score.py           # Security score and its history
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
@@ -65,6 +67,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Reports.tsx
 │       ├── components/Account.tsx
 │       ├── components/WorkspaceSettings.tsx  # Personal or business, and display name
+│       ├── components/ReminderBell.tsx  # Header bell and reminders panel
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
@@ -196,6 +199,22 @@ Installs from before this setting existed are treated as **business**, so nothin
 
 Until the basics are done, the Overview shows **Getting started**, three steps with progress: list your devices, go through the checklist, and plan fixes for any gaps. It disappears once all three are done.
 
+## Reminders
+
+The bell in the header shows how many things need a look, and opens a list of them. Reminders only appear inside Security Hub; nothing is emailed or sent anywhere.
+
+| Reminder | When | Who sees it |
+|---|---|---|
+| Overdue task | An open remediation action is past its due date | Its owner (matched by name or email, ignoring case), or everyone if it has no owner |
+| Task due soon | Due today or in the next 7 days | Same as above |
+| Stale risk | An open or in-progress risk hasn't changed in over 90 days. Critical and high risks are marked urgent | Everyone |
+| Checklist review | Answers on your checklist are more than a year old (one reminder for all of them) | Everyone |
+| Backup | No backup yet, or none in the last 2 days | Owners |
+
+Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
+
+Reminders are worked out from your data each time, using your browser's date so due dates match your own calendar. They are checked again when you open the bell, every 10 minutes, and when you come back to the tab.
+
 ## Accounts and sign-in
 
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
@@ -250,6 +269,8 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user |
 | POST | `/auth/change-password` | Change your password; ends your other sessions |
+| GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
+| POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
