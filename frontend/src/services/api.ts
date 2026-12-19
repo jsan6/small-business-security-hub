@@ -547,6 +547,12 @@ export interface SecurityScore {
   controls_not_applicable: number
   open_risks: { critical: number; high: number; medium: number; low: number }
   overdue_actions: number
+  // null until a paired device has reported a pass or fail (devices_max is then 0)
+  devices_points: number | null
+  devices_max: number
+  devices_reporting: number
+  device_checks_passed: number
+  device_checks_failed: number
 }
 
 export interface ScorePoint {
@@ -596,7 +602,7 @@ export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessmen
 
 export interface Reminder {
   key: string
-  kind: 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'device_quiet'
+  kind: 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'device_quiet' | 'device_failing'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string

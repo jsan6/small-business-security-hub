@@ -214,6 +214,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Checklist review | Answers on your checklist are more than a year old (one reminder for all of them) | Everyone |
 | Backup | No backup yet, or none in the last 2 days | Owners |
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
+| Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 
 Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
 
@@ -320,6 +321,17 @@ The Overview page shows a score from 0 to 100 that gives a rough sense of how we
 | Controls | up to 60 | Each control on the workspace's checklist (19 personal or 21 business), plus any custom control that has been assessed. In place earns full credit, needs improvement earns half, and not in place or not assessed earns nothing. Not applicable controls aren't counted. |
 | Open risks | up to 25 | Each open or in-progress risk costs points by level (likelihood × impact, as in the Risk Register): critical or high 10, medium 5, low 2. Mitigated and accepted risks cost nothing. Never below 0. |
 | Follow-through | up to 15 | Each overdue remediation action (not done, due date in the past) costs 5. Never below 0. |
+
+Once a paired device has reported at least one pass or fail, its checks become a fourth part, and the others make room for it:
+
+| Part | Points | How it's worked out |
+|---|---|---|
+| Controls | up to 45 | As above. |
+| Devices | up to 20 | The share of checks that pass across each device's latest report. "Couldn't check" counts neither way. |
+| Open risks | up to 20 | As above, same costs. |
+| Follow-through | up to 15 | As above. |
+
+Pairing the first device therefore shows as one step in the score history. Removing every device goes back to three parts.
 
 - There's no score until at least one control has been assessed, so an empty workspace isn't shown a misleading number.
 - Bands: 90+ Strong, 75–89 Good, 50–74 Fair, below 50 Needs work.

@@ -160,6 +160,65 @@ def test_record_only_saves_changes(db):
     assert snapshots() == 2
 
 
+def device_report(db, name, passed, failed, unknown=0, when=datetime(2026, 12, 17, tzinfo=timezone.utc)):
+    item = db.scalar(select(models.Device).where(models.Device.name == name))
+    if item is None:
+        item = models.Device(name=name, platform="macos", model="MacBook Air", os_name="macOS",
+                             os_version="27.2.1", token_hash=name.ljust(64, "0")[:64])
+        db.add(item)
+        db.flush()
+    db.add(models.DeviceReport(device_id=item.id, received_at=when, collected_at=when,
+                               checker_version="0.1.0", os_version="27.2.1",
+                               passed=passed, failed=failed, unknown=unknown, checks=[]))
+    db.flush()
+    return item
+
+
+def test_no_devices_keeps_three_parts(db):
+    assess(db, "AC-01", "in_place")
+    result = score.compute(db, TODAY)
+    assert result.devices_points is None and result.devices_max == 0
+    assert (result.controls_max, result.risks_max, result.actions_max) == (60, 25, 15)
+
+    # A device that could only answer "couldn't check" changes nothing either.
+    device_report(db, "Unsure Mac", passed=0, failed=0, unknown=9)
+    assert score.compute(db, TODAY).devices_points is None
+
+
+def test_device_checks_become_a_fourth_part(db):
+    for key in score.BUSINESS_CONTROL_KEYS:
+        assess(db, key, "in_place")
+    device_report(db, "Work Mac", passed=6, failed=2, unknown=1)   # unknown counts neither way
+    result = score.compute(db, TODAY)
+    assert (result.controls_max, result.devices_max, result.risks_max, result.actions_max) == (45, 20, 20, 15)
+    assert result.devices_points == 15   # 20 x 6/8
+    assert result.score == 45 + 15 + 20 + 15
+    assert (result.devices_reporting, result.device_checks_passed, result.device_checks_failed) == (1, 6, 2)
+
+    # Only each device's latest report counts, across every device.
+    device_report(db, "Work Mac", passed=8, failed=0, when=datetime(2026, 12, 18, tzinfo=timezone.utc))
+    device_report(db, "Home Mac", passed=4, failed=4)
+    result = score.compute(db, TODAY)
+    assert result.devices_reporting == 2
+    assert result.devices_points == round(20 * 12 / 16)
+
+    # Risks cost the same points out of the smaller 20.
+    risk(db, "high", "high")
+    assert score.compute(db, TODAY).risks_points == 10
+
+
+def test_device_changes_are_recorded(db):
+    assess(db, "AC-01", "in_place")
+    score.record(db, TODAY)
+    db.flush()
+    device_report(db, "Work Mac", passed=4, failed=4)
+    score.record(db, TODAY)
+    db.flush()
+    last = db.scalars(select(models.ScoreSnapshot).order_by(models.ScoreSnapshot.id.desc())).first()
+    assert last.devices_points == 10
+    assert last.score == last.controls_points + last.devices_points + last.risks_points + last.actions_points
+
+
 def latest_snapshot():
     with SessionLocal() as session:
         return session.scalars(
@@ -192,8 +251,11 @@ def test_changes_through_the_api_are_recorded_automatically(client):
 def test_overview_returns_score_and_history(client):
     body = client.get("/overview").json()
     current = body["score"]
-    assert current["controls_max"] + current["risks_max"] + current["actions_max"] == 100
-    assert current["score"] == current["controls_points"] + current["risks_points"] + current["actions_points"]
+    assert current["controls_max"] + current["devices_max"] + current["risks_max"] + current["actions_max"] == 100
+    assert current["score"] == (
+        current["controls_points"] + (current["devices_points"] or 0)
+        + current["risks_points"] + current["actions_points"]
+    )
     assert body["history"][-1]["score"] == current["score"]
     assert body["history"][-1]["recorded_at"].endswith("Z")
 

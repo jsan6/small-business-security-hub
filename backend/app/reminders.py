@@ -11,10 +11,13 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Checklist review  answers on your checklist more than a year old (one reminder)
     Backup            owners only: no backup in the last 2 days, or none yet
     Quiet device      owners only: a paired device hasn't reported in 3 days
+    Device to fix     owners only: a device's latest report has failing checks
+                      (urgent when a core protection is off)
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
 
+import hashlib
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
@@ -33,6 +36,9 @@ BACKUP_STALE_DAYS = 2
 DEVICE_QUIET_DAYS = 3  # a daily schedule, with room for a long weekend
 MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
+
+# Check ids (agent/checker/macos.py) whose failure leaves a device badly exposed.
+CORE_DEVICE_CHECKS = {"disk_encryption", "os_supported", "system_integrity_protection", "gatekeeper"}
 
 Severity = Literal["urgent", "warning", "info"]
 SEVERITY_ORDER = {"urgent": 0, "warning": 1, "info": 2}
@@ -195,6 +201,39 @@ def _quiet_devices(db: Session, user: models.User, now: datetime) -> list[dict]:
     return found
 
 
+def _failing_devices(db: Session, user: models.User) -> list[dict]:
+    if user.role != "owner":
+        return []
+    found = []
+    for device in db.scalars(select(models.Device)):
+        report = db.scalar(
+            select(models.DeviceReport)
+            .where(models.DeviceReport.device_id == device.id)
+            .order_by(models.DeviceReport.received_at.desc(), models.DeviceReport.id.desc())
+            .limit(1)
+        )
+        failing = [check for check in (report.checks if report else []) if check.get("status") == "fail"]
+        if not failing:
+            continue
+        ids = sorted(check["id"] for check in failing)
+        core = any(check_id in CORE_DEVICE_CHECKS for check_id in ids)
+        names = ", ".join(check["title"] for check in failing[:REVIEW_TITLES_SHOWN])
+        if len(failing) > REVIEW_TITLES_SHOWN:
+            names += f" and {len(failing) - REVIEW_TITLES_SHOWN} more"
+        collected = report.collected_at
+        # The key names the set of failing checks (hashed to keep it short),
+        # so a different set brings the reminder back after a dismiss.
+        which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
+        found.append(_reminder(
+            f"device:{device.id}:failing:{which}", "device_failing",
+            "urgent" if core else "warning",
+            f"{device.name}: {_plural(len(failing), 'thing')} to fix ({names})",
+            "Open Devices to see how to fix each one.",
+            "Devices", collected.date() if collected else None,
+        ))
+    return found
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first."""
     now = now or datetime.now(timezone.utc)
@@ -204,6 +243,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _checklist_review(db, today)
         + _backup(user, now)
         + _quiet_devices(db, user, now)
+        + _failing_devices(db, user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
 

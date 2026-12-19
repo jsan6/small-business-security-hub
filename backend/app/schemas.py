@@ -355,6 +355,12 @@ class SecurityScore(BaseModel):
     controls_not_applicable: int
     open_risks: dict[str, int]
     overdue_actions: int
+    # None until a paired device has reported a pass or fail (devices_max is then 0).
+    devices_points: int | None
+    devices_max: int
+    devices_reporting: int
+    device_checks_passed: int
+    device_checks_failed: int
 
 
 class ScorePoint(BaseModel):
@@ -389,7 +395,7 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str

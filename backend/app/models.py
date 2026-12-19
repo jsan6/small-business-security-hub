@@ -374,6 +374,8 @@ class ScoreSnapshot(Base):
     controls_points: Mapped[int] = mapped_column(Integer, nullable=False)
     risks_points: Mapped[int] = mapped_column(Integer, nullable=False)
     actions_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    # None while no device's checks count towards the score.
+    devices_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class WorkspaceSettings(Base):
