@@ -27,7 +27,8 @@ import { FormError } from './auth/fields'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const POLL_WHILE_PAIRING_MS = 4000
-const STALE_AFTER_DAYS = 7
+// Matches the server's reminder (reminders.DEVICE_QUIET_DAYS): a daily schedule, plus a long weekend.
+const STALE_AFTER_DAYS = 3
 
 const STATUS: Record<DeviceCheckStatus, { label: string; Icon: typeof CheckCircle2; className: string }> = {
   pass: { label: 'Passed', Icon: CheckCircle2, className: 'text-emerald-400' },
@@ -91,7 +92,7 @@ function PairingPanel({
   const server = window.location.origin
   const insecure = window.location.protocol === 'http:' && !isLocal(window.location.hostname)
   const pairCommand = `python3 agent/check.py --pair ${pairing.code} --server ${server}`
-  const sendCommand = 'python3 agent/check.py --send'
+  const scheduleCommand = 'python3 agent/check.py --schedule'
   const expires = new Date(pairing.expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -110,7 +111,8 @@ function PairingPanel({
           <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <p>
             <strong className="font-semibold">{paired.name}</strong> is paired and its first report is below.
-            To send new results later, run <code className="rounded bg-slate-900 px-1.5 py-0.5">{sendCommand}</code> on it.
+            To have it send results every day, run{' '}
+            <code className="rounded bg-slate-900 px-1.5 py-0.5">{scheduleCommand}</code> on it.
           </p>
         </div>
       ) : (
@@ -249,9 +251,15 @@ function DeviceCard({
               {!device.last_report_at
                 ? 'No report yet'
                 : stale
-                  ? `No report in the last week (the last was ${ago(device.last_report_at)})`
+                  ? `No report for a while (the last was ${ago(device.last_report_at)})`
                   : `Last report ${ago(device.last_report_at)}`}
             </p>
+            {stale && (
+              <p className="mt-1 text-xs text-slate-300">
+                It may be switched off, or not scheduled. To send a report every day, run{' '}
+                <code className="rounded bg-slate-900 px-1 py-0.5">python3 agent/check.py --schedule</code> on it.
+              </p>
+            )}
           </div>
         </div>
 

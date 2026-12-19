@@ -4,7 +4,7 @@ A small, read-only program that looks at this Mac's security settings and prints
 
 **Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password.
 
-Checking on its own writes nothing to disk and sends nothing: the report is printed on screen and that's all. Pairing with Security Hub (below) is the only time it stores anything: one Keychain item holding this device's token. With `--pair` or `--send` it sends exactly the JSON report it prints, and nothing else.
+Checking on its own writes nothing to disk and sends nothing: the report is printed on screen and that's all. It stores something only when you ask it to: pairing saves one Keychain item holding this device's token, and `--schedule` writes a LaunchAgent plus an errors-only log (see [Send a report every day](#send-a-report-every-day)). With `--pair` or `--send` it sends exactly the JSON report it prints, and nothing else.
 
 ## Run it
 
@@ -31,9 +31,27 @@ It runs with the Python that comes with macOS (3.9 or later) and uses only Pytho
    python3 agent/check.py --send --pretty
    ```
 
-3. To forget the pairing on this Mac: `python3 agent/check.py --unpair`. Removing the device on the Devices page stops its token working on the server.
+3. To forget the pairing on this Mac: `python3 agent/check.py --unpair` (this also removes any daily schedule). Removing the device on the Devices page stops its token working on the server.
 
-The server address must be `https://`, except for this computer itself (`localhost`), so the token never crosses a network unencrypted. The checker doesn't follow redirects, so its token can't be passed on to another address. Running it on a schedule is a later step; for now, run `--send` yourself.
+The server address must be `https://`, except for this computer itself (`localhost`), so the token never crosses a network unencrypted. The checker doesn't follow redirects, so its token can't be passed on to another address.
+
+### Send a report every day
+
+```bash
+python3 agent/check.py --schedule          # every day at 12:30
+python3 agent/check.py --schedule 09:00    # or pick a time (24-hour clock)
+python3 agent/check.py --unschedule        # stop
+```
+
+This uses launchd, the scheduler built into macOS. It writes a **LaunchAgent**, a small settings file at `~/Library/LaunchAgents/com.securityhub.checker.plist`, that runs `check.py --send --quiet --check-updates` once a day:
+
+- It runs as you, only while you're logged in, which is also when it can read its Keychain item. Nothing runs as an administrator.
+- If the Mac was asleep at that time, it runs when the Mac wakes. If the Mac was switched off, that day is skipped.
+- It runs with Apple's `/usr/bin/python3`, so deleting a project's virtual environment doesn't break it. It points at `check.py` where it is now, so after moving the Security Hub folder, run `--schedule` again.
+- The report is never written to disk. If a run fails, one line saying why, with the time, is added to `~/Library/Logs/SecurityHub/checker.log`. You can read that file in the Console app, and it's safe to delete.
+- If a device hasn't reported for 3 days, the Devices page flags it and owners get a reminder.
+
+A scheduled run may give a different result than one in Terminal for checks that macOS protects. For example, Terminal may have Full Disk Access, which can affect Time Machine. Any such difference shows up as "unknown", never as a pass.
 
 `--check-updates` is off by default because it asks Apple's servers, so it needs internet and can take a minute. `--updates-timeout SECONDS` changes how long it waits (default 180).
 
@@ -90,9 +108,11 @@ agent/
     macos.py            # one check_*/parse_* pair per check
     report.py           # puts the checks together; JSON and --pretty output
     client.py           # pairing, sending, and the Keychain item
+    schedule.py         # the daily LaunchAgent (--schedule / --unschedule)
     supported_os.py     # supported macOS versions (data, with its source)
   tests/test_macos.py   # recorded command output → expected results
   tests/test_client.py  # pairing and sending (a local test server; the Keychain is faked)
+  tests/test_schedule.py  # the LaunchAgent, in a temporary home folder with a fake launchctl
 ```
 
 Each check is split in two. `check_*` runs the command(s), through a `run` function that is passed in. `parse_*` turns the output into a result, without touching the system. Tests give the parsers recorded output (on, off, unexpected, errors and timeouts), so they never run real commands.

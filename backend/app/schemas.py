@@ -389,12 +389,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 

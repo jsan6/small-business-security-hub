@@ -592,11 +592,11 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 // Reminders (the header bell)
 // -----------------------------------------
 
-export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account'
+export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices'
 
 export interface Reminder {
   key: string
-  kind: 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+  kind: 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'device_quiet'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
