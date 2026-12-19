@@ -85,3 +85,16 @@ def test_delete_assessment(client):
     assert client.delete(f"/assessments/{assessment_id}").status_code == 204
     assert all(a["id"] != assessment_id for a in client.get("/assessments").json())
     assert client.delete(f"/assessments/{assessment_id}").status_code == 404
+
+def test_risk_updated_at_moves_only_when_something_changes(client):
+    created = client.post("/risks", json={
+        "title": "Old router firmware",
+        "description": "The office router hasn't been updated.",
+    }).json()
+    assert created["updated_at"] is not None
+
+    same = client.patch(f"/risks/{created['id']}", json={"title": "Old router firmware"}).json()
+    assert same["updated_at"] == created["updated_at"]
+
+    changed = client.patch(f"/risks/{created['id']}", json={"status": "in_progress"}).json()
+    assert changed["updated_at"] > created["updated_at"]

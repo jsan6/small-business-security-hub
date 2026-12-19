@@ -95,12 +95,34 @@ def test_open_risks_cost_points_by_level(db):
     risk(db, "high", "high", "mitigated")          # closed: free
     risk(db, "high", "high", "accepted")           # a decision was made: free
     result = score.compute(db, TODAY)
-    assert result.open_risks == {"high": 1, "medium": 1, "low": 1}
+    assert result.open_risks == {"critical": 0, "high": 1, "medium": 1, "low": 1}
     assert result.risks_points == 25 - 17
+
+    risk(db, "high", "high")                       # 9: critical, costs 10 like high
+    result = score.compute(db, TODAY)
+    assert result.open_risks == {"critical": 1, "high": 1, "medium": 1, "low": 1}
+    assert result.risks_points == 0  # 27 points of open risks, never below zero
 
     for _ in range(3):
         risk(db, "high", "high")
     assert score.compute(db, TODAY).risks_points == 0  # never below zero
+
+
+@pytest.mark.parametrize(
+    "likelihood, impact, level",
+    [
+        ("high", "high", "critical"),
+        ("high", "medium", "high"),
+        ("medium", "high", "high"),
+        ("medium", "medium", "medium"),
+        ("high", "low", "medium"),
+        ("low", "high", "medium"),
+        ("low", "medium", "low"),
+        ("low", "low", "low"),
+    ],
+)
+def test_risk_levels(likelihood, impact, level):
+    assert score.risk_level(likelihood, impact) == level
 
 
 def test_overdue_actions_cost_points(db):
