@@ -62,6 +62,33 @@ def sign_in_owner(client):
     return client
 
 
+def in_new_workspace(session):
+    """Give a test's own database session a fresh workspace to work in."""
+    from app import models, tenancy
+
+    workspace = models.Workspace()
+    session.add(workspace)
+    session.flush()
+    tenancy.use_workspace(session, workspace.id)
+    return workspace
+
+
+def owner_db():
+    """A session in the test owner's workspace, to set up or check data directly."""
+    from sqlalchemy import select
+
+    from app import models, tenancy
+    from app.database import SessionLocal
+
+    session = SessionLocal()
+    with tenancy.unscoped(session):
+        workspace_id = session.scalar(
+            select(models.User.workspace_id).where(models.User.email == TEST_OWNER["email"])
+        )
+    tenancy.use_workspace(session, workspace_id)
+    return session
+
+
 @pytest.fixture(scope="module")
 def client(migrated_database):
     """A client signed in as the owner, fresh for each test module."""

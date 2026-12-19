@@ -23,6 +23,7 @@ from sqlalchemy import select
 
 from . import backup, models
 from .audit import cli_audit
+from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
 from .security import (
     delete_user_sessions,
@@ -33,8 +34,8 @@ from .security import (
 
 
 def list_users() -> int:
-    with SessionLocal() as db:
-        users = db.scalars(select(models.User).order_by(models.User.id)).all()
+    with SessionLocal() as db, unscoped(db):  # whoever runs the server sees every account
+        users = db.scalars(select(models.User).order_by(models.User.workspace_id, models.User.id)).all()
 
         if not users:
             print("No accounts yet. Open the app to create the first one.")
@@ -42,7 +43,7 @@ def list_users() -> int:
 
         for user in users:
             state = "active" if user.is_active else "deactivated"
-            print(f"{user.email}  ({user.name}, {user.role}, {state})")
+            print(f"{user.email}  ({user.name}, {user.role}, {state}, workspace {user.workspace_id})")
 
     return 0
 
@@ -51,11 +52,14 @@ def reset_password(email: str) -> int:
     email = normalize_email(email)
 
     with SessionLocal() as db:
-        user = db.scalar(select(models.User).where(models.User.email == email))
+        with unscoped(db):
+            user = db.scalar(select(models.User).where(models.User.email == email))
 
         if user is None:
             print(f"No account with email {email}. Run list-users to see accounts.")
             return 1
+
+        use_workspace(db, user.workspace_id)
 
         password = getpass.getpass("New password: ")
         problem = password_problem(password, user.email)
@@ -93,7 +97,7 @@ def make_backup() -> int:
         print(error, file=sys.stderr)
         return 1
 
-    with SessionLocal() as db:
+    with SessionLocal() as db, server_wide(db):
         cli_audit(db).log(
             "backup.create",
             f'Created backup "{info.name}" from the command line',
@@ -146,7 +150,7 @@ def restore(file: str, assume_yes: bool) -> int:
         print(error, file=sys.stderr)
         return 1
 
-    with SessionLocal() as db:
+    with SessionLocal() as db, server_wide(db):
         cli_audit(db).log(
             "backup.restore",
             f'Restored all data from backup "{source.name}" on the command line. '

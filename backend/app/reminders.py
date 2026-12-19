@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import backup, models, schemas, score
+from . import backup, models, schemas, score, tenancy
 from .auth import current_user
 from .database import get_db
 
@@ -42,6 +42,11 @@ CORE_DEVICE_CHECKS = {"disk_encryption", "os_supported", "system_integrity_prote
 
 Severity = Literal["urgent", "warning", "info"]
 SEVERITY_ORDER = {"urgent": 0, "warning": 1, "info": 2}
+
+
+def backup_api_allowed(db: Session) -> bool:
+    """In-app backups only for a copy that holds one workspace and isn't a shared service."""
+    return not tenancy.hosted() and tenancy.workspace_count(db) <= 1
 
 
 def _plural(count: int, word: str) -> str:
@@ -159,8 +164,9 @@ def _checklist_review(db: Session, today: date) -> list[dict]:
     )]
 
 
-def _backup(user: models.User, now: datetime) -> list[dict]:
-    if user.role != "owner" or not backup.supported():
+def _backup(db: Session, user: models.User, now: datetime) -> list[dict]:
+    # Backups cover the whole server, so customers of a shared one don't manage them.
+    if user.role != "owner" or not backup.supported() or not backup_api_allowed(db):
         return []
     last = backup.latest()
     if last is None:
@@ -241,7 +247,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         _tasks(db, user, today)
         + _stale_risks(db, today)
         + _checklist_review(db, today)
-        + _backup(user, now)
+        + _backup(db, user, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
     )

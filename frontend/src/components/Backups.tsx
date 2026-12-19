@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { AlertTriangle, CheckCircle2, DatabaseBackup, Download, RotateCcw } from 'lucide-react'
+import axios from 'axios'
 
 import {
   apiErrorMessage,
@@ -39,7 +40,12 @@ function daysSince(value: string) {
 }
 
 function useBackupStatus(reload: number) {
-  const [result, setResult] = useState<{ reload: number; status: BackupStatus | null; error: string } | null>(null)
+  const [result, setResult] = useState<{
+    reload: number
+    status: BackupStatus | null
+    error: string
+    unavailable?: boolean
+  } | null>(null)
 
   useEffect(() => {
     let ignore = false
@@ -48,7 +54,10 @@ function useBackupStatus(reload: number) {
         if (!ignore) setResult({ reload, status, error: '' })
       })
       .catch((err) => {
-        if (!ignore) setResult({ reload, status: null, error: apiErrorMessage(err, 'Unable to load backups.') })
+        if (ignore) return
+        // On a shared server, backups are run by whoever runs it, not in the app.
+        const unavailable = axios.isAxiosError(err) && err.response?.status === 404
+        setResult({ reload, status: null, error: apiErrorMessage(err, 'Unable to load backups.'), unavailable })
       })
     return () => {
       ignore = true
@@ -59,6 +68,7 @@ function useBackupStatus(reload: number) {
     loading: result?.reload !== reload,
     status: result?.status ?? null,
     error: result?.error ?? '',
+    unavailable: result?.unavailable ?? false,
   }
 }
 
@@ -223,7 +233,7 @@ function RestoreForm() {
 
 export default function Backups() {
   const [reload, setReload] = useState(0)
-  const { loading, status, error: loadError } = useBackupStatus(reload)
+  const { loading, status, error: loadError, unavailable } = useBackupStatus(reload)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -258,6 +268,8 @@ export default function Backups() {
 
   const backups = status?.backups ?? []
   const shown = showAll ? backups : backups.slice(0, SHOWN_AT_FIRST)
+
+  if (unavailable) return null
 
   return (
     <section aria-labelledby="backups-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">

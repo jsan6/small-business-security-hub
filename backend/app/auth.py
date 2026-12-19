@@ -1,5 +1,7 @@
 """Sign-in, sessions and user management routes, plus the auth dependencies."""
 
+from contextlib import nullcontext
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -9,6 +11,7 @@ from .audit import Audit, request_audit, request_details, snapshot
 from .database import get_db
 from .security import (
     EMAIL_PATTERN,
+    LoginLimiter,
     SESSION_COOKIE,
     SESSION_LIFETIME,
     cookie_settings,
@@ -23,6 +26,11 @@ from .security import (
     session_for_token,
     verify_password,
 )
+from .tenancy import hosted, unscoped, use_workspace
+
+# New workspaces per address, when sign-up is open: 5 an hour, 50 in total.
+signup_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=50, max_per_client=5)
+_SIGNUP_KEY = "signup"
 
 # -----------------------------------------
 # Dependencies
@@ -32,12 +40,15 @@ def _authenticated_user(
     db: Session = Depends(get_db),
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> models.User:
-    session = session_for_token(db, token)
-    user = db.get(models.User, session.user_id) if session else None
+    with unscoped(db):  # who is this? Their workspace isn't known yet.
+        session = session_for_token(db, token)
+        user = db.get(models.User, session.user_id) if session else None
 
     if user is None or not user.is_active:
         raise HTTPException(401, "Not signed in")
 
+    # Everything else in this request sees only the user's own workspace.
+    use_workspace(db, user.workspace_id)
     return user
 
 
@@ -105,6 +116,34 @@ def _start_session(db: Session, response: Response, user: models.User) -> None:
     )
 
 
+def _email_taken(db: Session, email: str) -> bool:
+    # Emails are unique across all workspaces: one account is one workspace.
+    with unscoped(db):
+        return db.scalar(select(models.User.id).where(models.User.email == email)) is not None
+
+
+def _new_workspace(db: Session, profile: str) -> models.Workspace:
+    """A workspace with its settings, which this session then belongs to."""
+    workspace = models.Workspace()
+    db.add(workspace)
+    db.flush()
+    use_workspace(db, workspace.id)
+    db.add(models.WorkspaceSettings(profile=profile))
+    return workspace
+
+
+def _create_owner(db: Session, payload: schemas.SetupRequest, email: str) -> models.User:
+    user = models.User(
+        email=email,
+        name=payload.name.strip(),
+        password_hash=hash_password(payload.password),
+        role="owner",
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
 def _active_owner_count(db: Session) -> int:
     return db.scalar(
         select(func.count())
@@ -130,13 +169,14 @@ def auth_status(
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ):
     """Public. Tells the frontend whether to show setup, sign-in or the app."""
-    has_users = db.scalar(select(func.count()).select_from(models.User)) or 0
-
-    session = session_for_token(db, token)
-    user = db.get(models.User, session.user_id) if session else None
+    with unscoped(db):
+        has_users = db.scalar(select(func.count()).select_from(models.User)) or 0
+        session = session_for_token(db, token)
+        user = db.get(models.User, session.user_id) if session else None
 
     return {
         "setup_required": has_users == 0,
+        "signup_open": hosted(),
         "user": user if user is not None and user.is_active else None,
     }
 
@@ -148,33 +188,80 @@ def setup(
     db: Session = Depends(get_db),
     audit: Audit = Depends(request_audit),
 ):
-    """Create the first account (an owner). Only works while there are no users."""
-    if db.scalar(select(func.count()).select_from(models.User)):
-        raise HTTPException(409, "Setup is already complete. Sign in instead.")
+    """Create the first account (an owner). Only works while there are no users.
+
+    Data from before accounts existed is in this copy's only workspace, so the
+    first owner joins it. Otherwise a new workspace is made.
+    """
+    with unscoped(db):
+        if db.scalar(select(func.count()).select_from(models.User)):
+            raise HTTPException(409, "Setup is already complete. Sign in instead.")
+        existing = db.scalars(select(models.Workspace.id).limit(2)).all()
 
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
 
-    user = models.User(
-        email=email,
-        name=payload.name.strip(),
-        password_hash=hash_password(payload.password),
-        role="owner",
-    )
-    db.add(user)
+    if len(existing) == 1:
+        use_workspace(db, existing[0])
+        # Who this copy is for picks the checklist and wording (see workspace.py).
+        settings = db.scalar(select(models.WorkspaceSettings))
+        if settings is None:
+            settings = models.WorkspaceSettings()
+            db.add(settings)
+        settings.profile = payload.profile
+    else:
+        _new_workspace(db, payload.profile)
 
-    # Who this copy is for picks the checklist and wording (see workspace.py).
-    settings = db.get(models.WorkspaceSettings, 1)
-    if settings is None:
-        settings = models.WorkspaceSettings(id=1)
-        db.add(settings)
-    settings.profile = payload.profile
-    db.flush()
+    user = _create_owner(db, payload, email)
 
     audit.actor = user
     audit.log(
         "auth.setup",
         f"Created the first account ({email}) as owner, for "
+        + ("personal use" if payload.profile == "personal" else "a business or team"),
+        entity_type="user",
+        entity_id=user.id,
+    )
+
+    _start_session(db, response, user)
+    db.refresh(user)
+
+    return user
+
+
+@router.post("/signup", response_model=schemas.UserRead, status_code=201)
+def signup(
+    payload: schemas.SetupRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    audit: Audit = Depends(request_audit),
+):
+    """Create a new workspace with this person as its owner. Only when sign-up is open."""
+    if not hosted():
+        raise HTTPException(404, "Not Found")
+
+    client = _client_id(request)
+    wait = signup_limiter.retry_after(_SIGNUP_KEY, client)
+    if wait:
+        raise HTTPException(
+            429, "Too many new accounts from here. Try again later.", headers={"Retry-After": str(wait)}
+        )
+
+    email = _clean_email(payload.email)
+    _check_password(payload.password, email)
+    if _email_taken(db, email):
+        raise HTTPException(409, "An account with that email already exists. Sign in instead.")
+
+    _new_workspace(db, payload.profile)
+    user = _create_owner(db, payload, email)
+    # Counted after success, so mistakes in the form don't use up the limit.
+    signup_limiter.record_failure(_SIGNUP_KEY, client)
+
+    audit.actor = user
+    audit.log(
+        "auth.signup",
+        f"Signed up ({email}) as owner of a new workspace, for "
         + ("personal use" if payload.profile == "personal" else "a business or team"),
         entity_type="user",
         entity_id=user.id,
@@ -207,7 +294,11 @@ def login(
             headers={"Retry-After": str(wait)},
         )
 
-    user = db.scalar(select(models.User).where(models.User.email == email))
+    with unscoped(db):  # sign-in is by email, across all workspaces
+        user = db.scalar(select(models.User).where(models.User.email == email))
+    if user is not None:
+        # Failed attempts on an account show in its own workspace's log.
+        use_workspace(db, user.workspace_id)
 
     # Always run a hash check so timing does not reveal whether the email exists.
     valid = verify_password(user.password_hash if user else None, payload.password)
@@ -215,14 +306,16 @@ def login(
     if not valid or user is None or not user.is_active:
         login_limiter.record_failure(email, client)
         # Blocked attempts (429 above) are not logged, so the rate limit also
-        # caps how fast failures can add rows.
-        audit.log(
-            "auth.login_failed",
-            f"Failed sign-in for {email[:200]}"
-            + (" (account deactivated)" if valid and user and not user.is_active else ""),
-            actor_email=email[:254],
-        )
-        db.commit()
+        # caps how fast failures can add rows. An unknown email belongs to no
+        # workspace, so that event is kept but shown to no one.
+        with unscoped(db) if user is None else nullcontext():
+            audit.log(
+                "auth.login_failed",
+                f"Failed sign-in for {email[:200]}"
+                + (" (account deactivated)" if valid and user and not user.is_active else ""),
+                actor_email=email[:254],
+            )
+            db.commit()
         raise HTTPException(401, "Incorrect email or password.")
 
     login_limiter.record_success(email)
@@ -245,10 +338,12 @@ def logout(
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     audit: Audit = Depends(request_audit),
 ):
-    session = session_for_token(db, token)
-    user = db.get(models.User, session.user_id) if session else None
+    with unscoped(db):
+        session = session_for_token(db, token)
+        user = db.get(models.User, session.user_id) if session else None
 
     if user is not None:
+        use_workspace(db, user.workspace_id)
         audit.actor = user
         audit.log("auth.logout", "Signed out", entity_type="user", entity_id=user.id)
 
@@ -333,7 +428,7 @@ def create_user(
     """Add someone with a temporary password they must change at first sign-in."""
     email = _clean_email(payload.email)
 
-    if db.scalar(select(models.User).where(models.User.email == email)):
+    if _email_taken(db, email):
         raise HTTPException(409, "An account with that email already exists.")
 
     _check_password(payload.temporary_password, email)

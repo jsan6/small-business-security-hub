@@ -242,6 +242,8 @@ class UserRead(BaseModel):
 
 class AuthStatus(BaseModel):
     setup_required: bool
+    # Anyone can create their own workspace (SECURITY_HUB_HOSTED=1).
+    signup_open: bool = False
     user: UserRead | None
 
 

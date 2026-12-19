@@ -3,7 +3,7 @@ from datetime import date, datetime, timezone
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.types import TypeDecorator
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
 from .database import Base
 
@@ -36,7 +36,39 @@ class UTCDateTime(TypeDecorator):
         return value
 
 
-class Asset(Base):
+class Workspace(Base):
+    """One customer: a person, household, business or team, with its own data.
+
+    Everything a customer enters or that their devices send belongs to exactly
+    one workspace (see WorkspaceScoped). Its name and checklist live in its
+    WorkspaceSettings row.
+    """
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
+def _workspace_fk(table: str) -> ForeignKey:
+    # Named, so migrations can add and drop it on SQLite.
+    return ForeignKey("workspaces.id", ondelete="CASCADE", name=f"fk_{table}_workspace_id")
+
+
+class WorkspaceScoped:
+    """A row that belongs to one workspace.
+
+    app/tenancy.py adds "workspace_id = the current workspace" to every query
+    on these tables and stamps it on every new row, so a route can't see or
+    change another workspace's data even if it forgets to filter.
+    """
+
+    @declared_attr
+    def workspace_id(cls) -> Mapped[int]:
+        return mapped_column(_workspace_fk(cls.__tablename__), index=True, nullable=False)
+
+
+class Asset(WorkspaceScoped, Base):
     __tablename__ = "assets"
 
     id: Mapped[int] = mapped_column(
@@ -97,7 +129,7 @@ class Asset(Base):
     )
 
 
-class ControlAssessment(Base):
+class ControlAssessment(WorkspaceScoped, Base):
     __tablename__ = "control_assessments"
 
     id: Mapped[int] = mapped_column(
@@ -129,7 +161,7 @@ class ControlAssessment(Base):
     )
 
 
-class Risk(Base):
+class Risk(WorkspaceScoped, Base):
     __tablename__ = "risks"
 
     id: Mapped[int] = mapped_column(
@@ -170,7 +202,7 @@ class Risk(Base):
     )
 
 
-class RemediationAction(Base):
+class RemediationAction(WorkspaceScoped, Base):
     __tablename__ = "remediation_actions"
 
     id: Mapped[int] = mapped_column(
@@ -226,7 +258,7 @@ class RemediationAction(Base):
     )
 
 
-class User(Base):
+class User(WorkspaceScoped, Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(
@@ -247,6 +279,7 @@ class User(Base):
         String(255), nullable=False
     )
 
+    # The role is within the user's workspace (workspace_id).
     # "owner" can manage users; "member" can use everything else.
     role: Mapped[str] = mapped_column(
         String(20), default="member", nullable=False
@@ -299,13 +332,19 @@ class UserSession(Base):
     )
 
 
-class AuditEvent(Base):
+class AuditEvent(WorkspaceScoped, Base):
     """Append-only record of who did what. The API never updates or deletes these."""
 
     __tablename__ = "audit_events"
 
     id: Mapped[int] = mapped_column(
         Integer, primary_key=True, index=True
+    )
+
+    # Empty only for events that belong to no workspace, such as a failed
+    # sign-in with an unknown email. Those are never shown in the app.
+    workspace_id: Mapped[int | None] = mapped_column(
+        _workspace_fk("audit_events"), index=True, nullable=True
     )
 
     occurred_at: Mapped[datetime] = mapped_column(
@@ -355,7 +394,7 @@ class AuditEvent(Base):
     )
 
 
-class ScoreSnapshot(Base):
+class ScoreSnapshot(WorkspaceScoped, Base):
     """The security score at a point in time (see score.py).
 
     A row is added only when the score or one of its parts changes, so the
@@ -378,8 +417,8 @@ class ScoreSnapshot(Base):
     devices_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
-class WorkspaceSettings(Base):
-    """Settings for this copy of Security Hub. There is at most one row (id 1).
+class WorkspaceSettings(WorkspaceScoped, Base):
+    """A workspace's settings. There is at most one row per workspace.
 
     profile picks the checklist and wording: "personal" for one person or a
     household, "business" for a business or team. Installs from before this
@@ -389,6 +428,10 @@ class WorkspaceSettings(Base):
     __tablename__ = "workspace_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        _workspace_fk("workspace_settings"), unique=True, index=True, nullable=False
+    )
 
     profile: Mapped[str] = mapped_column(
         String(20), default="business", nullable=False
@@ -402,7 +445,7 @@ class WorkspaceSettings(Base):
     )
 
 
-class ReminderState(Base):
+class ReminderState(WorkspaceScoped, Base):
     """One person's choice about one reminder: dismissed, or snoozed until a date.
 
     Reminders themselves aren't stored; they are worked out from current data
@@ -432,7 +475,7 @@ class ReminderState(Base):
     )
 
 
-class Device(Base):
+class Device(WorkspaceScoped, Base):
     """A computer paired with Security Hub. Its checker sends reports with its own token.
 
     Only a hash of the token is stored (like sessions), so the database alone
@@ -464,7 +507,7 @@ class Device(Base):
     last_report_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
-class DeviceReport(Base):
+class DeviceReport(WorkspaceScoped, Base):
     """One report from a device's checker, as received. The newest few are kept per device."""
 
     __tablename__ = "device_reports"
@@ -491,7 +534,7 @@ class DeviceReport(Base):
     checks: Mapped[list] = mapped_column(JSON, nullable=False)
 
 
-class DevicePairingCode(Base):
+class DevicePairingCode(WorkspaceScoped, Base):
     """A one-time code an owner creates so a device can pair. Only its hash is stored."""
 
     __tablename__ = "device_pairing_codes"
@@ -509,3 +552,7 @@ class DevicePairingCode(Base):
 
     # Set when a device pairs with it; a used code can't be used again.
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+# Registers the hooks that keep each workspace's data separate.
+from . import tenancy  # noqa: E402,F401

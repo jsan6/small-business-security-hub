@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 
 from app import devices, models
 from app.database import SessionLocal
-from tests.conftest import BACKEND_DIR, make_client
+from tests.conftest import BACKEND_DIR, make_client, owner_db
 
 AGENT_DIR = BACKEND_DIR.parent / "agent"
 
@@ -85,7 +85,7 @@ def test_pair_then_report(client):
 def test_only_hashes_are_stored(client):
     code = new_code(client)
     device_id, token = pair(client, code=code)
-    with SessionLocal() as db:
+    with owner_db() as db:
         device = db.get(models.Device, device_id)
         assert device.token_hash != token and token not in device.token_hash
         assert db.scalar(select(func.count()).select_from(models.DevicePairingCode)
@@ -103,7 +103,7 @@ def test_codes_work_once(client):
 
 def test_codes_expire(client):
     code = new_code(client)
-    with SessionLocal() as db:
+    with owner_db() as db:
         row = db.scalar(select(models.DevicePairingCode)
                         .where(models.DevicePairingCode.code_hash == devices._hash(devices.normalize_code(code))))
         row.expires_at = models.utc_now() - timedelta(seconds=1)
@@ -152,7 +152,7 @@ def test_removing_a_device_stops_its_token(client):
     assert client.delete(f"/devices/{device_id}").status_code == 204
     assert upload(token).status_code == 401
     assert all(item["id"] != device_id for item in client.get("/devices").json())
-    with SessionLocal() as db:
+    with owner_db() as db:
         assert db.scalar(select(func.count()).select_from(models.DeviceReport)
                          .where(models.DeviceReport.device_id == device_id)) == 0
 
@@ -171,7 +171,7 @@ def test_only_the_newest_reports_are_kept(client, monkeypatch):
     device_id, token = pair(client)
     for _ in range(5):
         assert upload(token).status_code == 201
-    with SessionLocal() as db:
+    with owner_db() as db:
         assert db.scalar(select(func.count()).select_from(models.DeviceReport)
                          .where(models.DeviceReport.device_id == device_id)) == 3
 

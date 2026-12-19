@@ -7,6 +7,7 @@ import {
   login,
   logout,
   setupOwner,
+  signUp,
   type User,
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
@@ -60,7 +61,16 @@ function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string
 // First run
 // -----------------------------------------
 
-export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
+/** First-run setup, or (mode "signup") a new account with a workspace of its own. */
+export function SetupScreen({
+  onDone,
+  mode = 'setup',
+  onSignIn,
+}: {
+  onDone: (user: User) => void
+  mode?: 'setup' | 'signup'
+  onSignIn?: () => void
+}) {
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -86,7 +96,8 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
     try {
       setBusy(true)
       setError('')
-      onDone(await setupOwner({ name: name.trim(), email: email.trim(), password, profile }))
+      const details = { name: name.trim(), email: email.trim(), password, profile }
+      onDone(await (mode === 'signup' ? signUp(details) : setupOwner(details)))
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to create the account.'))
     } finally {
@@ -98,11 +109,18 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
     <AuthLayout
       title="Create your account"
       intro={
-        <>
-          This is the first time Security Hub has been opened. Create the
-          account you'll use to sign in. You'll be its owner, and you can add
-          other people later if you want to.
-        </>
+        mode === 'signup' ? (
+          <>
+            Your account comes with a workspace of its own. Only you, and
+            people you add later, can see what's in it.
+          </>
+        ) : (
+          <>
+            This is the first time Security Hub has been opened. Create the
+            account you'll use to sign in. You'll be its owner, and you can add
+            other people later if you want to.
+          </>
+        )
       }
     >
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -195,6 +213,15 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
         </p>
 
         <SubmitButton busy={busy} label="Create account" busyLabel="Creating account…" />
+
+        {onSignIn && (
+          <p className="text-sm text-slate-400">
+            Already have an account?{' '}
+            <button type="button" onClick={onSignIn} className="font-medium text-cyan-300 hover:underline">
+              Sign in
+            </button>
+          </p>
+        )}
       </form>
     </AuthLayout>
   )
@@ -207,9 +234,11 @@ export function SetupScreen({ onDone }: { onDone: (user: User) => void }) {
 export function LoginScreen({
   notice,
   onDone,
+  onSignUp,
 }: {
   notice?: string
   onDone: (user: User) => void
+  onSignUp?: () => void
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -268,6 +297,15 @@ export function LoginScreen({
         />
 
         <SubmitButton busy={busy} label="Sign in" busyLabel="Signing in…" />
+
+        {onSignUp && (
+          <p className="text-sm text-slate-400">
+            New to Security Hub?{' '}
+            <button type="button" onClick={onSignUp} className="font-medium text-cyan-300 hover:underline">
+              Create an account
+            </button>
+          </p>
+        )}
 
         <p className="text-sm leading-6 text-slate-400">
           Forgot your password? Ask the workspace owner to reset it. If you run

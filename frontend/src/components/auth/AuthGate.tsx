@@ -19,6 +19,7 @@ type State =
   | { phase: 'loading' }
   | { phase: 'unreachable'; message: string }
   | { phase: 'setup' }
+  | { phase: 'signup' }
   | { phase: 'login'; notice?: string }
   | { phase: 'signed-in'; user: User }
 
@@ -26,6 +27,8 @@ type State =
 export default function AuthGate() {
   const [state, setState] = useState<State>({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  // A shared server lets anyone create their own workspace.
+  const [signupOpen, setSignupOpen] = useState(false)
 
   // Load the session status (again after "Try again"). State is only set in
   // promise callbacks, and late responses are ignored.
@@ -35,6 +38,7 @@ export default function AuthGate() {
     getAuthStatus()
       .then((status) => {
         if (ignore) return
+        setSignupOpen(status.signup_open)
         if (status.setup_required) setState({ phase: 'setup' })
         else if (status.user) setState({ phase: 'signed-in', user: status.user })
         else setState({ phase: 'login' })
@@ -112,8 +116,17 @@ export default function AuthGate() {
     case 'setup':
       return <SetupScreen onDone={signedIn} />
 
+    case 'signup':
+      return <SetupScreen mode="signup" onDone={signedIn} onSignIn={() => setState({ phase: 'login' })} />
+
     case 'login':
-      return <LoginScreen notice={state.notice} onDone={signedIn} />
+      return (
+        <LoginScreen
+          notice={state.notice}
+          onDone={signedIn}
+          onSignUp={signupOpen ? () => setState({ phase: 'signup' }) : undefined}
+        />
+      )
 
     case 'signed-in':
       if (state.user.must_change_password) {
