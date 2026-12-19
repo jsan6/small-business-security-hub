@@ -403,7 +403,7 @@ export default function Reports() {
               <Stat
                 label="Open risks"
                 value={report.risks.open.length}
-                detail={`${report.risks.highOpen} high · ${report.risks.unplanned} without an action`}
+                detail={`${report.risks.highOpen} high or critical · ${report.risks.unplanned} without an action`}
                 alert={report.risks.highOpen > 0}
               />
               <Stat
@@ -528,7 +528,7 @@ export default function Reports() {
                       <br />
                       <span className="text-slate-600">{entry.risk.description}</span>
                     </td>
-                    <td className={`${td} ${entry.level === 'high' ? 'font-semibold text-red-700' : ''}`}>
+                    <td className={`${td} ${entry.level === 'critical' || entry.level === 'high' ? 'font-semibold text-red-700' : ''}`}>
                       {capitalize(entry.level)}
                     </td>
                     <td className={td}>{capitalize(entry.risk.likelihood)}</td>

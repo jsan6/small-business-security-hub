@@ -80,6 +80,7 @@ export interface Report {
   }
   risks: {
     open: RiskEntry[]
+    /** Open critical or high risks. */
     highOpen: number
     closed: number
     unplanned: number
@@ -262,7 +263,7 @@ export function buildReport({
   // Next three actions. Each candidate gets a rank (lower is more urgent):
   //   0 overdue planned action
   //   1 high-priority planned action
-  //   2 unplanned high risk, or unplanned control that is not in place
+  //   2 unplanned critical or high risk, or unplanned control that is not in place
   //   3 medium-priority planned action
   //   4 unplanned medium risk, or unplanned control that needs improvement
   //   5 low-priority planned action
@@ -294,7 +295,7 @@ export function buildReport({
     })
   }
 
-  const UNPLANNED_RISK_RANK: Record<RiskLevel, number> = { high: 2, medium: 4, low: 6 }
+  const UNPLANNED_RISK_RANK: Record<RiskLevel, number> = { critical: 2, high: 2, medium: 4, low: 6 }
 
   for (const entry of openRisks) {
     if (risksWithAnyAction.has(entry.risk.id)) continue
@@ -362,7 +363,7 @@ export function buildReport({
     },
     risks: {
       open: openRisks,
-      highOpen: openRisks.filter((entry) => entry.level === 'high').length,
+      highOpen: openRisks.filter((entry) => entry.level === 'critical' || entry.level === 'high').length,
       closed: risks.length - openRisks.length,
       unplanned: openRisks.filter((entry) => !risksWithAnyAction.has(entry.risk.id)).length,
     },
@@ -428,7 +429,7 @@ export function reportToMarkdown(
   lines.push('')
   lines.push(`- **Controls assessed:** ${controls.assessed} of ${controls.total} (${controls.inPlace} in place, ${controls.attention} need attention)`)
   lines.push(`- **Evidence reviewed:** ${controls.reviewedEvidence} of ${controls.assessed} assessed controls`)
-  lines.push(`- **Open risks:** ${risks.open.length} (${risks.highOpen} high; ${risks.unplanned} without a remediation action)`)
+  lines.push(`- **Open risks:** ${risks.open.length} (${risks.highOpen} high or critical; ${risks.unplanned} without a remediation action)`)
   lines.push(`- **Open remediation actions:** ${actions.open.length} (${actions.overdue} overdue; ${actions.done} completed)`)
   lines.push(`- **Assets tracked:** ${assets.total} (${assets.high.length} high criticality)`)
   lines.push('')

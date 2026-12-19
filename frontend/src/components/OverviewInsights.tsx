@@ -33,12 +33,15 @@ import {
   type RemediationAction,
   type Risk,
   type SecurityScore,
+  type User,
 } from '../services/api'
 import { todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
+import MyTasks from './MyTasks'
+import { RiskAging, RiskMatrix } from './RiskCharts'
 
 // Chart colors, checked with the dataviz palette validator against the card
 // surface (#0d1524): the line passes the lightness band and 3:1 contrast.
@@ -187,7 +190,8 @@ function ScoreTile({
     baseline && baseline.date !== days[0].date ? `since ${shortDate(baseline.date)}` : `in the last ${DELTA_DAYS} days`
 
   const risks = score.open_risks
-  const openRiskCount = risks.high + risks.medium + risks.low
+  const critical = risks.critical ?? 0
+  const openRiskCount = critical + risks.high + risks.medium + risks.low
   const parts = [
     {
       name: 'Controls',
@@ -203,7 +207,7 @@ function ScoreTile({
       value: score.risks_points,
       max: score.risks_max,
       detail: openRiskCount
-        ? [risks.high && `${risks.high} high`, risks.medium && `${risks.medium} medium`, risks.low && `${risks.low} low`]
+        ? [critical && `${critical} critical`, risks.high && `${risks.high} high`, risks.medium && `${risks.medium} medium`, risks.low && `${risks.low} low`]
             .filter(Boolean)
             .join(', ') + ' still open'
         : 'No open risks',
@@ -273,7 +277,7 @@ function ScoreTile({
           </p>
           <p>
             <strong className="font-semibold text-white">Open risks (up to 25):</strong> each open or
-            in-progress risk costs points: high 10, medium 5, low 2. Mitigated and accepted risks
+            in-progress risk costs points: critical or high 10, medium 5, low 2. Mitigated and accepted risks
             cost nothing.
           </p>
           <p>
@@ -673,9 +677,14 @@ function GettingStarted({ report, onNavigate }: { report: Report; onNavigate: (p
 export default function OverviewInsights({
   refreshKey,
   onNavigate,
+  user,
+  onChanged,
 }: {
   refreshKey: number
   onNavigate: (page: Page) => void
+  user: Pick<User, 'name' | 'email'>
+  /** Called after a change made here (marking a task done), to reload. */
+  onChanged: () => void
 }) {
   const { loaded, refreshing } = useOverviewData(refreshKey)
   const { profile } = useWorkspace()
@@ -703,11 +712,25 @@ export default function OverviewInsights({
         </div>
       )}
 
-      {report && (
-        <div className="grid gap-5 xl:grid-cols-2">
-          <NextSteps report={report} onNavigate={onNavigate} />
-          <OverdueActions report={report} onNavigate={onNavigate} />
-        </div>
+      {report && loaded.data && (
+        <>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <MyTasks
+              report={report}
+              user={user}
+              onChanged={onChanged}
+              onOpenRemediation={() => onNavigate('Remediation')}
+            />
+            <NextSteps report={report} onNavigate={onNavigate} />
+          </div>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <RiskMatrix risks={loaded.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+            <RiskAging risks={loaded.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+          </div>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <OverdueActions report={report} onNavigate={onNavigate} />
+          </div>
+        </>
       )}
     </div>
   )

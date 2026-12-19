@@ -173,6 +173,7 @@ class RiskRead(RiskCreate):
 
     id: int
     created_at: datetime
+    updated_at: datetime
 
 
 # -----------------------------------------

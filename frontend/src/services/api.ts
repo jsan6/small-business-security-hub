@@ -247,6 +247,7 @@ export interface Risk {
   status: 'open' | 'in_progress' | 'mitigated' | 'accepted'
   action: string | null
   created_at: string
+  updated_at: string
 }
 
 export interface RiskPayload {
@@ -543,7 +544,7 @@ export interface SecurityScore {
   controls_not_in_place: number
   controls_not_assessed: number
   controls_not_applicable: number
-  open_risks: { high: number; medium: number; low: number }
+  open_risks: { critical: number; high: number; medium: number; low: number }
   overdue_actions: number
 }
 

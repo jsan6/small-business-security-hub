@@ -9,7 +9,8 @@ anything. Three parts, each easy to explain:
                             needs improvement = half, not in place or not
                             assessed = none. Not applicable controls don't count.
     Open risks    up to 25  Each open or in-progress risk costs points by
-                            level: high 10, medium 5, low 2 (never below 0).
+                            level: critical or high 10, medium 5, low 2
+                            (never below 0).
     Follow-through up to 15 Each overdue remediation action costs 5.
 
 There's no score until at least one control has been assessed, so an empty
@@ -58,7 +59,7 @@ RISKS_MAX = 25
 ACTIONS_MAX = 15
 
 CONTROL_CREDIT = {"in_place": 1.0, "needs_improvement": 0.5}
-RISK_COST = {"high": 10, "medium": 5, "low": 2}
+RISK_COST = {"critical": 10, "high": 10, "medium": 5, "low": 2}
 OVERDUE_COST = 5
 
 _LEVEL_VALUE = {"low": 1, "medium": 2, "high": 3}
@@ -73,8 +74,10 @@ _SCORED_MODELS = (
 
 
 def risk_level(likelihood: str, impact: str) -> str:
-    """Same thresholds as the frontend (utils/risks.ts): 6+ high, 3+ medium."""
+    """Same thresholds as the frontend (utils/risks.ts): 9 critical, 6+ high, 3+ medium."""
     value = _LEVEL_VALUE.get(likelihood, 1) * _LEVEL_VALUE.get(impact, 1)
+    if value >= 9:
+        return "critical"
     if value >= 6:
         return "high"
     if value >= 3:
@@ -158,7 +161,7 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
     credit = sum(CONTROL_CREDIT.get(status, 0.0) for status in counted)
     controls_points = round(CONTROLS_MAX * credit / len(counted)) if counted else CONTROLS_MAX
 
-    open_risks = {"high": 0, "medium": 0, "low": 0}
+    open_risks = {"critical": 0, "high": 0, "medium": 0, "low": 0}
     for likelihood, impact in db.execute(
         select(models.Risk.likelihood, models.Risk.impact).where(
             models.Risk.status.in_(["open", "in_progress"])

@@ -10,7 +10,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 
 | Area | Backend API | Frontend UI |
 |---|---|---|
-| Overview: security score, score over time, what to do next, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
+| Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
 | Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
@@ -68,9 +68,11 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
+│       ├── components/MyTasks.tsx     # Overview: open actions you own, or nobody does
+│       ├── components/RiskCharts.tsx  # Overview: risk matrix and risk aging
 │       ├── components/auth/           # Setup, sign-in and password screens
 │       ├── utils/assessments.ts       # Shared assessment helpers
-│       ├── utils/risks.ts             # Risk score and level (likelihood × impact)
+│       ├── utils/risks.ts             # Risk score, level and colours (likelihood × impact)
 │       ├── utils/report.ts            # Builds the findings report and its Markdown export
 │       ├── utils/score.ts             # Score bands and daily score series for the chart
 │       ├── utils/dates.ts             # Local dates (YYYY-MM-DD)
@@ -259,7 +261,7 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 | GET / PATCH / DELETE | `/assets/{id}` | Read, update or delete one asset |
 | GET / POST | `/assessments` | List or record control assessments |
 | PATCH / DELETE | `/assessments/{id}` | Update (re-stamps `assessed_at`) or delete an assessment |
-| GET / POST | `/risks` | List or create risks |
+| GET / POST | `/risks` | List or create risks (each includes `updated_at`, when it last changed) |
 | PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
@@ -286,13 +288,29 @@ The Overview page shows a score from 0 to 100 that gives a rough sense of how we
 | Part | Points | How it's worked out |
 |---|---|---|
 | Controls | up to 60 | Each control on the workspace's checklist (19 personal or 21 business), plus any custom control that has been assessed. In place earns full credit, needs improvement earns half, and not in place or not assessed earns nothing. Not applicable controls aren't counted. |
-| Open risks | up to 25 | Each open or in-progress risk costs points by level (likelihood × impact, as in the Risk Register): high 10, medium 5, low 2. Mitigated and accepted risks cost nothing. Never below 0. |
+| Open risks | up to 25 | Each open or in-progress risk costs points by level (likelihood × impact, as in the Risk Register): critical or high 10, medium 5, low 2. Mitigated and accepted risks cost nothing. Never below 0. |
 | Follow-through | up to 15 | Each overdue remediation action (not done, due date in the past) costs 5. Never below 0. |
 
 - There's no score until at least one control has been assessed, so an empty workspace isn't shown a misleading number.
 - Bands: 90+ Strong, 75–89 Good, 50–74 Fair, below 50 Needs work.
 - **History:** the server records the score whenever it changes, in the same transaction as the change to an assessment, risk or action. Overdue actions also change with the date, so the score is checked again whenever the Overview loads and every hour while `app.serve` runs. The chart shows the last 30 days, 90 days or 12 months, and each day uses the last score recorded by the end of it. The same changes are available as a table.
 - The Overview's **What to do next** uses the same ranking as the Reports page (below), and **Overdue actions** lists actions past their due date in your time zone.
+- **My tasks** lists open remediation actions whose owner is your name or email (ignoring case), then any with no owner, and lets you mark them done.
+- **Risk matrix** places open and in-progress risks in a 3×3 grid of likelihood by impact. Select a cell to list its risks.
+- **Risk aging** groups open risks by days since they were last changed (0–30, 31–60, 61–90, over 90), coloured by level, with the average risk score (out of 9) and the average days since an update. A table view lists each risk.
+
+### Risk levels
+
+A risk's score is likelihood × impact, with low = 1, medium = 2 and high = 3:
+
+| Score | Level |
+|---|---|
+| 9 (high × high) | Critical |
+| 6 | High |
+| 3–4 | Medium |
+| 1–2 | Low |
+
+A risk's **last updated** time changes whenever any of its fields changes. Risks from before this was tracked start with the time of their latest audit log entry, or when they were created.
 - The checklists live in both [frontend/src/data/controls.ts](frontend/src/data/controls.ts) and [backend/app/score.py](backend/app/score.py). A test fails if they differ.
 
 ## How the report picks the next three actions
@@ -303,7 +321,7 @@ The Reports page (and the Overview's "What to do next") ranks open remediation a
 |---|---|
 | 0 | Overdue action |
 | 1 | High-priority action |
-| 2 | High risk, or a control that is not in place, with no action yet |
+| 2 | Critical or high risk, or a control that is not in place, with no action yet |
 | 3 | Medium-priority action |
 | 4 | Medium risk, or a control that needs improvement, with no action yet |
 | 5 | Low-priority action |

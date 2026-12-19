@@ -164,6 +164,11 @@ class Risk(Base):
         UTCDateTime(), default=utc_now
     )
 
+    # When any field last changed; drives "days since updated" on the Overview.
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
 
 class RemediationAction(Base):
     __tablename__ = "remediation_actions"

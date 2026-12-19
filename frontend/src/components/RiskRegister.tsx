@@ -26,8 +26,7 @@ import {
   type RiskPayload,
 } from '../services/api'
 import { useWorkspace } from '../workspace'
-
-type RiskLevel = 'Low' | 'Medium' | 'High'
+import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
 
 type StatusFilter = 'all' | 'open' | 'in_progress' | 'mitigated' | 'accepted'
 
@@ -40,24 +39,6 @@ const emptyForm: RiskPayload = {
   action: '',
 }
 
-function calculateRiskLevel(
-  likelihood: Risk['likelihood'],
-  impact: Risk['impact'],
-): RiskLevel {
-  const values = {
-    low: 1,
-    medium: 2,
-    high: 3,
-  }
-
-  const score = values[likelihood] * values[impact]
-
-  if (score >= 6) return 'High'
-  if (score >= 3) return 'Medium'
-
-  return 'Low'
-}
-
 function formatStatus(status: Risk['status']) {
   if (status === 'in_progress') return 'In Progress'
   if (status === 'mitigated') return 'Mitigated'
@@ -66,17 +47,11 @@ function formatStatus(status: Risk['status']) {
 }
 
 function RiskLevelBadge({ level }: { level: RiskLevel }) {
-  const styles = {
-    High: 'bg-red-500/10 text-red-400 ring-red-500/20',
-    Medium: 'bg-amber-500/10 text-amber-400 ring-amber-500/20',
-    Low: 'bg-emerald-500/10 text-emerald-400 ring-emerald-500/20',
-  }
-
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${styles[level]}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset ${RISK_LEVEL_BADGES[level]}`}
     >
-      {level}
+      {RISK_LEVEL_LABELS[level]}
     </span>
   )
 }
@@ -208,7 +183,7 @@ export default function RiskRegister() {
 
     const high = risks.filter(
       (risk) =>
-        calculateRiskLevel(risk.likelihood, risk.impact) === 'High' &&
+        (riskLevel(risk) === 'critical' || riskLevel(risk) === 'high') &&
         !isClosed(risk),
     ).length
 
@@ -314,10 +289,10 @@ export default function RiskRegister() {
         />
 
         <SummaryCard
-          label="High Risk"
+          label="High or Critical"
           value={summary.high}
           icon={AlertTriangle}
-          description="Unresolved high-level risks"
+          description="Unresolved high and critical risks"
         />
 
         <SummaryCard
@@ -433,10 +408,7 @@ export default function RiskRegister() {
 
               <tbody className="divide-y divide-slate-800">
                 {filteredRisks.map((risk) => {
-                  const level = calculateRiskLevel(
-                    risk.likelihood,
-                    risk.impact,
-                  )
+                  const level = riskLevel(risk)
 
                   return (
                     <tr
@@ -503,7 +475,7 @@ export default function RiskRegister() {
 
         <div className="flex items-center justify-between border-t border-slate-800 px-5 py-4">
           <p className="text-xs text-slate-400">
-            Risk levels are calculated from likelihood × impact.
+            Risk levels come from likelihood × impact: high × high is critical.
           </p>
 
           <span className="inline-flex items-center gap-1 text-xs text-slate-400">

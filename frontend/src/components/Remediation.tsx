@@ -79,7 +79,8 @@ const PRIORITY_RANK: Record<RemediationPriority, number> = {
 }
 
 function priorityForRisk(risk: Risk): RemediationPriority {
-  return riskLevel(risk)
+  const level = riskLevel(risk)
+  return level === 'critical' ? 'high' : level
 }
 
 

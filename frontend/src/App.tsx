@@ -628,7 +628,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
                 {user.role === 'owner' && <BackupReminder onOpenBackups={openBackups} />}
 
-                <OverviewInsights refreshKey={refreshKey} onNavigate={setActivePage} />
+                <OverviewInsights refreshKey={refreshKey} onNavigate={setActivePage} user={user} onChanged={loadData} />
 
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {stats.map((stat) => {
