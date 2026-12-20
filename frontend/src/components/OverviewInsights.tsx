@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
   ArrowRight,
@@ -40,6 +40,7 @@ import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
+import Fortress from './Fortress'
 import MyTasks from './MyTasks'
 import { RiskAging, RiskMatrix } from './RiskCharts'
 
@@ -67,7 +68,7 @@ const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldChe
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 
-type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation'
+type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation' | 'Devices'
 
 function shortDate(iso: string) {
   const [year, month, day] = iso.split('-').map(Number)
@@ -319,6 +320,69 @@ function ScoreTile({
 }
 
 // -----------------------------------------
+// Fortress or chart
+// -----------------------------------------
+
+type ScoreView = 'fortress' | 'chart'
+const SCORE_VIEW_KEY = 'securityHub.overview.scoreView'
+
+function readScoreView(): ScoreView {
+  try {
+    return window.localStorage.getItem(SCORE_VIEW_KEY) === 'chart' ? 'chart' : 'fortress'
+  } catch {
+    return 'fortress'
+  }
+}
+
+function ScoreViewSwitch({ view, onChange }: { view: ScoreView; onChange: (view: ScoreView) => void }) {
+  return (
+    <div role="group" aria-label="Show the score as" className="flex rounded-lg border border-slate-700 p-0.5">
+      {(['fortress', 'chart'] as const).map((item) => (
+        <button
+          key={item}
+          type="button"
+          aria-pressed={view === item}
+          onClick={() => onChange(item)}
+          className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+            view === item ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
+          }`}
+        >
+          {item === 'fortress' ? 'Fortress' : 'Chart'}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function ScoreViews({
+  overview,
+  viewer,
+  onNavigate,
+}: {
+  overview: OverviewData
+  viewer: string
+  onNavigate: (page: Page) => void
+}) {
+  const [view, setView] = useState<ScoreView>(readScoreView)
+
+  function choose(next: ScoreView) {
+    setView(next)
+    try {
+      window.localStorage.setItem(SCORE_VIEW_KEY, next)
+    } catch {
+      // Storage can be unavailable (private mode); the switch still works.
+    }
+  }
+
+  const toggle = <ScoreViewSwitch view={view} onChange={choose} />
+  return view === 'fortress' ? (
+    <Fortress score={overview.score} viewer={viewer} onNavigate={onNavigate} headerAction={toggle} />
+  ) : (
+    <ScoreHistory history={overview.history} headerAction={toggle} />
+  )
+}
+
+// -----------------------------------------
 // Score over time
 // -----------------------------------------
 
@@ -340,7 +404,7 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   )
 }
 
-function ScoreHistory({ history }: { history: OverviewData['history'] }) {
+function ScoreHistory({ history, headerAction }: { history: OverviewData['history']; headerAction?: ReactNode }) {
   const [days, setDays] = useState<number>(30)
   const summaryId = useId()
 
@@ -361,20 +425,23 @@ function ScoreHistory({ history }: { history: OverviewData['history'] }) {
     <section aria-labelledby="history-heading" className={card}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="history-heading" className="font-semibold text-white">Score over time</h2>
-        <div role="group" aria-label="Time range" className="flex rounded-lg border border-slate-700 p-0.5">
-          {RANGES.map((item) => (
-            <button
-              key={item.days}
-              type="button"
-              aria-pressed={days === item.days}
-              onClick={() => setDays(item.days)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                days === item.days ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {headerAction}
+          <div role="group" aria-label="Time range" className="flex rounded-lg border border-slate-700 p-0.5">
+            {RANGES.map((item) => (
+              <button
+                key={item.days}
+                type="button"
+                aria-pressed={days === item.days}
+                onClick={() => setDays(item.days)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                  days === item.days ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -732,7 +799,7 @@ export default function OverviewInsights({
         <div className="grid gap-5 xl:grid-cols-3">
           <ScoreTile score={loaded.overview.score} history={loaded.overview.history} onNavigate={onNavigate} />
           <div className="xl:col-span-2">
-            <ScoreHistory history={loaded.overview.history} />
+            <ScoreViews overview={loaded.overview} viewer={user.email} onNavigate={onNavigate} />
           </div>
         </div>
       )}

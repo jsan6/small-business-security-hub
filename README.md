@@ -11,6 +11,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 | Area | Backend API | Frontend UI |
 |---|---|---|
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
+| The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
 | Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
@@ -75,6 +76,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
+│       ├── components/Fortress.tsx    # The score drawn as a castle (SVG)
 │       ├── components/MyTasks.tsx     # Overview: open actions you own, or nobody does
 │       ├── components/RiskCharts.tsx  # Overview: risk matrix and risk aging
 │       ├── components/auth/           # Setup, sign-in and password screens
@@ -82,6 +84,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── utils/risks.ts             # Risk score, level and colours (likelihood × impact)
 │       ├── utils/report.ts            # Builds the findings report and its Markdown export
 │       ├── utils/score.ts             # Score bands and daily score series for the chart
+│       ├── utils/fortress.ts          # What the Fortress shows, worked out from the score
 │       ├── utils/dates.ts             # Local dates (YYYY-MM-DD)
 │       ├── data/controls.ts          # Business and personal checklists, by category
 │       ├── workspace.ts               # Workspace context and personal/business wording
@@ -358,6 +361,23 @@ Pairing the first device therefore shows as one step in the score history. Remov
 - **My tasks** lists open remediation actions whose owner is your name or email (ignoring case), then any with no owner, and lets you mark them done.
 - **Risk matrix** places open and in-progress risks in a 3×3 grid of likelihood by impact. Select a cell to list its risks.
 - **Risk aging** groups open risks by days since they were last changed (0–30, 31–60, 61–90, over 90), coloured by level, with the average risk score (out of 9) and the average days since an update. A table view lists each risk.
+
+### The Fortress
+
+The Overview can show the score as a castle instead of a chart (use **Fortress / Chart** above it; your choice is remembered). It's drawn only from the score's own figures, so every part can be explained. It shows what's recorded, not a guarantee.
+
+| What you see | What it means | Select it to open |
+|---|---|---|
+| A wall section | One control on your checklist (not applicable ones aren't drawn). Solid stone: in place. Scaffolding: needs improvement. A broken gap: not in place. A dashed outline: not assessed yet | Security Assessments |
+| Watchtowers and lanterns | Only once a device's checks count. One tower per device; a lit lantern for each passing check, a dark one for each failing check | Devices |
+| Camps outside the walls | One per open or in-progress risk, bigger for higher levels; critical ones have a storm cloud | Risk Register |
+| Vines on the wall | One per overdue remediation action | Remediation |
+| The sky | The score's band: a storm (Needs work), overcast (Fair), a clear night (Good), or a sunset with banners, a full moat and a lowered drawbridge (Strong) | — |
+
+- With no score yet, it's an empty hill with a **Lay your first stone** button.
+- Very large numbers are drawn to scale (at most 40 wall sections, 20 lanterns, 4 towers, 8 camps and 8 vines), and the text gives the true counts.
+- When your score has gone up since your last visit (remembered in this browser), the new wall rises and the lanterns light. With **reduce motion** turned on in your system settings, nothing moves, and the same information is shown.
+- Every part can be reached with the keyboard, and a text description of the whole castle is available to screen readers. The mapping lives in [frontend/src/utils/fortress.ts](frontend/src/utils/fortress.ts).
 
 ### Risk levels
 
