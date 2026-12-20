@@ -23,16 +23,29 @@ const WALL_TOP = 262
 const KEEP = { left: 360, right: 440, top: 150 }
 const SIDE_WIDTH = 316 // from each side of the keep to the edge of the wall area
 const MAX_SECTION_WIDTH = 40
+const TOWER_TOP = 132 // tip of a watchtower's roof
 
-const STONE = '#94a3b8'
-const STONE_DARK = '#475569'
-const MORTAR = '#64748b'
+// Stone is lit from the left: a light face, a shadow side and mortar lines.
+const STONE = '#a9b6c8'
+const STONE_LIGHT = '#cbd5e1'
+const STONE_SHADOW = '#64748b'
+const MORTAR = '#5b6b80'
+const OPENING = '#0f172a'
+const LAMP = '#fcd34d'
+const SCAFFOLD = '#d97706'
 
-const SKIES: Record<ScoreBand, [string, string]> = {
-  weak: ['#0b0f1a', '#24213a'],
-  fair: ['#0f172a', '#334155'],
-  good: ['#0b1d36', '#155e75'],
-  strong: ['#1e1b4b', '#b45309'],
+interface Scenery {
+  sky: [string, string, string]
+  far: string // distant hills
+  near: string // nearer hills
+  grass: [string, string]
+}
+
+const SCENERY: Record<ScoreBand, Scenery> = {
+  weak: { sky: ['#06080f', '#141626', '#2b2840'], far: '#1f2133', near: '#161b27', grass: ['#1a2a22', '#0c1511'] },
+  fair: { sky: ['#0b1220', '#1e293b', '#4b5a70'], far: '#2c3b50', near: '#1e2c39', grass: ['#1d3529', '#0e1c16'] },
+  good: { sky: ['#040a1c', '#0b1f42', '#1f5a7a'], far: '#173350', near: '#10283c', grass: ['#18412f', '#0b1f17'] },
+  strong: { sky: ['#1e1b4b', '#9d3c5a', '#f59e0b'], far: '#6b2f5a', near: '#3d2145', grass: ['#224a31', '#10261a'] },
 }
 
 const FLAGS: Record<ScoreBand, string | null> = {
@@ -51,8 +64,25 @@ const CAMP: Record<RiskLevel, { size: number; color: string }> = {
 
 const CAMP_SLOTS = [70, 730, 150, 650, 230, 570, 110, 690]
 const TOWER_SLOTS = [235, 565, 150, 650]
+const STARS = [
+  [60, 40, 1.4], [120, 95, 1], [180, 30, 1.8], [250, 70, 1], [310, 25, 1.3], [380, 60, 1],
+  [450, 35, 1.6], [520, 85, 1.1], [580, 30, 1], [700, 120, 1.4], [760, 50, 1.2], [30, 130, 1],
+  [430, 110, 1], [280, 120, 1.2],
+]
+const TUFTS = [
+  [40, 352], [120, 374], [205, 346], [290, 402], [520, 384], [605, 352], [690, 400], [762, 366], [330, 430], [480, 362],
+]
 
 const STORAGE_PREFIX = 'securityHub.fortress.lastScore.'
+
+/** The fill for one of the shared gradients or patterns in <Defs>. */
+const paint = (id: string, name: string) => `url(#${id}-${name})`
+
+/** An arched opening (window or door) with its top at y. */
+const arch = (x: number, y: number, width: number, height: number) => {
+  const r = width / 2
+  return `M${x} ${y + height} L${x} ${y + r} A${r} ${r} 0 0 1 ${x + width} ${y + r} L${x + width} ${y + height} Z`
+}
 
 function readNumber(key: string): number | null {
   try {
@@ -103,126 +133,301 @@ function wallSpan(sections: Section[]): [number, number] {
 // Pieces
 // -----------------------------------------
 
-function Sky({ band, id }: { band: ScoreBand; id: string }) {
-  const [top, bottom] = SKIES[band]
+/** Gradients and the brick pattern every piece shares. */
+function Defs({ band, id }: { band: ScoreBand; id: string }) {
+  const { sky, grass } = SCENERY[band]
+  return (
+    <defs>
+      <linearGradient id={`${id}-sky`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2={GROUND - 90}>
+        <stop offset="0%" stopColor={sky[0]} />
+        <stop offset="60%" stopColor={sky[1]} />
+        <stop offset="100%" stopColor={sky[2]} />
+      </linearGradient>
+      <radialGradient id={`${id}-glow`}>
+        <stop offset="0%" stopColor={LAMP} stopOpacity="0.9" />
+        <stop offset="100%" stopColor={LAMP} stopOpacity="0" />
+      </radialGradient>
+      <radialGradient id={`${id}-moonglow`}>
+        <stop offset="0%" stopColor="#e2e8f0" stopOpacity="0.35" />
+        <stop offset="100%" stopColor="#e2e8f0" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${id}-grass`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={grass[0]} />
+        <stop offset="100%" stopColor={grass[1]} />
+      </linearGradient>
+      <linearGradient id={`${id}-face`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={STONE_LIGHT} />
+        <stop offset="100%" stopColor="#8392a8" />
+      </linearGradient>
+      <linearGradient id={`${id}-keep`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stopColor={STONE_LIGHT} />
+        <stop offset="60%" stopColor={STONE} />
+        <stop offset="100%" stopColor={STONE_SHADOW} />
+      </linearGradient>
+      <linearGradient id={`${id}-tower`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stopColor="#56657c" />
+        <stop offset="35%" stopColor="#8a99ae" />
+        <stop offset="100%" stopColor="#3a4658" />
+      </linearGradient>
+      <linearGradient id={`${id}-roof`} x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stopColor="#3b4d6b" />
+        <stop offset="40%" stopColor="#5a6f93" />
+        <stop offset="100%" stopColor="#1e293b" />
+      </linearGradient>
+      <linearGradient id={`${id}-water`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#22a3c3" />
+        <stop offset="100%" stopColor="#0e5a73" />
+      </linearGradient>
+      <pattern id={`${id}-bricks`} width={22} height={14} patternUnits="userSpaceOnUse">
+        <path d="M0 0.5H22M0 7.5H22M11 0.5V7.5M0.5 7.5V14" stroke={MORTAR} strokeWidth={0.8} opacity={0.35} fill="none" />
+      </pattern>
+    </defs>
+  )
+}
+
+function Cloud({ x, y, scale, fill, rim }: { x: number; y: number; scale: number; fill: string; rim: string }) {
+  const shape = (dy: number, color: string) => (
+    <g fill={color} transform={`translate(${x} ${y + dy}) scale(${scale})`}>
+      <ellipse cx={0} cy={0} rx={62} ry={15} />
+      <circle cx={-26} cy={-8} r={18} />
+      <circle cx={4} cy={-16} r={24} />
+      <circle cx={32} cy={-6} r={16} />
+    </g>
+  )
   return (
     <>
-      <defs>
-        <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={top} />
-          <stop offset="100%" stopColor={bottom} />
-        </linearGradient>
-        <radialGradient id={`${id}-glow`}>
-          <stop offset="0%" stopColor="#fcd34d" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#fcd34d" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <rect width={W} height={H} fill={`url(#${id}-sky)`} />
+      {shape(-2.5, rim)}
+      {shape(0, fill)}
+    </>
+  )
+}
+
+function Sky({ band, id }: { band: ScoreBand; id: string }) {
+  return (
+    <>
+      <rect width={W} height={H} fill={paint(id, 'sky')} />
 
       {band === 'strong' && (
         <>
-          <circle cx={400} cy={GROUND} r={150} fill={`url(#${id}-glow)`} opacity={0.35} />
-          <circle cx={400} cy={GROUND - 10} r={46} fill="#fbbf24" opacity={0.9} />
+          <circle cx={610} cy={GROUND - 118} r={170} fill={paint(id, 'glow')} opacity={0.45} />
+          <circle cx={610} cy={GROUND - 118} r={34} fill={LAMP} />
+          <g fill="#fbcfe8" opacity={0.25}>
+            <ellipse cx={170} cy={92} rx={120} ry={6} />
+            <ellipse cx={230} cy={108} rx={70} ry={4} />
+            <ellipse cx={610} cy={118} rx={130} ry={6} />
+            <ellipse cx={560} cy={72} rx={70} ry={4} />
+          </g>
         </>
       )}
-      {band === 'good' &&
-        [
-          [90, 50], [180, 90], [300, 40], [520, 70], [640, 45], [720, 100], [470, 110],
-        ].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={1.6} fill="#e2e8f0" opacity={0.8} />)}
-      {(band === 'fair' || band === 'weak') && (
-        <g fill={band === 'weak' ? '#1e1b2e' : '#3b4a5f'} opacity={0.9}>
-          <ellipse cx={170} cy={70} rx={90} ry={24} />
-          <ellipse cx={230} cy={58} rx={60} ry={22} />
-          <ellipse cx={600} cy={90} rx={110} ry={26} />
-          <ellipse cx={660} cy={74} rx={60} ry={22} />
+
+      {band === 'good' && (
+        <>
+          {STARS.map(([x, y, r]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="#e2e8f0" opacity={0.85} />
+          ))}
+          <circle cx={660} cy={66} r={52} fill={paint(id, 'moonglow')} />
+          <circle cx={660} cy={66} r={20} fill="#e5e7eb" />
+          <circle cx={653} cy={60} r={4} fill="#cbd5e1" />
+          <circle cx={667} cy={73} r={3} fill="#cbd5e1" />
+          <circle cx={664} cy={57} r={2} fill="#cbd5e1" />
+        </>
+      )}
+
+      {band === 'fair' && (
+        <g opacity={0.9}>
+          <Cloud x={180} y={78} scale={1.2} fill="#3b4a5f" rim="#56657c" />
+          <Cloud x={610} y={96} scale={1.4} fill="#3b4a5f" rim="#56657c" />
+          <Cloud x={420} y={50} scale={0.7} fill="#334155" rim="#4b5a70" />
         </g>
       )}
+
       {band === 'weak' && (
-        <g stroke="#64748b" strokeWidth={1.2} opacity={0.5} className="fortress-rain">
-          {Array.from({ length: 28 }, (_, i) => (
-            <line key={i} x1={20 + i * 28} y1={100 + (i % 4) * 12} x2={12 + i * 28} y2={124 + (i % 4) * 12} />
-          ))}
-        </g>
+        <>
+          <Cloud x={160} y={70} scale={1.5} fill="#1b1a2b" rim="#2b2940" />
+          <Cloud x={420} y={48} scale={1.2} fill="#1f1e31" rim="#2b2940" />
+          <Cloud x={650} y={82} scale={1.7} fill="#1b1a2b" rim="#2b2940" />
+          <g stroke="#64748b" strokeWidth={1.2} opacity={0.5} className="fortress-rain">
+            {Array.from({ length: 28 }, (_, i) => (
+              <line key={i} x1={20 + i * 28} y1={100 + (i % 4) * 12} x2={12 + i * 28} y2={124 + (i % 4) * 12} />
+            ))}
+          </g>
+        </>
       )}
     </>
   )
 }
 
-function Ground({ band }: { band: ScoreBand }) {
+function Hills({ band }: { band: ScoreBand }) {
+  const { far, near } = SCENERY[band]
   return (
     <>
-      <path d={`M0 ${GROUND - 8} Q 400 ${GROUND - 26} ${W} ${GROUND - 8} L ${W} ${H} L 0 ${H} Z`} fill="#13261f" />
-      <rect x={0} y={GROUND} width={W} height={H - GROUND} fill="#10201a" />
-      {band === 'strong' && <rect x={20} y={GROUND + 4} width={W - 40} height={12} rx={6} fill="#0e7490" opacity={0.85} />}
+      <path
+        d={`M0 ${GROUND - 62} C 90 ${GROUND - 112}, 170 ${GROUND - 72}, 250 ${GROUND - 90} S 420 ${GROUND - 128}, 520 ${GROUND - 86} S 700 ${GROUND - 114}, 800 ${GROUND - 72} L800 ${GROUND} L0 ${GROUND} Z`}
+        fill={far}
+      />
+      <path
+        d={`M0 ${GROUND - 26} C 120 ${GROUND - 62}, 220 ${GROUND - 32}, 320 ${GROUND - 42} S 520 ${GROUND - 64}, 620 ${GROUND - 38} S 760 ${GROUND - 52}, 800 ${GROUND - 32} L800 ${GROUND} L0 ${GROUND} Z`}
+        fill={near}
+      />
+      {/* A few pines at the edges, past the end of the wall. */}
+      <g fill="#000" opacity={0.25}>
+        {[[14, 0], [30, 6], [48, 2], [752, 4], [770, -2], [788, 6]].map(([x, dy]) => (
+          <path key={x} d={`M${x - 8} ${GROUND - 20 + dy} L${x} ${GROUND - 50 + dy} L${x + 8} ${GROUND - 20 + dy} Z`} />
+        ))}
+      </g>
     </>
   )
 }
 
-function Keep({ band }: { band: ScoreBand }) {
+function Ground({ band, id }: { band: ScoreBand; id: string }) {
+  return (
+    <>
+      <rect x={0} y={GROUND - 4} width={W} height={H - GROUND + 4} fill={paint(id, 'grass')} />
+      {/* The path down from the gate. */}
+      <path d={`M382 ${GROUND} L418 ${GROUND} L478 ${H} L322 ${H} Z`} fill="#4a4030" opacity={0.45} />
+      <g stroke="#4d7a5c" strokeWidth={1.3} fill="none" opacity={0.6}>
+        {TUFTS.map(([x, y]) => (
+          <path key={`${x}-${y}`} d={`M${x} ${y} l2 -7 M${x + 3} ${y} l1 -9 M${x + 6} ${y} l-1 -6`} />
+        ))}
+      </g>
+      {band === 'strong' && (
+        <>
+          <rect x={20} y={GROUND + 4} width={W - 40} height={14} rx={7} fill={paint(id, 'water')} />
+          <g stroke="#a5f3fc" strokeWidth={1} opacity={0.45}>
+            {[90, 210, 300, 520, 610, 700].map((x) => (
+              <line key={x} x1={x} y1={GROUND + 10} x2={x + 18} y2={GROUND + 10} />
+            ))}
+          </g>
+        </>
+      )}
+    </>
+  )
+}
+
+function Keep({ band, id }: { band: ScoreBand; id: string }) {
   const flag = FLAGS[band]
   const { left, right, top } = KEEP
+  const width = right - left
+  const lit = band !== 'weak'
+  // Portcullis bars stop at the curve of the gate arch (centre 400, 300; radius 19).
+  const archTop = (x: number) => 300 - Math.sqrt(Math.max(0, 19 * 19 - (x - 400) ** 2)) + 1
   return (
     <g aria-hidden="true">
-      <rect x={left} y={top} width={right - left} height={GROUND - top} fill={STONE} />
-      {[0, 1, 2, 3].map((i) => (
-        <rect key={i} x={left + 2 + i * 20} y={top - 12} width={12} height={12} fill={STONE} />
+      <rect x={left} y={top} width={width} height={GROUND - top} fill={paint(id, 'keep')} />
+      <rect x={left} y={top} width={width} height={GROUND - top} fill={paint(id, 'bricks')} />
+
+      {/* Battlements jutting out on corbels. */}
+      {Array.from({ length: 7 }, (_, i) => (
+        <rect key={i} x={left + 4 + i * 12} y={top + 4} width={5} height={6} fill={STONE_SHADOW} />
       ))}
-      {[190, 230].map((y) => (
-        <line key={y} x1={left} y1={y} x2={right} y2={y} stroke={MORTAR} strokeWidth={1} />
+      <rect x={left - 6} y={top - 6} width={width + 12} height={10} fill={paint(id, 'keep')} />
+      <rect x={left - 6} y={top - 6} width={width + 12} height={2} fill={STONE_LIGHT} />
+      {Array.from({ length: 5 }, (_, i) => (
+        <rect key={i} x={left - 6 + i * 20} y={top - 18} width={12} height={12} fill={paint(id, 'keep')} />
       ))}
-      <rect x={393} y={185} width={14} height={22} rx={7} fill="#1e293b" />
-      {/* Gate, with a lowered drawbridge over the moat when the score is Strong. */}
-      <path d={`M380 ${GROUND} L380 300 Q400 280 420 300 L420 ${GROUND} Z`} fill="#1e293b" />
-      {band === 'strong' && <rect x={378} y={GROUND} width={44} height={18} fill="#92400e" />}
-      <line x1={400} y1={top - 12} x2={400} y2={top - 60} stroke="#cbd5e1" strokeWidth={2} />
+
+      {/* Windows: lit unless the score needs work. */}
+      {lit && <circle cx={400} cy={192} r={22} fill={paint(id, 'glow')} opacity={0.5} />}
+      <path d={arch(393, 178, 14, 26)} fill={lit ? LAMP : OPENING} />
+      <rect x={391} y={204} width={18} height={3} fill={STONE_LIGHT} />
+      {[372, 425].map((x) => (
+        <rect key={x} x={x} y={232} width={3} height={12} rx={1.5} fill={OPENING} />
+      ))}
+
+      {/* Gate: a stone arch, the portcullis down unless the score is Strong. */}
+      <path d={arch(376, 276, 48, GROUND - 276)} fill={STONE_SHADOW} />
+      <path d={arch(381, 281, 38, GROUND - 281)} fill={OPENING} />
+      {band === 'strong' ? (
+        <>
+          <path d={arch(381, 281, 38, GROUND - 281)} fill="#f59e0b" opacity={0.3} />
+          <g stroke="#475569" strokeWidth={1.6}>
+            {[388, 400, 412].map((x) => <line key={x} x1={x} y1={archTop(x)} x2={x} y2={290} />)}
+          </g>
+          <rect x={378} y={GROUND} width={44} height={20} fill="#92400e" />
+          <g stroke="#78350f" strokeWidth={1}>
+            {[GROUND + 5, GROUND + 10, GROUND + 15].map((y) => <line key={y} x1={378} y1={y} x2={422} y2={y} />)}
+          </g>
+          <g stroke="#475569" strokeWidth={1}>
+            <line x1={381} y1={300} x2={379} y2={GROUND + 18} />
+            <line x1={419} y1={300} x2={421} y2={GROUND + 18} />
+          </g>
+        </>
+      ) : (
+        <g stroke="#475569" strokeWidth={1.6}>
+          {[386, 393, 400, 407, 414].map((x) => <line key={x} x1={x} y1={archTop(x)} x2={x} y2={GROUND} />)}
+          {[294, 306, 318].map((y) => {
+            const half = y < 300 ? Math.sqrt(19 * 19 - (300 - y) ** 2) : 19
+            return <line key={y} x1={400 - half} y1={y} x2={400 + half} y2={y} />
+          })}
+        </g>
+      )}
+
+      {/* Flag on the keep; hanging banners when the score is Strong. */}
+      <line x1={400} y1={top - 18} x2={400} y2={top - 70} stroke="#cbd5e1" strokeWidth={2} />
+      <circle cx={400} cy={top - 71} r={2.5} fill="#fde68a" />
       {flag && (
         <path
           className="fortress-flag"
-          d={`M401 ${top - 60} L436 ${top - 52} L401 ${top - 42} Z`}
+          d={`M401 ${top - 68} q 9 -4 18 1 t 18 1 v 16 q -9 -4 -18 -1 t -18 -1 z`}
           fill={flag}
         />
       )}
       {band === 'strong' &&
-        [KEEP.left - 4, KEEP.right + 4].map((x) => (
-          <path key={x} className="fortress-flag" d={`M${x} ${top + 10} l${x < 400 ? -16 : 16} 6 l${x < 400 ? 16 : -16} 6 z`} fill="#fde047" />
+        [left + 5, right - 17].map((x) => (
+          <g key={x}>
+            <path d={`M${x} ${top + 14} h12 v34 l-6 -6 l-6 6 z`} fill="#be123c" />
+            <circle cx={x + 6} cy={top + 28} r={3} fill="#fde047" />
+          </g>
         ))}
     </g>
   )
 }
 
-function WallSection({ section, build }: { section: Section; build: boolean }) {
+function WallSection({ section, build, id }: { section: Section; build: boolean; id: string }) {
   const { x, width, state, index } = section
   const inner = { x: x + 1, width: width - 2 }
   const height = GROUND - WALL_TOP
   const animation = build ? { className: 'fortress-build', style: { animationDelay: `${index * 45}ms` } } : {}
 
   switch (state) {
-    case 'in_place':
+    case 'in_place': {
+      const merlons = Math.max(1, Math.round(inner.width / 13))
+      const slot = inner.width / merlons
       return (
         <g {...animation}>
-          <rect x={inner.x} y={WALL_TOP} width={inner.width} height={height} fill={STONE} />
-          <rect x={x + width * 0.25} y={WALL_TOP - 10} width={width * 0.5} height={10} fill={STONE} />
-          <line x1={inner.x} y1={WALL_TOP + 22} x2={inner.x + inner.width} y2={WALL_TOP + 22} stroke={MORTAR} />
-          <line x1={inner.x} y1={WALL_TOP + 45} x2={inner.x + inner.width} y2={WALL_TOP + 45} stroke={MORTAR} />
-          <line x1={x + width / 2} y1={WALL_TOP + 22} x2={x + width / 2} y2={WALL_TOP + 45} stroke={MORTAR} />
+          <rect x={inner.x} y={WALL_TOP} width={inner.width} height={height} fill={paint(id, 'face')} />
+          <rect x={inner.x} y={WALL_TOP} width={inner.width} height={height} fill={paint(id, 'bricks')} />
+          {Array.from({ length: merlons }, (_, i) => (
+            <rect key={i} x={inner.x + i * slot + slot * 0.18} y={WALL_TOP - 10} width={slot * 0.64} height={10} fill={STONE} />
+          ))}
+          <rect x={inner.x} y={WALL_TOP - 1} width={inner.width} height={4} fill={STONE_LIGHT} />
+          <rect x={inner.x} y={WALL_TOP + 3} width={inner.width} height={3} fill="#000" opacity={0.15} />
+          {inner.width >= 22 && <rect x={x + width / 2 - 1.5} y={WALL_TOP + 20} width={3} height={11} rx={1.5} fill={OPENING} />}
+          <rect x={inner.x + inner.width - 2} y={WALL_TOP} width={2} height={height} fill="#000" opacity={0.12} />
+          <rect x={inner.x} y={GROUND - 5} width={inner.width} height={5} fill="#000" opacity={0.18} />
         </g>
       )
+    }
     case 'needs_improvement':
       return (
         <g>
-          <rect x={inner.x} y={WALL_TOP + 14} width={inner.width} height={height - 14} fill={STONE} opacity={0.6} />
+          {/* Half-built: lower courses up, a few loose blocks on top, scaffolding round it. */}
+          <rect x={inner.x} y={WALL_TOP + 16} width={inner.width} height={height - 16} fill={paint(id, 'face')} opacity={0.85} />
+          <rect x={inner.x} y={WALL_TOP + 16} width={inner.width} height={height - 16} fill={paint(id, 'bricks')} />
+          <rect x={inner.x} y={WALL_TOP + 10} width={inner.width * 0.45} height={6} fill={STONE} />
           <path
-            d={`M${x + width * 0.4} ${WALL_TOP + 16} l${width * 0.2} 14 l${-width * 0.15} 12 l${width * 0.2} 16`}
-            stroke="#1e293b"
+            d={`M${x + width * 0.4} ${WALL_TOP + 18} l${width * 0.2} 14 l${-width * 0.15} 12 l${width * 0.2} 16`}
+            stroke={OPENING}
             strokeWidth={1.5}
             fill="none"
           />
-          <g stroke="#f59e0b" strokeWidth={1.6}>
-            <line x1={x + 3} y1={WALL_TOP - 4} x2={x + 3} y2={GROUND} />
-            <line x1={x + width - 3} y1={WALL_TOP - 4} x2={x + width - 3} y2={GROUND} />
-            <line x1={x + 3} y1={WALL_TOP + 8} x2={x + width - 3} y2={WALL_TOP + 8} />
-            <line x1={x + 3} y1={GROUND - 4} x2={x + width - 3} y2={WALL_TOP + 8} />
+          <g stroke={SCAFFOLD} strokeWidth={1.8}>
+            <line x1={x + 3} y1={WALL_TOP - 6} x2={x + 3} y2={GROUND} />
+            <line x1={x + width - 3} y1={WALL_TOP - 6} x2={x + width - 3} y2={GROUND} />
+            <line x1={x + 3} y1={GROUND - 4} x2={x + width - 3} y2={WALL_TOP + 8} strokeWidth={1.2} />
           </g>
+          <rect x={x + 1} y={WALL_TOP + 5} width={width - 2} height={3} fill={SCAFFOLD} />
+          <rect x={x + 1} y={WALL_TOP + 36} width={width - 2} height={3} fill={SCAFFOLD} />
         </g>
       )
     case 'not_in_place':
@@ -231,11 +436,19 @@ function WallSection({ section, build }: { section: Section; build: boolean }) {
           {/* A broken stub with rubble: the wall is open here. */}
           <path
             d={`M${inner.x} ${GROUND} L${inner.x} ${GROUND - 24} L${x + width * 0.3} ${GROUND - 14} L${x + width * 0.55} ${GROUND - 22} L${x + width * 0.75} ${GROUND - 9} L${inner.x + inner.width} ${GROUND - 16} L${inner.x + inner.width} ${GROUND} Z`}
-            fill={STONE}
-            opacity={0.75}
+            fill={paint(id, 'face')}
+            opacity={0.8}
           />
-          <rect x={x + width * 0.15} y={GROUND + 2} width={width * 0.22} height={5} rx={1.5} fill={STONE} opacity={0.7} />
-          <rect x={x + width * 0.55} y={GROUND + 4} width={width * 0.28} height={5} rx={1.5} fill={STONE} opacity={0.7} />
+          {[
+            [0.12, 2, 0.24],
+            [0.5, 4, 0.3],
+            [0.34, 8, 0.18],
+          ].map(([at, dy, size]) => (
+            <g key={at}>
+              <rect x={x + width * at} y={GROUND + dy} width={width * size} height={5} rx={1.5} fill={STONE} opacity={0.8} />
+              <rect x={x + width * at} y={GROUND + dy} width={width * size} height={1.5} rx={0.75} fill={STONE_LIGHT} opacity={0.8} />
+            </g>
+          ))}
         </g>
       )
     case 'not_assessed':
@@ -245,76 +458,96 @@ function WallSection({ section, build }: { section: Section; build: boolean }) {
           y={WALL_TOP + 1}
           width={inner.width - 2}
           height={height - 2}
-          fill="none"
-          stroke="#64748b"
+          fill={STONE}
+          fillOpacity={0.06}
+          stroke="#7c8ba1"
           strokeDasharray="4 3"
-          opacity={0.8}
         />
       )
   }
 }
 
-function Towers({ devices, build }: { devices: NonNullable<FortressModel['devices']>; build: boolean }) {
+function Towers({ devices, build, band, id }: { devices: NonNullable<FortressModel['devices']>; build: boolean; band: ScoreBand; id: string }) {
+  const flag = FLAGS[band]
+  const lit = devices.lit > 0
   return (
     <>
       {TOWER_SLOTS.slice(0, devices.towers).map((cx, i) => (
         <g key={cx} className={build ? 'fortress-build' : undefined} style={build ? { animationDelay: `${300 + i * 120}ms` } : undefined}>
-          <rect x={cx - 15} y={170} width={30} height={WALL_TOP - 170} fill={STONE_DARK} />
-          <path d={`M${cx - 19} 172 L${cx} 146 L${cx + 19} 172 Z`} fill="#334155" />
-          <rect x={cx - 5} y={186} width={10} height={14} rx={5} fill={devices.lit > 0 ? '#fcd34d' : '#1e293b'} />
+          <rect x={cx - 15} y={174} width={30} height={WALL_TOP - 174} fill={paint(id, 'tower')} />
+          <rect x={cx - 15} y={174} width={30} height={WALL_TOP - 174} fill={paint(id, 'bricks')} />
+          <rect x={cx - 18} y={166} width={36} height={9} fill={paint(id, 'tower')} />
+          <rect x={cx - 18} y={175} width={36} height={2} fill="#000" opacity={0.2} />
+          <path d={`M${cx - 21} 168 L${cx} ${TOWER_TOP} L${cx + 21} 168 Z`} fill={paint(id, 'roof')} />
+          <line x1={cx} y1={TOWER_TOP} x2={cx} y2={TOWER_TOP - 12} stroke="#cbd5e1" strokeWidth={1.5} />
+          {flag && <path d={`M${cx + 1} ${TOWER_TOP - 12} l11 3 l-11 3 z`} fill={flag} />}
+          {lit && <circle cx={cx} cy={195} r={14} fill={paint(id, 'glow')} opacity={0.55} />}
+          <path d={arch(cx - 5, 186, 10, 17)} fill={lit ? LAMP : OPENING} />
         </g>
       ))}
     </>
   )
 }
 
-function Lanterns({ devices, span, build }: { devices: NonNullable<FortressModel['devices']>; span: [number, number]; build: boolean }) {
+function Lanterns({ devices, span, build, id }: { devices: NonNullable<FortressModel['devices']>; span: [number, number]; build: boolean; id: string }) {
   const count = devices.lit + devices.dark
   if (count === 0) return null
   const [from, to] = [Math.min(span[0], 90), Math.max(span[1], 710)]
   const y = WALL_TOP - 26
-  const points = Array.from({ length: count }, (_, i) => {
-    const x = from + ((i + 0.5) / count) * (to - from)
-    return { x, y: y + Math.sin((i / count) * Math.PI * 3) * 4, lit: i < devices.lit }
-  })
+  const points = Array.from({ length: count }, (_, i) => ({
+    x: from + ((i + 0.5) / count) * (to - from),
+    y,
+    lit: i < devices.lit,
+  }))
+  // The string sags a little between each pair of lanterns.
+  const string = points
+    .map((p, i) => (i === 0 ? `M${p.x} ${p.y - 6}` : `Q${(points[i - 1].x + p.x) / 2} ${p.y + 2} ${p.x} ${p.y - 6}`))
+    .join(' ')
   return (
     <>
-      <polyline points={points.map((p) => `${p.x},${p.y - 7}`).join(' ')} fill="none" stroke="#475569" strokeWidth={1} />
+      <path d={string} fill="none" stroke="#334155" strokeWidth={1.2} />
       {points.map((p, i) => (
         <g key={i} className={build && p.lit ? 'fortress-light' : undefined} style={build ? { animationDelay: `${600 + i * 60}ms` } : undefined}>
-          {p.lit && <circle cx={p.x} cy={p.y} r={10} fill="#fcd34d" opacity={0.22} />}
-          <circle
-            cx={p.x}
-            cy={p.y}
-            r={4.5}
-            fill={p.lit ? '#fcd34d' : '#1e293b'}
-            stroke={p.lit ? '#fde68a' : '#64748b'}
-            strokeWidth={1}
-          />
+          {p.lit && <circle cx={p.x} cy={p.y} r={13} fill={paint(id, 'glow')} opacity={0.7} />}
+          <circle cx={p.x} cy={p.y} r={4.5} fill={p.lit ? LAMP : '#1e293b'} stroke={p.lit ? '#fef3c7' : '#64748b'} strokeWidth={1} />
         </g>
       ))}
     </>
   )
 }
 
-function Camps({ camps, more }: { camps: RiskLevel[]; more: number }) {
+function Camps({ camps, more, id }: { camps: RiskLevel[]; more: number; id: string }) {
   return (
     <>
       {camps.map((level, i) => {
         const { size, color } = CAMP[level]
         const cx = CAMP_SLOTS[i]
         const base = i % 4 < 2 ? 412 : 392
+        const apex = base - size
+        const fire = level === 'critical' || level === 'high'
+        const fx = cx + size * 0.72
         return (
           <g key={i}>
             {level === 'critical' && (
               <g>
-                <ellipse cx={cx} cy={base - size - 28} rx={30} ry={11} fill="#334155" />
-                <ellipse cx={cx + 14} cy={base - size - 34} rx={18} ry={9} fill="#334155" />
-                <path d={`M${cx + 2} ${base - size - 20} l-6 12 h6 l-4 12 l12 -16 h-6 l4 -8 z`} fill="#fde047" />
+                <Cloud x={cx} y={apex - 26} scale={0.6} fill="#334155" rim="#475569" />
+                <path d={`M${cx + 2} ${apex - 22} l-6 12 h6 l-4 12 l12 -16 h-6 l4 -8 z`} fill="#fde047" />
               </g>
             )}
-            <path d={`M${cx - size / 2} ${base} L${cx} ${base - size} L${cx + size / 2} ${base} Z`} fill={color} />
-            <path d={`M${cx} ${base - size * 0.55} L${cx - size * 0.12} ${base} L${cx + size * 0.12} ${base} Z`} fill="#1e293b" />
+            <ellipse cx={cx} cy={base + 1} rx={size * 0.7} ry={3.5} fill="#000" opacity={0.3} />
+            <path d={`M${cx - size / 2} ${base} L${cx} ${apex} L${cx + size / 2} ${base} Z`} fill={color} />
+            <path d={`M${cx} ${apex} L${cx + size / 2} ${base} L${cx} ${base} Z`} fill="#000" opacity={0.22} />
+            <path d={`M${cx} ${base - size * 0.55} L${cx - size * 0.13} ${base} L${cx + size * 0.13} ${base} Z`} fill="#1e293b" />
+            <line x1={cx} y1={apex} x2={cx} y2={apex - 8} stroke="#e2e8f0" strokeWidth={1.2} />
+            <path d={`M${cx} ${apex - 8} l7 2 l-7 2 z`} fill={color} />
+            {fire && (
+              <g>
+                <circle cx={fx} cy={base - 4} r={12} fill={paint(id, 'glow')} opacity={0.6} />
+                <path d={`M${fx - 4} ${base} q -1 -6 4 -11 q 0 5 4 7 q 1 3 -1 4 z`} fill="#fb923c" />
+                <path d={`M${fx - 1.5} ${base} q 0 -4 2 -6 q 1 3 2 6 z`} fill="#fde047" />
+                <line x1={fx - 6} y1={base + 1} x2={fx + 6} y2={base - 1} stroke="#78350f" strokeWidth={2} />
+              </g>
+            )}
           </g>
         )
       })}
@@ -343,14 +576,21 @@ function Vines({ count, sections }: { count: number; sections: Section[] }) {
       {anchors.map((x, i) => (
         <g key={i}>
           <path
-            d={`M${x} ${WALL_TOP - 2} q 7 12 0 22 q -7 12 0 22 q 7 10 0 20`}
-            stroke="#22c55e"
-            strokeWidth={2.2}
+            d={`M${x} ${WALL_TOP - 4} q 7 12 0 22 q -7 12 0 22 q 7 10 0 22`}
+            stroke="#16a34a"
+            strokeWidth={2.4}
             fill="none"
           />
-          {[12, 30, 50].map((dy) => (
-            <ellipse key={dy} cx={x + (dy % 20 === 10 ? 5 : -5)} cy={WALL_TOP + dy} rx={4} ry={2.4} fill="#4ade80" />
-          ))}
+          {[6, 16, 28, 38, 50, 60].map((dy, k) => {
+            const side = k % 2 === 0 ? 1 : -1
+            return (
+              <path
+                key={dy}
+                d={`M${x} ${WALL_TOP + dy} q ${side * 5} -5 ${side * 10} -1 q ${side * -5} 5 ${side * -10} 1 z`}
+                fill={k % 3 === 0 ? '#86efac' : '#4ade80'}
+              />
+            )
+          })}
         </g>
       ))}
     </>
@@ -447,34 +687,36 @@ export function FortressScene({
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="group" aria-label={title} aria-describedby={describedBy}>
+      <Defs band={fortress.band} id={id} />
       <g aria-hidden="true">
         <Sky band={fortress.band} id={id} />
-        <Ground band={fortress.band} />
+        <Hills band={fortress.band} />
+        <Ground band={fortress.band} id={id} />
       </g>
 
       {/* Towers stand behind the wall; their focusable part comes after it (below). */}
       {fortress.devices && (
         <g className={active === 'devices' ? 'fortress-part-active' : undefined}>
-          <Towers devices={fortress.devices} build={build} />
+          <Towers devices={fortress.devices} build={build} band={fortress.band} id={id} />
         </g>
       )}
 
-      <Keep band={fortress.band} />
+      <Keep band={fortress.band} id={id} />
 
       {wallGroups.map(({ state, part, sections: group }) => (
         <Part {...shared} key={state} id={state} label={part!.label} page={part!.page} active={active === state}>
           {group.map((section) => (
-            <WallSection key={section.index} section={section} build={build && state === 'in_place'} />
+            <WallSection key={section.index} section={section} build={build && state === 'in_place'} id={id} />
           ))}
         </Part>
       ))}
 
       {fortress.devices && devicesPart && (
         <Part {...shared} id="devices" label={devicesPart.label} page={devicesPart.page} active={active === 'devices'}>
-          <Lanterns devices={fortress.devices} span={span} build={build} />
+          <Lanterns devices={fortress.devices} span={span} build={build} id={id} />
           {/* Hover areas over the towers drawn behind the wall. */}
           {TOWER_SLOTS.slice(0, fortress.devices.towers).map((cx) => (
-            <rect key={cx} x={cx - 19} y={146} width={38} height={WALL_TOP - 146 - 10} fill="transparent" />
+            <rect key={cx} x={cx - 21} y={TOWER_TOP - 12} width={42} height={WALL_TOP - TOWER_TOP + 2} fill="transparent" />
           ))}
         </Part>
       )}
@@ -487,7 +729,7 @@ export function FortressScene({
 
       {risksPart && (
         <Part {...shared} id="risks" label={risksPart.label} page={risksPart.page} active={active === 'risks'}>
-          <Camps camps={fortress.camps} more={fortress.moreCamps} />
+          <Camps camps={fortress.camps} more={fortress.moreCamps} id={id} />
         </Part>
       )}
     </svg>
@@ -505,19 +747,19 @@ const LEGEND: { label: string; swatch: ReactNode }[] = [
     swatch: (
       <>
         <rect x={2} y={4} width={14} height={10} fill={STONE} opacity={0.6} />
-        <line x1={3} y1={1} x2={3} y2={15} stroke="#f59e0b" strokeWidth={1.6} />
-        <line x1={15} y1={1} x2={15} y2={15} stroke="#f59e0b" strokeWidth={1.6} />
+        <line x1={3} y1={1} x2={3} y2={15} stroke={SCAFFOLD} strokeWidth={1.6} />
+        <line x1={15} y1={1} x2={15} y2={15} stroke={SCAFFOLD} strokeWidth={1.6} />
       </>
     ),
   },
   { label: 'Not in place (gap)', swatch: <path d="M2 15 L2 7 L7 11 L11 6 L16 10 L16 15 Z" fill={STONE} opacity={0.75} /> },
   {
     label: 'Not assessed',
-    swatch: <rect x={2.5} y={2.5} width={13} height={11} fill="none" stroke="#64748b" strokeDasharray="3 2" />,
+    swatch: <rect x={2.5} y={2.5} width={13} height={11} fill="none" stroke="#7c8ba1" strokeDasharray="3 2" />,
   },
-  { label: 'Device check passing / failing', swatch: <><circle cx={5} cy={8} r={4} fill="#fcd34d" /><circle cx={13} cy={8} r={4} fill="#1e293b" stroke="#64748b" /></> },
+  { label: 'Device check passing / failing', swatch: <><circle cx={5} cy={8} r={4} fill={LAMP} /><circle cx={13} cy={8} r={4} fill="#1e293b" stroke="#64748b" /></> },
   { label: 'Open risk', swatch: <path d="M2 15 L9 2 L16 15 Z" fill="#fb923c" /> },
-  { label: 'Overdue action', swatch: <path d="M9 1 q 4 4 0 7 q -4 4 0 7" stroke="#22c55e" strokeWidth={2} fill="none" /> },
+  { label: 'Overdue action', swatch: <path d="M9 1 q 4 4 0 7 q -4 4 0 7" stroke="#16a34a" strokeWidth={2} fill="none" /> },
 ]
 
 function Legend() {
@@ -552,6 +794,7 @@ export default function Fortress({
   const { name } = useWorkspace()
   const headingId = useId()
   const summaryId = useId()
+  const emptyId = useId().replace(/:/g, '')
   const [active, setActive] = useState<PartId | null>(null)
   const fortress = useMemo(() => (score ? buildFortress(score) : null), [score])
 
@@ -615,15 +858,18 @@ export default function Fortress({
         <div className="mt-4">
           <div className="overflow-hidden rounded-lg border border-slate-800">
             <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" aria-hidden="true">
-              <Sky band="good" id="empty" />
-              <Ground band="good" />
+              <Defs band="good" id={emptyId} />
+              <Sky band="good" id={emptyId} />
+              <Hills band="good" />
+              <Ground band="good" id={emptyId} />
               <rect
                 x={KEEP.left}
                 y={KEEP.top}
                 width={KEEP.right - KEEP.left}
                 height={GROUND - KEEP.top}
-                fill="none"
-                stroke="#475569"
+                fill={STONE}
+                fillOpacity={0.06}
+                stroke="#94a3b8"
                 strokeDasharray="6 5"
               />
             </svg>
