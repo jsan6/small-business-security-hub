@@ -40,8 +40,13 @@ MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
 WRAPPED_DAYS = 7  # how long into a month the look back at the last one is offered
 
-# Check ids (agent/checker/macos.py) whose failure leaves a device badly exposed.
-CORE_DEVICE_CHECKS = {"disk_encryption", "os_supported", "system_integrity_protection", "gatekeeper"}
+# Check ids whose failure leaves a device badly exposed: from the Mac checker
+# (agent/checker/macos.py) and the Windows one (agent/windows/checks.ps1).
+CORE_DEVICE_CHECKS = {
+    "disk_encryption", "os_supported",                 # both
+    "system_integrity_protection", "gatekeeper",       # Mac
+    "antivirus", "uac",                                # Windows
+}
 
 Severity = Literal["urgent", "warning", "info"]
 SEVERITY_ORDER = {"urgent": 0, "warning": 1, "info": 2}

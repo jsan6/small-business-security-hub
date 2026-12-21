@@ -80,6 +80,34 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   )
 }
 
+// How to run the checker on each kind of computer (agent/check.py on a Mac,
+// agent/windows/check.ps1 on Windows).
+type Platform = 'macos' | 'windows'
+
+const CHECKERS: Record<Platform, { label: string; open: string; hint: string; run: string }> = {
+  macos: {
+    label: 'Mac',
+    open: 'On the Mac, open Terminal in the Security Hub folder.',
+    hint: 'The checker is the agent folder inside it.',
+    run: 'python3 agent/check.py',
+  },
+  windows: {
+    label: 'Windows PC',
+    open: 'On the PC, open PowerShell in the Security Hub folder.',
+    hint: 'In File Explorer, right-click the folder and choose Open in Terminal. No administrator rights needed.',
+    run: 'powershell -NoProfile -ExecutionPolicy Bypass -File agent\\windows\\check.ps1',
+  },
+}
+
+function pairCommandFor(platform: Platform, code: string, server: string) {
+  const run = CHECKERS[platform].run
+  return platform === 'windows' ? `${run} -Pair ${code} -Server ${server}` : `${run} --pair ${code} --server ${server}`
+}
+
+function scheduleCommandFor(platform: string) {
+  return platform === 'windows' ? `${CHECKERS.windows.run} -Schedule` : `${CHECKERS.macos.run} --schedule`
+}
+
 function PairingPanel({
   pairing,
   paired,
@@ -91,8 +119,11 @@ function PairingPanel({
 }) {
   const server = window.location.origin
   const insecure = window.location.protocol === 'http:' && !isLocal(window.location.hostname)
-  const pairCommand = `python3 agent/check.py --pair ${pairing.code} --server ${server}`
-  const scheduleCommand = 'python3 agent/check.py --schedule'
+  const [platform, setPlatform] = useState<Platform>(() =>
+    /Windows/i.test(navigator.userAgent) ? 'windows' : 'macos',
+  )
+  const checker = CHECKERS[platform]
+  const pairCommand = pairCommandFor(platform, pairing.code, server)
   const expires = new Date(pairing.expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -112,14 +143,30 @@ function PairingPanel({
           <p>
             <strong className="font-semibold">{paired.name}</strong> is paired and its first report is below.
             To have it send results every day, run{' '}
-            <code className="rounded bg-slate-900 px-1.5 py-0.5">{scheduleCommand}</code> on it.
+            <code className="break-all rounded bg-slate-900 px-1.5 py-0.5">{scheduleCommandFor(paired.platform)}</code> on it.
           </p>
         </div>
       ) : (
         <>
           <p className="mt-1 text-sm text-slate-400">
-            The checker runs on the Mac and only reads its settings. It never changes anything.
+            The checker runs on the device and only reads its settings. It never changes anything.
           </p>
+
+          <div role="group" aria-label="Kind of device" className="mt-3 inline-flex rounded-lg border border-slate-700 p-0.5">
+            {(Object.keys(CHECKERS) as Platform[]).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={platform === option}
+                onClick={() => setPlatform(option)}
+                className={`rounded-md px-3 py-1.5 text-xs font-medium ${
+                  platform === option ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {CHECKERS[option].label}
+              </button>
+            ))}
+          </div>
 
           {insecure && (
             <p role="alert" className="mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
@@ -130,8 +177,8 @@ function PairingPanel({
 
           <ol className="mt-4 space-y-4 text-sm text-slate-200">
             <li>
-              <p className="font-medium text-white">1. On the Mac, open Terminal in the Security Hub folder.</p>
-              <p className="mt-1 text-xs text-slate-400">The checker is the agent folder inside it.</p>
+              <p className="font-medium text-white">1. {checker.open}</p>
+              <p className="mt-1 text-xs text-slate-400">{checker.hint}</p>
             </li>
             <li>
               <p className="font-medium text-white">2. Run this command:</p>
@@ -257,7 +304,7 @@ function DeviceCard({
             {stale && (
               <p className="mt-1 text-xs text-slate-300">
                 It may be switched off, or not scheduled. To send a report every day, run{' '}
-                <code className="rounded bg-slate-900 px-1 py-0.5">python3 agent/check.py --schedule</code> on it.
+                <code className="break-all rounded bg-slate-900 px-1 py-0.5">{scheduleCommandFor(device.platform)}</code> on it.
               </p>
             )}
           </div>
@@ -457,10 +504,10 @@ export default function Devices({ user }: { user: Pick<User, 'role'> }) {
         <div className="max-w-2xl">
           <p className="text-sm leading-6 text-slate-300">
             Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
-            updates, backups, screen lock and more) and sends the results here. It only reads: it never changes
+            antivirus, updates, screen lock and more) and sends the results here. It only reads: it never changes
             settings, runs commands sent to it, or looks at files, browsing, messages or location.
           </p>
-          <p className="mt-2 text-xs text-slate-400">The checker works on macOS for now.</p>
+          <p className="mt-2 text-xs text-slate-400">The checker works on Macs and Windows PCs.</p>
         </div>
         {canManage && !pairing && (
           <button

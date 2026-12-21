@@ -466,7 +466,7 @@ class DeviceReportUpload(BaseModel):
 
     checker_version: str = Field(min_length=1, max_length=20, pattern=r"^[0-9A-Za-z.\-+]+$")
     collected_at: datetime
-    platform: Literal["macos"]
+    platform: Literal["macos", "windows"]
     device: DeviceIdentity
     summary: DeviceReportSummary
     checks: list[DeviceCheck] = Field(min_length=1, max_length=50)

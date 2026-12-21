@@ -1,4 +1,5 @@
 import copy
+import json
 import sys
 from datetime import timedelta
 
@@ -128,7 +129,7 @@ def test_guessing_codes_is_rate_limited(client):
     lambda r: r["checks"].append(dict(r["checks"][0])),                # the same check twice
     lambda r: r["checks"][0].__setitem__("status", "maybe"),
     lambda r: r["checks"][0].__setitem__("evidence", "x" * 301),
-    lambda r: r.__setitem__("platform", "windows"),
+    lambda r: r.__setitem__("platform", "linux"),
     lambda r: r.__setitem__("checks", []),
 ])
 def test_reports_must_match_the_checkers_format(client, change):
@@ -237,3 +238,27 @@ def test_the_real_checkers_report_is_accepted(client):
     report = build_report(run=run)
     device_id, _ = pair(client, report=report)
     assert listed(client, device_id)["latest_report"]["failed"] == 2
+
+
+WINDOWS_SAMPLE = AGENT_DIR / "windows" / "tests" / "sample-report.json"
+
+
+def test_the_windows_checkers_report_is_accepted(client):
+    """Drift check: agent/windows/tests/run-tests.ps1 writes this sample (and CI
+    checks it's up to date), so a Windows report must pass the server's schema."""
+    report = json.loads(WINDOWS_SAMPLE.read_text(encoding="utf-8"))
+    assert report["platform"] == "windows"
+    device_id, token = pair(client, report=report)
+    device = listed(client, device_id)
+    assert (device["platform"], device["os_name"]) == ("windows", "Windows 11")
+    assert device["latest_report"]["failed"] == report["summary"]["fail"]
+    assert upload(token, report).status_code == 201
+
+
+def test_a_device_keeps_the_platform_it_paired_with(client):
+    _, token = pair(client)  # a Mac
+    windows = copy.deepcopy(REPORT)
+    windows["platform"] = "windows"
+    response = upload(token, windows)
+    assert response.status_code == 422
+    assert "paired as macos" in response.text

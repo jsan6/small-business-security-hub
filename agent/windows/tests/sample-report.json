@@ -1,0 +1,80 @@
+{
+  "checker_version": "0.1.0",
+  "collected_at": "2026-12-21T09:30:00Z",
+  "platform": "windows",
+  "device": {
+    "model": "Microsoft Corporation Surface Laptop 7",
+    "os_name": "Windows 11",
+    "os_version": "25H2 (build 26200.7462)"
+  },
+  "summary": {
+    "pass": 7,
+    "fail": 1,
+    "unknown": 1
+  },
+  "checks": [
+    {
+      "id": "disk_encryption",
+      "title": "Disk encryption (BitLocker)",
+      "status": "pass",
+      "evidence": "BitLocker is on for C:.",
+      "fix": null
+    },
+    {
+      "id": "firewall",
+      "title": "Windows Firewall",
+      "status": "pass",
+      "evidence": "On for Domain, Private, Public networks.",
+      "fix": null
+    },
+    {
+      "id": "antivirus",
+      "title": "Antivirus",
+      "status": "pass",
+      "evidence": "Windows Defender is on and up to date.",
+      "fix": null
+    },
+    {
+      "id": "secure_boot",
+      "title": "Secure Boot",
+      "status": "pass",
+      "evidence": "Secure Boot is on.",
+      "fix": null
+    },
+    {
+      "id": "uac",
+      "title": "User Account Control",
+      "status": "pass",
+      "evidence": "Windows asks before apps make changes to this PC.",
+      "fix": null
+    },
+    {
+      "id": "os_supported",
+      "title": "Windows version still gets security updates",
+      "status": "pass",
+      "evidence": "Windows 11 25H2 (build 26200.7462), Professional edition. Gets security updates until Oct 12, 2027 (Home/Pro).",
+      "fix": null
+    },
+    {
+      "id": "automatic_updates",
+      "title": "Automatic updates",
+      "status": "pass",
+      "evidence": "Windows downloads and installs updates automatically.",
+      "fix": null
+    },
+    {
+      "id": "pending_updates",
+      "title": "Updates waiting to install",
+      "status": "unknown",
+      "evidence": "Not checked. Run with -CheckUpdates (it asks Microsoft's servers, so it needs internet and can take a minute).",
+      "fix": "Couldn't check automatically. To check yourself: Settings > Windows Update."
+    },
+    {
+      "id": "screen_lock",
+      "title": "Screen lock",
+      "status": "fail",
+      "evidence": "No screen saver is set; it doesn't sleep within 15 minutes, both plugged in and on battery.",
+      "fix": "Search the Start menu for \"Change screen saver\", pick a screen saver, set Wait to 5 minutes (15 at most) and tick \"On resume, display logon screen\". Or set this PC to sleep within 15 minutes in Settings > System > Power, and set Settings > Accounts > Sign-in options > \"If you've been away, when should Windows require you to sign in again?\" to \"When PC wakes up from sleep\"."
+    }
+  ]
+}
