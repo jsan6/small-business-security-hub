@@ -16,9 +16,20 @@ python3 agent/check.py --pretty --check-updates  # also look for updates waiting
 
 It runs with the Python that comes with macOS (3.9 or later) and uses only Python's standard library. This is the Mac checker; for Windows PCs, see [`windows/`](windows/README.md).
 
+### Install it from your Security Hub
+
+A Mac doesn't need the Security Hub folder. In Security Hub, open **Devices**, click **Add a device** (owners only) and choose **Mac**. It shows one command to paste into Terminal on that Mac. The command:
+
+1. downloads the checker from your Security Hub (`/api/checker/macos.zip`, the files listed under [How it's built](#how-its-built) without the tests);
+2. checks the download's SHA-256 against the fingerprint the page shows, and stops, installing nothing, if it differs;
+3. unpacks it into `~/Library/Application Support/SecurityHub/checker`, so the daily schedule keeps working on its own;
+4. pairs and sends the first report, and, if **Also send a report every day** is ticked, runs `--schedule`.
+
+The fingerprint makes sure the download is complete and is the one the page describes. It can't protect you from a Security Hub you don't trust: the page and the download come from the same place. The download is over https (or this computer itself), and the checker refuses plain http to other computers. Running it again later with a new code installs the newest checker, but it also pairs again, so the Mac shows twice on the Devices page until you remove the older entry.
+
 ### Send results to Security Hub
 
-1. In Security Hub, open **Devices** and click **Add a device** (owners only). It shows a one-time pairing code and the exact command, for example:
+1. In Security Hub, open **Devices** and click **Add a device** (owners only). Besides the install command above, it shows the command for a computer that already has the Security Hub folder, for example:
 
    ```bash
    python3 agent/check.py --pair K7QM-3XPD --server http://localhost:5173

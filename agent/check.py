@@ -35,6 +35,11 @@ from checker.macos import UPDATES_TIMEOUT  # noqa: E402
 from checker.report import build_report, format_pretty  # noqa: E402
 
 
+def _run_again() -> str:
+    """How to run this checker again, wherever it is (the project folder, or installed)."""
+    return f'python3 "{os.path.abspath(__file__)}"'
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Check this Mac's security settings (read-only) and print a report."
@@ -105,7 +110,7 @@ def main(argv=None) -> int:
         print(f"This Mac will send a report every day at {done['time']} (or when it next wakes, if it was asleep).")
         print(f"Schedule: {done['plist']}")
         print(f"Errors, if any, are written to: {done['log']}")
-        print("To stop: python3 agent/check.py --unschedule")
+        print(f"To stop: {_run_again()} --unschedule")
         return 0
 
     if args.pair:
@@ -123,7 +128,7 @@ def main(argv=None) -> int:
         if args.pair:
             paired = client.pair(args.server, args.pair, report)
             print(f'\nPaired as "{paired["name"]}" and sent this report to {paired["server"]}.', file=sys.stderr)
-            print("To send a report every day: python3 agent/check.py --schedule", file=sys.stderr)
+            print(f"To send a report every day: {_run_again()} --schedule", file=sys.stderr)
         elif args.send:
             server = client.send(report)
             if not args.quiet:

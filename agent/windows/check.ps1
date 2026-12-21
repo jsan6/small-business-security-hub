@@ -45,7 +45,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'client.ps1')
 . (Join-Path $PSScriptRoot 'schedule.ps1')
 
-$runAs = 'powershell -NoProfile -ExecutionPolicy Bypass -File agent\windows\check.ps1'
+# How to run this checker again, wherever it is (the project folder, or installed in AppData).
+$runAs = "powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
 
 function Write-Message([string]$Text) { [Console]::Error.WriteLine($Text) }
 
