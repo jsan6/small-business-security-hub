@@ -95,7 +95,9 @@ Check 'install: a download that doesn''t match installs nothing' ($run.Output -l
 $run = Invoke-Pasted $install.command
 Write-Output $run.Output
 Check 'install: the checker is saved in AppData' (Test-Path -LiteralPath (Join-Path $installed 'check.ps1'))
-Check 'install: its hints name the installed checker' ($run.Output -like "*-File `"$installed\check.ps1`" -Schedule*") $run.Output
+# Captured stderr is wrapped at the console width, so compare without any whitespace.
+$flat = $run.Output -replace '\s', ''
+Check 'install: its hints name the installed checker' ($flat -like "*-File`"$($installed -replace '\s', '')\check.ps1`"-Schedule*") $run.Output
 Check 'install: no tests are installed' (-not (Test-Path -LiteralPath (Join-Path $installed 'tests')))
 $devices = @(Invoke-RestMethod -Uri "$Server/api/devices" -WebSession $session | ForEach-Object { $_ })
 Check 'install: paired and reported (a second device now)' ($devices.Count -eq 2 -and @($devices | Where-Object { $_.latest_report }).Count -eq 2) $devices.Count
