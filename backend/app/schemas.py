@@ -397,7 +397,7 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "wrapped"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
@@ -529,6 +529,8 @@ class DeviceRead(BaseModel):
     paired_at: datetime
     last_report_at: datetime | None
     latest_report: DeviceLatestReport | None = None
+    # The newer checker version this Security Hub offers, if the device's is older.
+    checker_update: str | None = None
 
 
 # -----------------------------------------

@@ -10,6 +10,7 @@ import {
   DatabaseBackup,
   Hourglass,
   Laptop,
+  RefreshCw,
   ShieldAlert,
   Sparkles,
   X,
@@ -49,6 +50,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   backup: DatabaseBackup,
   device_quiet: Laptop,
   device_failing: ShieldAlert,
+  device_outdated: RefreshCw,
   wrapped: Sparkles,
 }
 

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from checker import macos, report
+from checker import CHECKER_VERSION, macos, report
 from checker.macos import CommandResult
 
 TIMEOUT = CommandResult(error="fdesetup didn't answer within 15 seconds")
@@ -369,7 +369,7 @@ def recorded_run(args, timeout):
 
 def test_report_shape_and_summary():
     built = report.build_report(run=recorded_run, now=datetime(2026, 12, 19, 9, 0, tzinfo=timezone.utc))
-    assert built["checker_version"] == "0.1.0"
+    assert built["checker_version"] == CHECKER_VERSION
     assert built["collected_at"] == "2026-12-19T09:00:00Z"
     assert built["platform"] == "macos"
     assert built["device"] == {"model": "MacBook Neo", "os_name": "macOS", "os_version": "27.2.1"}

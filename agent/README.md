@@ -25,7 +25,14 @@ A Mac doesn't need the Security Hub folder. In Security Hub, open **Devices**, c
 3. unpacks it into `~/Library/Application Support/SecurityHub/checker`, so the daily schedule keeps working on its own;
 4. pairs and sends the first report, and, if **Also send a report every day** is ticked, runs `--schedule`.
 
-The fingerprint makes sure the download is complete and is the one the page describes. It can't protect you from a Security Hub you don't trust: the page and the download come from the same place. The download is over https (or this computer itself), and the checker refuses plain http to other computers. Running it again later with a new code installs the newest checker, but it also pairs again, so the Mac shows twice on the Devices page until you remove the older entry.
+The fingerprint makes sure the download is complete and is the one the page describes. It can't protect you from a Security Hub you don't trust: the page and the download come from the same place. The download is over https (or this computer itself), and the checker refuses plain http to other computers. To update it later, use the update command below rather than adding the Mac again (which would pair it a second time).
+
+
+### Keep it up to date
+
+When Security Hub has a newer checker than a device's last report came from, the Devices page says so on that device, and owners get a reminder. Newer checkers know about newer macOS and Windows versions, so results stay accurate. Click **Update the checker** on the device for a command to paste in Terminal on it. It downloads and checks the new checker like the install command does, unpacks it over the installed copy, and sends a fresh report **with the existing pairing**, so the device isn't added twice. It can also point the daily schedule at the installed copy.
+
+The checker never updates itself: a person chooses to run the update. That keeps its promise never to run anything sent from elsewhere, so a Security Hub can't make new code run on a device on its own.
 
 ### Send results to Security Hub
 
@@ -129,6 +136,8 @@ agent/
 Each check is split in two. `check_*` runs the command(s), through a `run` function that is passed in. `parse_*` turns the output into a result, without touching the system. Tests give the parsers recorded output (on, off, unexpected, errors and timeouts), so they never run real commands.
 
 Commands run with `shell=False`, an absolute path, a timeout, no input, and a fixed `PATH`. None uses `sudo`. Each check runs inside its own error guard, so one failure can't stop the others. The checker turns off Python's `__pycache__` files so it writes nothing.
+
+**Versions.** `CHECKER_VERSION` in `checker/__init__.py` is how Security Hub tells which devices need updating, so raise it whenever the checker's files change. `backend/tests/test_checker_download.py` records each version's fingerprint and fails if the files change without a new version.
 
 Run the tests with:
 
