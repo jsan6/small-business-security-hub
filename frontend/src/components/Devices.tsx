@@ -15,11 +15,13 @@ import {
 import {
   apiErrorMessage,
   createPairingCode,
+  getInstallCommand,
   getDevices,
   removeDevice,
   renameDevice,
   type Device,
   type DeviceCheckStatus,
+  type InstallCommand,
   type PairingCode,
   type User,
 } from '../services/api'
@@ -84,28 +86,41 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 // agent/windows/check.ps1 on Windows).
 type Platform = 'macos' | 'windows'
 
-const CHECKERS: Record<Platform, { label: string; open: string; hint: string; run: string }> = {
+const CHECKERS: Record<Platform, { label: string; open: string; hint: string; folderRun: string; installedRun: string }> = {
   macos: {
     label: 'Mac',
-    open: 'On the Mac, open Terminal in the Security Hub folder.',
-    hint: 'The checker is the agent folder inside it.',
-    run: 'python3 agent/check.py',
+    open: 'On the Mac, open Terminal (in Applications, then Utilities).',
+    hint: 'No administrator password needed. The checker is saved in your Library folder, so it keeps working on its own.',
+    folderRun: 'python3 agent/check.py',
+    installedRun: 'python3 "$HOME/Library/Application Support/SecurityHub/checker/check.py"',
   },
   windows: {
     label: 'Windows PC',
-    open: 'On the PC, open PowerShell in the Security Hub folder.',
-    hint: 'In File Explorer, right-click the folder and choose Open in Terminal. No administrator rights needed.',
-    run: 'powershell -NoProfile -ExecutionPolicy Bypass -File agent\\windows\\check.ps1',
+    open: 'On the PC, open PowerShell (search the Start menu for PowerShell).',
+    hint: 'No administrator rights needed. The checker is saved in your AppData folder, so it keeps working on its own.',
+    folderRun: 'powershell -NoProfile -ExecutionPolicy Bypass -File agent\\windows\\check.ps1',
+    installedRun: 'powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\\SecurityHub\\checker\\check.ps1"',
   },
 }
 
-function pairCommandFor(platform: Platform, code: string, server: string) {
-  const run = CHECKERS[platform].run
+// For a computer that already has the Security Hub folder (the checker is in agent/).
+function folderCommandFor(platform: Platform, code: string, server: string) {
+  const run = CHECKERS[platform].folderRun
   return platform === 'windows' ? `${run} -Pair ${code} -Server ${server}` : `${run} --pair ${code} --server ${server}`
 }
 
+// Where the install command puts the checker.
 function scheduleCommandFor(platform: string) {
-  return platform === 'windows' ? `${CHECKERS.windows.run} -Schedule` : `${CHECKERS.macos.run} --schedule`
+  return platform === 'windows' ? `${CHECKERS.windows.installedRun} -Schedule` : `${CHECKERS.macos.installedRun} --schedule`
+}
+
+function CommandBox({ command }: { command: string }) {
+  return (
+    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <code className="break-all font-mono text-xs text-cyan-100">{command}</code>
+      <CopyButton text={command} label="Copy command" />
+    </div>
+  )
 }
 
 function PairingPanel({
@@ -122,14 +137,32 @@ function PairingPanel({
   const [platform, setPlatform] = useState<Platform>(() =>
     /Windows/i.test(navigator.userAgent) ? 'windows' : 'macos',
   )
+  const [daily, setDaily] = useState(true)
+  // The answer for one choice of platform and schedule; stale answers aren't shown.
+  const [answer, setAnswer] = useState<{ key: string; install?: InstallCommand; error?: string } | null>(null)
+  const choice = `${platform}:${daily}`
+  const install = answer?.key === choice ? answer.install ?? null : null
+  const installError = answer?.key === choice ? answer.error ?? '' : ''
   const checker = CHECKERS[platform]
-  const pairCommand = pairCommandFor(platform, pairing.code, server)
+  const folderCommand = folderCommandFor(platform, pairing.code, server)
   const expires = new Date(pairing.expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const dailyId = useId()
 
   useEffect(() => {
     headingRef.current?.focus()
   }, [])
+
+  useEffect(() => {
+    let current = true
+    const key = `${platform}:${daily}`
+    getInstallCommand(platform, pairing.code, server, daily)
+      .then((made) => current && setAnswer({ key, install: made }))
+      .catch((err) => current && setAnswer({ key, error: apiErrorMessage(err, 'Unable to make the install command.') }))
+    return () => {
+      current = false
+    }
+  }, [platform, pairing.code, server, daily])
 
   return (
     <section aria-labelledby="pair-heading" className={`${card} border-cyan-800`}>
@@ -142,8 +175,12 @@ function PairingPanel({
           <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <p>
             <strong className="font-semibold">{paired.name}</strong> is paired and its first report is below.
-            To have it send results every day, run{' '}
-            <code className="break-all rounded bg-slate-900 px-1.5 py-0.5">{scheduleCommandFor(paired.platform)}</code> on it.
+            {daily
+              ? ' If you used the command above, it also set it to send a report every day at 12:30.'
+              : ' To have it send results every day, run this on it: '}
+            {!daily && (
+              <code className="break-all rounded bg-slate-900 px-1.5 py-0.5">{scheduleCommandFor(paired.platform)}</code>
+            )}
           </p>
         </div>
       ) : (
@@ -181,15 +218,38 @@ function PairingPanel({
               <p className="mt-1 text-xs text-slate-400">{checker.hint}</p>
             </li>
             <li>
-              <p className="font-medium text-white">2. Run this command:</p>
-              <div className="mt-2 flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <code className="break-all font-mono text-xs text-cyan-100">{pairCommand}</code>
-                <CopyButton text={pairCommand} label="Copy command" />
-              </div>
-              <p className="mt-2 text-xs text-slate-400">
-                Pairing code <strong className="font-mono text-sm tracking-wider text-white">{pairing.code}</strong>.
-                It works once, until {expires}.
-              </p>
+              <p className="font-medium text-white">2. Paste this command and press {platform === 'windows' ? 'Enter' : 'Return'}:</p>
+              <label htmlFor={dailyId} className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+                <input
+                  id={dailyId}
+                  type="checkbox"
+                  checked={daily}
+                  onChange={(event) => setDaily(event.target.checked)}
+                  className="h-4 w-4 accent-cyan-500"
+                />
+                Also send a report every day (at 12:30)
+              </label>
+              {install ? (
+                <>
+                  <CommandBox command={install.command} />
+                  <p className="mt-2 text-xs text-slate-400">
+                    It downloads checker {install.version} from this Security Hub, makes sure the download is complete
+                    and is exactly the one shown here (fingerprint{' '}
+                    <span className="font-mono">{install.sha256.slice(0, 12)}…</span>), then pairs and sends a first
+                    report. Pairing code <strong className="font-mono text-sm tracking-wider text-white">{pairing.code}</strong>{' '}
+                    works once, until {expires}.
+                  </p>
+                </>
+              ) : installError ? (
+                <FormError message={installError} />
+              ) : (
+                <p className="mt-2 text-xs text-slate-400" aria-live="polite">Preparing the command…</p>
+              )}
+              <details className="mt-3 text-xs text-slate-400" open={!!installError}>
+                <summary className="cursor-pointer hover:text-slate-200">This computer already has the Security Hub folder?</summary>
+                <p className="mt-2">Open {platform === 'windows' ? 'PowerShell' : 'Terminal'} in that folder and run:</p>
+                <CommandBox command={folderCommand} />
+              </details>
             </li>
             <li>
               <p className="font-medium text-white">3. Keep this page open.</p>

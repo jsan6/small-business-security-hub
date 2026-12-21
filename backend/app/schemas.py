@@ -486,6 +486,14 @@ class DevicePaired(BaseModel):
     token: str
 
 
+class InstallCommand(BaseModel):
+    platform: Literal["macos", "windows"]
+    command: str
+    sha256: str
+    version: str
+    size: int
+
+
 class PairingCodeCreated(BaseModel):
     code: str
     expires_at: datetime

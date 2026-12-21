@@ -73,6 +73,37 @@ Check 'sending after unpairing says how to pair' ($run.Code -eq 1 -and $run.Outp
 $run = Invoke-Checker @('-Pair', 'ABCD-EFGH', '-Server', 'http://hub.example.com')
 Check 'plain http to another computer is refused' ($run.Code -eq 1 -and $run.Output -like '*Use an https:// address*') $run.Output
 
+# --- Adding a device from anywhere: the install command from the Devices page, run as is ---
+# Passed as -EncodedCommand, so its quotes reach PowerShell exactly as a person would paste them.
+function Invoke-Pasted([string]$Command) {
+    $ErrorActionPreference = 'Continue'
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Command))
+    $output = & $powershell -NoProfile -EncodedCommand $encoded 2>&1 | Out-String
+    @{ Code = $LASTEXITCODE; Output = $output }
+}
+function Get-InstallCommand {
+    $code = (Invoke-RestMethod -Method Post -Uri "$Server/api/devices/pairing-codes" -Headers $headers -WebSession $session).code
+    Invoke-RestMethod -Uri "$Server/api/devices/install-command?platform=windows&code=$code&server=$Server&schedule=true" -WebSession $session
+}
+$installed = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'SecurityHub\checker'
+
+$install = Get-InstallCommand
+$wrong = $install.command.Replace($install.sha256.ToUpper(), ('0' * 64))
+$run = Invoke-Pasted $wrong
+Check 'install: a download that doesn''t match installs nothing' ($run.Output -like '*nothing was installed*' -and -not (Test-Path -LiteralPath $installed)) $run.Output
+
+$run = Invoke-Pasted $install.command
+Write-Output $run.Output
+Check 'install: the checker is saved in AppData' (Test-Path -LiteralPath (Join-Path $installed 'check.ps1'))
+Check 'install: no tests are installed' (-not (Test-Path -LiteralPath (Join-Path $installed 'tests')))
+$devices = @(Invoke-RestMethod -Uri "$Server/api/devices" -WebSession $session)
+Check 'install: paired and reported (a second device now)' ($devices.Count -eq 2 -and @($devices | Where-Object { $_.latest_report }).Count -eq 2) $devices.Count
+$task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
+Check 'install: daily task runs the installed checker' ($task -and $task.Actions[0].Arguments -like "*$installed\check.ps1*-Send -Quiet*") $(if ($task) { $task.Actions[0].Arguments })
+
+$cleanup = & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $installed 'check.ps1') -Unpair 2>&1 | Out-String
+Check 'install: the installed checker unpairs and unschedules' (-not (Test-Path -LiteralPath $pairingFile) -and -not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) $cleanup
+
 Write-Output ''
 if ($script:failures -gt 0) { Write-Output "$($script:failures) failed"; exit 1 }
 Write-Output 'all passed'

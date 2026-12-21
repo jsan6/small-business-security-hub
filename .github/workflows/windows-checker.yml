@@ -1,7 +1,7 @@
 # Runs the Windows device checker on a real (throwaway) Windows machine:
 # its tests in both Windows PowerShell 5.1 and PowerShell 7, a real check of
 # the machine, and pairing and sending to a real Security Hub with an empty,
-# throwaway database.
+# throwaway database, including the install command from the Devices page.
 #
 # Only runs when the checker or the report format changes. On a private repo,
 # Windows minutes count double against the plan's included minutes.
@@ -14,12 +14,14 @@ on:
       - 'agent/windows/**'
       - 'backend/app/schemas.py'
       - 'backend/app/devices.py'
+      - 'backend/app/checker_download.py'
       - '.github/workflows/windows-checker.yml'
   pull_request:
     paths:
       - 'agent/windows/**'
       - 'backend/app/schemas.py'
       - 'backend/app/devices.py'
+      - 'backend/app/checker_download.py'
       - '.github/workflows/windows-checker.yml'
   workflow_dispatch:
 

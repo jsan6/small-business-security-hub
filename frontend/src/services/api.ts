@@ -753,6 +753,28 @@ export async function createPairingCode(): Promise<PairingCode> {
   return response.data
 }
 
+export interface InstallCommand {
+  platform: 'macos' | 'windows'
+  command: string
+  sha256: string
+  version: string
+  size: number
+}
+
+// The one command that downloads the checker from this Security Hub, checks
+// it, and pairs (see backend/app/checker_download.py). Owners only.
+export async function getInstallCommand(
+  platform: 'macos' | 'windows',
+  code: string,
+  server: string,
+  schedule: boolean,
+): Promise<InstallCommand> {
+  const response = await api.get<InstallCommand>('/devices/install-command', {
+    params: { platform, code, server, schedule },
+  })
+  return response.data
+}
+
 export async function renameDevice(id: number, name: string): Promise<Device> {
   const response = await api.patch<Device>(`/devices/${id}`, { name })
   return response.data

@@ -18,9 +18,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File agent\windows\check.ps1 -Pre
 
 It runs with Windows PowerShell 5.1, which is built into Windows 10 and 11, so there's nothing to install. It also works in PowerShell 7. Windows doesn't run downloaded scripts by default; `-ExecutionPolicy Bypass` allows this one run only and changes no setting.
 
+### Install it from your Security Hub
+
+A PC doesn't need the Security Hub folder. In Security Hub, open **Devices**, click **Add a device** (owners only) and choose **Windows PC**. It shows one command to paste into PowerShell on that PC. The command:
+
+1. downloads the checker from your Security Hub (`/api/checker/windows.zip`: the `.ps1` files and this README, no tests), without following redirects;
+2. checks the download's SHA-256 against the fingerprint the page shows, and stops, installing nothing, if it differs;
+3. unpacks it into `%LOCALAPPDATA%\SecurityHub\checker`, so the daily schedule keeps working on its own;
+4. pairs and sends the first report, and, if **Also send a report every day** is ticked and pairing worked, runs `-Schedule`.
+
+The fingerprint makes sure the download is complete and is the one the page describes. It can't protect you from a Security Hub you don't trust: the page and the download come from the same place. The GitHub workflow runs this exact command on a Windows machine, including one with a wrong fingerprint.
+
 ### Send results to Security Hub
 
-1. In Security Hub, open **Devices**, click **Add a device** (owners only) and choose **Windows PC**. It shows a one-time code and the exact command, for example:
+1. In Security Hub, open **Devices**, click **Add a device** (owners only) and choose **Windows PC**. Besides the install command above, it shows the command for a computer that already has the Security Hub folder, for example:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File agent\windows\check.ps1 -Pair K7QM-3XPD -Server https://hub.example.com
