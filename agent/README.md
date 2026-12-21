@@ -14,7 +14,7 @@ python3 agent/check.py                           # JSON report
 python3 agent/check.py --pretty --check-updates  # also look for updates waiting to install
 ```
 
-It runs with the Python that comes with macOS (3.9 or later) and uses only Python's standard library. It works on macOS only for now.
+It runs with the Python that comes with macOS (3.9 or later) and uses only Python's standard library. This is the Mac checker; for Windows PCs, see [`windows/`](windows/README.md).
 
 ### Send results to Security Hub
 
