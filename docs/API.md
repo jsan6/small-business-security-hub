@@ -1,0 +1,55 @@
+# API overview
+
+Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs` in development, or at `/api/docs` with `python start.py --api-docs`. For everything else, see the [guide](GUIDE.md).
+
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/`, `/health` | Service info and health check (public) |
+| GET | `/auth/status` | Whether setup is needed, and the signed-in user, if any (public) |
+| POST | `/auth/signup` | Only with `SECURITY_HUB_HOSTED=1`: create a new workspace with this person as owner (same fields as setup). Limited to 5 an hour per address |
+| POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
+| POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
+| GET | `/auth/me` | The signed-in user |
+| POST | `/auth/change-password` | Change your password; ends your other sessions |
+| GET | `/devices` | Paired devices, each with its latest report |
+| POST | `/devices/pairing-codes` | A one-time pairing code, valid for 15 minutes (owners only) |
+| PATCH / DELETE | `/devices/{id}` | Rename, or remove a device and its reports, which stops its token (owners only) |
+| GET | `/devices/install-command?platform=&code=&server=&schedule=` | The one command that installs the checker on a new device, pairs it and (optionally) schedules it (owners only). The server address and code are checked strictly, because the command is pasted into a terminal |
+| GET | `/devices/{id}/update-command?server=&schedule=` | The command that updates a device's checker and sends a fresh report with its existing pairing (owners only). Devices whose last report came from an older checker have `checker_update` set, and owners get a reminder |
+| GET | `/checker/macos.zip`, `/checker/windows.zip` | The device checker, built from this copy's `agent/` folder (the same bytes, and so the same SHA-256, every time). No sign-in needed: it's only the checker's code |
+| POST | `/devices/pair` | For the checker: trade a code and the first report for a device token. Failed attempts are rate-limited |
+| POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
+| GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
+| POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
+| GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
+| GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
+| GET / POST | `/users` | List or add people (owners only) |
+| PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
+| POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
+| GET | `/overview` | Security score with its parts, and its history (`days`, default 365). Also records the score if it has changed |
+| GET | `/dashboard` | Counts of assets, high-criticality assets, assessments, controls needing attention, and open risks |
+| GET | `/assets` | List assets. Query: `search`, `asset_type`, `status`, `criticality`, `skip`, `limit` (≤100). Returns `{items, total, skip, limit}` |
+| POST | `/assets` | Create an asset |
+| GET / PATCH / DELETE | `/assets/{id}` | Read, update or delete one asset |
+| GET / POST | `/assessments` | List or record control assessments |
+| PATCH / DELETE | `/assessments/{id}` | Update (re-stamps `assessed_at`) or delete an assessment |
+| GET / POST | `/risks` | List or create risks (each includes `updated_at`, when it last changed) |
+| PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
+| GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
+| PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
+| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `backup`, `audit`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
+| GET | `/backups/{name}` | Download a saved backup (owners only) |
+| POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |
+| GET | `/audit/export.csv` | The filtered audit log as CSV, up to 50,000 rows (owners only; the export is itself logged) |
+
+All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
+
+**Allowed values used by the UI**
+- Asset `criticality`: `low`, `medium`, `high`
+- Asset `status`: `active`, `inactive`, `maintenance`, `retired`, `lost`
+- Risk `likelihood` / `impact`: `low`, `medium`, `high`
+- Risk `status`: `open`, `in_progress`, `mitigated`, `accepted`
+- Assessment `status` values counted as needing attention: `needs_improvement`, `not_in_place`
+- Remediation `status`: `todo`, `in_progress`, `blocked`, `done`; `priority`: `low`, `medium`, `high`; `due_date`: `YYYY-MM-DD`
