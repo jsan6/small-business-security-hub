@@ -73,7 +73,7 @@ def test_the_mac_command_fetches_checks_and_pairs(client):
         download = anyone.get("/checker/macos.zip").content
     assert body["sha256"] == hashlib.sha256(download).hexdigest()
     assert body["size"] == len(download)
-    assert body["version"] == "0.1.0"
+    assert body["version"] == checker_download.checker_version("macos")
     text = body["command"]
     assert f'curl -fsS -o "$z" "{SERVER}/api/checker/macos.zip"' in text
     assert f'= "{body["sha256"]}" ]; then' in text
@@ -142,3 +142,98 @@ def test_only_owners_get_install_commands(client):
         assert command(member).status_code == 403
     with make_client() as anyone:
         assert command(anyone).status_code == 401
+
+
+# -----------------------------------------
+# Keeping installed checkers up to date
+# -----------------------------------------
+
+# Each released version's fingerprint. Installed checkers are told about an
+# update only when the version goes up, so changing the checker's files
+# without a new version would leave every device on the old ones. When this
+# fails: raise CHECKER_VERSION (agent/checker/__init__.py) or
+# $script:CheckerVersion (agent/windows/checks.ps1), and add the new line.
+FINGERPRINTS = {
+    "macos": {"0.2.0": "51fbf9ac453958729aa1cf442d3215fba6efaf8805cc8ccc374010ec307ca015"},
+    "windows": {"0.2.0": "465efe834123f2ce885733a399eb688da1b9bcadefeee3e86678eed46ba9a56d"},
+}
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+def test_changing_the_checker_means_a_new_version(platform):
+    version = checker_download.checker_version(platform)
+    fingerprint = hashlib.sha256(checker_download.build_zip(platform)).hexdigest()
+    assert FINGERPRINTS[platform].get(version) == fingerprint, (
+        f"The {platform} checker's files changed, so give it a new version "
+        f"(it's {version}) and record {fingerprint} for it in FINGERPRINTS."
+    )
+
+
+@pytest.mark.parametrize("reported, offered, expected", [
+    ("0.1.0", "0.2.0", "0.2.0"),
+    ("0.2.0", "0.2.0", None),
+    ("0.3.0", "0.2.0", None),       # a newer checker than this server's: nothing to offer
+    ("0.1.9", "0.1.10", "0.1.10"),  # numbers, not text
+    ("custom", "0.2.0", None),      # anything odd is never called outdated
+    (None, "0.2.0", None),
+])
+def test_which_versions_are_outdated(monkeypatch, reported, offered, expected):
+    monkeypatch.setattr(checker_download, "checker_version", lambda platform: offered)
+    assert checker_download.available_update("macos", reported) == expected
+
+
+def pair_device(client, version, platform="macos"):
+    from tests.test_devices import REPORT, pair
+    report = {**REPORT, "checker_version": version, "platform": platform}
+    if platform == "windows":
+        report["device"] = {**REPORT["device"], "os_name": "Windows 11", "os_version": "25H2 (build 26200.1)"}
+    device_id, _ = pair(client, report=report)
+    return device_id
+
+
+def listed(client, device_id):
+    return next(item for item in client.get("/devices").json() if item["id"] == device_id)
+
+
+def test_devices_on_an_older_checker_are_flagged(client):
+    current = checker_download.checker_version("macos")
+    old = pair_device(client, "0.1.0")
+    fresh = pair_device(client, current)
+    assert listed(client, old)["checker_update"] == current
+    assert listed(client, fresh)["checker_update"] is None
+
+
+def test_owners_are_reminded_once_per_version(client):
+    old = pair_device(client, "0.1.0")
+    current = checker_download.checker_version("macos")
+    reminders = client.get("/reminders", params={"today": "2026-12-21"}).json()["items"]
+    mine = [item for item in reminders if item["kind"] == "device_outdated" and item["key"] == f"device:{old}:checker:{current}"]
+    assert len(mine) == 1 and mine[0]["severity"] == "info" and mine[0]["page"] == "Devices"
+    assert f"0.1.0 to {current}" in mine[0]["title"]
+
+
+def test_the_update_command_keeps_the_pairing(client):
+    device_id = pair_device(client, "0.1.0")
+    response = client.get(f"/devices/{device_id}/update-command", params={"server": SERVER})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    text = body["command"]
+    assert body["version"] == checker_download.checker_version("macos")
+    assert f'= "{body["sha256"]}" ]; then' in text
+    assert 'python3 "$d/check.py" --send && python3 "$d/check.py" --schedule;' in text
+    assert "--pair" not in text and "--server" not in text
+
+
+def test_the_update_command_follows_the_devices_platform(client):
+    device_id = pair_device(client, "0.1.0", platform="windows")
+    text = client.get(f"/devices/{device_id}/update-command", params={"server": SERVER, "schedule": "false"}).json()["command"]
+    assert '"$d\\check.ps1" -Send }' in text
+    assert "-Pair" not in text and "-Schedule" not in text
+
+
+def test_update_commands_are_checked_like_install_commands(client):
+    device_id = pair_device(client, "0.1.0")
+    assert client.get(f"/devices/{device_id}/update-command", params={"server": "http://hub.example.com"}).status_code == 422
+    assert client.get("/devices/999999/update-command", params={"server": SERVER}).status_code == 404
+    with make_client() as anyone:
+        assert anyone.get(f"/devices/{device_id}/update-command", params={"server": SERVER}).status_code == 401

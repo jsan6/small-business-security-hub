@@ -27,7 +27,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import backup, models, schemas, score, tenancy
+from . import backup, checker_download, models, schemas, score, tenancy
 from .auth import current_user
 from .database import get_db
 
@@ -209,7 +209,7 @@ def _quiet_devices(db: Session, user: models.User, now: datetime) -> list[dict]:
         found.append(_reminder(
             f"device:{device.id}:quiet:{last.date().isoformat()}", "device_quiet", "warning",
             f"{device.name} hasn't reported in {_plural(days, 'day')}",
-            "It may be switched off, or not scheduled. On it, run: python3 agent/check.py --schedule",
+            "It may be switched off, or not scheduled. Run its checker with --schedule (-Schedule on Windows).",
             "Devices", last.date(),
         ))
     return found
@@ -248,6 +248,32 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+def _outdated_checkers(db: Session, user: models.User) -> list[dict]:
+    if user.role != "owner":
+        return []
+    found = []
+    for device in db.scalars(select(models.Device)):
+        report = db.scalar(
+            select(models.DeviceReport)
+            .where(models.DeviceReport.device_id == device.id)
+            .order_by(models.DeviceReport.received_at.desc(), models.DeviceReport.id.desc())
+            .limit(1)
+        )
+        if report is None:
+            continue
+        newer = checker_download.available_update(device.platform, report.checker_version)
+        if newer is None:
+            continue
+        # One per version offered, so the next release brings it back after a dismiss.
+        found.append(_reminder(
+            f"device:{device.id}:checker:{newer}", "device_outdated", "info",
+            f"{device.name}: a newer checker is available ({report.checker_version} to {newer})",
+            "Open Devices and click Update the checker on it. It keeps the device's pairing.",
+            "Devices",
+        ))
+    return found
+
+
 def _wrapped(db: Session, today: date) -> list[dict]:
     if today.day > WRAPPED_DAYS:
         return []
@@ -279,6 +305,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _backup(db, user, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
+        + _outdated_checkers(db, user)
         + _wrapped(db, today)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))

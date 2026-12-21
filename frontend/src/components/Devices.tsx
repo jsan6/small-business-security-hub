@@ -7,6 +7,7 @@ import {
   Laptop,
   Pencil,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -16,6 +17,7 @@ import {
   apiErrorMessage,
   createPairingCode,
   getInstallCommand,
+  getUpdateCommand,
   getDevices,
   removeDevice,
   renameDevice,
@@ -273,6 +275,95 @@ function PairingPanel({
 }
 
 // -----------------------------------------
+// Updating a device's checker
+// -----------------------------------------
+
+// Shown when the device's last report came from an older checker than this
+// Security Hub offers. The command keeps the device's pairing: it downloads,
+// checks and unpacks the new checker, then sends a fresh report. The checker
+// never updates itself; a person chooses to run this.
+function CheckerUpdate({ device, canManage }: { device: Device; canManage: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [daily, setDaily] = useState(true)
+  const [answer, setAnswer] = useState<{ key: string; command?: InstallCommand; error?: string } | null>(null)
+  const dailyId = useId()
+  const panelId = useId()
+  const choice = String(daily)
+  const command = answer?.key === choice ? answer.command ?? null : null
+  const error = answer?.key === choice ? answer.error ?? '' : ''
+
+  useEffect(() => {
+    if (!open || !device.checker_update || !canManage) return
+    let current = true
+    const key = String(daily)
+    getUpdateCommand(device.id, window.location.origin, daily)
+      .then((made) => current && setAnswer({ key, command: made }))
+      .catch((err) => current && setAnswer({ key, error: apiErrorMessage(err, 'Unable to make the update command.') }))
+    return () => {
+      current = false
+    }
+  }, [open, daily, device.id, device.checker_update, canManage])
+
+  if (!device.checker_update) return null
+  const have = device.latest_report?.checker_version ?? 'an older version'
+  const terminal = device.platform === 'windows' ? 'PowerShell' : 'Terminal'
+
+  return (
+    <div className="mt-4 rounded-lg border border-cyan-800/60 bg-cyan-500/5 p-3 text-sm">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-start gap-2 text-cyan-100">
+          <RefreshCw size={16} className="mt-0.5 shrink-0 text-cyan-300" aria-hidden="true" />
+          <span>
+            A newer checker is available: this device has {have}, and {device.checker_update} is ready. Newer checkers
+            know about newer system versions, so results stay accurate.
+          </span>
+        </p>
+        {canManage && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((shown) => !shown)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-700 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:border-cyan-400"
+          >
+            Update the checker
+          </button>
+        )}
+      </div>
+      {!canManage && <p className="mt-1 text-xs text-slate-400">An owner can update it from this page.</p>}
+      {canManage && open && (
+        <div id={panelId} className="mt-3 border-t border-cyan-900/60 pt-3">
+          <p className="text-slate-200">
+            On {device.name}, open {terminal}, paste this and press {device.platform === 'windows' ? 'Enter' : 'Return'}.
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            It keeps the device's pairing (nothing is paired again), checks the download's fingerprint, replaces the
+            checker's files and sends a fresh report. Reload this page to see it.
+          </p>
+          <label htmlFor={dailyId} className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+            <input
+              id={dailyId}
+              type="checkbox"
+              checked={daily}
+              onChange={(event) => setDaily(event.target.checked)}
+              className="h-4 w-4 accent-cyan-500"
+            />
+            Also set the daily report to use the updated checker (at 12:30)
+          </label>
+          {command ? (
+            <CommandBox command={command.command} />
+          ) : error ? (
+            <FormError message={error} />
+          ) : (
+            <p className="mt-2 text-xs text-slate-400" aria-live="polite">Preparing the command…</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// -----------------------------------------
 // One device
 // -----------------------------------------
 
@@ -407,6 +498,8 @@ function DeviceCard({
           </div>
         </div>
       )}
+
+      <CheckerUpdate device={device} canManage={canManage} />
 
       <FormError message={error} />
 

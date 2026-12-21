@@ -3,6 +3,12 @@
     GET /checker/macos.zip      the Mac checker (agent/check.py and agent/checker/)
     GET /checker/windows.zip    the Windows checker (agent/windows/)
     GET /devices/install-command?platform=...&code=...&server=...   owners only
+    GET /devices/{id}/update-command?server=...                      owners only
+
+Updating is the same download and check, unpacked over the installed copy,
+then a report sent with the device's existing pairing: nothing is paired
+again. It's a command a person chooses to run. The checker never updates
+itself, so Security Hub can't make new code run on a device on its own.
 
 The zips are built from this copy's own agent/ folder on each request. Their
 bytes depend only on the files (fixed dates, sorted names), so the SHA-256
@@ -27,10 +33,11 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .auth import require_owner
-from .database import BACKEND_DIR
+from .database import BACKEND_DIR, get_db
 
 Platform = Literal["macos", "windows"]
 
@@ -116,9 +123,32 @@ def check_server(server: str) -> str:
     return server
 
 
-def install_command(platform: str, server: str, code: str, sha256: str, schedule: bool) -> str:
-    """The one command to paste on the new device: download, check, unpack, pair."""
-    if not _CODE.match(code) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+def parse_version(text: str | None) -> tuple[int, ...] | None:
+    """(0, 2, 0) from "0.2.0"; None for anything else, which is never called outdated."""
+    if not text or not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){0,3}", text):
+        return None
+    return tuple(int(part) for part in text.split("."))
+
+
+def available_update(platform: str, reported: str | None) -> str | None:
+    """The version this Security Hub serves, if it's newer than the one a device reported."""
+    try:
+        latest = checker_version(platform)
+    except OSError:  # this copy has no checker to offer
+        return None
+    have, offer = parse_version(reported), parse_version(latest)
+    if have is None or offer is None or offer <= have:
+        return None
+    return latest
+
+
+def install_command(platform: str, server: str, code: str | None, sha256: str, schedule: bool) -> str:
+    """The one command to paste on a device: download, check, unpack, then pair.
+
+    With no code it's the update command: the same, but the last step sends a
+    report with the device's existing pairing instead of pairing again.
+    """
+    if (code is not None and not _CODE.match(code)) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise ValueError("unexpected code or fingerprint")
     url = f"{server}/api/checker/{platform}.zip"
     mismatch = "The download didn't match what Security Hub expected, so nothing was installed."
@@ -130,7 +160,7 @@ def install_command(platform: str, server: str, code: str, sha256: str, schedule
             f'd="{MAC_INSTALL_DIR}" && z="$(mktemp)" && curl -fsS -o "$z" "{url}" && '
             f'if [ "$(shasum -a 256 "$z" | cut -d" " -f1)" = "{sha256}" ]; then '
             f'mkdir -p "$d" && unzip -oq "$z" -d "$d" && rm -f "$z" && '
-            f"{run} --pair {code} --server {server}{then}; "
+            f"{run} {f'--pair {code} --server {server}' if code else '--send'}{then}; "
             f'else rm -f "$z"; echo "{mismatch}"; false; fi'
         )
 
@@ -142,7 +172,7 @@ def install_command(platform: str, server: str, code: str, sha256: str, schedule
         f'Invoke-WebRequest -UseBasicParsing -MaximumRedirection 0 -Uri "{url}" -OutFile $z; '
         f'if ((Test-Path $z) -and (Get-FileHash $z -Algorithm SHA256).Hash -eq "{sha256.upper()}") {{ '
         f"Expand-Archive -Path $z -DestinationPath $d -Force; Remove-Item $z; "
-        f"{run} -Pair {code} -Server {server}{then} }} "
+        f"{run} {f'-Pair {code} -Server {server}' if code else '-Send'}{then} }} "
         f'else {{ Write-Host "{mismatch}" }}'
     )
 
@@ -163,18 +193,7 @@ def download_checker(name: str):
     )
 
 
-@router.get("/devices/install-command", response_model=schemas.InstallCommand)
-def get_install_command(
-    platform: Platform,
-    code: str = Query(max_length=20),
-    server: str = Query(max_length=300),
-    schedule: bool = True,
-    _owner: models.User = Depends(require_owner),
-):
-    server = check_server(server)
-    code = code.strip().upper()
-    if not _CODE.match(code):
-        raise HTTPException(422, "That isn't a pairing code.")
+def _command(platform: str, server: str, code: str | None, schedule: bool) -> dict:
     try:
         content = build_zip(platform)
     except CheckerMissing:
@@ -187,3 +206,32 @@ def get_install_command(
         "version": checker_version(platform),
         "size": len(content),
     }
+
+
+@router.get("/devices/install-command", response_model=schemas.InstallCommand)
+def get_install_command(
+    platform: Platform,
+    code: str = Query(max_length=20),
+    server: str = Query(max_length=300),
+    schedule: bool = True,
+    _owner: models.User = Depends(require_owner),
+):
+    server = check_server(server)
+    code = code.strip().upper()
+    if not _CODE.match(code):
+        raise HTTPException(422, "That isn't a pairing code.")
+    return _command(platform, server, code, schedule)
+
+
+@router.get("/devices/{device_id}/update-command", response_model=schemas.InstallCommand)
+def get_update_command(
+    device_id: int,
+    server: str = Query(max_length=300),
+    schedule: bool = True,
+    db: Session = Depends(get_db),
+    _owner: models.User = Depends(require_owner),
+):
+    device = db.get(models.Device, device_id)  # only this workspace's devices (tenancy.py)
+    if device is None:
+        raise HTTPException(404, "Device not found")
+    return _command(device.platform, check_server(server), None, schedule)

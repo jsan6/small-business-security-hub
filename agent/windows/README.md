@@ -29,6 +29,10 @@ A PC doesn't need the Security Hub folder. In Security Hub, open **Devices**, cl
 
 The fingerprint makes sure the download is complete and is the one the page describes. It can't protect you from a Security Hub you don't trust: the page and the download come from the same place. The GitHub workflow runs this exact command on a Windows machine, including one with a wrong fingerprint.
 
+### Keep it up to date
+
+When Security Hub has a newer checker than a device's last report came from, the Devices page says so on that device, and owners get a reminder. Click **Update the checker** on it for a command to paste in PowerShell on that PC. It downloads and checks the new checker, unpacks it over the installed copy, and sends a fresh report **with the existing pairing**, so the PC isn't added twice. It can also point the daily task at the installed copy. The checker never updates itself: a person chooses to run the update, so a Security Hub can't make new code run on a PC on its own. The GitHub workflow runs this command too.
+
 ### Send results to Security Hub
 
 1. In Security Hub, open **Devices**, click **Add a device** (owners only) and choose **Windows PC**. Besides the install command above, it shows the command for a computer that already has the Security Hub folder, for example:
@@ -119,6 +123,8 @@ agent/windows/
 ```
 
 Each check is split in two. `Read-*` asks Windows for its settings; `ConvertTo-*Check` turns them into a result without touching the system. Tests give the `ConvertTo-*` functions sample values, so they run on any computer with PowerShell. Each check runs inside its own error guard, so one failure can't stop the others. The files are plain ASCII, because Windows PowerShell 5.1 misreads other characters.
+
+**Versions.** `$script:CheckerVersion` in `checks.ps1` is how Security Hub tells which devices need updating, so raise it whenever the checker's files change. `backend/tests/test_checker_download.py` records each version's fingerprint and fails if the files change without a new version.
 
 Run the tests with:
 

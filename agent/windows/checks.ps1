@@ -14,7 +14,7 @@
 
 Set-StrictMode -Version 2.0
 
-$script:CheckerVersion = '0.1.0'
+$script:CheckerVersion = '0.2.0'
 $script:MaxEvidence = 200
 
 . (Join-Path $PSScriptRoot 'supported_windows.ps1')

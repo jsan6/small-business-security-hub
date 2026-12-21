@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import checker_download, models, schemas
 from .audit import Audit, request_details, snapshot
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -112,11 +112,13 @@ def _latest(db: Session, device_id: int) -> models.DeviceReport | None:
 
 
 def _read(db: Session, device: models.Device) -> dict:
+    latest = _latest(db, device.id)
     return {
         **{field: getattr(device, field) for field in (
             "id", "name", "platform", "model", "os_name", "os_version", "paired_at", "last_report_at",
         )},
-        "latest_report": _latest(db, device.id),
+        "latest_report": latest,
+        "checker_update": checker_download.available_update(device.platform, latest.checker_version if latest else None),
     }
 
 

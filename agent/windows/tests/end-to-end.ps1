@@ -104,6 +104,28 @@ Check 'install: paired and reported (a second device now)' ($devices.Count -eq 2
 $task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
 Check 'install: daily task runs the installed checker' ($task -and $task.Actions[0].Arguments -like "*$installed\check.ps1*-Send -Quiet*") $(if ($task) { $task.Actions[0].Arguments })
 
+# --- Updating an installed checker: the update command from the Devices page, run as is ---
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'checks.ps1')
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'client.ps1')
+$current = $script:CheckerVersion
+$mine = @($devices | Sort-Object id)[-1]
+# Make its latest report look like it came from an older checker.
+$older = ConvertFrom-Json (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'sample-report.json'))
+$older.checker_version = '0.1.0'
+[void](Invoke-HubPost "$Server/api/devices/reports" (ConvertTo-Json -InputObject $older -Depth 8) (Get-HubPairing).Token)
+$flagged = @(Invoke-RestMethod -Uri "$Server/api/devices" -WebSession $session | ForEach-Object { $_ }) | Where-Object { $_.id -eq $mine.id }
+Check 'update: a device on an older checker is flagged' ($flagged.checker_update -eq $current) $flagged.checker_update
+
+$update = Invoke-RestMethod -Uri "$Server/api/devices/$($mine.id)/update-command?server=$Server&schedule=true" -WebSession $session
+Check 'update: the command sends, it doesn''t pair' ($update.command -like '*-Send*' -and $update.command -notlike '*-Pair*')
+$run = Invoke-Pasted $update.command
+$after = @(Invoke-RestMethod -Uri "$Server/api/devices" -WebSession $session | ForEach-Object { $_ })
+$updated = $after | Where-Object { $_.id -eq $mine.id }
+Check 'update: still two devices (nothing paired again)' ($after.Count -eq 2) $after.Count
+Check 'update: its new report comes from the current checker, no longer flagged' ($updated.latest_report.checker_version -eq $current -and $null -eq $updated.checker_update) "$($updated.latest_report.checker_version) / $($updated.checker_update) / $($run.Output)"
+$task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
+Check 'update: the daily task still runs the installed checker' ($task -and $task.Actions[0].Arguments -like "*$installed\check.ps1*-Send -Quiet*")
+
 $cleanup = & $powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $installed 'check.ps1') -Unpair 2>&1 | Out-String
 Check 'install: the installed checker unpairs and unschedules' (-not (Test-Path -LiteralPath $pairingFile) -and -not (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)) $cleanup
 

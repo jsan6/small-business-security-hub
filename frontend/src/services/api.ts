@@ -612,7 +612,7 @@ export interface Reminder {
   key: string
   kind:
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
-    | 'device_quiet' | 'device_failing' | 'wrapped'
+    | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -735,6 +735,8 @@ export interface Device {
   paired_at: string
   last_report_at: string | null
   latest_report: DeviceReport | null
+  /** A newer checker version this Security Hub offers, if the device's is older. */
+  checker_update: string | null
 }
 
 export interface PairingCode {
@@ -772,6 +774,13 @@ export async function getInstallCommand(
   const response = await api.get<InstallCommand>('/devices/install-command', {
     params: { platform, code, server, schedule },
   })
+  return response.data
+}
+
+// The command that updates a device's checker and sends a report with its
+// existing pairing (nothing is paired again). Owners only.
+export async function getUpdateCommand(deviceId: number, server: string, schedule: boolean): Promise<InstallCommand> {
+  const response = await api.get<InstallCommand>(`/devices/${deviceId}/update-command`, { params: { server, schedule } })
   return response.data
 }
 
