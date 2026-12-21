@@ -12,6 +12,7 @@ from .backup_api import router as backup_router
 from .workspace import router as workspace_router
 from .reminders import router as reminders_router
 from .devices import router as devices_router
+from .wrapped import router as wrapped_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
@@ -600,4 +601,5 @@ app.include_router(backup_router)
 app.include_router(workspace_router)
 app.include_router(reminders_router)
 app.include_router(devices_router)
+app.include_router(wrapped_router)
 app.include_router(api)

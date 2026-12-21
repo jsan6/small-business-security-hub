@@ -12,6 +12,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 |---|---|---|
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
+| Security Wrapped: a month in review | ✅ `GET /wrapped` (summary figures only, any member) | ✅ **Your month in security** on the Overview, and a reminder in the first week of each month: swipeable cards, save a card as an image, print or save as PDF |
 | Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
 | Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
@@ -43,6 +44,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │   │   ├── backup_api.py      # Owner-only backup routes
 │   │   ├── workspace.py       # Who this copy is for: personal or business
 │   │   ├── reminders.py       # Reminders for the header bell, and dismiss/snooze routes
+│   │   ├── wrapped.py         # Security Wrapped: a month's figures, from stored data
 │   │   ├── devices.py         # Device pairing, report upload, and the Devices page's routes
 │   │   ├── score.py           # Security score and its history
 │   │   ├── tenancy.py         # Workspace isolation: filters every query by workspace
@@ -77,6 +79,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
 │       ├── components/Fortress.tsx    # The score drawn as a castle (SVG)
+│       ├── components/Wrapped.tsx     # Security Wrapped: a month in review, as cards
 │       ├── components/MyTasks.tsx     # Overview: open actions you own, or nobody does
 │       ├── components/RiskCharts.tsx  # Overview: risk matrix and risk aging
 │       ├── components/auth/           # Setup, sign-in and password screens
@@ -85,6 +88,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 │       ├── utils/report.ts            # Builds the findings report and its Markdown export
 │       ├── utils/score.ts             # Score bands and daily score series for the chart
 │       ├── utils/fortress.ts          # What the Fortress shows, worked out from the score
+│       ├── utils/svgImage.ts          # Saves an on-screen SVG as a PNG (Wrapped cards)
 │       ├── utils/dates.ts             # Local dates (YYYY-MM-DD)
 │       ├── data/controls.ts          # Business and personal checklists, by category
 │       ├── workspace.ts               # Workspace context and personal/business wording
@@ -219,6 +223,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Backup | No backup yet, or none in the last 2 days | Owners |
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
+| Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
 
 Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
 
@@ -302,6 +307,7 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 | POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
 | POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
+| GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
@@ -378,6 +384,29 @@ The Overview can show the score as a castle instead of a chart (use **Fortress /
 - Very large numbers are drawn to scale (at most 40 wall sections, 20 lanterns, 4 towers, 8 camps and 8 vines), and the text gives the true counts.
 - When your score has gone up since your last visit (remembered in this browser), the new wall rises and the lanterns light. With **reduce motion** turned on in your system settings, nothing moves, and the same information is shown.
 - Every part can be reached with the keyboard, and a text description of the whole castle is available to screen readers. The mapping lives in [frontend/src/utils/fortress.ts](frontend/src/utils/fortress.ts).
+
+### Security Wrapped
+
+**Your month in security** on the Overview (and a reminder in the first week of each month) opens a look back at one month as a few cards: the headline, what you fixed, your biggest win, steady habits, top closers (business workspaces only), your fortress at the end of the month, and a quest for the next month (the top item from *What to do next*). Pick any month from the first one with activity; the current month shows "so far". A quiet month gets a gentle card ("A calm month. Your fortress held at 62.") rather than a page of zeros.
+
+Move between cards with **Back / Next**, the arrow keys, the dots, or by swiping. **Save this card as an image** downloads a PNG (made in the browser, no upload); **Print or save as PDF** prints just the current card. With reduce motion on, cards don't animate.
+
+Nothing new is stored for it; every figure is worked out on the server from what's already kept ([backend/app/wrapped.py](backend/app/wrapped.py)):
+
+| Figure | Worked out from |
+|---|---|
+| Score at the start and end | The score snapshot in force at each moment |
+| Devices joined your score | The first snapshot with device points after one without. The parts' maximums change then, so the card says so, and that jump doesn't count as a win |
+| Actions completed | Each action's completion date |
+| Risks mitigated | Audit log updates that changed a risk's status to mitigated |
+| Controls put in place | Audit log entries that set an assessment to in place, once per control |
+| Biggest win | The largest rise between two snapshots, and the part that rose most; otherwise the most serious risk mitigated |
+| Days with nothing overdue | Days whose end-of-day score had full follow-through points, out of the days there was a score |
+| Devices that reported every day | A report on every day the device was paired that month. Only the newest 90 reports per device are kept, so older months may say there isn't enough history |
+| Top closers | Who marked the most actions done (from the audit log), by name, at most 3, current members only |
+| Your fortress | The end-of-month snapshot's parts: past months keep only points, so the castle is built to each part's share (the wall to the share of control points, lanterns to device points, a camp per 5 risk points lost, a vine per overdue action) |
+
+Any member can see it, not only owners, but it only ever returns these totals: never audit entries, emails or IP addresses. Like everything else it belongs to one workspace.
 
 ### Risk levels
 

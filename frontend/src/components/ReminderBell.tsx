@@ -11,6 +11,7 @@ import {
   Hourglass,
   Laptop,
   ShieldAlert,
+  Sparkles,
   X,
 } from 'lucide-react'
 
@@ -36,6 +37,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Security Assessments': 'Security Assessments',
   Account: 'Backups',
   Devices: 'Devices',
+  Wrapped: 'your month in security',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -47,6 +49,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   backup: DatabaseBackup,
   device_quiet: Laptop,
   device_failing: ShieldAlert,
+  wrapped: Sparkles,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

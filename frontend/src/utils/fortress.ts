@@ -14,9 +14,15 @@
  *                   with a storm cloud over critical ones
  *   Overdue actions a vine growing over the wall for each
  *   Band            the sky; a Strong score adds banners and a moat
+ *
+ * A past month (Security Wrapped) only kept the points of each part, not the
+ * controls or risks behind them, so fortressFromParts draws shares instead:
+ * the wall built to the share of control points, lanterns lit to the share of
+ * device points, one camp per 5 points open risks cost, and one vine per
+ * overdue action (each costs exactly 5 points).
  */
 
-import type { SecurityScore } from '../services/api'
+import type { SecurityScore, WrappedParts } from '../services/api'
 import { SCORE_BAND_LABELS, scoreBand, type ScoreBand } from './score'
 
 export type WallState = 'in_place' | 'needs_improvement' | 'not_in_place' | 'not_assessed'
@@ -200,4 +206,79 @@ export function buildFortress(score: SecurityScore): Fortress {
 /** Whether the build animation should play: only when the score went up since it was last seen. */
 export function shouldCelebrate(lastSeen: number | null, current: number): boolean {
   return lastSeen !== null && current > lastSeen
+}
+
+// -----------------------------------------
+// From a past score's parts (Security Wrapped)
+// -----------------------------------------
+
+const PARTS_WALL = 20
+const PARTS_LANTERNS = 10
+const OVERDUE_POINTS = 5 // backend score.OVERDUE_COST
+
+export function fortressFromParts(parts: WrappedParts): Fortress {
+  const band = scoreBand(parts.score)
+  const share = (points: number, max: number) => (max > 0 ? Math.min(1, Math.max(0, points / max)) : 0)
+
+  const built = Math.round(PARTS_WALL * share(parts.controls_points, parts.controls_max))
+  const wall: WallState[] = [
+    ...Array<WallState>(built).fill('in_place'),
+    ...Array<WallState>(PARTS_WALL - built).fill('not_assessed'),
+  ]
+
+  let devices: Fortress['devices'] = null
+  if (parts.devices_points !== null && parts.devices_max > 0) {
+    const lit = Math.round(PARTS_LANTERNS * share(parts.devices_points, parts.devices_max))
+    devices = { towers: 2, moreTowers: 0, lit, dark: PARTS_LANTERNS - lit, passed: lit, failed: PARTS_LANTERNS - lit, lanternsScaled: true }
+  }
+
+  // Risk points lost, as camps: a high one per 10, a medium one per 5, a low one for the rest.
+  const lost = Math.max(0, parts.risks_max - parts.risks_points)
+  const allCamps: RiskLevel[] = [
+    ...Array<RiskLevel>(Math.floor(lost / 10)).fill('high'),
+    ...(lost % 10 >= 5 ? (['medium'] as RiskLevel[]) : []),
+    ...(lost % 5 > 0 ? (['low'] as RiskLevel[]) : []),
+  ]
+  const camps = allCamps.slice(0, MAX_CAMPS)
+
+  const overdue = Math.round(Math.max(0, parts.actions_max - parts.actions_points) / OVERDUE_POINTS)
+  const vines = Math.min(overdue, MAX_VINES)
+
+  const sentences = [
+    `Score ${parts.score} out of 100: ${SCORE_BAND_LABELS[band]}.`,
+    `The wall is ${built} of ${PARTS_WALL} sections built, for ${parts.controls_points} of ${parts.controls_max} control points.`,
+  ]
+  if (devices) {
+    sentences.push(`${plural(devices.lit, 'lantern')} of ${PARTS_LANTERNS} lit, for ${parts.devices_points} of ${parts.devices_max} device points.`)
+  }
+  sentences.push(
+    lost > 0
+      ? `${plural(allCamps.length, 'camp')} outside the walls: open risks cost ${plural(lost, 'point')}.`
+      : 'No camps outside the walls: open risks cost no points.',
+  )
+  if (overdue > 0) sentences.push(`${plural(overdue, 'vine')} on the wall, one per overdue action.`)
+
+  // Not pointed at (a past month is a still picture), but the scene draws each part it lists.
+  const pieces: FortressPart[] = [
+    { id: 'in_place', label: `Wall built: ${built} of ${PARTS_WALL} sections`, page: 'Security Assessments' },
+    { id: 'not_assessed', label: `Wall still to build: ${PARTS_WALL - built} sections`, page: 'Security Assessments' },
+    ...(devices ? [{ id: 'devices' as const, label: `Lanterns: ${devices.lit} of ${PARTS_LANTERNS} lit`, page: 'Devices' as const }] : []),
+    ...(allCamps.length ? [{ id: 'risks' as const, label: `Camps: open risks cost ${plural(lost, 'point')}`, page: 'Risk Register' as const }] : []),
+    ...(overdue ? [{ id: 'overdue' as const, label: `Vines: ${plural(overdue, 'action')} overdue`, page: 'Remediation' as const }] : []),
+  ]
+
+  return {
+    score: parts.score,
+    band,
+    bandLabel: SCORE_BAND_LABELS[band],
+    wall,
+    wallScaled: true,
+    devices,
+    camps,
+    moreCamps: allCamps.length - camps.length,
+    vines,
+    moreVines: overdue - vines,
+    parts: pieces,
+    summary: sentences.join(' '),
+  }
 }

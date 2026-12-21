@@ -83,12 +83,23 @@ button:focus-visible {
   to { transform: translateY(8px); }
 }
 
+/* Security Wrapped: each card slides in. */
+.wrapped-card-in {
+  animation: wrapped-in 0.35s ease-out both;
+}
+
+@keyframes wrapped-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
 /* Same picture, no movement. */
 @media (prefers-reduced-motion: reduce) {
   .fortress-build,
   .fortress-light,
   .fortress-flag,
-  .fortress-rain {
+  .fortress-rain,
+  .wrapped-card-in {
     animation: none;
   }
 }
@@ -105,5 +116,25 @@ button:focus-visible {
 
   body {
     min-height: 0;
+  }
+
+  /* Printing a Wrapped card: only the card, on its own page. */
+  body.wrapped-printing * {
+    visibility: hidden !important;
+  }
+
+  body.wrapped-printing .wrapped-print,
+  body.wrapped-printing .wrapped-print * {
+    visibility: visible !important;
+  }
+
+  body.wrapped-printing .wrapped-print {
+    position: fixed;
+    inset: 0;
+    align-items: flex-start;
+  }
+
+  body.wrapped-printing dialog::backdrop {
+    background: none;
   }
 }

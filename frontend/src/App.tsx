@@ -49,6 +49,7 @@ import Devices from './components/Devices'
 import { BackupReminder } from './components/Backups'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
+import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './workspace'
 
 const navigation = [
@@ -223,6 +224,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }, [])
   // Bumped by the refresh button so the Overview's score and next steps reload too.
   const [refreshKey, setRefreshKey] = useState(0)
+  // Security Wrapped, a month in review, opens over any page.
+  const [wrappedOpen, setWrappedOpen] = useState(false)
 
   function openBackups() {
     setActivePage('Account')
@@ -559,8 +562,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               </button>
               <ReminderBell
                 refreshKey={refreshKey}
-                // Only backup reminders point at Account: go straight to its Backups section.
-                onNavigate={(page) => (page === 'Account' ? openBackups() : setActivePage(page))}
+                // Backup reminders go straight to Account's Backups section; Wrapped opens over the page.
+                onNavigate={(page) =>
+                  page === 'Account' ? openBackups() : page === 'Wrapped' ? setWrappedOpen(true) : setActivePage(page)
+                }
               />
               <div className="hidden items-center gap-2 sm:flex">
                 {workspace.profile === 'personal' ? (
@@ -628,7 +633,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
                 {user.role === 'owner' && <BackupReminder onOpenBackups={openBackups} />}
 
-                <OverviewInsights refreshKey={refreshKey} onNavigate={setActivePage} user={user} onChanged={loadData} />
+                <OverviewInsights
+                  refreshKey={refreshKey}
+                  onNavigate={setActivePage}
+                  user={user}
+                  onChanged={loadData}
+                  onOpenWrapped={() => setWrappedOpen(true)}
+                />
 
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {stats.map((stat) => {
@@ -830,6 +841,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </footer>
           </div>
         </main>
+        {wrappedOpen && <Wrapped onClose={() => setWrappedOpen(false)} />}
       </div>
 
       {/* Add / Edit Asset Modal */}

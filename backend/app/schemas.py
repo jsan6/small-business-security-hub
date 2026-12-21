@@ -397,12 +397,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "wrapped"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 
@@ -521,3 +521,63 @@ class DeviceRead(BaseModel):
     paired_at: datetime
     last_report_at: datetime | None
     latest_report: DeviceLatestReport | None = None
+
+
+# -----------------------------------------
+# SECURITY WRAPPED (summary figures only, see wrapped.py)
+# -----------------------------------------
+
+class WrappedParts(BaseModel):
+    score: int
+    controls_points: int
+    risks_points: int
+    actions_points: int
+    devices_points: int | None
+    controls_max: int
+    risks_max: int
+    actions_max: int
+    devices_max: int
+
+
+class WrappedWin(BaseModel):
+    kind: Literal["score_rise", "risk_mitigated"]
+    # score_rise
+    rise: int | None = None
+    part: Literal["controls", "devices", "risks", "actions"] | None = None
+    on: date | None = None
+    # risk_mitigated
+    title: str | None = None
+    level: Literal["critical", "high", "medium", "low"] | None = None
+
+
+class WrappedDevices(BaseModel):
+    steady: int
+    tracked: int
+    not_enough_history: int
+
+
+class WrappedCloser(BaseModel):
+    name: str
+    closed: int
+
+
+class WrappedRead(BaseModel):
+    month: str
+    first_month: str | None
+    # False for the current month, which is counted up to today.
+    complete: bool
+    through: date
+    profile: Literal["personal", "business"]
+    quiet: bool
+    score_start: int | None
+    score_end: int | None
+    end_parts: WrappedParts | None
+    devices_joined_on: date | None
+    actions_completed: int
+    risks_mitigated: int
+    controls_in_place: int
+    biggest_win: WrappedWin | None
+    clear_days: int
+    scored_days: int
+    devices: WrappedDevices
+    top_closers: list[WrappedCloser]
