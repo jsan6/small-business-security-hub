@@ -370,15 +370,15 @@ Pairing the first device therefore shows as one step in the score history. Remov
 
 ### The Fortress
 
-The Overview can show the score as a castle instead of a chart (use **Fortress / Chart** above it; your choice is remembered). It's drawn only from the score's own figures, so every part can be explained. It shows what's recorded, not a guarantee.
+The Overview can show the score as a castle instead of a chart (use **Fortress / Chart** above it; your choice is remembered). It's a raised, 3D view: a ring of wall round a courtyard with the keep in the middle, and a moat round the whole thing. It's drawn only from the score's own figures, so every part can be explained. It shows what's recorded, not a guarantee.
 
 | What you see | What it means | Select it to open |
 |---|---|---|
-| A wall section | One control on your checklist (not applicable ones aren't drawn). Solid stone: in place. Scaffolding: needs improvement. A broken gap: not in place. A dashed outline: not assessed yet | Security Assessments |
-| Watchtowers and lanterns | Only once a device's checks count. One tower per device; a lit lantern for each passing check, a dark one for each failing check | Devices |
+| A section of the ring wall | One control on your checklist (not applicable ones aren't drawn). The ring is always closed, so fewer controls make longer sections, and problems are placed towards the front where you can see them. Solid stone: in place. Scaffolding: needs improvement. A broken gap: not in place. A dashed outline: not assessed yet | Security Assessments |
+| Watchtowers and lanterns | Only once a device's checks count. One tower on the ring per device; along the front wall, a lit lantern for each passing check and a dark one for each failing check | Devices |
 | Camps outside the walls | One per open or in-progress risk, bigger for higher levels; critical ones have a storm cloud | Risk Register |
 | Vines on the wall | One per overdue remediation action | Remediation |
-| The sky | The score's band: a storm (Needs work), overcast (Fair), a clear night (Good), or a sunset with banners, a full moat and a lowered drawbridge (Strong) | — |
+| The sky and the moat | The score's band: a storm with a little water in the moat (Needs work), overcast with the moat about half full (Fair), a clear night with the moat mostly full (Good), or a sunset with a full moat, the drawbridge down and banners (Strong) | — |
 
 - With no score yet, it's an empty hill with a **Lay your first stone** button.
 - Very large numbers are drawn to scale (at most 40 wall sections, 20 lanterns, 4 towers, 8 camps and 8 vines), and the text gives the true counts.
