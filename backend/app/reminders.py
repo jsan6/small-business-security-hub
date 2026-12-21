@@ -13,6 +13,8 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Quiet device      owners only: a paired device hasn't reported in 3 days
     Device to fix     owners only: a device's latest report has failing checks
                       (urgent when a core protection is off)
+    Wrapped           days 1-7 of a month: last month's look back is ready
+                      (only if the workspace had a score or activity by then)
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
@@ -36,6 +38,7 @@ BACKUP_STALE_DAYS = 2
 DEVICE_QUIET_DAYS = 3  # a daily schedule, with room for a long weekend
 MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
+WRAPPED_DAYS = 7  # how long into a month the look back at the last one is offered
 
 # Check ids (agent/checker/macos.py) whose failure leaves a device badly exposed.
 CORE_DEVICE_CHECKS = {"disk_encryption", "os_supported", "system_integrity_protection", "gatekeeper"}
@@ -240,6 +243,27 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+def _wrapped(db: Session, today: date) -> list[dict]:
+    if today.day > WRAPPED_DAYS:
+        return []
+    last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
+    # Only once there's something to look back on: a score or activity before this month.
+    began = datetime.combine(today.replace(day=1), datetime.min.time(), tzinfo=timezone.utc)
+    has_history = db.scalar(
+        select(models.ScoreSnapshot.id).where(models.ScoreSnapshot.recorded_at < began).limit(1)
+    ) or db.scalar(
+        select(models.AuditEvent.id).where(models.AuditEvent.occurred_at < began).limit(1)
+    )
+    if not has_history:
+        return []
+    return [_reminder(
+        f"wrapped:{last_month:%Y-%m}", "wrapped", "info",
+        f"Your {last_month:%B} in security is ready",
+        "A look back at what you fixed, your score and your fortress.",
+        "Wrapped", last_month,
+    )]
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first."""
     now = now or datetime.now(timezone.utc)
@@ -250,6 +274,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _backup(db, user, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
+        + _wrapped(db, today)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
 

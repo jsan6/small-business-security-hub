@@ -8,6 +8,7 @@ import {
   Circle,
   Minus,
   ShieldCheck,
+  Sparkles,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
@@ -771,12 +772,15 @@ export default function OverviewInsights({
   onNavigate,
   user,
   onChanged,
+  onOpenWrapped,
 }: {
   refreshKey: number
   onNavigate: (page: Page) => void
   user: Pick<User, 'name' | 'email'>
   /** Called after a change made here (marking a task done), to reload. */
   onChanged: () => void
+  /** Opens Security Wrapped, the look back at a month. */
+  onOpenWrapped?: () => void
 }) {
   const { loaded, refreshing } = useOverviewData(refreshKey)
   const { profile } = useWorkspace()
@@ -794,6 +798,18 @@ export default function OverviewInsights({
       <FormError message={loaded.error} />
 
       {report && <GettingStarted report={report} onNavigate={onNavigate} />}
+
+      {loaded.overview && onOpenWrapped && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onOpenWrapped}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800"
+          >
+            <Sparkles size={16} className="text-cyan-300" aria-hidden="true" /> Your month in security
+          </button>
+        </div>
+      )}
 
       {loaded.overview && (
         <div className="grid gap-5 xl:grid-cols-3">

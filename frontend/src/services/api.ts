@@ -606,11 +606,13 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 // Reminders (the header bell)
 // -----------------------------------------
 
-export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices'
+export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped'
 
 export interface Reminder {
   key: string
-  kind: 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'device_quiet' | 'device_failing'
+  kind:
+    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+    | 'device_quiet' | 'device_failing' | 'wrapped'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -645,6 +647,58 @@ export async function restoreReminder(key: string): Promise<void> {
 
 export async function restoreAllReminders(): Promise<void> {
   await api.post('/reminders/restore-all')
+}
+
+// -----------------------------------------
+// Security Wrapped (a month in summary; backend/app/wrapped.py)
+// -----------------------------------------
+
+export type ScorePart = 'controls' | 'devices' | 'risks' | 'actions'
+
+export interface WrappedParts {
+  score: number
+  controls_points: number
+  risks_points: number
+  actions_points: number
+  devices_points: number | null
+  controls_max: number
+  risks_max: number
+  actions_max: number
+  devices_max: number
+}
+
+export type WrappedWin =
+  | { kind: 'score_rise'; rise: number; part: ScorePart; on: string }
+  | { kind: 'risk_mitigated'; title: string; level: 'critical' | 'high' | 'medium' | 'low' }
+
+export interface Wrapped {
+  month: string // YYYY-MM
+  first_month: string | null
+  /** False for the current month, counted up to today. */
+  complete: boolean
+  through: string // YYYY-MM-DD
+  profile: WorkspaceProfile
+  quiet: boolean
+  score_start: number | null
+  score_end: number | null
+  end_parts: WrappedParts | null
+  devices_joined_on: string | null
+  actions_completed: number
+  risks_mitigated: number
+  controls_in_place: number
+  biggest_win: WrappedWin | null
+  clear_days: number
+  scored_days: number
+  devices: { steady: number; tracked: number; not_enough_history: number }
+  top_closers: { name: string; closed: number }[]
+}
+
+/** month is YYYY-MM in the browser's calendar; the UTC offset places its edges. */
+export async function getWrapped(month: string): Promise<Wrapped> {
+  const response = await api.get<Wrapped>('/wrapped', {
+    params: { month, utc_offset_minutes: -new Date().getTimezoneOffset() },
+  })
+  return response.data
 }
 
 // -----------------------------------------

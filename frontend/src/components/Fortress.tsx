@@ -661,6 +661,7 @@ export function FortressScene({
   onActivate = () => {},
   title,
   describedBy,
+  frame,
 }: {
   fortress: FortressModel
   onNavigate?: (page: FortressPage) => void
@@ -670,6 +671,8 @@ export function FortressScene({
   onActivate?: (id: PartId | null) => void
   title: string
   describedBy?: string
+  /** Where to place it inside another drawing (a Wrapped card), instead of filling its container. */
+  frame?: { x: number; y: number; width: number; height: number }
 }) {
   const id = useId().replace(/:/g, '')
   const sections = useMemo(() => layoutWall(fortress.wall), [fortress.wall])
@@ -686,7 +689,13 @@ export function FortressScene({
   const shared = { active: false, onActivate, onNavigate, interactive }
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="group" aria-label={title} aria-describedby={describedBy}>
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      {...(frame ?? { className: 'block h-auto w-full' })}
+      role="group"
+      aria-label={title}
+      aria-describedby={describedBy}
+    >
       <Defs band={fortress.band} id={id} />
       <g aria-hidden="true">
         <Sky band={fortress.band} id={id} />
