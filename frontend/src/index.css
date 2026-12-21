@@ -44,6 +44,18 @@ button:focus-visible {
   filter: drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 1px #22d3ee);
 }
 
+/* Clickable areas laid over the 3D wall and towers: outlined when pointed at or focused. */
+.fortress-hit {
+  fill: transparent;
+}
+
+.fortress-part-active .fortress-hit,
+.fortress-part:focus-visible .fortress-hit {
+  fill: rgb(34 211 238 / 0.14);
+  stroke: #22d3ee;
+  stroke-width: 2;
+}
+
 .fortress-build {
   animation: fortress-rise 0.6s ease-out both;
   transform-box: fill-box;

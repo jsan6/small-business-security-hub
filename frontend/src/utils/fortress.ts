@@ -13,7 +13,8 @@
  *   Open risks      a camp outside the walls for each, bigger for higher levels,
  *                   with a storm cloud over critical ones
  *   Overdue actions a vine growing over the wall for each
- *   Band            the sky; a Strong score adds banners and a moat
+ *   Band            the sky, and how full the moat is (a little water at Needs work, full
+ *                   with the drawbridge down and banners at Strong)
  *
  * A past month (Security Wrapped) only kept the points of each part, not the
  * controls or risks behind them, so fortressFromParts draws shares instead:
@@ -76,6 +77,14 @@ export interface Fortress {
   parts: FortressPart[]
   /** The whole castle in words, for screen readers and the info line. */
   summary: string
+}
+
+/** The moat round the castle fills as the score rises. */
+const MOAT_SENTENCES: Record<ScoreBand, string> = {
+  weak: 'The moat has a little water in it.',
+  fair: 'The moat is about half full.',
+  good: 'The moat is mostly full.',
+  strong: 'The moat is full, the drawbridge is down and banners fly: a strong fortress.',
 }
 
 export function plural(count: number, word: string, many = `${word}s`) {
@@ -185,7 +194,7 @@ export function buildFortress(score: SecurityScore): Fortress {
     sentences.push(`${plural(overdue, 'vine')} growing over the wall, one per overdue action.`)
   }
 
-  if (band === 'strong') sentences.push('Banners fly and the moat is full: a strong fortress.')
+  sentences.push(MOAT_SENTENCES[band])
 
   return {
     score: score.score,
@@ -257,6 +266,7 @@ export function fortressFromParts(parts: WrappedParts): Fortress {
       : 'No camps outside the walls: open risks cost no points.',
   )
   if (overdue > 0) sentences.push(`${plural(overdue, 'vine')} on the wall, one per overdue action.`)
+  sentences.push(MOAT_SENTENCES[band])
 
   // Not pointed at (a past month is a still picture), but the scene draws each part it lists.
   const pieces: FortressPart[] = [
