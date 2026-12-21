@@ -76,3 +76,4 @@ Check 'plain http to another computer is refused' ($run.Code -eq 1 -and $run.Out
 Write-Output ''
 if ($script:failures -gt 0) { Write-Output "$($script:failures) failed"; exit 1 }
 Write-Output 'all passed'
+exit 0  # not the last program's exit code (the refused pairing above exits 1)
