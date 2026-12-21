@@ -33,6 +33,66 @@ button:focus-visible {
   color: white;
 }
 
+/* The Fortress (components/Fortress.tsx) */
+.fortress-part {
+  cursor: pointer;
+  outline: none;
+}
+
+.fortress-part:focus-visible,
+.fortress-part-active {
+  filter: drop-shadow(0 0 3px #22d3ee) drop-shadow(0 0 1px #22d3ee);
+}
+
+.fortress-build {
+  animation: fortress-rise 0.6s ease-out both;
+  transform-box: fill-box;
+}
+
+.fortress-light {
+  animation: fortress-glow 0.8s ease-in both;
+}
+
+.fortress-flag {
+  animation: fortress-wave 3s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.fortress-rain {
+  animation: fortress-fall 1.2s linear infinite;
+}
+
+@keyframes fortress-rise {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fortress-glow {
+  from { opacity: 0.15; }
+  to { opacity: 1; }
+}
+
+@keyframes fortress-wave {
+  0%, 100% { transform: skewY(0deg) scaleX(1); }
+  50% { transform: skewY(4deg) scaleX(0.92); }
+}
+
+@keyframes fortress-fall {
+  from { transform: translateY(-8px); }
+  to { transform: translateY(8px); }
+}
+
+/* Same picture, no movement. */
+@media (prefers-reduced-motion: reduce) {
+  .fortress-build,
+  .fortress-light,
+  .fortress-flag,
+  .fortress-rain {
+    animation: none;
+  }
+}
+
 @media print {
   @page {
     margin: 16mm 14mm;
