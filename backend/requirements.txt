@@ -6,3 +6,4 @@ argon2-cffi>=23.1,<26
 pydantic>=2.8,<3.0
 ua-parser>=1.0,<2
 maxminddb>=2.6,<4
+dnspython>=2.6,<3

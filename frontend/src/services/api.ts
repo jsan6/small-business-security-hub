@@ -528,6 +528,7 @@ export type AuditCategory =
   | 'risk'
   | 'remediation'
   | 'device'
+  | 'domain'
   | 'backup'
   | 'audit'
 
@@ -726,13 +727,14 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 // Reminders (the header bell)
 // -----------------------------------------
 
-export type ReminderPage = 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped'
+export type ReminderPage =
+  | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
 
 export interface Reminder {
   key: string
   kind:
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
-    | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped'
+    | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -912,4 +914,76 @@ export async function renameDevice(id: number, name: string): Promise<Device> {
 /** Removes the device and its reports; its token stops working. */
 export async function removeDevice(id: number): Promise<void> {
   await api.delete(`/devices/${id}`)
+}
+
+// -----------------------------------------
+// Domain check (see backend/app/domains_api.py)
+// -----------------------------------------
+
+export type DomainSeverity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+
+export interface DomainCheckResult {
+  key: string
+  title: string
+  severity: DomainSeverity
+  status: 'pass' | 'fail' | 'unknown' | 'info'
+  detail: string
+  fix: string
+}
+
+export interface DomainScanSummary {
+  id: number
+  run_at: string
+  kind: 'basic' | 'verified'
+  score: number | null
+  certificate_expires_at: string | null
+}
+
+export interface DomainScan extends DomainScanSummary {
+  results: DomainCheckResult[]
+}
+
+export interface Domain {
+  id: number
+  name: string
+  created_at: string
+  verified_at: string | null
+  /** The TXT record to add at the domain to verify it (this workspace's own). */
+  verification_record: string
+  /** When the next full check is allowed, if not now. */
+  next_verified_scan_at: string | null
+  latest_scan: DomainScan | null
+  /** Oldest first, up to 100. */
+  history: DomainScanSummary[]
+}
+
+// A check can take up to about 25 seconds (several lookups and requests run side by side).
+const DOMAIN_CHECK_TIMEOUT_MS = 45000
+
+export async function getDomains(): Promise<Domain[]> {
+  const response = await api.get<Domain[]>('/domains')
+  return response.data
+}
+
+/** Owners only. */
+export async function addDomain(name: string): Promise<Domain> {
+  const response = await api.post<Domain>('/domains', { name })
+  return response.data
+}
+
+/** Owners only. Removes the domain and all its results. */
+export async function removeDomain(id: number): Promise<void> {
+  await api.delete(`/domains/${id}`)
+}
+
+/** Owners only. Looks for this workspace's TXT record at the domain. */
+export async function verifyDomain(id: number): Promise<Domain> {
+  const response = await api.post<Domain>(`/domains/${id}/verify`, undefined, { timeout: DOMAIN_CHECK_TIMEOUT_MS })
+  return response.data
+}
+
+/** Owners only. "verified" also checks the fixed list of paths, once an hour at most. */
+export async function runDomainCheck(id: number, kind: 'basic' | 'verified'): Promise<DomainScan> {
+  const response = await api.post<DomainScan>(`/domains/${id}/scans`, { kind }, { timeout: DOMAIN_CHECK_TIMEOUT_MS })
+  return response.data
 }

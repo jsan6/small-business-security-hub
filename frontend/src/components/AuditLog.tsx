@@ -23,6 +23,7 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   risk: 'Risks',
   remediation: 'Remediation',
   device: 'Devices',
+  domain: 'Domain checks',
   backup: 'Backups and restores',
   audit: 'Audit log exports',
 }
@@ -35,6 +36,7 @@ const CATEGORY_BADGES: Record<string, string> = {
   risk: 'bg-amber-500/10 text-amber-300',
   remediation: 'bg-blue-500/10 text-blue-300',
   device: 'bg-teal-500/10 text-teal-300',
+  domain: 'bg-indigo-500/10 text-indigo-300',
   backup: 'bg-rose-500/10 text-rose-300',
   audit: 'bg-slate-700 text-slate-200',
 }
@@ -47,6 +49,7 @@ const SHORT_CATEGORY: Record<string, string> = {
   risk: 'Risk',
   remediation: 'Remediation',
   device: 'Device',
+  domain: 'Domain',
   backup: 'Backup',
   audit: 'Audit',
 }

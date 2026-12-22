@@ -630,5 +630,63 @@ class Invite(WorkspaceScoped, Base):
     )
 
 
+
+class Domain(WorkspaceScoped, Base):
+    """A domain an owner checks (see domain_checks.py). Verified only for this workspace.
+
+    The verification code is random per workspace and domain, and stored as
+    is: it's published in the domain's DNS anyway, and the owner needs to see
+    it until they've added the record.
+    """
+
+    __tablename__ = "domains"
+    __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_domains_workspace_name"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    # Lower-case, IDNA (xn--) form, no trailing dot.
+    name: Mapped[str] = mapped_column(String(253), nullable=False)
+
+    verification_code: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    # Set when this workspace's TXT record was found; cleared if it disappears.
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    added_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
+class DomainScan(WorkspaceScoped, Base):
+    """One check of a domain. Holds results only: never response bodies."""
+
+    __tablename__ = "domain_scans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    domain_id: Mapped[int] = mapped_column(
+        ForeignKey("domains.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+
+    run_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+    # "basic" (public information only) or "verified" (also the fixed path list).
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+
+    # 0-100, or empty when nothing could be scored.
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # [{"key", "title", "severity", "status", "detail", "fix"}, ...]
+    results: Mapped[list] = mapped_column(JSON, nullable=False)
+
+    certificate_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    run_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
 # Registers the hooks that keep each workspace's data separate.
 from . import tenancy  # noqa: E402,F401

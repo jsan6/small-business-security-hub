@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   DatabaseBackup,
+  Globe,
   Hourglass,
   Laptop,
   RefreshCw,
@@ -39,6 +40,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   Account: 'Backups',
   Devices: 'Devices',
   Wrapped: 'your month in security',
+  'Domain check': 'Domain check',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -52,6 +54,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   device_failing: ShieldAlert,
   device_outdated: RefreshCw,
   wrapped: Sparkles,
+  domain_certificate: Globe,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {
