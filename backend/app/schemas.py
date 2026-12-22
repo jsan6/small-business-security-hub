@@ -388,6 +388,58 @@ class WorkspaceLoginEvents(BaseModel):
 
 
 # -----------------------------------------
+# DOMAIN CHECK SCHEMAS
+# -----------------------------------------
+
+class DomainCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=300)
+
+
+class DomainScanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["basic", "verified"] = "basic"
+
+
+class DomainCheckResult(BaseModel):
+    key: str
+    title: str
+    severity: Literal["critical", "high", "medium", "low", "info"]
+    status: Literal["pass", "fail", "unknown", "info"]
+    detail: str
+    fix: str
+
+
+class DomainScanSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    run_at: datetime
+    kind: Literal["basic", "verified"]
+    score: int | None
+    certificate_expires_at: datetime | None
+
+
+class DomainScanRead(DomainScanSummary):
+    results: list[DomainCheckResult]
+
+
+class DomainRead(BaseModel):
+    id: int
+    name: str
+    created_at: datetime
+    verified_at: datetime | None
+    # The TXT record to add at the domain to verify it, for this workspace only.
+    verification_record: str
+    # When the next full (verified) check is allowed, if not now.
+    next_verified_scan_at: datetime | None
+    latest_scan: DomainScanRead | None
+    history: list[DomainScanSummary]
+
+
+# -----------------------------------------
 # AUDIT LOG SCHEMAS
 # -----------------------------------------
 
@@ -490,12 +542,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 

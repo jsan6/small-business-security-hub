@@ -2,7 +2,7 @@
 
 The full guide to running, using and developing Security Hub. For a short introduction, see the [README](../README.md); for the HTTP API, see [API.md](API.md).
 
-**Contents:** [Features](#features) · [Project layout](#project-layout) · [Getting started](#getting-started) · [Personal or business](#personal-or-business) · [Reminders](#reminders) · [Accounts and sign-in](#accounts-and-sign-in) · [Workspaces](#workspaces) · [Audit log](#audit-log) · [How the security score works](#how-the-security-score-works) · [How the report picks the next three actions](#how-the-report-picks-the-next-three-actions) · [Development](#development)
+**Contents:** [Features](#features) · [Project layout](#project-layout) · [Getting started](#getting-started) · [Personal or business](#personal-or-business) · [Reminders](#reminders) · [Domain check](#domain-check) · [Accounts and sign-in](#accounts-and-sign-in) · [Workspaces](#workspaces) · [Audit log](#audit-log) · [How the security score works](#how-the-security-score-works) · [How the report picks the next three actions](#how-the-report-picks-the-next-three-actions) · [Development](#development)
 
 ## Features
 
@@ -19,6 +19,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
 | Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
 | Devices | ✅ `/devices`: pairing codes, device tokens, report upload (checked against the checker's format), rename, remove | ✅ Devices page: add a device with a one-time code, latest results and fixes per device, a warning when a device goes quiet. Any Mac or Windows PC can be added with one pasted command, which downloads the read-only checker from your Security Hub, checks it, pairs it and can schedule a daily report. Devices on an older checker are flagged, with a one-command update that keeps their pairing. The checker is in [`agent/`](../agent/README.md) for Macs and [`agent/windows/`](../agent/windows/README.md) for Windows PCs |
+| Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
@@ -43,6 +44,9 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── tenancy.py         # Workspace isolation: filters every query by workspace
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── invites.py         # Invite links: create, cancel, check and accept
+│   │   ├── domains_api.py     # Domain check routes: add, verify, run checks, results
+│   │   ├── domain_checks.py   # The domain checks themselves, the fixed path list, and the score
+│   │   ├── domain_network.py  # DNS and HTTP for domain checks, with SSRF protection
 │   │   ├── login_events.py    # Sign-in history: recording, new devices, 90-day clean-up
 │   │   ├── login_events_api.py # Your recent sign-ins, and the owners' view
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
@@ -71,6 +75,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 │       ├── components/WorkspaceSettings.tsx  # Personal or business, and display name
 │       ├── components/ReminderBell.tsx  # Header bell and reminders panel
 │       ├── components/Devices.tsx     # Devices page: pairing and each device's results
+│       ├── components/DomainCheck.tsx # Domain check page: results, verification, score over time
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
@@ -228,10 +233,63 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
+| Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
 
 Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
 
 Reminders are worked out from your data each time, using your browser's date so due dates match your own calendar. They are checked again when you open the bell, every 10 minutes, and when you come back to the tab.
+
+## Domain check
+
+The **Domain check** page grades a domain's public security from 0 to 100 and explains every problem in plain English, with the exact fix. Everyone in the workspace can read the results; owners add domains, verify them and run checks. Results are kept per workspace, and the page shows the score over time (as a chart and a table).
+
+### What's checked
+
+**Basic check** (any domain, public information only): DNS lookups and one normal request to the homepage, over https:// and over http://. Nothing else is requested: no other paths, no port scanning, no crawling.
+
+| Check | Severity | Passes when |
+|---|---|---|
+| SPF | High | One SPF record, ending in `-all` or `~all` (`?all`, or more than one record, is a medium failure; `+all` is high) |
+| DMARC | High | The policy is `quarantine` or `reject` (`p=none` is a medium failure) |
+| DKIM | Low | A key is found at a common selector (`default`, `google`, `selector1`, `selector2`, `k1`, `s1`, `s2`, `dkim`, `mail`, `smtp`). Your provider may use another, so this is only low |
+| HTTPS | High | The homepage loads over HTTPS with a valid certificate |
+| HTTP redirects to HTTPS | Medium | http:// ends up on https:// (or plain HTTP isn't served at all) |
+| Certificate expiry | High | More than 21 days left (under 21 days: medium failure; under 7: high) |
+| HSTS, Content Security Policy, clickjacking protection (X-Frame-Options or `frame-ancestors`) | Medium each | The header is set |
+| X-Content-Type-Options, Referrer-Policy | Low each | The header is set (`nosniff`; any referrer policy except `unsafe-url`) |
+| DNSSEC | Information only | Not scored |
+
+**Full check** (only domains this workspace has verified, at most once an hour per domain): the basic check, plus one request each for a fixed list of paths. The list is in the code (`PATHS` in `backend/app/domain_checks.py`); it can't be changed from the app or the API.
+
+| Path | Severity | Fails when |
+|---|---|---|
+| `/.env` | Critical | It answers 200 with `NAME=value` lines |
+| `/.git/HEAD` | Critical | It answers 200 with a Git reference |
+| `/backup.zip` | High | It answers 200 with a zip file |
+| `/phpmyadmin`, `/admin`, `/wp-admin` | High | It opens without a sign-in. A public sign-in page is only a low failure ("login page is public") |
+| `/server-status` | Medium | It shows Apache's status page |
+| `/wp-login.php`, `/.DS_Store` | Low | The sign-in page is public; the folder index can be downloaded |
+
+401, 403, 404, 410 and redirects pass, and redirects aren't followed. Some sites answer "200 OK" for every address, so the full check also requests one random path (`/securityhub-check-<random>`); on such a site a page only fails if its content matches what it should be. At most 4 KB of each answer is read, in memory, to recognise it. Only the status and a short reason are kept, never the content.
+
+### How the domain score works
+
+Each scored check is weighted by severity: critical 10, high 5, medium 3, low 1. The score is the weight that passed as a share of all the weight scored, times 100. Any critical failure caps the score at 40, and any high failure at 70, so a high percentage can't hide a serious problem. Checks that couldn't run ("Couldn't check") and information-only results don't count either way.
+
+### Verifying a domain
+
+Each domain gets a random code for this workspace. Add it as a DNS TXT record at the domain, `securityhub-verify=<code>`, then select **Check the record**. Another workspace adding the same domain gets a different code, so verification never carries across workspaces. Before every full check the record is looked up again; if it's gone, verification is removed (and recorded in the audit log) and the full check stops until it's verified again. A DNS lookup that doesn't answer never removes verification.
+
+### Safety rules
+
+- **Strict input.** Only a domain name is accepted (a pasted URL is reduced to its hostname). IP addresses in any form, ports, user names, single-label names and private or reserved endings (`localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.onion` and others) are refused.
+- **No private addresses (SSRF protection).** Every address a name resolves to must be public; one private, loopback, link-local or reserved address refuses the whole check. Requests go to the exact address that was checked, so a name can't switch to an internal address in between. Redirects are followed by hand, at most 3, http or https on the standard port only, and each hop is checked the same way. Proxy settings are ignored.
+- **Short timeouts.** DNS 3 seconds, connecting 5, reading 5, and 25 seconds for the whole check.
+- **Rate limits.** Basic checks: 10 an hour per person and 30 per workspace. Verification attempts: 20 an hour per workspace. Full checks: once an hour per domain.
+- **A clear name.** Requests identify themselves as `SecurityHub-Check/1.0 (+https://github.com/jsan6/small-business-security-hub)`, so site owners can recognise the traffic.
+- **Audit log.** Adding and removing a domain, each check (and each refused one), verifying, and losing verification are recorded under the Domain checks category.
+
+Owners also get a reminder in the bell when a checked domain's certificate expires within 21 days (urgent within 7), based on its latest check.
 
 ## Accounts and sign-in
 

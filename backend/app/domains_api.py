@@ -1,0 +1,259 @@
+"""Domain check routes. Everyone in a workspace can read results; owners add, verify and run checks.
+
+  GET    /domains                 Domains, each with its latest results and score history
+  POST   /domains                 Add a domain (owners)
+  DELETE /domains/{id}            Remove it and its results (owners)
+  POST   /domains/{id}/verify     Look for this workspace's TXT record (owners)
+  POST   /domains/{id}/scans      Run a basic or verified check (owners)
+
+Verification belongs to the workspace that did it: each workspace has its own
+code for a domain, and another workspace's record doesn't count. A verified
+check looks for the record again first, and drops verification if it's gone.
+"""
+
+import secrets
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from . import models, schemas
+from .audit import Audit
+from .auth import current_user, get_audit, require_owner
+from .database import get_db
+from .domain_checks import as_dicts, run_scan, score
+from .domain_network import DomainNetwork, DomainRefused, LookupFailed, validate_domain
+from .security import LoginLimiter
+
+MAX_DOMAINS = 20
+HISTORY_LIMIT = 100
+VERIFIED_SCAN_INTERVAL = timedelta(hours=1)
+VERIFY_PREFIX = "securityhub-verify="
+
+# Basic checks: 10 an hour per person and 30 per workspace. Verification
+# attempts: 20 an hour per workspace. (Sign-in limiters; the keys are ours.)
+check_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=10, max_per_client=30)
+verify_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=20, max_per_client=20)
+
+router = APIRouter(prefix="/domains", tags=["domains"])
+
+
+def get_domain_network() -> DomainNetwork:
+    """The real network. Tests override this dependency with a fake."""
+    return DomainNetwork()
+
+
+def _get(db: Session, domain_id: int) -> models.Domain:
+    domain = db.get(models.Domain, domain_id)
+    if domain is None:
+        raise HTTPException(404, "Domain not found")
+    return domain
+
+
+def _record(domain: models.Domain) -> str:
+    return VERIFY_PREFIX + domain.verification_code
+
+
+def _last_verified_scan(db: Session, domain: models.Domain):
+    return db.scalar(
+        select(func.max(models.DomainScan.run_at)).where(
+            models.DomainScan.domain_id == domain.id, models.DomainScan.kind == "verified"
+        )
+    )
+
+
+def _read(db: Session, domain: models.Domain) -> dict:
+    scans = db.scalars(
+        select(models.DomainScan)
+        .where(models.DomainScan.domain_id == domain.id)
+        .order_by(models.DomainScan.run_at.desc(), models.DomainScan.id.desc())
+        .limit(HISTORY_LIMIT)
+    ).all()
+    last_verified = _last_verified_scan(db, domain)
+    next_allowed = last_verified + VERIFIED_SCAN_INTERVAL if last_verified else None
+    return {
+        "id": domain.id,
+        "name": domain.name,
+        "created_at": domain.created_at,
+        "verified_at": domain.verified_at,
+        "verification_record": _record(domain),
+        "next_verified_scan_at": next_allowed if next_allowed and next_allowed > models.utc_now() else None,
+        "latest_scan": scans[0] if scans else None,
+        "history": list(reversed(scans)),
+    }
+
+
+def _wait(seconds: int, message: str) -> HTTPException:
+    minutes = max(1, round(seconds / 60))
+    return HTTPException(
+        429, f"{message} Try again in about {minutes} minute{'' if minutes == 1 else 's'}.",
+        headers={"Retry-After": str(seconds)},
+    )
+
+
+def _has_record(network: DomainNetwork, domain: models.Domain) -> bool:
+    """LookupFailed if DNS didn't answer; we never drop verification on a failed lookup."""
+    wanted = _record(domain)
+    return any(record.strip() == wanted for record in network.txt(domain.name))
+
+
+def _lose_verification(db: Session, domain: models.Domain, audit: Audit) -> None:
+    domain.verified_at = None
+    audit.log(
+        "domain.verification_lost",
+        f"Verification removed for {domain.name}: its TXT record is gone",
+        entity_type="domain", entity_id=domain.id,
+    )
+    db.commit()
+
+
+# -----------------------------------------
+# Reading (everyone in the workspace)
+# -----------------------------------------
+
+@router.get("", response_model=list[schemas.DomainRead])
+def list_domains(db: Session = Depends(get_db), _user: models.User = Depends(current_user)):
+    domains = db.scalars(select(models.Domain).order_by(models.Domain.name)).all()
+    return [_read(db, domain) for domain in domains]
+
+
+# -----------------------------------------
+# Owners
+# -----------------------------------------
+
+@router.post("", response_model=schemas.DomainRead, status_code=201)
+def add_domain(
+    payload: schemas.DomainCreate,
+    db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+):
+    try:
+        name = validate_domain(payload.name)
+    except DomainRefused as error:
+        raise HTTPException(422, str(error)) from None
+    if db.scalar(select(models.Domain.id).where(models.Domain.name == name)) is not None:
+        raise HTTPException(409, f"{name} is already on your list.")
+    if (db.scalar(select(func.count()).select_from(models.Domain)) or 0) >= MAX_DOMAINS:
+        raise HTTPException(422, f"You can check up to {MAX_DOMAINS} domains. Remove one you no longer need first.")
+
+    domain = models.Domain(name=name, verification_code=secrets.token_hex(16), added_by_user_id=owner.id)
+    db.add(domain)
+    db.flush()
+    audit.log("domain.add", f"Added domain {name}", entity_type="domain", entity_id=domain.id)
+    db.commit()
+    return _read(db, domain)
+
+
+@router.delete("/{domain_id}", status_code=204)
+def remove_domain(
+    domain_id: int,
+    db: Session = Depends(get_db),
+    _owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+):
+    domain = _get(db, domain_id)
+    audit.log("domain.remove", f"Removed domain {domain.name} and its results", entity_type="domain", entity_id=domain.id)
+    db.execute(delete(models.DomainScan).where(models.DomainScan.domain_id == domain.id))
+    db.delete(domain)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/{domain_id}/verify", response_model=schemas.DomainRead)
+def verify_domain(
+    domain_id: int,
+    db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+    network: DomainNetwork = Depends(get_domain_network),
+):
+    domain = _get(db, domain_id)
+    key = f"workspace:{owner.workspace_id}"
+    wait = verify_limiter.retry_after(key, key)
+    if wait:
+        raise _wait(wait, "Too many verification attempts.")
+    verify_limiter.record_failure(key, key)  # counts every attempt
+
+    try:
+        found = _has_record(network, domain)
+    except LookupFailed:
+        raise HTTPException(503, f"Couldn't look up {domain.name}'s DNS records just now. Try again in a minute.") from None
+
+    if not found:
+        if domain.verified_at is not None:
+            _lose_verification(db, domain, audit)
+        raise HTTPException(
+            422,
+            f'The TXT record wasn\'t found at {domain.name}. Add "{_record(domain)}" as a TXT record there. '
+            "DNS changes can take a few minutes, sometimes longer, to show up.",
+        )
+    if domain.verified_at is None:
+        domain.verified_at = models.utc_now()
+        audit.log("domain.verify", f"Verified {domain.name} with a DNS TXT record", entity_type="domain", entity_id=domain.id)
+        db.commit()
+    return _read(db, domain)
+
+
+@router.post("/{domain_id}/scans", response_model=schemas.DomainScanRead, status_code=201)
+def run_check(
+    domain_id: int,
+    payload: schemas.DomainScanRequest,
+    db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+    network: DomainNetwork = Depends(get_domain_network),
+):
+    domain = _get(db, domain_id)
+    verified = payload.kind == "verified"
+
+    if verified:
+        if domain.verified_at is None:
+            raise HTTPException(403, f"Verify {domain.name} first. The full check only runs on domains this workspace has verified.")
+        last = _last_verified_scan(db, domain)
+        if last is not None and models.utc_now() - last < VERIFIED_SCAN_INTERVAL:
+            remaining = int((last + VERIFIED_SCAN_INTERVAL - models.utc_now()).total_seconds()) + 1
+            raise _wait(remaining, "A full check runs at most once an hour per domain.")
+        try:
+            still_there = _has_record(network, domain)
+        except LookupFailed:
+            raise HTTPException(503, f"Couldn't confirm {domain.name}'s verification record just now. Try again in a minute.") from None
+        if not still_there:
+            _lose_verification(db, domain, audit)
+            raise HTTPException(409, f"The verification record is no longer at {domain.name}, so it isn't verified any more. Add it back and verify again.")
+    else:
+        user_key, workspace_key = f"user:{owner.id}", f"workspace:{owner.workspace_id}"
+        wait = check_limiter.retry_after(user_key, workspace_key)
+        if wait:
+            raise _wait(wait, "Too many checks.")
+        check_limiter.record_failure(user_key, workspace_key)  # counts every check
+
+    try:
+        results, expires = run_scan(network, domain.name, verified=verified)
+    except DomainRefused as error:
+        audit.log("domain.check_refused", f"Refused to check {domain.name}: {error}", entity_type="domain", entity_id=domain.id)
+        db.commit()
+        raise HTTPException(422, str(error)) from None
+
+    value = score(results)
+    scan = models.DomainScan(
+        domain_id=domain.id,
+        run_at=models.utc_now(),
+        kind=payload.kind,
+        score=value,
+        results=as_dicts(results),
+        certificate_expires_at=expires,
+        run_by_user_id=owner.id,
+    )
+    db.add(scan)
+    db.flush()
+    audit.log(
+        "domain.check",
+        f"Ran a {'full (verified)' if verified else 'basic'} check of {domain.name}: "
+        + (f"score {value}" if value is not None else "nothing could be scored"),
+        entity_type="domain", entity_id=domain.id,
+    )
+    db.commit()
+    db.refresh(scan)
+    return scan

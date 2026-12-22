@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import auth, backup, devices, invites, models, tenancy
+from app import auth, backup, devices, domains_api, invites, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
@@ -21,6 +21,13 @@ from tests.conftest import CSRF_HEADERS
 from tests.test_devices import REPORT
 
 PASSWORD = "a long and unusual passphrase"
+
+
+class NoNetwork:
+    """Domain checks must never get as far as the network in these tests."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"domain network used: {name}")
 
 
 def account(letter: str) -> dict:
@@ -45,6 +52,7 @@ def world(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SECURITY_HUB_HOSTED", "1")
         app.dependency_overrides[get_db] = isolated_db
+        app.dependency_overrides[domains_api.get_domain_network] = NoNetwork
         for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter, invites.invite_limiter):
             limiter.reset()
         try:
@@ -59,6 +67,7 @@ def world(tmp_path_factory):
                 yield {"a": a, "b": b, "a_member": a_member, "data": data, "Session": IsolatedSession}
         finally:
             app.dependency_overrides.pop(get_db, None)
+            app.dependency_overrides.pop(domains_api.get_domain_network, None)
             for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter, invites.invite_limiter):
                 limiter.reset()
             engine.dispose()
@@ -90,6 +99,7 @@ def _fill(client: TestClient, letter: str) -> dict:
     paired = TestClient(app, headers=CSRF_HEADERS).post("/devices/pair", json={"code": code, "report": report}).json()
     unused_code = client.post("/devices/pairing-codes").json()["code"]
     invite = client.post("/invites", json={"label": f"{mark} invite"}).json()
+    domain = client.post("/domains", json={"name": f"{mark}.example-shop.com"}).json()
 
     for item in (asset, assessment, risk, action, member, paired):
         assert "id" in item or "device_id" in item, item
@@ -97,13 +107,14 @@ def _fill(client: TestClient, letter: str) -> dict:
         "asset": asset["id"], "assessment": assessment["id"], "risk": risk["id"], "action": action["id"],
         "user": member["id"], "member_email": member_email, "device": paired["device_id"],
         "token": paired["token"], "unused_code": unused_code, "mark": mark,
-        "invite": invite["id"], "invite_token": invite["token"],
+        "invite": invite["id"], "invite_token": invite["token"], "domain": domain["id"],
     }
 
 
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
     "/audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
+    "/domains",
 ]
 
 
@@ -115,13 +126,14 @@ LISTS = [
 def test_lists_show_only_your_own_workspace(world, path):
     a = world["a"].get(path)
     assert a.status_code == 200, a.text
-    assert "secret-B" not in a.text
+    # Case-insensitive: domain names are stored in lower case.
+    assert "secret-b" not in a.text.lower()
     b = world["b"].get(path)
-    assert "secret-A" not in b.text
+    assert "secret-a" not in b.text.lower()
 
     # Not vacuous: each side does see its own data where the page shows text.
     if path not in ("/overview", "/dashboard", "/auth/me", "/reminders"):
-        assert "secret-A" in a.text and "secret-B" in b.text
+        assert "secret-a" in a.text.lower() and "secret-b" in b.text.lower()
 
 
 def test_members_see_only_their_own_workspace(world):
@@ -181,10 +193,13 @@ def _attempts(b: dict) -> list[tuple[str, str, dict | None]]:
         ("POST", f"/users/{b['user']}/reset-password", {"temporary_password": "temporary pass 456"}),
         ("DELETE", f"/users/{b['user']}", None),
         ("DELETE", f"/invites/{b['invite']}", None),
+        ("POST", f"/domains/{b['domain']}/verify", None),
+        ("POST", f"/domains/{b['domain']}/scans", {"kind": "basic"}),
+        ("DELETE", f"/domains/{b['domain']}", None),
     ]
 
 
-@pytest.mark.parametrize("index", range(15))
+@pytest.mark.parametrize("index", range(18))
 def test_another_workspaces_records_are_not_found(world, index):
     method, path, body = _attempts(world["data"]["B"])[index]
     response = world["a"].request(method, path, json=body)
@@ -204,6 +219,8 @@ def test_nothing_of_b_changed(world):
     assert {a["id"]: a["status"] for a in client.get("/assessments").json()}[b["assessment"]] == "in_place"
     assert any(d["id"] == b["device"] and d["name"] == "secret-B MacBook" for d in client.get("/devices").json())
     assert any(u["id"] == b["user"] and u["name"] == "secret-B member" for u in client.get("/users").json())
+    assert [d["id"] for d in client.get("/domains").json()] == [b["domain"]]
+    assert client.get("/domains").json()[0]["latest_scan"] is None
     # B's member still has their own password (A's reset was refused).
     with TestClient(app, headers=CSRF_HEADERS) as member:
         signed_in = member.post("/auth/login", json={"email": b["member_email"], "password": "temporary pass 123"})

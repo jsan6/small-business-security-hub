@@ -7,6 +7,7 @@ import {
   Building2,
   Home,
   FileText,
+  Globe,
   History,
   Laptop,
   LayoutDashboard,
@@ -46,6 +47,7 @@ import Reports from './components/Reports'
 import Account from './components/Account'
 import { ActivityPage } from './components/SignIns'
 import Devices from './components/Devices'
+import DomainCheck from './components/DomainCheck'
 import { BackupReminder } from './components/Backups'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
@@ -56,6 +58,7 @@ const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
   { label: 'Asset Inventory', icon: Monitor },
   { label: 'Devices', icon: Laptop },
+  { label: 'Domain check', icon: Globe },
   { label: 'Security Assessments', icon: ShieldCheck },
   { label: 'Risk Register', icon: AlertTriangle },
   { label: 'Remediation', icon: Activity },
@@ -803,6 +806,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             
             {/* Devices */}
             {activePage === 'Devices' && <Devices user={user} />}
+
+            {/* Domain check */}
+            {activePage === 'Domain check' && <DomainCheck user={user} />}
 
             {/* Security Assessments */}
             {activePage === 'Security Assessments' && (

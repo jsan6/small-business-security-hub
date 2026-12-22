@@ -15,6 +15,8 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       (urgent when a core protection is off)
     Wrapped           days 1-7 of a month: last month's look back is ready
                       (only if the workspace had a score or activity by then)
+    Certificate       owners only: a checked domain's HTTPS certificate expires
+                      within 21 days (urgent within 7), from its latest check
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
@@ -30,6 +32,7 @@ from sqlalchemy.orm import Session
 from . import backup, checker_download, models, schemas, score, tenancy
 from .auth import current_user
 from .database import get_db
+from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
 
 DUE_SOON_DAYS = 7
 STALE_RISK_DAYS = 90
@@ -295,6 +298,38 @@ def _wrapped(db: Session, today: date) -> list[dict]:
     )]
 
 
+def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[dict]:
+    if user.role != "owner":
+        return []
+    found = []
+    for domain in db.scalars(select(models.Domain)):
+        latest = db.scalars(
+            select(models.DomainScan)
+            .where(models.DomainScan.domain_id == domain.id)
+            .order_by(models.DomainScan.run_at.desc(), models.DomainScan.id.desc())
+            .limit(1)
+        ).first()
+        expires = latest.certificate_expires_at if latest else None
+        if expires is None:
+            continue
+        expires = expires if expires.tzinfo else expires.replace(tzinfo=timezone.utc)
+        days = (expires - now).days
+        if days >= CERTIFICATE_WARNING_DAYS:
+            continue
+        title = (
+            f"{domain.name}'s certificate has expired" if expires <= now
+            else f"{domain.name}'s certificate expires in {_plural(max(days, 0), 'day')}"
+        )
+        found.append(_reminder(
+            f"domain:{domain.id}:cert:{expires.date().isoformat()}", "domain_certificate",
+            "urgent" if days < CERTIFICATE_URGENT_DAYS else "warning",
+            title,
+            "Renew it, or check that automatic renewal is working, then run the domain check again.",
+            "Domain check", expires.date(),
+        ))
+    return found
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first."""
     now = now or datetime.now(timezone.utc)
@@ -307,6 +342,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
         + _wrapped(db, today)
+        + _domain_certificates(db, user, now)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
 
