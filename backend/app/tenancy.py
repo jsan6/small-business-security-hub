@@ -34,8 +34,9 @@ from . import models
 _WORKSPACE = "workspace_id"
 _UNSCOPED = "unscoped_depth"
 
-# Audit events are the only scoped rows that may belong to no workspace.
-_MAY_HAVE_NO_WORKSPACE = (models.AuditEvent,)
+# Rows that may belong to no workspace: audit events and sign-in attempts
+# for an email with no account. No workspace's queries ever see them.
+_MAY_HAVE_NO_WORKSPACE = (models.AuditEvent, models.LoginEvent)
 
 
 class IsolationError(RuntimeError):

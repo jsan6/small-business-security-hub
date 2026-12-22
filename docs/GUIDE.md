@@ -43,6 +43,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── tenancy.py         # Workspace isolation: filters every query by workspace
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
 │   │   ├── invites.py         # Invite links: create, cancel, check and accept
+│   │   ├── login_events.py    # Sign-in history: recording, new devices, 90-day clean-up
+│   │   ├── login_events_api.py # Your recent sign-ins, and the owners' view
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
 │   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
@@ -262,6 +264,26 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - **Opened while signed in:** the page offers to sign out first, because an invite always creates a new account.
 - The new person joins the workspace the link came from, and nothing else. [backend/tests/test_isolation.py](../backend/tests/test_isolation.py) checks that too.
 
+### Sign-in history and new devices
+
+Every sign-in attempt is recorded, successful or not, so people can spot sign-ins that weren't them and owners can spot password guessing.
+
+- **What's kept:** when, the result (signed in, wrong password, account deactivated, blocked by the rate limit, or no such account), the IP address, the browser and operating system, the device type (phone, tablet or computer) and an approximate city and country. Only what a browser normally sends is used: its address and its User-Agent header, which is read with [ua-parser](https://github.com/ua-parser/uap-python) and stored as those parts. There's no fingerprinting.
+- **What's never kept:** passwords, including wrong ones, and the email typed for an account that doesn't exist (people sometimes type their password into the email box). Attempts on emails with no account belong to no workspace and are never shown.
+- **Blocked attempts** are recorded once per account and address per 15-minute lock-out, so a flood of guesses can't fill the table.
+- **Recent sign-ins** on the **Account** page shows your own last 20, like "Chrome on Windows, Austin, US · 2 hours ago". Nobody else's appear there, owners included.
+- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new.
+- **Owners** get a **Sign-ins** tab on the **Audit Log** page: everyone's sign-ins in the workspace, filterable, with **Repeated failed attempts in the last 24 hours** at the top (3 or more on one account, how many addresses they came from, and whether the account is locked right now).
+- **Kept for 90 days.** Older records are deleted every hour while `app.serve` runs, and after sign-ins otherwise. The same clean-up clears the IP address and browser from sign-in audit entries (`auth.*`, and joining with an invite) more than 90 days old: who signed in and when stays in the audit log. Removing a person also removes their sign-in history.
+
+**Approximate location (optional).** Location comes from MaxMind's free GeoLite2 City database, read from a file on the server with [maxminddb](https://github.com/maxmind/MaxMind-DB-Reader-python), which has no network code. IP addresses are never sent to any outside service. To turn it on:
+
+1. Create a free account at [maxmind.com](https://www.maxmind.com/en/geolite2/signup) and download **GeoLite2 City** (the `.mmdb` file).
+2. Put it at `backend/geoip/GeoLite2-City.mmdb`, or set `GEOIP_DATABASE` to its path. A replaced file is picked up without a restart.
+3. MaxMind's licence asks you to keep it up to date (their `geoipupdate` tool can do that) and not to share the file, so `backend/geoip/` is ignored by git.
+
+Without the file, sign-ins are recorded without a location and the server logs one warning. Addresses on the same machine or a private network never have a location. When the file is installed, this product includes GeoLite2 data created by MaxMind, available from [maxmind.com](https://www.maxmind.com).
+
 ## Workspaces
 
 Every record belongs to a **workspace**: one person, household, business or team. People only ever see their own workspace's data. That includes assets, assessments, risks, remediation, devices and their reports, pairing codes, people, the audit log, the score and its history, reminders, and settings. A copy you install for yourself has a single workspace, and works as it always has.
@@ -294,10 +316,10 @@ Each entry also stores the time (UTC, shown in your local time), the person's em
 **How it behaves**
 
 - An entry is saved in the same database transaction as the change it describes, so a change can't be saved without its entry.
-- The API has no way to edit or delete entries. They are not tamper-proof, though: anyone with direct access to the database file can still change them. Back up the database, and for stronger guarantees, copy exports somewhere the server can't write to.
+- The API has no way to edit or delete entries. The one exception is automatic: sign-in entries lose their IP address and browser after 90 days (see [Sign-in history](#sign-in-history-and-new-devices)). Entries are not tamper-proof, though: anyone with direct access to the database file can still change them. Back up the database, and for stronger guarantees, copy exports somewhere the server can't write to.
 - When a person is removed, their entries are kept with their email, and the page marks them "(account removed)".
 - **CSV export** (`Export … (CSV)`) downloads up to 50,000 entries matching the current filters. Text that a spreadsheet would treat as a formula (starting with `=`, `+`, `-` or `@`) is prefixed with `'`, so opening the file can't run anything.
-- Entries are kept indefinitely. There is no automatic clean-up yet.
+- Entries are kept indefinitely, apart from the sign-in details above. There is no other automatic clean-up yet, so entries about other changes keep their IP address and browser.
 - **IP addresses:** `app.serve` (and `start.py`) records the address each request comes from and ignores `X-Forwarded-For` unless you pass `--forwarded-allow-ips`. In development, the Vite proxy passes the browser's address in `X-Forwarded-For`, and uvicorn trusts that header only from the same machine. Either way, sign-in rate limits and the log see each person's real address.
 
 ## How the security score works

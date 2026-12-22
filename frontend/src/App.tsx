@@ -44,7 +44,7 @@ import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
-import AuditLog from './components/AuditLog'
+import { ActivityPage } from './components/SignIns'
 import Devices from './components/Devices'
 import { BackupReminder } from './components/Backups'
 import OverviewInsights from './components/OverviewInsights'
@@ -826,7 +826,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Audit Log (owners only) */}
             {activePage === 'Audit Log' && user.role === 'owner' && (
-              <AuditLog />
+              <ActivityPage />
             )}
 
             {/* Account */}

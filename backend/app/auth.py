@@ -3,10 +3,10 @@
 from contextlib import nullcontext
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import login_events, models, schemas
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import get_db
 from .security import (
@@ -184,6 +184,7 @@ def auth_status(
 @router.post("/setup", response_model=schemas.UserRead, status_code=201)
 def setup(
     payload: schemas.SetupRequest,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),
     audit: Audit = Depends(request_audit),
@@ -222,6 +223,7 @@ def setup(
         entity_type="user",
         entity_id=user.id,
     )
+    login_events.record(db, request, "success", user)
 
     _start_session(db, response, user)
     db.refresh(user)
@@ -266,6 +268,7 @@ def signup(
         entity_type="user",
         entity_id=user.id,
     )
+    login_events.record(db, request, "success", user)
 
     _start_session(db, response, user)
     db.refresh(user)
@@ -286,6 +289,13 @@ def login(
 
     wait = login_limiter.retry_after(email, client)
     if wait:
+        with unscoped(db):
+            locked = db.scalar(select(models.User).where(models.User.email == email))
+        if locked is not None:
+            use_workspace(db, locked.workspace_id)
+        with unscoped(db) if locked is None else nullcontext():
+            if login_events.record_rate_limited(db, request, locked):
+                db.commit()
         minutes = max(1, round(wait / 60))
         raise HTTPException(
             429,
@@ -315,12 +325,21 @@ def login(
                 + (" (account deactivated)" if valid and user and not user.is_active else ""),
                 actor_email=email[:254],
             )
+            login_events.record(
+                db,
+                request,
+                "unknown_account" if user is None
+                else "deactivated" if valid and not user.is_active
+                else "wrong_password",
+                user,
+            )
             db.commit()
         raise HTTPException(401, "Incorrect email or password.")
 
     login_limiter.record_success(email)
     audit.actor = user
     audit.log("auth.login", "Signed in", entity_type="user", entity_id=user.id)
+    login_events.record(db, request, "success", user, audit)
 
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
@@ -551,5 +570,6 @@ def delete_user(
     )
 
     delete_user_sessions(db, user.id)
+    db.execute(delete(models.LoginEvent).where(models.LoginEvent.user_id == user.id))
     db.delete(user)
     db.commit()

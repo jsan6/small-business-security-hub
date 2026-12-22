@@ -343,6 +343,51 @@ class InviteAccept(InviteToken):
 
 
 # -----------------------------------------
+# SIGN-IN HISTORY SCHEMAS
+# -----------------------------------------
+
+LoginOutcome = Literal["success", "wrong_password", "deactivated", "rate_limited", "unknown_account"]
+
+
+class LoginEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    occurred_at: datetime
+    outcome: LoginOutcome
+    ip_address: str | None
+    browser: str | None
+    os: str | None
+    device_type: Literal["phone", "tablet", "computer", "unknown"]
+    city: str | None
+    country: str | None
+    new_device: bool
+
+
+class WorkspaceLoginEventRead(LoginEventRead):
+    user_id: int | None
+    user_name: str | None
+    user_email: str | None
+
+
+class RepeatedFailures(BaseModel):
+    """An account with several failed sign-ins in the last 24 hours."""
+
+    user_id: int
+    name: str
+    email: str
+    failures: int
+    addresses: int  # how many different IP addresses they came from
+    locked_for_seconds: int  # 0 unless sign-in is blocked right now
+
+
+class WorkspaceLoginEvents(BaseModel):
+    items: list[WorkspaceLoginEventRead]
+    next_before_id: int | None
+    repeated_failures: list[RepeatedFailures]
+
+
+# -----------------------------------------
 # AUDIT LOG SCHEMAS
 # -----------------------------------------
 

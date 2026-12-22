@@ -154,6 +154,61 @@ export async function deleteUser(id: number): Promise<void> {
   await api.delete(`/users/${id}`)
 }
 
+// Sign-in history (see backend/app/login_events.py)
+
+export type LoginOutcome = 'success' | 'wrong_password' | 'deactivated' | 'rate_limited' | 'unknown_account'
+
+export interface LoginEvent {
+  id: number
+  occurred_at: string
+  outcome: LoginOutcome
+  ip_address: string | null
+  browser: string | null
+  os: string | null
+  device_type: 'phone' | 'tablet' | 'computer' | 'unknown'
+  city: string | null
+  country: string | null
+  new_device: boolean
+}
+
+export interface WorkspaceLoginEvent extends LoginEvent {
+  user_id: number | null
+  user_name: string | null
+  user_email: string | null
+}
+
+export interface RepeatedFailures {
+  user_id: number
+  name: string
+  email: string
+  failures: number
+  addresses: number
+  locked_for_seconds: number
+}
+
+export interface WorkspaceLoginEvents {
+  items: WorkspaceLoginEvent[]
+  next_before_id: number | null
+  repeated_failures: RepeatedFailures[]
+}
+
+/** Your own recent sign-ins (everyone). */
+export async function getMySignIns(): Promise<LoginEvent[]> {
+  const response = await api.get<LoginEvent[]>('/auth/sign-ins')
+  return response.data
+}
+
+/** Everyone's sign-ins in this workspace (owners only). */
+export async function getWorkspaceSignIns(params: {
+  user_id?: number
+  outcome?: LoginOutcome
+  failed_only?: boolean
+  before_id?: number
+} = {}): Promise<WorkspaceLoginEvents> {
+  const response = await api.get<WorkspaceLoginEvents>('/sign-ins', { params })
+  return response.data
+}
+
 // Invite links (see backend/app/invites.py)
 
 export interface Invite {
