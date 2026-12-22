@@ -27,6 +27,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
+| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device |
+| GET | `/sign-ins` | Everyone's sign-ins in the workspace (owners only), newest first. Query: `user_id`, `outcome`, `failed_only`, `limit` (≤200), `before_id`. Returns `{items, next_before_id, repeated_failures}`: accounts with 3 or more failures in the last 24 hours, and whether each is locked now |
 | GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). The token is returned only when it's created. At most 20 open at once |
 | DELETE | `/invites/{id}` | Cancel an invite link; it stops working at once (owners only) |
 | POST | `/invites/check` | For whoever holds a link: `{token}` → the workspace's name, the role and who sent it (public; changes nothing). Wrong, used or expired links are rate-limited |

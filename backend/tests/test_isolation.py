@@ -320,6 +320,30 @@ def test_an_invite_link_joins_the_workspace_that_made_it(world):
     assert "joined.b@example.com" not in world["a"].get("/users").text
 
 
+def test_sign_in_history_stays_in_its_workspace(world):
+    a, b, a_member = world["a"], world["b"], world["a_member"]
+    a_view = a.get("/sign-ins").json()
+    emails = {item["user_email"] for item in a_view["items"]}
+    assert "owner.a@example.com" in emails and world["data"]["A"]["member_email"] in emails
+    assert not any("owner.b" in (e or "") or ".b@" in (e or "") for e in emails)
+    assert "owner.b@example.com" not in a.get("/sign-ins").text
+    assert "owner.a@example.com" not in b.get("/sign-ins").text
+
+    # A member sees only their own, and not the workspace view.
+    assert a_member.get("/sign-ins").status_code == 403
+    member_ids = {e["id"] for e in a_member.get("/auth/sign-ins").json()}
+    owner_ids = {e["id"] for e in a.get("/auth/sign-ins").json()}
+    assert member_ids and owner_ids and not member_ids & owner_ids
+    b_ids = {e["id"] for e in b.get("/sign-ins").json()["items"]}
+    assert not (member_ids | owner_ids) & b_ids
+
+    # A failed attempt on an email with no account is shown to no workspace.
+    with TestClient(app, headers=CSRF_HEADERS) as stranger:
+        assert stranger.post("/auth/login", json={"email": "nobody@example.com", "password": PASSWORD}).status_code == 401
+    for client in (a, b):
+        assert "unknown_account" not in client.get("/sign-ins").text
+
+
 # -----------------------------------------
 # Sign-up, backups, and the safety nets
 # -----------------------------------------
@@ -397,7 +421,8 @@ def test_every_table_is_scoped_or_deliberately_global():
     assert every_model - set(tenancy.SCOPED_MODELS) == global_models
     for model in tenancy.SCOPED_MODELS:
         column = model.__table__.c.workspace_id
-        assert column.nullable == (model is models.AuditEvent), model.__name__
+        # Only rows that may belong to no workspace (a sign-in with an unknown email).
+        assert column.nullable == (model in (models.AuditEvent, models.LoginEvent)), model.__name__
         assert [fk.column.table.name for fk in column.foreign_keys] == ["workspaces"]
 
 

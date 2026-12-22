@@ -28,6 +28,7 @@ import {
   type User,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import { ago } from '../utils/dates'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const POLL_WHILE_PAIRING_MS = 4000
@@ -42,15 +43,6 @@ const STATUS: Record<DeviceCheckStatus, { label: string; Icon: typeof CheckCircl
 
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
-}
-
-function ago(iso: string) {
-  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (minutes < 1) return 'just now'
-  if (minutes < 60) return `${plural(minutes, 'minute')} ago`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${plural(hours, 'hour')} ago`
-  return `${plural(Math.round(hours / 24), 'day')} ago`
 }
 
 function daysSince(iso: string) {

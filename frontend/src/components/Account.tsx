@@ -21,6 +21,7 @@ import {
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups from './Backups'
 import WorkspaceSettings from './WorkspaceSettings'
+import { RecentSignIns } from './SignIns'
 import { FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 
@@ -729,6 +730,8 @@ export default function Account({
           </div>
         </section>
       </div>
+
+      <RecentSignIns />
 
       <WorkspaceSettings user={user} onChange={onWorkspaceChange} />
 

@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, score
+from . import backup, login_events, score
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -52,6 +52,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             await run_in_threadpool(score.record_now)
         except Exception:
             logger.exception("Recording the security score failed")
+
+        try:
+            # Sign-in records are kept for 90 days (see login_events.py).
+            await run_in_threadpool(login_events.clean_up)
+        except Exception:
+            logger.exception("Deleting old sign-in records failed")
 
         await asyncio.sleep(HOURLY_SECONDS)
 

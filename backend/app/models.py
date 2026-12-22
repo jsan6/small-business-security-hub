@@ -394,6 +394,49 @@ class AuditEvent(WorkspaceScoped, Base):
     )
 
 
+class LoginEvent(WorkspaceScoped, Base):
+    """One sign-in attempt, for sign-in history and new-device alerts (see login_events.py).
+
+    Kept for 90 days. Holds only what the browser normally sends (its address
+    and User-Agent, stored parsed) and a location looked up on this server.
+    Never a password, and not the email typed for an account that doesn't exist.
+    """
+
+    __tablename__ = "login_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    # Empty only for attempts on an email with no account. Those belong to no
+    # workspace and are never shown in the app.
+    workspace_id: Mapped[int | None] = mapped_column(
+        _workspace_fk("login_events"), index=True, nullable=True
+    )
+
+    # Removing a person removes their sign-in history with them.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+
+    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+    # success, wrong_password, deactivated, rate_limited or unknown_account.
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    browser: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    os: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # phone, tablet, computer or unknown.
+    device_type: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+
+    # Approximate, from the IP address, when a GeoLite2 file is installed.
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    country: Mapped[str | None] = mapped_column(String(2), nullable=True)
+
+    # A successful sign-in from a browser and system, or a country, this
+    # account hadn't signed in from before.
+    new_device: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
 class ScoreSnapshot(WorkspaceScoped, Base):
     """The security score at a point in time (see score.py).
 

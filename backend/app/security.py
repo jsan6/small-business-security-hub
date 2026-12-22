@@ -216,6 +216,15 @@ class LoginLimiter:
                     waits.append(attempts[0] + self.window - now)
             return max(1, int(max(waits)) + 1) if waits else 0
 
+    def email_retry_after(self, email: str) -> int:
+        """Seconds until this email may try again from anywhere; 0 if it isn't locked."""
+        now = time.monotonic()
+        with self._lock:
+            attempts = self._recent(f"email:{email}", now)
+            if len(attempts) < self.max_per_email:
+                return 0
+            return max(1, int(attempts[0] + self.window - now) + 1)
+
     def record_failure(self, email: str, client: str) -> None:
         now = time.monotonic()
         with self._lock:

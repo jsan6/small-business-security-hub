@@ -17,6 +17,10 @@ venv/
 *.sqlite
 *.sqlite3
 
+# MaxMind GeoLite2 files: their licence doesn't allow sharing them in a repo
+geoip/
+*.mmdb
+
 # Frontend dependencies
 node_modules/
 dist/
