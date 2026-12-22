@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import auth, backup, devices, models, tenancy
+from app import auth, backup, devices, invites, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
@@ -45,7 +45,7 @@ def world(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SECURITY_HUB_HOSTED", "1")
         app.dependency_overrides[get_db] = isolated_db
-        for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter):
+        for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter, invites.invite_limiter):
             limiter.reset()
         try:
             with TestClient(app, headers=CSRF_HEADERS) as a, TestClient(app, headers=CSRF_HEADERS) as b, \
@@ -59,7 +59,7 @@ def world(tmp_path_factory):
                 yield {"a": a, "b": b, "a_member": a_member, "data": data, "Session": IsolatedSession}
         finally:
             app.dependency_overrides.pop(get_db, None)
-            for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter):
+            for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter, invites.invite_limiter):
                 limiter.reset()
             engine.dispose()
 
@@ -89,6 +89,7 @@ def _fill(client: TestClient, letter: str) -> dict:
     report = {**REPORT, "device": {**REPORT["device"], "model": f"{mark} MacBook"}}
     paired = TestClient(app, headers=CSRF_HEADERS).post("/devices/pair", json={"code": code, "report": report}).json()
     unused_code = client.post("/devices/pairing-codes").json()["code"]
+    invite = client.post("/invites", json={"label": f"{mark} invite"}).json()
 
     for item in (asset, assessment, risk, action, member, paired):
         assert "id" in item or "device_id" in item, item
@@ -96,12 +97,13 @@ def _fill(client: TestClient, letter: str) -> dict:
         "asset": asset["id"], "assessment": assessment["id"], "risk": risk["id"], "action": action["id"],
         "user": member["id"], "member_email": member_email, "device": paired["device_id"],
         "token": paired["token"], "unused_code": unused_code, "mark": mark,
+        "invite": invite["id"], "invite_token": invite["token"],
     }
 
 
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
-    "/audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me",
+    "/audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
 ]
 
 
@@ -178,10 +180,11 @@ def _attempts(b: dict) -> list[tuple[str, str, dict | None]]:
         ("PATCH", f"/users/{b['user']}", {"name": "taken over"}),
         ("POST", f"/users/{b['user']}/reset-password", {"temporary_password": "temporary pass 456"}),
         ("DELETE", f"/users/{b['user']}", None),
+        ("DELETE", f"/invites/{b['invite']}", None),
     ]
 
 
-@pytest.mark.parametrize("index", range(14))
+@pytest.mark.parametrize("index", range(15))
 def test_another_workspaces_records_are_not_found(world, index):
     method, path, body = _attempts(world["data"]["B"])[index]
     response = world["a"].request(method, path, json=body)
@@ -299,6 +302,22 @@ def test_a_pairing_code_pairs_into_the_workspace_that_made_it(world):
     assert paired.status_code == 201
     assert "secret-B second Mac" in world["b"].get("/devices").text
     assert "secret-B second Mac" not in world["a"].get("/devices").text
+
+
+def test_an_invite_link_joins_the_workspace_that_made_it(world):
+    b = world["data"]["B"]
+    assert "secret-B invite" in world["b"].get("/invites").text
+    with TestClient(app, headers=CSRF_HEADERS) as newcomer:
+        preview = newcomer.post("/invites/check", json={"token": b["invite_token"]})
+        assert preview.json()["workspace_name"] == "secret-B workspace"
+        joined = newcomer.post("/invites/accept", json={
+            "token": b["invite_token"], "name": "Joined B", "email": "joined.b@example.com", "password": PASSWORD,
+        })
+        assert joined.status_code == 201, joined.text
+        assert "secret-B laptop" in newcomer.get("/assets").text
+        assert "secret-A" not in newcomer.get("/assets").text
+    assert "joined.b@example.com" in world["b"].get("/users").text
+    assert "joined.b@example.com" not in world["a"].get("/users").text
 
 
 # -----------------------------------------

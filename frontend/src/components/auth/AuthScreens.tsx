@@ -1,13 +1,16 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Info, Shield } from 'lucide-react'
 
 import {
+  acceptInvite,
   apiErrorMessage,
   changePassword,
+  checkInvite,
   login,
   logout,
   setupOwner,
   signUp,
+  type InvitePreview,
   type User,
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
@@ -436,6 +439,207 @@ export function ForcedPasswordChangeScreen({
       >
         Sign out instead
       </button>
+    </AuthLayout>
+  )
+}
+
+// -----------------------------------------
+// Accepting an invite link
+// -----------------------------------------
+
+type InviteCheck =
+  | { status: 'checking' }
+  | { status: 'invalid'; message: string }
+  | { status: 'ready'; preview: InvitePreview }
+
+/** Opened from an invite link: create an account in the workspace that sent it. */
+export function InviteScreen({
+  token,
+  signedInAs,
+  onDone,
+  onLeave,
+  onSignOut,
+}: {
+  token: string
+  /** Someone is already signed in on this browser. */
+  signedInAs?: User
+  onDone: (user: User) => void
+  onLeave: () => void
+  onSignOut: () => void
+}) {
+  const [check, setCheck] = useState<InviteCheck>({ status: 'checking' })
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // Checking a link changes nothing; it only says what the link is for.
+  useEffect(() => {
+    if (signedInAs) return
+    let ignore = false
+
+    checkInvite(token)
+      .then((preview) => {
+        if (!ignore) setCheck({ status: 'ready', preview })
+      })
+      .catch((err) => {
+        if (!ignore) setCheck({ status: 'invalid', message: apiErrorMessage(err, 'Unable to check this invite link.') })
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [token, signedInAs])
+
+  async function handleSignOut() {
+    try {
+      await logout()
+    } finally {
+      onSignOut()
+    }
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const problem = newPasswordProblem(password, confirm, email)
+    if (problem) {
+      setError(problem)
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError('')
+      onDone(await acceptInvite({ token, name: name.trim(), email: email.trim(), password }))
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to accept the invite.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (signedInAs) {
+    return (
+      <AuthLayout
+        title="You're already signed in"
+        intro={
+          <>
+            This browser is signed in as <strong className="text-white">{signedInAs.email}</strong>. An invite
+            link creates a new account, so sign out first if it's meant for you.
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+          >
+            Sign out and accept the invite
+          </button>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            Go to Security Hub instead
+          </button>
+        </div>
+      </AuthLayout>
+    )
+  }
+
+  if (check.status === 'checking') {
+    return (
+      <div role="status" className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300">
+        Checking your invite…
+      </div>
+    )
+  }
+
+  if (check.status === 'invalid') {
+    return (
+      <AuthLayout title="This invite link doesn't work" intro={<span role="alert">{check.message}</span>}>
+        <button
+          type="button"
+          onClick={onLeave}
+          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+        >
+          Go to sign in
+        </button>
+      </AuthLayout>
+    )
+  }
+
+  const { preview } = check
+  const workspace = preview.workspace_name || 'a Security Hub workspace'
+  const expires = new Date(preview.expires_at).toLocaleDateString(undefined, { dateStyle: 'medium' })
+
+  return (
+    <AuthLayout
+      title={`Join ${workspace}`}
+      intro={
+        <>
+          {preview.invited_by ?? 'An owner'} invited you to join as {preview.role === 'owner' ? 'an owner' : 'a member'}.
+          Create your account to accept. The link works once, until {expires}.
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <FormError message={error} />
+
+        <TextField
+          label="Your name"
+          required
+          maxLength={120}
+          autoComplete="name"
+          autoFocus
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+
+        <TextField
+          label="Email"
+          type="email"
+          required
+          maxLength={254}
+          autoComplete="email"
+          hint="You'll use this to sign in. Nothing is emailed to it."
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+
+        <PasswordField
+          label="Password"
+          required
+          autoComplete="new-password"
+          hint={PASSWORD_HINT}
+          invalid={!!error && password.length > 0 && password.length < PASSWORD_MIN_LENGTH}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+
+        <PasswordField
+          label="Confirm password"
+          required
+          autoComplete="new-password"
+          invalid={!!error && confirm !== password}
+          value={confirm}
+          onChange={(event) => setConfirm(event.target.value)}
+        />
+
+        <SubmitButton busy={busy} label="Create account and join" busyLabel="Joining…" />
+
+        <p className="text-sm text-slate-400">
+          Already have an account?{' '}
+          <button type="button" onClick={onLeave} className="font-medium text-cyan-300 hover:underline">
+            Sign in
+          </button>
+        </p>
+      </form>
     </AuthLayout>
   )
 }

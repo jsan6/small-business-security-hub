@@ -27,6 +27,10 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
+| GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). The token is returned only when it's created. At most 20 open at once |
+| DELETE | `/invites/{id}` | Cancel an invite link; it stops working at once (owners only) |
+| POST | `/invites/check` | For whoever holds a link: `{token}` → the workspace's name, the role and who sent it (public; changes nothing). Wrong, used or expired links are rate-limited |
+| POST | `/invites/accept` | `{token, name, email, password}`: create the account in the link's workspace and sign in (public). A link works once, for 7 days, while its owner is still an active owner |
 | GET | `/overview` | Security score with its parts, and its history (`days`, default 365). Also records the score if it has changed |
 | GET | `/dashboard` | Counts of assets, high-criticality assets, assessments, controls needing attention, and open risks |
 | GET | `/assets` | List assets. Query: `search`, `asset_type`, `status`, `criticality`, `skip`, `limit` (≤100). Returns `{items, total, skip, limit}` |

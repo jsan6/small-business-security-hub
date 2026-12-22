@@ -1,13 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Copy, KeyRound, RefreshCw, UserPlus, Users } from 'lucide-react'
+import { Copy, KeyRound, Link2, RefreshCw, UserPlus, Users } from 'lucide-react'
 
 import {
   apiErrorMessage,
+  cancelInvite,
+  createInvite,
   createUser,
   deleteUser,
+  getInvites,
   getUsers,
+  inviteLink,
   resetUserPassword,
   updateUser,
+  type Invite,
   type User,
   type UserRole,
   type WorkspaceSettings as WorkspaceSettingsData,
@@ -87,6 +92,162 @@ function TemporaryPasswordNotice({
 // People (owners only)
 // -----------------------------------------
 
+function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; onChange: (role: UserRole) => void }) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium text-slate-200">Role</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(['member', 'owner'] as UserRole[]).map((value) => (
+          <label
+            key={value}
+            className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
+              role === value ? 'border-blue-400 bg-blue-500/10' : 'border-slate-600'
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={value}
+              checked={role === value}
+              onChange={() => onChange(value)}
+              className="mt-1 accent-blue-500"
+            />
+            <span>
+              <span className="block text-sm font-medium text-white">{ROLE_LABELS[value]}</span>
+              <span className="block text-sm text-slate-400">
+                {value === 'member'
+                  ? 'Can view and edit all records.'
+                  : 'Also manages people and their access.'}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+/** Shows a new invite link once, with a copy button. */
+function InviteLinkNotice({ invite, onDismiss }: { invite: Invite & { token: string }; onDismiss: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const link = inviteLink(invite.token)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
+      <p>
+        Send this link to {invite.label || 'the person you’re inviting'}, by text or chat. It works once,
+        for 7 days, and makes them {invite.role === 'owner' ? 'an owner' : 'a member'}. It won't be shown
+        again, so copy it now.
+      </p>
+      <code className="mt-3 block break-all rounded-md bg-slate-950 px-3 py-2 font-mono text-sm text-white">
+        {link}
+      </code>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10"
+        >
+          <Copy size={15} aria-hidden="true" />
+          {copied ? 'Copied' : 'Copy link'}
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="rounded-lg px-3 py-2 font-medium text-emerald-100 underline-offset-2 hover:underline"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function InviteForm({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (invite: Invite & { token: string }) => void
+  onCancel: () => void
+}) {
+  const [role, setRole] = useState<UserRole>('member')
+  const [label, setLabel] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    try {
+      setBusy(true)
+      setError('')
+      onCreated(await createInvite({ role, label: label.trim() || undefined }))
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to create an invite link.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      aria-labelledby="invite-heading"
+      className="space-y-5 rounded-xl border border-slate-700 bg-slate-950/40 p-5"
+    >
+      <div>
+        <h3 id="invite-heading" className="font-semibold text-white">
+          Invite someone with a link
+        </h3>
+        <p className="mt-1 text-sm text-slate-400">
+          They open the link, choose their own password and join. No password passes between you.
+        </p>
+      </div>
+
+      <FormError message={error} />
+
+      <TextField
+        label="Who is it for? (optional)"
+        maxLength={120}
+        autoComplete="off"
+        autoFocus
+        hint="Helps you tell open invites apart. Only owners see it."
+        value={label}
+        onChange={(event) => setLabel(event.target.value)}
+      />
+
+      <RoleChoice name="invite-role" role={role} onChange={setRole} />
+
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-lg border border-slate-600 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+        >
+          {busy ? 'Creating…' : 'Create invite link'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function AddPersonForm({
   onCreated,
   onCancel,
@@ -160,36 +321,7 @@ function AddPersonForm({
         />
       </div>
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-slate-200">Role</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(['member', 'owner'] as UserRole[]).map((value) => (
-            <label
-              key={value}
-              className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
-                role === value ? 'border-blue-400 bg-blue-500/10' : 'border-slate-600'
-              }`}
-            >
-              <input
-                type="radio"
-                name="role"
-                value={value}
-                checked={role === value}
-                onChange={() => setRole(value)}
-                className="mt-1 accent-blue-500"
-              />
-              <span>
-                <span className="block text-sm font-medium text-white">{ROLE_LABELS[value]}</span>
-                <span className="block text-sm text-slate-400">
-                  {value === 'member'
-                    ? 'Can view and edit all records.'
-                    : 'Also manages people and their access.'}
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <RoleChoice name="role" role={role} onChange={setRole} />
 
       <div>
         <TextField
@@ -238,6 +370,44 @@ function People({ currentUser }: { currentUser: User }) {
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
   const [shared, setShared] = useState<{ name: string; password: string } | null>(null)
+  const [inviting, setInviting] = useState(false)
+  const [invites, setInvites] = useState<Invite[]>([])
+  const [newInvite, setNewInvite] = useState<(Invite & { token: string }) | null>(null)
+
+  useEffect(() => {
+    let ignore = false
+
+    getInvites()
+      .then((data) => {
+        if (!ignore) setInvites(data)
+      })
+      .catch((err) => {
+        if (!ignore) setError(apiErrorMessage(err, 'Unable to load open invites.'))
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [])
+
+  function startInvite() {
+    setShared(null)
+    setNewInvite(null)
+    setAdding(false)
+    setInviting(true)
+  }
+
+  function revokeInvite(invite: Invite) {
+    if (!window.confirm(`Cancel the invite${invite.label ? ` for ${invite.label}` : ''}? Its link will stop working.`)) {
+      return
+    }
+
+    void run(async () => {
+      await cancelInvite(invite.id)
+      setInvites((current) => current.filter((item) => item.id !== invite.id))
+      if (newInvite?.id === invite.id) setNewInvite(null)
+    }, 'Unable to cancel the invite.')
+  }
 
   useEffect(() => {
     let ignore = false
@@ -326,18 +496,29 @@ function People({ currentUser }: { currentUser: User }) {
           </p>
         </div>
 
-        {!adding && (
-          <button
-            type="button"
-            onClick={() => {
-              setShared(null)
-              setAdding(true)
-            }}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
-          >
-            <UserPlus size={16} aria-hidden="true" />
-            Add person
-          </button>
+        {!adding && !inviting && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={startInvite}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              <Link2 size={16} aria-hidden="true" />
+              Invite with a link
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShared(null)
+                setNewInvite(null)
+                setAdding(true)
+              }}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+            >
+              <UserPlus size={16} aria-hidden="true" />
+              Add with a temporary password
+            </button>
+          </div>
         )}
       </div>
 
@@ -350,6 +531,47 @@ function People({ currentUser }: { currentUser: User }) {
             password={shared.password}
             onDismiss={() => setShared(null)}
           />
+        )}
+
+        {newInvite && <InviteLinkNotice invite={newInvite} onDismiss={() => setNewInvite(null)} />}
+
+        {inviting && (
+          <InviteForm
+            onCancel={() => setInviting(false)}
+            onCreated={(invite) => {
+              setInvites((current) => [invite, ...current])
+              setInviting(false)
+              setNewInvite(invite)
+            }}
+          />
+        )}
+
+        {invites.length > 0 && (
+          <div>
+            <h3 className="text-sm font-semibold text-white">Open invites</h3>
+            <ul className="mt-2 divide-y divide-slate-800 rounded-lg border border-slate-800">
+              {invites.map((invite) => (
+                <li key={invite.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-white">{invite.label || `Invite for ${invite.role === 'owner' ? 'an owner' : 'a member'}`}</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {ROLE_LABELS[invite.role]}
+                      {invite.created_by ? ` · from ${invite.created_by}` : ''} · works until{' '}
+                      {formatDateTime(invite.expires_at)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => revokeInvite(invite)}
+                    aria-label={`Cancel the invite${invite.label ? ` for ${invite.label}` : ''}`}
+                    className="self-start rounded-lg px-3 py-2 text-sm text-red-300 hover:bg-red-500/10 sm:self-auto"
+                  >
+                    Cancel invite
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
 
         {adding && (

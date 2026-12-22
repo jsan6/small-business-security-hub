@@ -554,5 +554,38 @@ class DevicePairingCode(WorkspaceScoped, Base):
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class Invite(WorkspaceScoped, Base):
+    """A one-time link an owner shares so someone can join the workspace.
+
+    Only the token's SHA-256 hash is stored. It works once, until it expires,
+    and only while the owner who made it is still an active owner.
+    """
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+
+    # The role the person gets when they accept: "member" or "owner".
+    role: Mapped[str] = mapped_column(String(20), default="member", nullable=False)
+
+    # Who it's for, as the owner wrote it ("Sam from accounts"). Only a label.
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    # Set when someone accepts it; a used invite can't be used again.
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    used_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
 # Registers the hooks that keep each workspace's data separate.
 from . import tenancy  # noqa: E402,F401
