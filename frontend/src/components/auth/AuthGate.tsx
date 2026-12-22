@@ -5,12 +5,15 @@ import App from '../../App'
 import {
   AUTH_EXPIRED_EVENT,
   apiErrorMessage,
+  clearInviteFromLocation,
   getAuthStatus,
+  inviteTokenFromLocation,
   type User,
 } from '../../services/api'
 
 import {
   ForcedPasswordChangeScreen,
+  InviteScreen,
   LoginScreen,
   SetupScreen,
 } from './AuthScreens'
@@ -29,6 +32,19 @@ export default function AuthGate() {
   const [attempt, setAttempt] = useState(0)
   // A shared server lets anyone create their own workspace.
   const [signupOpen, setSignupOpen] = useState(false)
+  // Opened from an invite link (…#invite=token).
+  const [inviteToken, setInviteToken] = useState(() => inviteTokenFromLocation())
+
+  // An invite link pasted into a tab that's already open.
+  useEffect(() => {
+    function handleHashChange() {
+      const token = inviteTokenFromLocation()
+      if (token) setInviteToken(token)
+    }
+
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [])
 
   // Load the session status (again after "Try again"). State is only set in
   // promise callbacks, and late responses are ignored.
@@ -77,6 +93,26 @@ export default function AuthGate() {
 
   function signedOut() {
     setState({ phase: 'login', notice: 'You have signed out.' })
+  }
+
+  function leaveInvite() {
+    clearInviteFromLocation()
+    setInviteToken(null)
+  }
+
+  if (inviteToken && state.phase !== 'loading' && state.phase !== 'unreachable') {
+    return (
+      <InviteScreen
+        token={inviteToken}
+        signedInAs={state.phase === 'signed-in' ? state.user : undefined}
+        onDone={(user) => {
+          leaveInvite()
+          signedIn(user)
+        }}
+        onLeave={leaveInvite}
+        onSignOut={() => setState({ phase: 'login' })}
+      />
+    )
   }
 
   switch (state.phase) {

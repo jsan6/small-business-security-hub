@@ -154,6 +154,71 @@ export async function deleteUser(id: number): Promise<void> {
   await api.delete(`/users/${id}`)
 }
 
+// Invite links (see backend/app/invites.py)
+
+export interface Invite {
+  id: number
+  role: UserRole
+  label: string | null
+  created_at: string
+  expires_at: string
+  created_by: string | null
+}
+
+export interface InvitePreview {
+  workspace_name: string | null
+  profile: 'personal' | 'business'
+  role: UserRole
+  invited_by: string | null
+  expires_at: string
+}
+
+export async function getInvites(): Promise<Invite[]> {
+  const response = await api.get<Invite[]>('/invites')
+  return response.data
+}
+
+/** The token is shown only in this response; build the link from it. */
+export async function createInvite(data: { role: UserRole; label?: string }): Promise<Invite & { token: string }> {
+  const response = await api.post<Invite & { token: string }>('/invites', data)
+  return response.data
+}
+
+export async function cancelInvite(id: number): Promise<void> {
+  await api.delete(`/invites/${id}`)
+}
+
+export async function checkInvite(token: string): Promise<InvitePreview> {
+  const response = await api.post<InvitePreview>('/invites/check', { token })
+  return response.data
+}
+
+export async function acceptInvite(data: {
+  token: string
+  name: string
+  email: string
+  password: string
+}): Promise<User> {
+  const response = await api.post<User>('/invites/accept', data)
+  return response.data
+}
+
+/** The link someone opens to accept. The token goes after "#", so it's never sent to a server. */
+export function inviteLink(token: string): string {
+  return `${window.location.origin}${window.location.pathname}#invite=${encodeURIComponent(token)}`
+}
+
+/** The invite token in this page's address, if it was opened from an invite link. */
+export function inviteTokenFromLocation(): string | null {
+  const match = /^#invite=([^&]+)$/.exec(window.location.hash)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+/** Remove the invite token from the address bar and history. */
+export function clearInviteFromLocation(): void {
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`)
+}
+
 export interface Asset {
   id: number
   name: string

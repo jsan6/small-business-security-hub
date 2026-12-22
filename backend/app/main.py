@@ -14,6 +14,7 @@ from .reminders import router as reminders_router
 from .devices import router as devices_router
 from .wrapped import router as wrapped_router
 from .checker_download import router as checker_router
+from .invites import router as invites_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
@@ -604,4 +605,5 @@ app.include_router(reminders_router)
 app.include_router(devices_router)
 app.include_router(wrapped_router)
 app.include_router(checker_router)
+app.include_router(invites_router)
 app.include_router(api)

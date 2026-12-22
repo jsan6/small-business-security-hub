@@ -20,7 +20,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 - **Risk register and remediation.** Likelihood × impact scoring, a risk matrix, risk aging, owners and due dates, and reminders for overdue tasks, stale risks, quiet devices and missing backups.
 - **The Fortress.** The score drawn as a castle. Each wall section is a control, each camp outside the walls is an open risk, and each lantern is a device check. Every part can be reached with the keyboard and opens the page that fixes it.
 - **Security Wrapped.** A month in review as shareable cards, worked out on the server from data already stored, without exposing a single audit entry.
-- **Teams.** Owners and members, a field-level audit log with CSV export, backups and restore, and an optional hosted mode where each sign-up gets its own isolated workspace.
+- **Teams.** Owners and members, one-time invite links so no password passes between people, a field-level audit log with CSV export, backups and restore, and an optional hosted mode where each sign-up gets its own isolated workspace.
 
 | | |
 |---|---|
@@ -101,7 +101,7 @@ An MVP in active development. "Small Business Security Hub" is a working name; t
 
 Next up:
 
-1. Inviting someone into an existing workspace with a link, and letting one person belong to several workspaces.
+1. Letting one person belong to several workspaces.
 2. Audit log retention settings, and shipping entries to append-only storage outside the server.
 3. Downloadable releases with the web interface already built, so installing doesn't need Node.js.
 4. PostgreSQL deployment, configurable CORS origins, and a shared store for sign-in rate limits.

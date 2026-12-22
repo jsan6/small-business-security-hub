@@ -295,6 +295,54 @@ class PasswordReset(BaseModel):
 
 
 # -----------------------------------------
+# INVITE SCHEMAS
+# -----------------------------------------
+
+class InviteCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: UserRole = "member"
+    # Who it's for, so owners can tell pending invites apart. Optional.
+    label: str | None = Field(default=None, max_length=120)
+
+
+class InviteRead(BaseModel):
+    id: int
+    role: UserRole
+    label: str | None
+    created_at: datetime
+    expires_at: datetime
+    created_by: str | None  # the owner's name
+
+
+class InviteCreated(InviteRead):
+    # Shown once; only its hash is stored.
+    token: str
+
+
+class InviteToken(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=100)
+
+
+class InvitePreview(BaseModel):
+    """What someone holding a valid link may see before they accept."""
+
+    workspace_name: str | None
+    profile: Literal["personal", "business"]
+    role: UserRole
+    invited_by: str | None
+    expires_at: datetime
+
+
+class InviteAccept(InviteToken):
+    name: str = Field(min_length=1, max_length=120)
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+
+# -----------------------------------------
 # AUDIT LOG SCHEMAS
 # -----------------------------------------
 

@@ -42,6 +42,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── score.py           # Security score and its history
 │   │   ├── tenancy.py         # Workspace isolation: filters every query by workspace
 │   │   ├── auth.py            # Sign-in, sessions and user management routes
+│   │   ├── invites.py         # Invite links: create, cancel, check and accept
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
 │   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
@@ -235,7 +236,7 @@ Reminders are worked out from your data each time, using your browser's date so 
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
 
 - **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up unless the server is shared (see Workspaces below).
-- **Adding people (optional):** an owner adds someone on the **Account** page with a temporary password (one is generated for you) and shares it with them. They must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
+- **Adding people (optional):** on the **Account** page, an owner chooses **Invite with a link**, picks Member or Owner, and sends the link however they like (nothing is emailed). The person opens it, chooses their own name, email and password, and is signed straight in to that workspace. See [Invite links](#invite-links). Or, with **Add with a temporary password**, the owner creates the account with a temporary password (one is generated for you) and shares it; that person must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
 - **Forgotten passwords:** there is no email reset, because many installs have no mail server. An owner can reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
   ```bash
@@ -252,6 +253,15 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
 
+### Invite links
+
+- **One use, seven days:** each link works once and expires after 7 days. Open invites are listed on the Account page with who they're for, and **Cancel invite** stops a link at once. A workspace can have up to 20 open invites.
+- **Tied to an owner:** a link only works while the owner who made it is still an active owner, so demoting, deactivating or removing someone also stops the links they shared.
+- **Kept out of logs:** the token comes after `#` in the link (`https://your-hub/#invite=…`), and browsers never send that part to a server. The app sends it in a request body instead. Only the token's SHA-256 hash is stored, and the audit log never contains it.
+- **Can't be guessed or shared twice:** wrong, used or expired links get one message, whatever the reason, and count towards a rate limit (10 per address per 15 minutes). Accepting claims the invite in a single database update, so if two people open the same link at the same moment, only one gets in.
+- **Opened while signed in:** the page offers to sign out first, because an invite always creates a new account.
+- The new person joins the workspace the link came from, and nothing else. [backend/tests/test_isolation.py](../backend/tests/test_isolation.py) checks that too.
+
 ## Workspaces
 
 Every record belongs to a **workspace**: one person, household, business or team. People only ever see their own workspace's data. That includes assets, assessments, risks, remediation, devices and their reports, pairing codes, people, the audit log, the score and its history, reminders, and settings. A copy you install for yourself has a single workspace, and works as it always has.
@@ -265,7 +275,7 @@ Every record belongs to a **workspace**: one person, household, business or team
 - **Which workspace:** a request's workspace comes from the signed-in user, or for a device's checker from its token. Never from anything in the request.
 - **Reads:** every database query on workspace data, including lookups by id, joins, subqueries and bulk changes, only sees that workspace's rows. Another workspace's record isn't found, so the API answers `404`, exactly as for an id that doesn't exist.
 - **Writes:** new rows are stamped with the workspace. Saving a row from another workspace, or moving one between workspaces, is refused.
-- **Fail closed:** code that queries workspace data without a workspace fails with an error instead of seeing everything. The few lookups that must search every workspace are marked `with unscoped(db):`: sign-in by email, session and device tokens, pairing codes, the hourly score job, and the command line.
+- **Fail closed:** code that queries workspace data without a workspace fails with an error instead of seeing everything. The few lookups that must search every workspace are marked `with unscoped(db):`: sign-in by email, session and device tokens, pairing codes, invite links, the hourly score job, and the command line.
 - **Tests:** [backend/tests/test_isolation.py](../backend/tests/test_isolation.py) creates two workspaces with data in every feature and checks that neither can list, read, change or delete the other's records.
 
 ## Audit log
@@ -275,7 +285,7 @@ Security Hub keeps a record of who did what, and when. Owners can review it on t
 **What is recorded**
 
 - **Sign-in and passwords:** account setup, sign-ins, failed sign-ins (with the email that was tried), sign-outs and password changes. Attempts already blocked by the rate limit aren't recorded, so a flood of guesses can't fill the log.
-- **People:** adding, changing, resetting the password of, and removing a person. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
+- **People:** adding, changing, resetting the password of, and removing a person; creating and cancelling invite links, and joining with one. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
 - **Records:** every create, update and delete of assets, assessments, risks and remediation actions, with field-level before and after values. Updates that change nothing aren't recorded.
 - **Exports and backups:** downloading the audit log as CSV is itself recorded, along with the filters used, as are making, downloading and restoring backups. A restore is recorded in the restored data.
 
