@@ -17,6 +17,7 @@ from .checker_download import router as checker_router
 from .invites import router as invites_router
 from .login_events_api import router as sign_ins_router
 from .domains_api import router as domains_router
+from .mobile_api import router as mobile_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
@@ -610,4 +611,5 @@ app.include_router(checker_router)
 app.include_router(invites_router)
 app.include_router(sign_ins_router)
 app.include_router(domains_router)
+app.include_router(mobile_router)
 app.include_router(api)

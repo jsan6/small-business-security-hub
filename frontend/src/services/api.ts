@@ -682,6 +682,13 @@ export interface SecurityScore {
   devices_reporting: number
   device_checks_passed: number
   device_checks_failed: number
+  // Self-checked phones and tablets, counted at half weight while under 180
+  // days old. The server always sends these; older saved data may not have them.
+  self_checked_devices?: number
+  self_checks_done?: number
+  self_checks_not_done?: number
+  /** Phones and tablets whose latest check is too old to count. */
+  self_checks_stale?: number
 }
 
 export interface ScorePoint {
@@ -735,6 +742,7 @@ export interface Reminder {
   kind:
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
+    | 'phone_to_fix' | 'phone_recheck'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -985,5 +993,87 @@ export async function verifyDomain(id: number): Promise<Domain> {
 /** Owners only. "verified" also checks the fixed list of paths, once an hour at most. */
 export async function runDomainCheck(id: number, kind: 'basic' | 'verified'): Promise<DomainScan> {
   const response = await api.post<DomainScan>(`/domains/${id}/scans`, { kind }, { timeout: DOMAIN_CHECK_TIMEOUT_MS })
+  return response.data
+}
+
+// -----------------------------------------
+// Phones and tablets, self-checked (see backend/app/mobile_api.py)
+// -----------------------------------------
+
+export type MobileKind = 'iphone' | 'ipad' | 'android'
+export type MobileAnswer = 'done' | 'not_yet' | 'not_sure'
+
+export interface MobileCheckDefinition {
+  id: string
+  title: string
+  why: string
+  how: string
+  /** A failure here leaves the device badly exposed. */
+  core: boolean
+}
+
+export interface MobileCheck {
+  id: number
+  checked_at: string
+  checked_by: string | null
+  os_version: string | null
+  done: number
+  not_done: number
+  answers: Record<string, MobileAnswer>
+}
+
+export interface MobileDevice {
+  id: number
+  name: string
+  kind: MobileKind
+  owner_user_id: number | null
+  owner_name: string | null
+  created_at: string
+  latest_check: MobileCheck | null
+  /** Last checked over 90 days ago. */
+  recheck_due: boolean
+  /** Last checked over 180 days ago: no longer counts in the score. */
+  stale: boolean
+  /** Whether you may check, rename or remove it. */
+  can_manage: boolean
+}
+
+export async function getMobileDevices(): Promise<MobileDevice[]> {
+  const response = await api.get<MobileDevice[]>('/mobile-devices')
+  return response.data
+}
+
+export async function getMobileChecks(): Promise<Record<MobileKind, MobileCheckDefinition[]>> {
+  const response = await api.get<Record<MobileKind, MobileCheckDefinition[]>>('/mobile-devices/checks')
+  return response.data
+}
+
+/** Leave owner_user_id out to add your own; owners may give someone else's id, or null for nobody. */
+export async function addMobileDevice(data: { name: string; kind: MobileKind; owner_user_id?: number | null }): Promise<MobileDevice> {
+  const response = await api.post<MobileDevice>('/mobile-devices', data)
+  return response.data
+}
+
+export async function updateMobileDevice(
+  id: number,
+  data: { name?: string; owner_user_id?: number | null },
+): Promise<MobileDevice> {
+  const response = await api.patch<MobileDevice>(`/mobile-devices/${id}`, data)
+  return response.data
+}
+
+export async function removeMobileDevice(id: number): Promise<void> {
+  await api.delete(`/mobile-devices/${id}`)
+}
+
+export async function saveMobileCheck(
+  id: number,
+  answers: Record<string, MobileAnswer>,
+  osVersion?: string,
+): Promise<MobileDevice> {
+  const response = await api.post<MobileDevice>(`/mobile-devices/${id}/checks`, {
+    answers,
+    ...(osVersion?.trim() ? { os_version: osVersion.trim() } : {}),
+  })
   return response.data
 }

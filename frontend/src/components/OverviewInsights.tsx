@@ -92,6 +92,10 @@ function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
 
+function phonesOrTablets(count: number) {
+  return `${count} ${count === 1 ? 'phone or tablet' : 'phones or tablets'}`
+}
+
 // -----------------------------------------
 // Data
 // -----------------------------------------
@@ -211,9 +215,16 @@ function ScoreTile({
             name: 'Devices',
             value: score.devices_points,
             max: score.devices_max,
-            detail:
-              `${score.device_checks_passed} of ${score.device_checks_passed + score.device_checks_failed} checks pass` +
-              ` on ${plural(score.devices_reporting, 'device')}`,
+            detail: [
+              score.devices_reporting > 0 &&
+                `${score.device_checks_passed} of ${score.device_checks_passed + score.device_checks_failed} checks pass` +
+                  ` on ${plural(score.devices_reporting, 'device')}`,
+              (score.self_checked_devices ?? 0) > 0 &&
+                `${score.self_checks_done ?? 0} of ${(score.self_checks_done ?? 0) + (score.self_checks_not_done ?? 0)}` +
+                  ` self-checked items done on ${phonesOrTablets(score.self_checked_devices ?? 0)} (counted at half weight)`,
+              (score.self_checks_stale ?? 0) > 0 &&
+                `${phonesOrTablets(score.self_checks_stale ?? 0)} to check again`,
+            ].filter(Boolean).join('; '),
           },
         ]),
     {

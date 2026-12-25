@@ -1,6 +1,7 @@
 import hashlib
 import io
 import zipfile
+from datetime import date
 
 import pytest
 
@@ -206,7 +207,7 @@ def test_devices_on_an_older_checker_are_flagged(client):
 def test_owners_are_reminded_once_per_version(client):
     old = pair_device(client, "0.1.0")
     current = checker_download.checker_version("macos")
-    reminders = client.get("/reminders", params={"today": "2026-12-21"}).json()["items"]
+    reminders = client.get("/reminders", params={"today": date.today().isoformat()}).json()["items"]
     mine = [item for item in reminders if item["kind"] == "device_outdated" and item["key"] == f"device:{old}:checker:{current}"]
     assert len(mine) == 1 and mine[0]["severity"] == "info" and mine[0]["page"] == "Devices"
     assert f"0.1.0 to {current}" in mine[0]["title"]

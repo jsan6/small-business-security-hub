@@ -440,6 +440,74 @@ class DomainRead(BaseModel):
 
 
 # -----------------------------------------
+# PHONES AND TABLETS (self-checked; see mobile_checks.py)
+# -----------------------------------------
+
+MobileKind = Literal["iphone", "ipad", "android"]
+MobileAnswer = Literal["done", "not_yet", "not_sure"]
+
+
+class MobileDeviceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=120)
+    kind: MobileKind
+    # Whose it is. Left out: the person adding it. Only owners may pick
+    # someone else, or nobody (null) for a shared device.
+    owner_user_id: int | None = None
+
+
+class MobileDeviceUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    owner_user_id: int | None = None  # owners only; null for nobody
+
+
+class MobileCheckCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    answers: dict[str, MobileAnswer]
+    os_version: str | None = Field(default=None, max_length=40)
+
+
+class MobileCheckDefinition(BaseModel):
+    id: str
+    title: str
+    why: str
+    how: str
+    core: bool
+
+
+class MobileCheckRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    checked_at: datetime
+    checked_by: str | None
+    os_version: str | None
+    done: int
+    not_done: int
+    answers: dict[str, MobileAnswer]
+
+
+class MobileDeviceRead(BaseModel):
+    id: int
+    name: str
+    kind: MobileKind
+    owner_user_id: int | None
+    owner_name: str | None
+    created_at: datetime
+    latest_check: MobileCheckRead | None
+    # Last checked over 90 days ago: time to check again.
+    recheck_due: bool
+    # Last checked over 180 days ago: it no longer counts in the score.
+    stale: bool
+    # Whether the signed-in person may check, rename or remove it.
+    can_manage: bool
+
+
+# -----------------------------------------
 # AUDIT LOG SCHEMAS
 # -----------------------------------------
 
@@ -508,6 +576,11 @@ class SecurityScore(BaseModel):
     devices_reporting: int
     device_checks_passed: int
     device_checks_failed: int
+    # Self-checked phones and tablets, counted at half weight while under 180 days old.
+    self_checked_devices: int = 0
+    self_checks_done: int = 0
+    self_checks_not_done: int = 0
+    self_checks_stale: int = 0
 
 
 class ScorePoint(BaseModel):
@@ -542,7 +615,7 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str

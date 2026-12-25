@@ -28,6 +28,7 @@ import {
   type User,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import Phones from './Phones'
 import { ago } from '../utils/dates'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
@@ -568,7 +569,7 @@ function DeviceCard({
 // Page
 // -----------------------------------------
 
-export default function Devices({ user }: { user: Pick<User, 'role'> }) {
+export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
   const canManage = user.role === 'owner'
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [error, setError] = useState('')
@@ -652,7 +653,9 @@ export default function Devices({ user }: { user: Pick<User, 'role'> }) {
             antivirus, updates, screen lock and more) and sends the results here. It only reads: it never changes
             settings, runs commands sent to it, or looks at files, browsing, messages or location.
           </p>
-          <p className="mt-2 text-xs text-slate-400">The checker works on Macs and Windows PCs.</p>
+          <p className="mt-2 text-xs text-slate-400">
+            The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
+          </p>
         </div>
         {canManage && !pairing && (
           <button
@@ -677,11 +680,11 @@ export default function Devices({ user }: { user: Pick<User, 'role'> }) {
       ) : devices.length === 0 ? (
         <section className={`${card} text-center`}>
           <ShieldCheck size={28} className="mx-auto text-slate-500" aria-hidden="true" />
-          <h2 className="mt-3 font-semibold text-white">No devices yet</h2>
+          <h2 className="mt-3 font-semibold text-white">No computers paired yet</h2>
           <p className="mt-1 text-sm text-slate-400">
             {canManage
-              ? 'Add a device to see whether it is protected, and what to fix if it isn’t.'
-              : 'An owner can add devices from this page.'}
+              ? 'Add a Mac or Windows PC to see whether it is protected, and what to fix if it isn’t.'
+              : 'An owner can pair Macs and Windows PCs from this page.'}
           </p>
         </section>
       ) : (
@@ -696,6 +699,8 @@ export default function Devices({ user }: { user: Pick<User, 'role'> }) {
           </ul>
         </section>
       )}
+
+      <Phones user={user} />
     </div>
   )
 }

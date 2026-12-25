@@ -13,12 +13,16 @@ anything. Three parts, each easy to explain:
                             (never below 0).
     Follow-through up to 15 Each overdue remediation action costs 5.
 
-Once a paired device has reported a pass or fail, its checks become a fourth
-part and the others make room for it (Controls 45, Devices 20, Open risks 20,
-Follow-through 15):
+Once a paired device has reported a pass or fail, or a phone or tablet has
+been self-checked, devices become a fourth part and the others make room for
+it (Controls 45, Devices 20, Open risks 20, Follow-through 15):
 
     Devices       up to 20  The share of checks that pass in each device's
                             latest report. "Couldn't check" counts neither way.
+                            Self-checked phones and tablets (mobile_checks.py)
+                            count too, each answer at half the weight of a
+                            checked one, and only while their latest check is
+                            under 180 days old.
 
 There's no score until at least one control has been assessed, so an empty
 workspace doesn't look partly secure.
@@ -37,7 +41,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
-from . import models, tenancy
+from . import mobile_checks, models, tenancy
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
@@ -74,6 +78,9 @@ CONTROL_CREDIT = {"in_place": 1.0, "needs_improvement": 0.5}
 RISK_COST = {"critical": 10, "high": 10, "medium": 5, "low": 2}
 OVERDUE_COST = 5
 
+# A self-reported answer counts half as much as a check the device checker verified.
+SELF_CHECK_WEIGHT = 0.5
+
 _LEVEL_VALUE = {"low": 1, "medium": 2, "high": 3}
 
 # Changes to these can move the score.
@@ -84,6 +91,8 @@ _SCORED_MODELS = (
     models.WorkspaceSettings,  # switching checklists changes the score
     models.Device,  # removing a device takes its checks out of the score
     models.DeviceReport,
+    models.MobileDevice,
+    models.MobileCheck,
 )
 
 
@@ -122,6 +131,12 @@ class Score:
     devices_reporting: int = 0
     device_checks_passed: int = 0
     device_checks_failed: int = 0
+    # Self-checked phones and tablets (counted at SELF_CHECK_WEIGHT).
+    self_checked_devices: int = 0
+    self_checks_done: int = 0
+    self_checks_not_done: int = 0
+    # Phones and tablets whose latest check is too old to count.
+    self_checks_stale: int = 0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -170,6 +185,31 @@ def _device_checks(db: Session) -> tuple[int, int, int]:
     )
 
 
+def _self_checks(db: Session, today: date) -> tuple[int, int, int, int]:
+    """(phones counted, answers done, answers not done, phones too old to count) from each latest self-check."""
+    latest: dict[int, tuple] = {}
+    for device_id, checked_at, row_id, done, not_done in db.execute(
+        select(
+            models.MobileCheck.mobile_device_id,
+            models.MobileCheck.checked_at,
+            models.MobileCheck.id,
+            models.MobileCheck.done,
+            models.MobileCheck.not_done,
+        )
+    ):
+        current = latest.get(device_id)
+        if current is None or (checked_at, row_id) > current[:2]:
+            latest[device_id] = (checked_at, row_id, done, not_done)
+    oldest = today - timedelta(days=mobile_checks.STALE_AFTER_DAYS)
+    fresh = [row for row in latest.values() if row[0].date() >= oldest]
+    return (
+        len(fresh),
+        sum(row[2] for row in fresh),
+        sum(row[3] for row in fresh),
+        len(latest) - len(fresh),
+    )
+
+
 def current_profile(db: Session) -> str:
     settings = db.scalar(select(models.WorkspaceSettings))
     return settings.profile if settings else "business"
@@ -198,9 +238,12 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
         return None
 
     devices_reporting, checks_passed, checks_failed = _device_checks(db)
-    if checks_passed + checks_failed:
+    self_devices, self_done, self_not_done, self_stale = _self_checks(db, today)
+    counted_weight = checks_passed + checks_failed + SELF_CHECK_WEIGHT * (self_done + self_not_done)
+    if counted_weight:
         maxes = WITH_DEVICES_MAX
-        devices_points = round(maxes["devices"] * checks_passed / (checks_passed + checks_failed))
+        passed_weight = checks_passed + SELF_CHECK_WEIGHT * self_done
+        devices_points = round(maxes["devices"] * passed_weight / counted_weight)
     else:
         maxes = {"controls": CONTROLS_MAX, "devices": 0, "risks": RISKS_MAX, "actions": ACTIONS_MAX}
         devices_points = None
@@ -248,6 +291,10 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
         devices_reporting=devices_reporting,
         device_checks_passed=checks_passed,
         device_checks_failed=checks_failed,
+        self_checked_devices=self_devices,
+        self_checks_done=self_done,
+        self_checks_not_done=self_not_done,
+        self_checks_stale=self_stale,
     )
 
 

@@ -9,7 +9,9 @@
  *                   in place = solid stone, needs improvement = scaffolding,
  *                   not in place = a gap, not assessed = an outline to build
  *   Devices         one watchtower per device, and a string of lanterns:
- *                   lit = a passing check, dark = a failing one
+ *                   lit = a passing check, dark = a failing one. Self-checked
+ *                   phones and tablets add hollow lanterns (a ring, glowing
+ *                   for an item done), so they never look verified
  *   Open risks      a camp outside the walls for each, bigger for higher levels,
  *                   with a storm cloud over critical ones
  *   Overdue actions a vine growing over the wall for each
@@ -64,8 +66,13 @@ export interface Fortress {
     moreTowers: number
     lit: number
     dark: number
+    /** Hollow lanterns: self-checked items done, and not done. */
+    selfLit: number
+    selfDark: number
     passed: number
     failed: number
+    selfDone: number
+    selfNotDone: number
     lanternsScaled: boolean
   }
   /** One per open risk drawn, highest level first. */
@@ -148,25 +155,45 @@ export function buildFortress(score: SecurityScore): Fortress {
   if (score.devices_points !== null) {
     const passed = score.device_checks_passed
     const failed = score.device_checks_failed
-    const [lit, dark] = scaleDown([passed, failed], MAX_LANTERNS)
-    const towers = Math.min(score.devices_reporting, MAX_TOWERS)
+    const selfDone = score.self_checks_done ?? 0
+    const selfNotDone = score.self_checks_not_done ?? 0
+    const selfDevices = score.self_checked_devices ?? 0
+    const [lit, dark, selfLit, selfDark] = scaleDown([passed, failed, selfDone, selfNotDone], MAX_LANTERNS)
+    const allDevices = score.devices_reporting + selfDevices
+    const towers = Math.min(allDevices, MAX_TOWERS)
     devices = {
       towers,
-      moreTowers: score.devices_reporting - towers,
+      moreTowers: allDevices - towers,
       lit,
       dark,
+      selfLit,
+      selfDark,
       passed,
       failed,
-      lanternsScaled: lit !== passed || dark !== failed,
+      selfDone,
+      selfNotDone,
+      lanternsScaled: lit !== passed || dark !== failed || selfLit !== selfDone || selfDark !== selfNotDone,
     }
-    const label =
-      `Watchtowers: ${plural(score.devices_reporting, 'device')}, ` +
-      `${passed} of ${passed + failed} checks passing`
+    const labelBits: string[] = []
+    if (passed + failed > 0) labelBits.push(`${passed} of ${passed + failed} checks passing`)
+    if (selfDone + selfNotDone > 0) labelBits.push(`${selfDone} of ${selfDone + selfNotDone} self-checked items done`)
+    const label = `Watchtowers: ${plural(allDevices, 'device')}, ${labelBits.join('; ')}`
     parts.push({ id: 'devices', label, page: 'Devices' })
+    const sentence: string[] = []
+    if (score.devices_reporting > 0) {
+      sentence.push(
+        `${plural(score.devices_reporting, 'watchtower')} for paired devices, with ` +
+          `${plural(passed, 'lantern')} lit for passing checks and ${failed} dark for failing ones.`,
+      )
+    }
+    if (selfDevices > 0) {
+      sentence.push(
+        `${plural(selfDevices, 'watchtower')} for self-checked phones and tablets, with ` +
+          `${plural(selfDone, 'hollow lantern')} glowing for items done and ${selfNotDone} dark for items not done.`,
+      )
+    }
     sentences.push(
-      `${plural(score.devices_reporting, 'watchtower')} for paired devices, with ` +
-        `${plural(passed, 'lantern')} lit for passing checks and ${failed} dark for failing ones.` +
-        (devices.lanternsScaled ? ` Lanterns are drawn to scale with ${MAX_LANTERNS}.` : ''),
+      sentence.join(' ') + (devices.lanternsScaled ? ` Lanterns are drawn to scale with ${MAX_LANTERNS}.` : ''),
     )
   }
 
@@ -238,7 +265,10 @@ export function fortressFromParts(parts: WrappedParts): Fortress {
   let devices: Fortress['devices'] = null
   if (parts.devices_points !== null && parts.devices_max > 0) {
     const lit = Math.round(PARTS_LANTERNS * share(parts.devices_points, parts.devices_max))
-    devices = { towers: 2, moreTowers: 0, lit, dark: PARTS_LANTERNS - lit, passed: lit, failed: PARTS_LANTERNS - lit, lanternsScaled: true }
+    devices = {
+      towers: 2, moreTowers: 0, lit, dark: PARTS_LANTERNS - lit, selfLit: 0, selfDark: 0,
+      passed: lit, failed: PARTS_LANTERNS - lit, selfDone: 0, selfNotDone: 0, lanternsScaled: true,
+    }
   }
 
   // Risk points lost, as camps: a high one per 10, a medium one per 5, a low one for the rest.

@@ -571,5 +571,12 @@ def delete_user(
 
     delete_user_sessions(db, user.id)
     db.execute(delete(models.LoginEvent).where(models.LoginEvent.user_id == user.id))
+    # Their phones and tablets stay listed, belonging to nobody (SQLite doesn't
+    # apply ON DELETE SET NULL, and a new person could otherwise reuse the id).
+    db.execute(
+        update(models.MobileDevice)
+        .where(models.MobileDevice.owner_user_id == user.id)
+        .values(owner_user_id=None)
+    )
     db.delete(user)
     db.commit()

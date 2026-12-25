@@ -13,6 +13,7 @@ import {
   Laptop,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -55,6 +56,8 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   device_outdated: RefreshCw,
   wrapped: Sparkles,
   domain_certificate: Globe,
+  phone_to_fix: Smartphone,
+  phone_recheck: Smartphone,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

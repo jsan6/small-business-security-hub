@@ -2,7 +2,7 @@
 
 The full guide to running, using and developing Security Hub. For a short introduction, see the [README](../README.md); for the HTTP API, see [API.md](API.md).
 
-**Contents:** [Features](#features) · [Project layout](#project-layout) · [Getting started](#getting-started) · [Personal or business](#personal-or-business) · [Reminders](#reminders) · [Domain check](#domain-check) · [Accounts and sign-in](#accounts-and-sign-in) · [Workspaces](#workspaces) · [Audit log](#audit-log) · [How the security score works](#how-the-security-score-works) · [How the report picks the next three actions](#how-the-report-picks-the-next-three-actions) · [Development](#development)
+**Contents:** [Features](#features) · [Project layout](#project-layout) · [Getting started](#getting-started) · [Personal or business](#personal-or-business) · [Reminders](#reminders) · [Phones and tablets](#phones-and-tablets) · [Domain check](#domain-check) · [Accounts and sign-in](#accounts-and-sign-in) · [Workspaces](#workspaces) · [Audit log](#audit-log) · [How the security score works](#how-the-security-score-works) · [How the report picks the next three actions](#how-the-report-picks-the-next-three-actions) · [Development](#development)
 
 ## Features
 
@@ -19,6 +19,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Audit log | ✅ `GET /audit`, CSV export (owners only) | ✅ Audit Log page (owners only): filters, field-by-field changes, CSV export |
 | Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
 | Devices | ✅ `/devices`: pairing codes, device tokens, report upload (checked against the checker's format), rename, remove | ✅ Devices page: add a device with a one-time code, latest results and fixes per device, a warning when a device goes quiet. Any Mac or Windows PC can be added with one pasted command, which downloads the read-only checker from your Security Hub, checks it, pairs it and can schedule a daily report. Devices on an older checker are flagged, with a one-command update that keeps their pairing. The checker is in [`agent/`](../agent/README.md) for Macs and [`agent/windows/`](../agent/windows/README.md) for Windows PCs |
+| Phones and tablets (self-checked) | ✅ `/mobile-devices`: add, rename, reassign, remove, save a self-check | ✅ Devices page: a guided check for iPhone, iPad and Android, one setting at a time with the steps for each, labelled "Self-checked". See [Phones and tablets](#phones-and-tablets) |
 | Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
@@ -39,6 +40,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── reminders.py       # Reminders for the header bell, and dismiss/snooze routes
 │   │   ├── wrapped.py         # Security Wrapped: a month's figures, from stored data
 │   │   ├── devices.py         # Device pairing, report upload, and the Devices page's routes
+│   │   ├── mobile_api.py      # Phones and tablets: add, self-check, rename, remove
+│   │   ├── mobile_checks.py   # What a phone or tablet self-check asks, with steps to check and fix
 │   │   ├── checker_download.py # The device checker as a download, and its install and update commands
 │   │   ├── score.py           # Security score and its history
 │   │   ├── tenancy.py         # Workspace isolation: filters every query by workspace
@@ -76,6 +79,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 │       ├── components/ReminderBell.tsx  # Header bell and reminders panel
 │       ├── components/Devices.tsx     # Devices page: pairing and each device's results
 │       ├── components/DomainCheck.tsx # Domain check page: results, verification, score over time
+│       ├── components/Phones.tsx      # Devices page: phones and tablets, and the step-by-step self-check
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
 │       ├── components/OverviewInsights.tsx  # Score, score over time, next steps, overdue
@@ -231,6 +235,8 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Checklist review | Answers on your checklist are more than a year old (one reminder for all of them) | Everyone |
 | Backup | No backup yet, or none in the last 2 days | Owners |
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
+| Phone to fix | A self-checked phone or tablet has items not done, e.g. "Sam's Pixel: 2 things to fix". Urgent when its screen lock or updates are missing | The phone's owner, and owners |
+| Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
@@ -238,6 +244,27 @@ The bell in the header shows how many things need a look, and opens a list of th
 Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
 
 Reminders are worked out from your data each time, using your browser's date so due dates match your own calendar. They are checked again when you open the bell, every 10 minutes, and when you come back to the tab.
+
+## Phones and tablets
+
+Phones and tablets can't run the checker (iOS doesn't let an app read these settings, and Android only does with device-management permissions), so they're **self-checked**: on the Devices page, **Add a phone or tablet**, then **Check now** walks through one setting at a time with the steps for that platform, and each is answered **Done**, **Not yet** or **Not sure**. Nothing is read from the device. Results are always labelled "Self-checked" with the date and who answered, never as verified.
+
+| iPhone and iPad | Android |
+|---|---|
+| A passcode is on (6+ digits, or letters) | A screen lock is on (PIN or password, not swipe) |
+| Software Update says it's up to date | Up to date, with a security update from the last 3 months |
+| Automatic updates are on | Google Play Protect is on |
+| Find My is on | Find Hub (formerly Find My Device) is on |
+| iCloud Backup (or a computer backup) is on | Backup by Google is on |
+| Auto-Lock is 5 minutes or less | No app may install unknown apps |
+| Notification previews show only when unlocked | Lock-screen notifications hide sensitive content |
+| Stolen Device Protection is on (iPhone only) | Theft Detection Lock is on |
+
+- **"Not sure" counts as not done**; the steps show how to find out. The checks and their steps are defined once, in `backend/app/mobile_checks.py`. Settings menus move between versions (and, on Android, between makers), so the steps name the setting to search for.
+- **Who can do what:** everyone in the workspace can see the list. Anyone can add their own phone and check phones that are theirs. Owners can add, check, rename, remove and reassign any phone, including shared ones that belong to nobody in particular. If a person is deleted, their phones stay listed as shared.
+- **Score:** self-checked answers count in the Devices part at half the weight of a checker's result, and only while the latest check is under 180 days old (see [How the security score works](#how-the-security-score-works)).
+- **Reminders:** "Phone to fix" when the latest check has items not done (urgent when the screen lock or updates are missing), and "Re-check a phone" when it's never been checked or the last check is over 90 days old. Both go to the phone's owner and to workspace owners.
+- The newest 20 checks are kept per phone. Adding, checking, renaming and removing are recorded in the audit log under Devices.
 
 ## Domain check
 
@@ -390,12 +417,12 @@ The Overview page shows a score from 0 to 100 that gives a rough sense of how we
 | Open risks | up to 25 | Each open or in-progress risk costs points by level (likelihood × impact, as in the Risk Register): critical or high 10, medium 5, low 2. Mitigated and accepted risks cost nothing. Never below 0. |
 | Follow-through | up to 15 | Each overdue remediation action (not done, due date in the past) costs 5. Never below 0. |
 
-Once a paired device has reported at least one pass or fail, its checks become a fourth part, and the others make room for it:
+Once a paired device has reported at least one pass or fail, or a phone or tablet has been self-checked, devices become a fourth part, and the others make room for it:
 
 | Part | Points | How it's worked out |
 |---|---|---|
 | Controls | up to 45 | As above. |
-| Devices | up to 20 | The share of checks that pass across each device's latest report. "Couldn't check" counts neither way. |
+| Devices | up to 20 | The share of checks that pass across each device's latest report. "Couldn't check" counts neither way. Self-checked phones and tablets count too, each answer at half the weight of a checker's result, and only while their latest check is under 180 days old. |
 | Open risks | up to 20 | As above, same costs. |
 | Follow-through | up to 15 | As above. |
 
@@ -416,7 +443,7 @@ The Overview can show the score as a castle instead of a chart (use **Fortress /
 | What you see | What it means | Select it to open |
 |---|---|---|
 | A section of the ring wall | One control on your checklist (not applicable ones aren't drawn). The ring is always closed, so fewer controls make longer sections, and problems are placed towards the front where you can see them. Solid stone: in place. Scaffolding: needs improvement. A broken gap: not in place. A dashed outline: not assessed yet | Security Assessments |
-| Watchtowers and lanterns | Only once a device's checks count. One tower on the ring per device; along the front wall, a lit lantern for each passing check and a dark one for each failing check | Devices |
+| Watchtowers and lanterns | Only once a device's checks count. One tower on the ring per device; along the front wall, a lit lantern for each passing check and a dark one for each failing check. Self-checked phones and tablets add hollow lanterns (a glowing ring for an item done, a dark ring for one not done), so they never look verified | Devices |
 | Camps outside the walls | One per open or in-progress risk, bigger for higher levels; critical ones have a storm cloud | Risk Register |
 | Vines on the wall | One per overdue remediation action | Remediation |
 | The sky and the moat | The score's band: a storm with a little water in the moat (Needs work), overcast with the moat about half full (Fair), a clear night with the moat mostly full (Good), or a sunset with a full moat, the drawbridge down and banners (Strong) | — |

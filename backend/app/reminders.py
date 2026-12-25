@@ -15,6 +15,10 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       (urgent when a core protection is off)
     Wrapped           days 1-7 of a month: last month's look back is ready
                       (only if the workspace had a score or activity by then)
+    Phone to fix      a self-checked phone or tablet has items not done (urgent
+                      when its screen lock or updates aren't); for its owner
+                      and workspace owners
+    Re-check a phone  never checked, or last checked over 90 days ago; same people
     Certificate       owners only: a checked domain's HTTPS certificate expires
                       within 21 days (urgent within 7), from its latest check
 
@@ -29,7 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import backup, checker_download, models, schemas, score, tenancy
+from . import backup, checker_download, mobile_checks, models, schemas, score, tenancy
 from .auth import current_user
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
@@ -298,6 +302,56 @@ def _wrapped(db: Session, today: date) -> list[dict]:
     )]
 
 
+def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
+    """Self-checked phones and tablets: for whoever the device belongs to, and owners."""
+    found = []
+    devices = select(models.MobileDevice)
+    if user.role != "owner":
+        devices = devices.where(models.MobileDevice.owner_user_id == user.id)
+    for device in db.scalars(devices):
+        check = db.scalar(
+            select(models.MobileCheck)
+            .where(models.MobileCheck.mobile_device_id == device.id)
+            .order_by(models.MobileCheck.checked_at.desc(), models.MobileCheck.id.desc())
+            .limit(1)
+        )
+        if check is None:
+            found.append(_reminder(
+                f"phone:{device.id}:unchecked", "phone_recheck", "info",
+                f"Check {device.name}",
+                "Go through its self-check on the Devices page: about 5 minutes, with the device in hand.",
+                "Devices", None,
+            ))
+            continue
+
+        checked = check.checked_at if check.checked_at.tzinfo else check.checked_at.replace(tzinfo=timezone.utc)
+        if (now - checked).days > mobile_checks.RECHECK_AFTER_DAYS:
+            found.append(_reminder(
+                f"phone:{device.id}:recheck:{checked.date().isoformat()}", "phone_recheck", "warning",
+                f"Time to check {device.name} again",
+                f"It was last checked {_plural((now - checked).days, 'day')} ago. Settings change with updates and "
+                "new apps; after 180 days its check stops counting towards the score.",
+                "Devices", checked.date() + timedelta(days=mobile_checks.RECHECK_AFTER_DAYS),
+            ))
+
+        missing = mobile_checks.not_done(device.kind, check.answers)
+        if not missing:
+            continue
+        ids = sorted(item.id for item in missing)
+        names = ", ".join(item.title for item in missing[:REVIEW_TITLES_SHOWN])
+        if len(missing) > REVIEW_TITLES_SHOWN:
+            names += f" and {len(missing) - REVIEW_TITLES_SHOWN} more"
+        which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
+        found.append(_reminder(
+            f"phone:{device.id}:fix:{which}", "phone_to_fix",
+            "urgent" if any(item.core for item in missing) else "warning",
+            f"{device.name}: {_plural(len(missing), 'thing')} to fix ({names})",
+            "Open Devices to see how to fix each one, then check it again.",
+            "Devices", checked.date(),
+        ))
+    return found
+
+
 def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[dict]:
     if user.role != "owner":
         return []
@@ -342,6 +396,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
         + _wrapped(db, today)
+        + _phones(db, user, now)
         + _domain_certificates(db, user, now)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
