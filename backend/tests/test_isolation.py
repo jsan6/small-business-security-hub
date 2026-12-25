@@ -100,6 +100,7 @@ def _fill(client: TestClient, letter: str) -> dict:
     unused_code = client.post("/devices/pairing-codes").json()["code"]
     invite = client.post("/invites", json={"label": f"{mark} invite"}).json()
     domain = client.post("/domains", json={"name": f"{mark}.example-shop.com"}).json()
+    phone = client.post("/mobile-devices", json={"name": f"{mark} iPhone", "kind": "iphone"}).json()
 
     for item in (asset, assessment, risk, action, member, paired):
         assert "id" in item or "device_id" in item, item
@@ -108,13 +109,14 @@ def _fill(client: TestClient, letter: str) -> dict:
         "user": member["id"], "member_email": member_email, "device": paired["device_id"],
         "token": paired["token"], "unused_code": unused_code, "mark": mark,
         "invite": invite["id"], "invite_token": invite["token"], "domain": domain["id"],
+        "phone": phone["id"],
     }
 
 
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
     "/audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
-    "/domains",
+    "/domains", "/mobile-devices",
 ]
 
 
@@ -196,10 +198,13 @@ def _attempts(b: dict) -> list[tuple[str, str, dict | None]]:
         ("POST", f"/domains/{b['domain']}/verify", None),
         ("POST", f"/domains/{b['domain']}/scans", {"kind": "basic"}),
         ("DELETE", f"/domains/{b['domain']}", None),
+        ("PATCH", f"/mobile-devices/{b['phone']}", {"name": "taken over"}),
+        ("POST", f"/mobile-devices/{b['phone']}/checks", {"answers": {"passcode": "done"}}),
+        ("DELETE", f"/mobile-devices/{b['phone']}", None),
     ]
 
 
-@pytest.mark.parametrize("index", range(18))
+@pytest.mark.parametrize("index", range(21))
 def test_another_workspaces_records_are_not_found(world, index):
     method, path, body = _attempts(world["data"]["B"])[index]
     response = world["a"].request(method, path, json=body)
@@ -220,6 +225,8 @@ def test_nothing_of_b_changed(world):
     assert any(d["id"] == b["device"] and d["name"] == "secret-B MacBook" for d in client.get("/devices").json())
     assert any(u["id"] == b["user"] and u["name"] == "secret-B member" for u in client.get("/users").json())
     assert [d["id"] for d in client.get("/domains").json()] == [b["domain"]]
+    phones = client.get("/mobile-devices").json()
+    assert [(d["id"], d["name"], d["latest_check"]) for d in phones] == [(b["phone"], "secret-B iPhone", None)]
     assert client.get("/domains").json()[0]["latest_scan"] is None
     # B's member still has their own password (A's reset was refused).
     with TestClient(app, headers=CSRF_HEADERS) as member:
@@ -446,3 +453,13 @@ def test_every_table_is_scoped_or_deliberately_global():
 def test_a_new_session_is_unscoped_by_default(world):
     with Session(bind=world["Session"].kw["bind"]) as db:
         assert tenancy.workspace_id(db) is None
+
+
+def test_a_phone_cannot_be_given_to_someone_in_another_workspace(world):
+    b_member = world["data"]["B"]["user"]
+    response = world["a"].post("/mobile-devices", json={"name": "x", "kind": "iphone", "owner_user_id": b_member})
+    missing = world["a"].post("/mobile-devices", json={"name": "x", "kind": "iphone", "owner_user_id": 999999})
+    assert response.status_code == missing.status_code == 422
+    a_phone = world["data"]["A"]["phone"]
+    moved = world["a"].patch(f"/mobile-devices/{a_phone}", json={"owner_user_id": b_member})
+    assert moved.status_code == 422

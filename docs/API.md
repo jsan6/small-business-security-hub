@@ -19,6 +19,11 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/devices/{id}/update-command?server=&schedule=` | The command that updates a device's checker and sends a fresh report with its existing pairing (owners only). Devices whose last report came from an older checker have `checker_update` set, and owners get a reminder |
 | GET | `/checker/macos.zip`, `/checker/windows.zip` | The device checker, built from this copy's `agent/` folder (the same bytes, and so the same SHA-256, every time). No sign-in needed: it's only the checker's code |
 | POST | `/devices/pair` | For the checker: trade a code and the first report for a device token. Failed attempts are rate-limited |
+| GET | `/mobile-devices` | Phones and tablets, each with its latest self-check, whether a re-check is due (90 days) or it's too old to count (180 days), and whether you may change it |
+| GET | `/mobile-devices/checks` | What each kind (`iphone`, `ipad`, `android`) is asked, with why it matters and how to check and fix it |
+| POST | `/mobile-devices` | Add one: `{name, kind, owner_user_id?}`. Left out, it's yours; only owners may give someone else's id, or null for a shared device. At most 100 |
+| PATCH / DELETE | `/mobile-devices/{id}` | Rename or remove (its owner, or a workspace owner); `owner_user_id` changes only by owners |
+| POST | `/mobile-devices/{id}/checks` | Save a self-check: `{answers: {check id: "done" \| "not_yet" \| "not_sure"}, os_version?}`, exactly one answer per check for its kind. The newest 20 are kept |
 | GET / POST | `/domains` | Domains, each with its latest check, score history (up to 100 checks) and this workspace's verification record; or add one (`{name}`; owners only). At most 20. Names are checked strictly: no IP addresses, ports or private names |
 | DELETE | `/domains/{id}` | Remove a domain and its results (owners only) |
 | POST | `/domains/{id}/verify` | Look for this workspace's `securityhub-verify=` TXT record at the domain (owners only). 422 with the expected record if it isn't there; removes verification if it was verified before. 20 attempts an hour per workspace |

@@ -688,5 +688,62 @@ class DomainScan(WorkspaceScoped, Base):
     )
 
 
+class MobileDevice(WorkspaceScoped, Base):
+    """A phone or tablet, checked by hand (see mobile_checks.py). Nothing is read from it.
+
+    Kept apart from Device, which is a computer whose checker reports by itself:
+    these results are self-reported and are always labelled that way.
+    """
+
+    __tablename__ = "mobile_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    # e.g. "Sam's iPhone"
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+
+    # iphone, ipad or android
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    # Whose phone it is. They can check it; owners can do anything with it.
+    owner_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+    added_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
+class MobileCheck(WorkspaceScoped, Base):
+    """One self-check of a phone or tablet: the answers given. The newest few are kept per device."""
+
+    __tablename__ = "mobile_checks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+
+    mobile_device_id: Mapped[int] = mapped_column(
+        ForeignKey("mobile_devices.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+    checked_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # As typed by the person, e.g. "26.2"; optional.
+    os_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+    # Counts: "done" passes; "not_yet" and "not_sure" both count as not done.
+    done: Mapped[int] = mapped_column(Integer, nullable=False)
+    not_done: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # {check id: "done" | "not_yet" | "not_sure"}, checked against mobile_checks.CHECKS.
+    answers: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
 # Registers the hooks that keep each workspace's data separate.
 from . import tenancy  # noqa: E402,F401

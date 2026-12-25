@@ -634,13 +634,17 @@ function towerBox(deg: number) {
 }
 
 function Lanterns({ devices, build, id }: { devices: NonNullable<FortressModel['devices']>; build: boolean; id: string }) {
-  const count = devices.lit + devices.dark
+  const verified = devices.lit + devices.dark
+  const count = verified + devices.selfLit + devices.selfDark
   if (count === 0) return null
-  // A string of lanterns along the top of the front wall.
+  // A string of lanterns along the top of the front wall: the checker's
+  // first, then hollow ones for self-checked phones and tablets.
   const points = Array.from({ length: count }, (_, i) => {
     const deg = 168 - ((i + 0.5) / count) * 156
     const [x, y] = onRing(RING, deg)
-    return { x, y: y - WALL_H - 18, lit: i < devices.lit }
+    const hollow = i >= verified
+    const lit = hollow ? i - verified < devices.selfLit : i < devices.lit
+    return { x, y: y - WALL_H - 18, lit, hollow }
   })
   const string = points
     .map((p, i) => (i === 0 ? `M${p.x} ${p.y - 6}` : `Q${(points[i - 1].x + p.x) / 2} ${(points[i - 1].y + p.y) / 2 + 4} ${p.x} ${p.y - 6}`))
@@ -650,8 +654,12 @@ function Lanterns({ devices, build, id }: { devices: NonNullable<FortressModel['
       <path d={string} fill="none" stroke="#334155" strokeWidth={1.2} />
       {points.map((p, i) => (
         <g key={i} className={build && p.lit ? 'fortress-light' : undefined} style={build ? { animationDelay: `${600 + i * 60}ms` } : undefined}>
-          {p.lit && <circle cx={p.x} cy={p.y} r={13} fill={paint(id, 'glow')} opacity={0.7} />}
-          <circle cx={p.x} cy={p.y} r={4.5} fill={p.lit ? LAMP : '#1e293b'} stroke={p.lit ? '#fef3c7' : '#64748b'} strokeWidth={1} />
+          {p.lit && <circle cx={p.x} cy={p.y} r={p.hollow ? 9 : 13} fill={paint(id, 'glow')} opacity={p.hollow ? 0.45 : 0.7} />}
+          {p.hollow ? (
+            <circle cx={p.x} cy={p.y} r={4} fill="#0f172a" stroke={p.lit ? LAMP : '#64748b'} strokeWidth={2} />
+          ) : (
+            <circle cx={p.x} cy={p.y} r={4.5} fill={p.lit ? LAMP : '#1e293b'} stroke={p.lit ? '#fef3c7' : '#64748b'} strokeWidth={1} />
+          )}
         </g>
       ))}
     </>
@@ -831,7 +839,7 @@ export function FortressScene({
   const shared = { active: false, onActivate, onNavigate, interactive }
   const towers = fortress.devices ? TOWER_ANGLES.slice(0, fortress.devices.towers) : []
   const tower = (deg: number, i: number) => (
-    <Tower key={deg} deg={deg} build={build} delay={300 + i * 120} lit={(fortress.devices?.lit ?? 0) > 0} band={fortress.band} id={id} />
+    <Tower key={deg} deg={deg} build={build} delay={300 + i * 120} lit={(fortress.devices?.lit ?? 0) + (fortress.devices?.selfLit ?? 0) > 0} band={fortress.band} id={id} />
   )
   const wall = (section: Section) => (
     <WallSection key={section.index} section={section} build={build && section.state === 'in_place'} id={id} />
@@ -923,6 +931,10 @@ const LEGEND: { label: string; swatch: ReactNode }[] = [
     swatch: <rect x={2.5} y={4.5} width={11} height={10} fill="none" stroke="#7c8ba1" strokeDasharray="3 2" />,
   },
   { label: 'Device check passing / failing', swatch: <><circle cx={5} cy={8} r={4} fill={LAMP} /><circle cx={13} cy={8} r={4} fill="#1e293b" stroke="#64748b" /></> },
+  {
+    label: 'Self-checked item done / not done',
+    swatch: <><circle cx={5} cy={8} r={3.2} fill="#0f172a" stroke={LAMP} strokeWidth={1.8} /><circle cx={13} cy={8} r={3.2} fill="#0f172a" stroke="#64748b" strokeWidth={1.8} /></>,
+  },
   { label: 'Open risk', swatch: <path d="M2 15 L9 2 L16 15 Z" fill="#fb923c" /> },
   { label: 'Overdue action', swatch: <path d="M9 1 q 4 4 0 7 q -4 4 0 7" stroke="#16a34a" strokeWidth={2} fill="none" /> },
   { label: 'Moat: fuller as the score rises', swatch: <ellipse cx={9} cy={9} rx={8} ry={4} fill={WATER} /> },
