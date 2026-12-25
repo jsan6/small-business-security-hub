@@ -31,6 +31,11 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
 | POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
+| GET / PUT | `/email/settings` | Your own weekly email summary setting: `{available, problem, weekly_summary, time_zone, last_sent_at, last_error}`. PUT `{weekly_summary, time_zone}` (an IANA name such as `Europe/London`); 409 when turning it on while the server can't send email. There is no way to change anyone else's |
+| POST | `/email/preview` | This week's summary for you, as it would be sent: `{subject, text, html, would_send}`. Sends and saves nothing |
+| GET | `/email/preview.html` | The same email as a page, with its own strict Content-Security-Policy (no scripts, frameable only by Security Hub), for the Account page's preview |
+| POST | `/email/test` | Send your summary now to your own address, marked "Test:". 3 an hour per person; 409 if email isn't set up, 502 if the mail server refuses |
+| POST | `/email/unsubscribe` | For an email's unsubscribe link: `{token}` turns that person's summary off (public). Unknown tokens get 404 and are rate-limited |
 | GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
@@ -53,7 +58,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
-| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `backup`, `audit`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `device`, `domain`, `backup`, `audit`, `email`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
 | GET | `/backups/{name}` | Download a saved backup (owners only) |
 | POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |

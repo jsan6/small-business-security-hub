@@ -12,6 +12,12 @@ Backups (see app/backup.py):
     python -m app.manage backup
     python -m app.manage list-backups
     python -m app.manage restore path/to/security-hub-manual-20261218-093000.db
+
+Weekly email summaries (see app/email_summaries.py; set up with EMAIL_MODE etc.):
+
+    python -m app.manage send-summaries --dry-run
+    python -m app.manage send-summaries
+    python -m app.manage test-email you@example.com
 """
 
 import argparse
@@ -164,6 +170,53 @@ def restore(file: str, assume_yes: bool) -> int:
     return 0
 
 
+def send_summaries(dry_run: bool) -> int:
+    from . import email_sender, email_summaries
+
+    problem = email_sender.status()["problem"]
+    if problem and not dry_run:
+        print(problem, file=sys.stderr)
+        return 1
+    if dry_run:
+        rows = email_summaries.plan()
+        if not rows:
+            print("Nobody has the weekly summary turned on.")
+        for email, what in rows:
+            print(f"  {email}: {what}")
+        if problem:
+            print(f"Note: nothing can be sent yet. {problem}")
+        return 0
+    totals = email_summaries.send_due()
+    print(f"Sent {totals['sent']}, quiet {totals['quiet']}, failed {totals['failed']}, not due {totals['not_due']}.")
+    return 1 if totals["failed"] else 0
+
+
+def test_email(email: str) -> int:
+    from datetime import datetime, timezone
+
+    from . import email_sender, email_summaries
+
+    problem = email_sender.status()["problem"]
+    if problem:
+        print(problem, file=sys.stderr)
+        return 1
+    email = normalize_email(email)
+    with SessionLocal() as db:
+        with unscoped(db):
+            user = db.scalar(select(models.User).where(models.User.email == email))
+        if user is None or not user.is_active:
+            print(f"No active account with email {email}. Run list-users to see accounts.")
+            return 1
+        use_workspace(db, user.workspace_id)
+        pref = email_summaries.preference(db, user)
+        result = email_summaries.send_one(db, user, pref, datetime.now(timezone.utc), cli_audit(db), force=True)
+        if result == "failed":
+            print("The mail server didn't accept the email. Check the server log and your SMTP settings.", file=sys.stderr)
+            return 1
+    print(f"Sent a test summary to {email}.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.manage")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -186,6 +239,11 @@ def main(argv: list[str] | None = None) -> int:
     restore_parser.add_argument("file")
     restore_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
 
+    summaries = commands.add_parser("send-summaries", help="Send the weekly email summaries that are due now")
+    summaries.add_argument("--dry-run", action="store_true", help="Only show who would get one")
+    test = commands.add_parser("test-email", help="Send a test summary to one account's own address")
+    test.add_argument("email")
+
     args = parser.parse_args(argv)
 
     if args.command == "list-users":
@@ -196,6 +254,10 @@ def main(argv: list[str] | None = None) -> int:
         return list_backups()
     if args.command == "restore":
         return restore(args.file, args.yes)
+    if args.command == "send-summaries":
+        return send_summaries(args.dry_run)
+    if args.command == "test-email":
+        return test_email(args.email)
 
     return reset_password(args.email)
 

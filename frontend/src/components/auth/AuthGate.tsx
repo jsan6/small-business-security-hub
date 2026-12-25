@@ -8,6 +8,7 @@ import {
   clearInviteFromLocation,
   getAuthStatus,
   inviteTokenFromLocation,
+  unsubscribeTokenFromLocation,
   type User,
 } from '../../services/api'
 
@@ -16,6 +17,7 @@ import {
   InviteScreen,
   LoginScreen,
   SetupScreen,
+  UnsubscribeScreen,
 } from './AuthScreens'
 
 type State =
@@ -34,12 +36,16 @@ export default function AuthGate() {
   const [signupOpen, setSignupOpen] = useState(false)
   // Opened from an invite link (…#invite=token).
   const [inviteToken, setInviteToken] = useState(() => inviteTokenFromLocation())
+  // Opened from a weekly email's unsubscribe link (…#unsubscribe=token).
+  const [unsubscribeToken, setUnsubscribeToken] = useState(() => unsubscribeTokenFromLocation())
 
   // An invite link pasted into a tab that's already open.
   useEffect(() => {
     function handleHashChange() {
       const token = inviteTokenFromLocation()
       if (token) setInviteToken(token)
+      const unsubscribe = unsubscribeTokenFromLocation()
+      if (unsubscribe) setUnsubscribeToken(unsubscribe)
     }
 
     window.addEventListener('hashchange', handleHashChange)
@@ -98,6 +104,19 @@ export default function AuthGate() {
   function leaveInvite() {
     clearInviteFromLocation()
     setInviteToken(null)
+  }
+
+  // Needs no session, so it shows whatever the sign-in state is.
+  if (unsubscribeToken) {
+    return (
+      <UnsubscribeScreen
+        token={unsubscribeToken}
+        onLeave={() => {
+          clearInviteFromLocation() // clears any #… token from the address
+          setUnsubscribeToken(null)
+        }}
+      />
+    )
   }
 
   if (inviteToken && state.phase !== 'loading' && state.phase !== 'unreachable') {

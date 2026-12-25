@@ -531,6 +531,7 @@ export type AuditCategory =
   | 'domain'
   | 'backup'
   | 'audit'
+  | 'email'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
 export type AuditChanges = Record<string, [unknown, unknown]>
@@ -1076,4 +1077,69 @@ export async function saveMobileCheck(
     ...(osVersion?.trim() ? { os_version: osVersion.trim() } : {}),
   })
   return response.data
+}
+
+// -----------------------------------------
+// Weekly email summary (see backend/app/email_api.py)
+// -----------------------------------------
+
+export interface EmailSettings {
+  /** Whether this server can send email at all (set up by whoever runs it). */
+  available: boolean
+  problem: string | null
+  weekly_summary: boolean
+  time_zone: string
+  last_sent_at: string | null
+  last_error: string | null
+}
+
+export interface EmailPreview {
+  subject: string
+  text: string
+  html: string
+  /** False in a quiet week, when nothing would be sent. */
+  would_send: boolean
+}
+
+export async function getEmailSettings(): Promise<EmailSettings> {
+  const response = await api.get<EmailSettings>('/email/settings')
+  return response.data
+}
+
+export async function updateEmailSettings(data: { weekly_summary: boolean; time_zone: string }): Promise<EmailSettings> {
+  const response = await api.put<EmailSettings>('/email/settings', data)
+  return response.data
+}
+
+export async function previewEmail(): Promise<EmailPreview> {
+  const response = await api.post<EmailPreview>('/email/preview')
+  return response.data
+}
+
+/** The HTML email on its own page, with a strict policy of its own, for a sandboxed frame. */
+export function emailPreviewPageUrl(): string {
+  return `${api.defaults.baseURL ?? ''}/email/preview.html?at=${Date.now()}`
+}
+
+export async function sendTestEmail(): Promise<void> {
+  await api.post('/email/test')
+}
+
+export async function unsubscribeEmail(token: string): Promise<void> {
+  await api.post('/email/unsubscribe', { token })
+}
+
+/** The token in this page's address, if it was opened from an email's unsubscribe link. */
+export function unsubscribeTokenFromLocation(): string | null {
+  const match = /^#unsubscribe=([^&]+)$/.exec(window.location.hash)
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+/** This browser's time zone, such as "Europe/London". */
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
 }

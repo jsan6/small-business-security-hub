@@ -20,6 +20,7 @@ import {
 
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups from './Backups'
+import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
 import { FormError, TextField } from './auth/fields'
@@ -732,6 +733,8 @@ export default function Account({
       </div>
 
       <RecentSignIns />
+
+      <EmailSummary user={user} />
 
       <WorkspaceSettings user={user} onChange={onWorkspaceChange} />
 

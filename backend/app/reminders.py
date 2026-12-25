@@ -424,21 +424,29 @@ def _states(db: Session, user: models.User) -> dict[str, models.ReminderState]:
     return {row.key: row for row in rows}
 
 
+def visible(db: Session, user: models.User, today: date, now: datetime | None = None) -> tuple[list[dict], int]:
+    """(reminders this person sees today, how many they've dismissed or snoozed).
+
+    The bell and the weekly email (email_summaries.py) both use this, so they always agree.
+    """
+    states = _states(db, user)
+    shown, hidden = [], 0
+    for item in current(db, user, today, now):
+        state = states.get(item["key"])
+        if state and (state.dismissed or (state.snoozed_until and state.snoozed_until > today)):
+            hidden += 1
+        else:
+            shown.append(item)
+    return shown, hidden
+
+
 @router.get("", response_model=schemas.RemindersRead)
 def list_reminders(
     today: date | None = Query(default=None, description="The person's own date, YYYY-MM-DD"),
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
 ):
-    today = _today(today)
-    states = _states(db, user)
-    shown, hidden = [], 0
-    for item in current(db, user, today):
-        state = states.get(item["key"])
-        if state and (state.dismissed or (state.snoozed_until and state.snoozed_until > today)):
-            hidden += 1
-        else:
-            shown.append(item)
+    shown, hidden = visible(db, user, _today(today))
     return {"items": shown, "hidden": hidden}
 
 
