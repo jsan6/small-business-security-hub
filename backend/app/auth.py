@@ -578,5 +578,7 @@ def delete_user(
         .where(models.MobileDevice.owner_user_id == user.id)
         .values(owner_user_id=None)
     )
+    # No more emails, and their unsubscribe links stop mattering.
+    db.execute(delete(models.EmailPreference).where(models.EmailPreference.user_id == user.id))
     db.delete(user)
     db.commit()

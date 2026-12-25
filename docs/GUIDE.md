@@ -22,6 +22,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Phones and tablets (self-checked) | ✅ `/mobile-devices`: add, rename, reassign, remove, save a self-check | ✅ Devices page: a guided check for iPhone, iPad and Android, one setting at a time with the steps for each, labelled "Self-checked". See [Phones and tablets](#phones-and-tablets) |
 | Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
+| Weekly email summary (opt-in, per person) | ✅ `/email`: settings, preview, test send, unsubscribe; sent by the server's hourly job | ✅ Account page: on/off, time zone, preview, send a test. See [Weekly email summary](#weekly-email-summary) |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
 ## Project layout
@@ -55,7 +56,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
 │   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
-│   │   ├── manage.py          # CLI: users, password reset, backups
+│   │   ├── manage.py          # CLI: users, password reset, backups, email summaries
 │   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction, User, AuditEvent)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
@@ -225,7 +226,7 @@ Until the basics are done, the Overview shows **Getting started**, three steps w
 
 ## Reminders
 
-The bell in the header shows how many things need a look, and opens a list of them. Reminders only appear inside Security Hub; nothing is emailed or sent anywhere.
+The bell in the header shows how many things need a look, and opens a list of them. Reminders appear inside Security Hub. If you turn on the [weekly email summary](#weekly-email-summary), it also counts them for you once a week, without their details.
 
 | Reminder | When | Who sees it |
 |---|---|---|
@@ -244,6 +245,58 @@ The bell in the header shows how many things need a look, and opens a list of th
 Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
 
 Reminders are worked out from your data each time, using your browser's date so due dates match your own calendar. They are checked again when you open the bell, every 10 minutes, and when you come back to the tab.
+
+## Weekly email summary
+
+A short email on Monday mornings: your security score, how it moved since last week, and how many reminders of each kind you have, such as "2 overdue tasks". It's **off unless you turn it on**, on the **Account** page, and it goes only to the address you sign in with. Nobody can turn it on for someone else.
+
+**What it says, and what it never says.** Only counts by kind of reminder, grouped as *Needs attention now*, *Coming up* and *When you have a moment*. Never titles, names, devices, domains or check results: an email can be forwarded, read on a shared screen or kept for years, so the details stay in Security Hub. Reminders you've dismissed or snoozed are left out, exactly as in the bell. **Preview this week's email** on the Account page shows exactly what would be sent.
+
+**When it's sent.** From 8:00 on Monday in the time zone you choose (your browser's is suggested). If the server was off then, it goes out at the next hourly check that week, and never twice in one week. A quiet week, with nothing to report, sends nothing, except a short "All clear" in the first week of each month so you know it's still working. If sending fails, it's tried again every hour and the Account page shows the reason.
+
+**Unsubscribing.** Every email has an **Unsubscribe** link. It opens a page in Security Hub with a **Stop weekly emails** button, which works without signing in. Nothing changes until the button is pressed, because some mail systems open every link in an email to scan it. Each email has its own link; only its SHA-256 hash is stored, and links from the last 8 emails keep working. You can also turn it off on the Account page.
+
+**Recorded in the audit log** under *Email summaries*: turning it on or off, unsubscribing from a link, each email sent (with how many items, not what they were), and the first failure in a week.
+
+### Setting up email (whoever runs the server)
+
+Security Hub doesn't send email until it's set up, and it never stores mail settings or passwords in its database. They come from environment variables, set where the server runs:
+
+| Variable | What it is |
+|---|---|
+| `EMAIL_MODE` | `off` (the default), `log` (write each email to the server's output instead of sending it, for trying it out), or `smtp` |
+| `SECURITY_HUB_URL` | The address people open Security Hub at, such as `https://hub.example.com`. Emails link back to it. Required for `smtp` |
+| `SMTP_HOST`, `SMTP_PORT` | Your mail provider's SMTP server. The port defaults to 587, or 465 with `ssl` |
+| `SMTP_SECURITY` | `starttls` (the default) or `ssl`. `none` is refused unless the mail server is on the same machine (`localhost`) |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | The SMTP sign-in. The password is never logged or shown |
+| `SMTP_FROM` | Who the email is from, such as `Security Hub <hub@example.com>`. Your provider must allow this address |
+
+Connections time out after 10 seconds. If something is missing, the Account page says what (to owners) and the switch can't be turned on.
+
+Examples (check your provider's current documentation, as these change):
+
+- **Gmail or Google Workspace:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` = the full Gmail address, `SMTP_PASSWORD` = an [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification), `SMTP_FROM` = that same address. Fine for a household or small team; Gmail limits how much it sends a day.
+- **Postmark:** `SMTP_HOST=smtp.postmarkapp.com`, `SMTP_PORT=587`, `SMTP_USERNAME` and `SMTP_PASSWORD` both = a Server API token, `SMTP_FROM` = a verified sender signature or domain.
+- **Resend:** `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_SECURITY=ssl`, `SMTP_USERNAME=resend`, `SMTP_PASSWORD` = an API key, `SMTP_FROM` = an address on a domain you verified with Resend.
+
+On a Mac or Linux, for example (`read -s` keeps the password out of your shell history):
+
+```bash
+export EMAIL_MODE=smtp SECURITY_HUB_URL=https://hub.example.com
+export SMTP_HOST=smtp.postmarkapp.com SMTP_FROM="Security Hub <hub@example.com>"
+read -s -p "SMTP token: " SMTP_PASSWORD && export SMTP_PASSWORD SMTP_USERNAME="$SMTP_PASSWORD"
+python start.py
+```
+
+Then, on the Account page, **Send me a test email** (3 an hour). From `backend/`, with the same variables set:
+
+```bash
+python -m app.manage test-email you@example.com     # a test to one account's own address
+python -m app.manage send-summaries --dry-run       # who would get one now, without sending
+python -m app.manage send-summaries                 # send the ones that are due now
+```
+
+Summaries are sent by the hourly job in `app.serve` (`start.py`). The development API server (`uvicorn --reload`) doesn't run that job; use `send-summaries` there. `EMAIL_MODE=log` prints each email, including its unsubscribe link, to the server's output, so use it only for trying things out.
 
 ## Phones and tablets
 
@@ -394,6 +447,7 @@ Security Hub keeps a record of who did what, and when. Owners can review it on t
 - **Sign-in and passwords:** account setup, sign-ins, failed sign-ins (with the email that was tried), sign-outs and password changes. Attempts already blocked by the rate limit aren't recorded, so a flood of guesses can't fill the log.
 - **People:** adding, changing, resetting the password of, and removing a person; creating and cancelling invite links, and joining with one. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
 - **Records:** every create, update and delete of assets, assessments, risks and remediation actions, with field-level before and after values. Updates that change nothing aren't recorded.
+- **Email summaries:** turning the weekly email on or off, unsubscribing from an email link, each summary or test sent, and failures (see [Weekly email summary](#weekly-email-summary)).
 - **Exports and backups:** downloading the audit log as CSV is itself recorded, along with the filters used, as are making, downloading and restoring backups. A restore is recorded in the restored data.
 
 Each entry also stores the time (UTC, shown in your local time), the person's email, their IP address and their browser's user agent. Passwords, password hashes and session tokens are never recorded.

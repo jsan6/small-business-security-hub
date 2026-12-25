@@ -809,3 +809,38 @@ class WrappedRead(BaseModel):
     scored_days: int
     devices: WrappedDevices
     top_closers: list[WrappedCloser]
+
+
+# -----------------------------------------
+# Weekly email summary
+# -----------------------------------------
+
+
+class EmailSettingsRead(BaseModel):
+    # Whether this server can send email at all (set up by whoever runs it).
+    available: bool
+    problem: str | None
+    weekly_summary: bool
+    time_zone: str
+    last_sent_at: datetime | None
+    last_error: str | None
+
+
+class EmailSettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    weekly_summary: bool
+    time_zone: str = Field(min_length=1, max_length=64)
+
+
+class EmailPreviewRead(BaseModel):
+    subject: str
+    text: str
+    html: str
+    would_send: bool
+
+
+class EmailUnsubscribeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=200)

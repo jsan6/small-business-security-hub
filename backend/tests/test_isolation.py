@@ -6,7 +6,7 @@ to list, read, change and delete B's records, and A's device tries to report
 into B. Everything must behave as if B's records didn't exist (404).
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -463,3 +463,37 @@ def test_a_phone_cannot_be_given_to_someone_in_another_workspace(world):
     a_phone = world["data"]["A"]["phone"]
     moved = world["a"].patch(f"/mobile-devices/{a_phone}", json={"owner_user_id": b_member})
     assert moved.status_code == 422
+
+
+def test_weekly_emails_tell_each_workspace_only_its_own(world, monkeypatch):
+    from app import email_sender, email_summaries
+
+    sent = []
+
+    class Fake:
+        def send(self, message):
+            sent.append(message)
+
+    monkeypatch.setenv("EMAIL_MODE", "log")
+    monkeypatch.setattr(email_sender, "current_sender", lambda: (email_sender.settings(), Fake()))
+    monkeypatch.setattr(email_summaries, "SessionLocal", world["Session"])
+    for client in (world["a"], world["b"]):
+        assert client.put("/email/settings", json={"weekly_summary": True, "time_zone": "UTC"}).status_code == 200
+
+    # The previews, and the real emails, each carry only their own workspace.
+    a_preview = world["a"].post("/email/preview").json()
+    assert "secret-a" in a_preview["html"].lower() and "secret-b" not in str(a_preview).lower()
+    monday = date.today() - timedelta(days=date.today().weekday())
+    email_summaries.send_due(datetime.combine(monday, datetime.min.time(), tzinfo=timezone.utc) + timedelta(hours=9))
+    by_address = {message["To"]: message for message in sent}
+    assert set(by_address) == {"owner.a@example.com", "owner.b@example.com"}
+    for mine, theirs in (("a", "b"), ("b", "a")):
+        message = by_address[f"owner.{mine}@example.com"]
+        everything = str(message.get_body(("plain",)).get_content()) + message.get_body(("html",)).get_content()
+        assert f"secret-{theirs}" not in everything.lower() and f"owner.{theirs}@" not in everything
+
+    # A's unsubscribe link changes A's setting only.
+    token = by_address["owner.a@example.com"]["List-Unsubscribe"].split("#unsubscribe=")[1].rstrip(">")
+    assert world["b"].post("/email/unsubscribe", json={"token": token}).status_code == 204
+    assert world["a"].get("/email/settings").json()["weekly_summary"] is False
+    assert world["b"].get("/email/settings").json()["weekly_summary"] is True

@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, login_events, score
+from . import backup, email_summaries, login_events, score
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -58,6 +58,14 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             await run_in_threadpool(login_events.clean_up)
         except Exception:
             logger.exception("Deleting old sign-in records failed")
+
+        try:
+            # Weekly summaries go out on Monday morning in each person's time zone.
+            sent = await run_in_threadpool(email_summaries.send_due)
+            if sent["sent"] or sent["failed"]:
+                logger.info("Weekly email summaries: %s sent, %s failed", sent["sent"], sent["failed"])
+        except Exception:
+            logger.exception("Sending weekly email summaries failed")
 
         await asyncio.sleep(HOURLY_SECONDS)
 

@@ -10,6 +10,7 @@ import {
   logout,
   setupOwner,
   signUp,
+  unsubscribeEmail,
   type InvitePreview,
   type User,
 } from '../../services/api'
@@ -640,6 +641,80 @@ export function InviteScreen({
           </button>
         </p>
       </form>
+    </AuthLayout>
+  )
+}
+
+// -----------------------------------------
+// Unsubscribe link from a weekly email
+// -----------------------------------------
+
+/**
+ * Opened from an email's unsubscribe link (…#unsubscribe=token). Nothing
+ * changes until the button is pressed, so a mail scanner that opens the link
+ * can't unsubscribe anyone. No sign-in needed.
+ */
+export function UnsubscribeScreen({ token, onLeave }: { token: string; onLeave: () => void }) {
+  const [status, setStatus] = useState<'ready' | 'busy' | 'done'>('ready')
+  const [error, setError] = useState('')
+
+  async function stop() {
+    try {
+      setStatus('busy')
+      setError('')
+      await unsubscribeEmail(token)
+      setStatus('done')
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to turn off the weekly email.'))
+      setStatus('ready')
+    }
+  }
+
+  if (status === 'done') {
+    return (
+      <AuthLayout
+        title="You’re unsubscribed"
+        intro={
+          <span role="status">
+            You won’t get the weekly summary anymore. You can turn it back on any time from your Account page.
+          </span>
+        }
+      >
+        <button
+          type="button"
+          onClick={onLeave}
+          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+        >
+          Go to Security Hub
+        </button>
+      </AuthLayout>
+    )
+  }
+
+  return (
+    <AuthLayout
+      title="Stop the weekly email?"
+      intro="You’ll stop getting the Monday summary of your security score and reminders. Nothing else changes."
+    >
+      <div className="space-y-3">
+        <FormError message={error} />
+        <button
+          type="button"
+          onClick={() => void stop()}
+          disabled={status === 'busy'}
+          aria-disabled={status === 'busy'}
+          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {status === 'busy' ? 'Turning off…' : 'Stop weekly emails'}
+        </button>
+        <button
+          type="button"
+          onClick={onLeave}
+          className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+        >
+          Keep getting them
+        </button>
+      </div>
     </AuthLayout>
   )
 }
