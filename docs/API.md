@@ -63,6 +63,10 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/admin/overview` | The server's admin only (404 for everyone else): counts across the server, `{workspaces, personal_workspaces, business_workspaces, accounts, active_accounts, new_accounts_7_days, new_accounts_30_days}`. Never any workspace's records. Admin is granted with `python -m app.manage make-admin` |
 | GET / POST | `/admin/signup-links` | The admin's sign-up links, newest first, each `unused`, `used`, `expired` or `cancelled`, plus the current `mode`; never the tokens. POST `{label?}` makes a new one, valid for 14 days; its `token` is in that response only. At most 50 unused at once |
 | DELETE | `/admin/signup-links/{id}` | Cancel an unused link (409 if it's used, expired or already cancelled) |
+| GET | `/admin/feedback` | The admin only: feedback, newest first (at most 500), optionally `?status=new\|read\|resolved`. Each item has the message (plain text), page, account type, status, the sender's name and email, and the workspace's name, plus `counts` per status |
+| PATCH | `/admin/feedback/{id}` | `{status}`: mark it `new`, `read` or `resolved` |
+| DELETE | `/admin/feedback/{id}` | Delete it. The admin's audit log records `admin.feedback_deleted`, without the message |
+| POST | `/feedback` | Anyone signed in: `{message, page}`. The message is trimmed, must not be empty and is at most 2,000 characters (422 otherwise). The page is kept without anything after `?` or `#`, so link tokens are never saved. 10 messages an hour per person (429 after). Returns `{received: true}` |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
 | GET | `/backups/{name}` | Download a saved backup (owners only) |
 | POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |

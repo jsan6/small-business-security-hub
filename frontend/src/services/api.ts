@@ -1223,3 +1223,47 @@ export function signupTokenFromLocation(): string | null {
   const match = /^#signup=([^&]+)$/.exec(window.location.hash)
   return match ? decodeURIComponent(match[1]) : null
 }
+
+// -----------------------------------------
+// Feedback ("Send feedback"; read by the server's admin)
+// -----------------------------------------
+
+export const FEEDBACK_MAX_LENGTH = 2000
+
+/** The page is a page name. The server also drops anything after "?" or "#". */
+export async function sendFeedback(message: string, page: string): Promise<void> {
+  await api.post('/feedback', { message, page })
+}
+
+export type FeedbackStatus = 'new' | 'read' | 'resolved'
+
+export interface FeedbackItem {
+  id: number
+  created_at: string
+  account_type: string
+  page: string
+  message: string
+  status: FeedbackStatus
+  status_changed_at: string | null
+  sender_name: string | null
+  sender_email: string | null
+  workspace_name: string | null
+}
+
+export interface FeedbackPage {
+  counts: Record<FeedbackStatus, number>
+  items: FeedbackItem[]
+}
+
+export async function getFeedback(status?: FeedbackStatus): Promise<FeedbackPage> {
+  const response = await api.get<FeedbackPage>('/admin/feedback', { params: status ? { status } : {} })
+  return response.data
+}
+
+export async function markFeedback(id: number, status: FeedbackStatus): Promise<void> {
+  await api.patch(`/admin/feedback/${id}`, { status })
+}
+
+export async function deleteFeedback(id: number): Promise<void> {
+  await api.delete(`/admin/feedback/${id}`)
+}

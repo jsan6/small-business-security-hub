@@ -822,3 +822,31 @@ class SignupLink(Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # When its expiry was written to the audit log, so that happens once.
     expiry_logged_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class Feedback(Base):
+    """A message someone sent with "Send feedback", for the server's admin.
+
+    Not part of any workspace's own data: only the admin reads it, across all
+    workspaces. It's deleted with the account that sent it. The page is a page
+    name or path with anything after "?" or "#" removed, so the tokens in
+    invite and sign-up links can never end up here.
+    """
+
+    __tablename__ = "feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    # The workspace's checklist when it was sent: "personal" or "business".
+    account_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    page: Mapped[str] = mapped_column(String(100), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+
+    # "new", then "read" or "resolved", as the admin marks it.
+    status: Mapped[str] = mapped_column(String(20), default="new", server_default="new", nullable=False)
+    status_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

@@ -44,13 +44,13 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 
 ## 4. Invite-only beta
 
-**Status:** in effect (sign-up links); feedback, usage counts and the privacy page not built yet
+**Status:** in effect (sign-up links, feedback); usage counts and the privacy page not built yet
 
 **Decision.** The first hosted copy is a private beta for friends and family. New accounts can only be created with a sign-up invite link from the admin. A setting opens sign-up to everyone later.
 
 **Why.** A small group of people who know the founder gives honest feedback, and keeps the amount of real personal data small while the service is young.
 
-**In practice.** On a shared server, `SIGNUP_MODE` is `closed`, `invite` or `open`, and anything missing or unclear means closed, never open. Production uses `invite`. Sign-up links reuse the invite-link design: shown once, stored only as a hash, one use, expiring after 14 days, and cancellable. Each one starts its own new workspace, and can't be used to join an existing one. Workspace invites still work in any mode, because an owner vouches for the person and they join that owner's workspace. Still to come for the beta: a **Send feedback** button, usage counts kept in Security Hub's own database (no outside trackers), and a privacy page.
+**In practice.** On a shared server, `SIGNUP_MODE` is `closed`, `invite` or `open`, and anything missing or unclear means closed, never open. Production uses `invite`. Sign-up links reuse the invite-link design: shown once, stored only as a hash, one use, expiring after 14 days, and cancellable. Each one starts its own new workspace, and can't be used to join an existing one. Workspace invites still work in any mode, because an owner vouches for the person and they join that owner's workspace. A **Feedback** button on every page sends the admin a message, with the page name, the account type and who sent it, and never a link's token. Still to come for the beta: usage counts kept in Security Hub's own database (no outside trackers), and a privacy page.
 
 ---
 
@@ -62,4 +62,4 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 
 **Why.** Running a beta needs a view across accounts, but friends and family trust the service with details about their homes and devices. Keeping the admin to counts means even the person running it can't browse anyone's data through the app.
 
-**In practice.** Granted only with `python -m app.manage make-admin`, never through the API. Admin routes answer `404` to everyone else. Tests check that admin responses contain no names, emails or device details, and that an admin can't reach another workspace's records.
+**In practice.** Granted only with `python -m app.manage make-admin`, never through the API. Admin routes answer `404` to everyone else. Tests check that admin responses contain no names, emails or device details, and that an admin can't reach another workspace's records. The one exception is feedback, which comes with the sender's name and email because they chose to send it, and the form says so.

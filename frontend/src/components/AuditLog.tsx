@@ -27,7 +27,7 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   backup: 'Backups and restores',
   audit: 'Audit log exports',
   email: 'Email summaries',
-  admin: 'Sign-up links (admin)',
+  admin: 'Admin (sign-up links, feedback)',
 }
 
 const CATEGORY_BADGES: Record<string, string> = {
