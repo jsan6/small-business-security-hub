@@ -1,0 +1,53 @@
+# Decisions
+
+Short records of decisions that shape Security Hub: what was decided, why, and what it means in practice. Newest last. When a decision changes, add a new entry that replaces the old one rather than editing history.
+
+Each entry has a status: **in effect** (the code works this way today) or **decided, not built yet**.
+
+---
+
+## 1. Personal first, business kept
+
+**Status:** in effect
+
+**Decision.** The main audience is individuals and households: people with phones, laptops and online accounts but no IT department. Small businesses and teams remain fully supported.
+
+**Why.** Personal security is where the gap is widest, and where a guided checklist, device checks and plain-English reminders help most. The business features (owners and members, audit log, remediation owners) were already built and cost little to keep.
+
+**In practice.** Each workspace chooses **Just me, or my household** or **A business or team** (see [Personal or business](GUIDE.md#personal-or-business)). The choice sets the checklist (19 personal items or 21 business items), the score and the wording. New features are designed for personal use first and must also make sense for a business.
+
+---
+
+## 2. The device checker reads and reports only
+
+**Status:** in effect
+
+**Decision.** The Mac and Windows checkers only read settings such as disk encryption, firewall, updates and screen lock, and report them to the user's own Security Hub. They never change settings, never run commands sent from the server, and never read files, browsing history, messages or location.
+
+**Why.** People are asked to run a program on their own computer, so it has to be safe even if the server were compromised. Something that can only read a fixed list of settings is easy to explain, easy to audit and hard to misuse. Fixes stay with the person: Security Hub explains each one, and the person makes the change.
+
+**In practice.** The checker's code is served from the user's own Security Hub with a published SHA-256 and verified before it runs. The Mac checker uses the Python standard library only. The server can't send it instructions. Phones and tablets are self-checked by hand, because their systems don't let an app read these settings.
+
+---
+
+## 3. Device data is encrypted in the database
+
+**Status:** decided, not built yet
+
+**Decision.** Device reports, and the names and models of computers, phones and tablets, are stored encrypted with AES-GCM. The key comes from an environment variable and is kept and backed up separately from the database.
+
+**Why.** Device details describe someone's home or business: what they own and which protections are off. A leaked database file or backup shouldn't reveal them.
+
+**In practice, once built.** The key is set in `SECURITY_HUB_DATA_KEY`. A migration encrypts data already stored, and the key can be rotated. This protects against a leaked database or backup. It doesn't protect against someone who controls the running server, because the server holds the key. **Until this is built, beta testers shouldn't add devices to a hosted copy.**
+
+---
+
+## 4. Invite-only beta
+
+**Status:** decided, not built yet
+
+**Decision.** The first hosted copy is a private beta for friends and family. New accounts can only be created with a sign-up invite link from the admin. A setting opens sign-up to everyone later.
+
+**Why.** A small group of people who know the founder gives honest feedback, and keeps the amount of real personal data small while the service is young.
+
+**In practice, once built.** `SIGNUP_MODE` is `closed`, `invite` or `open`. Sign-up links reuse the invite-link design: shown once, stored only as a hash, one use, expiring. Each one starts its own new workspace. The beta also adds a **Send feedback** button, usage counts kept in Security Hub's own database (no outside trackers), and a privacy page.
