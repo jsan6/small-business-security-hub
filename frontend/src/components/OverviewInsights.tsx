@@ -28,6 +28,7 @@ import {
   getOverview,
   getRemediationActions,
   getRisks,
+  recordUsage,
   type Asset,
   type Assessment,
   type OverviewData,
@@ -697,7 +698,25 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
 // Getting started
 // -----------------------------------------
 
-function GettingStarted({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+// Sent at most once per account per page load; the server counts each once per workspace.
+const guideEventsSent = new Set<string>()
+
+function recordGuideOnce(email: string, event: 'guide_started' | 'guide_finished') {
+  const key = `${email}:${event}`
+  if (guideEventsSent.has(key)) return
+  guideEventsSent.add(key)
+  recordUsage(event)
+}
+
+function GettingStarted({
+  report,
+  email,
+  onNavigate,
+}: {
+  report: Report
+  email: string
+  onNavigate: (page: Page) => void
+}) {
   const { profile } = useWorkspace()
   const personal = profile === 'personal'
   const { total, assessed, attention } = report.controls
@@ -734,6 +753,13 @@ function GettingStarted({ report, onNavigate }: { report: Report; onNavigate: (p
   ]
 
   const remaining = steps.filter((step) => !step.done).length
+
+  // Usage counts for the admin (once per workspace; the server ignores repeats).
+  useEffect(() => {
+    if (remaining < 3) recordGuideOnce(email, 'guide_started')
+    if (remaining === 0) recordGuideOnce(email, 'guide_finished')
+  }, [email, remaining])
+
   if (remaining === 0) return null
 
   return (
@@ -808,7 +834,7 @@ export default function OverviewInsights({
     <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
       <FormError message={loaded.error} />
 
-      {report && <GettingStarted report={report} onNavigate={onNavigate} />}
+      {report && <GettingStarted report={report} email={user.email} onNavigate={onNavigate} />}
 
       {loaded.overview && onOpenWrapped && (
         <div className="flex justify-end">

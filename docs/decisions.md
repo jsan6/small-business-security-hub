@@ -44,13 +44,13 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 
 ## 4. Invite-only beta
 
-**Status:** in effect (sign-up links, feedback); usage counts and the privacy page not built yet
+**Status:** in effect (sign-up links, feedback, usage counts); the privacy page not built yet
 
 **Decision.** The first hosted copy is a private beta for friends and family. New accounts can only be created with a sign-up invite link from the admin. A setting opens sign-up to everyone later.
 
 **Why.** A small group of people who know the founder gives honest feedback, and keeps the amount of real personal data small while the service is young.
 
-**In practice.** On a shared server, `SIGNUP_MODE` is `closed`, `invite` or `open`, and anything missing or unclear means closed, never open. Production uses `invite`. Sign-up links reuse the invite-link design: shown once, stored only as a hash, one use, expiring after 14 days, and cancellable. Each one starts its own new workspace, and can't be used to join an existing one. Workspace invites still work in any mode, because an owner vouches for the person and they join that owner's workspace. A **Feedback** button on every page sends the admin a message, with the page name, the account type and who sent it, and never a link's token. Still to come for the beta: usage counts kept in Security Hub's own database (no outside trackers), and a privacy page.
+**In practice.** On a shared server, `SIGNUP_MODE` is `closed`, `invite` or `open`, and anything missing or unclear means closed, never open. Production uses `invite`. Sign-up links reuse the invite-link design: shown once, stored only as a hash, one use, expiring after 14 days, and cancellable. Each one starts its own new workspace, and can't be used to join an existing one. Workspace invites still work in any mode, because an owner vouches for the person and they join that owner's workspace. A **Feedback** button on every page sends the admin a message, with the page name, the account type and who sent it, and never a link's token. Usage counts are kept in Security Hub's own database, with no outside trackers: each is only an event name, its workspace and the time, and the admin sees totals only. Still to come for the beta: a privacy page.
 
 ---
 

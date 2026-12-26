@@ -6,6 +6,7 @@ to list, read, change and delete B's records, and A's device tries to report
 into B. Everything must behave as if B's records didn't exist (404).
 """
 
+import re
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -17,7 +18,7 @@ from app import auth, backup, devices, domains_api, invites, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
-from tests.conftest import CSRF_HEADERS
+from tests.conftest import BACKEND_DIR, CSRF_HEADERS
 from tests.test_devices import REPORT
 
 PASSWORD = "a long and unusual passphrase"
@@ -450,6 +451,16 @@ def test_every_table_is_scoped_or_deliberately_global():
         # Only rows that may belong to no workspace (a sign-in with an unknown email).
         assert column.nullable == (model in (models.AuditEvent, models.LoginEvent)), model.__name__
         assert [fk.column.table.name for fk in column.foreign_keys] == ["workspaces"]
+
+
+def test_tenancy_loads_after_every_model():
+    """tenancy lists the WorkspaceScoped models when it's imported, so models.py
+    must import it after its last model. Otherwise a model defined below the
+    import isn't kept to its workspace, depending on which module loads first."""
+    source = (BACKEND_DIR / "app" / "models.py").read_text(encoding="utf-8")
+    import_line = source.index("from . import tenancy")
+    last_model = max(match.start() for match in re.finditer(r"^class \w+\(", source, re.MULTILINE))
+    assert import_line > last_model
 
 
 def test_a_new_session_is_unscoped_by_default(world):

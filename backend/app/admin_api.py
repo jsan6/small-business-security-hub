@@ -5,6 +5,7 @@
               DELETE /admin/signup-links/{id} (cancel an unused one)
               GET /admin/feedback, PATCH /admin/feedback/{id} (mark it new,
               read or resolved), DELETE /admin/feedback/{id}
+              GET /admin/usage (usage counts and weekly trends)
 
 Admin is separate from workspace roles. It's granted only on the command
 line (python -m app.manage make-admin you@example.com), never through the API.
@@ -23,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import models, schemas, signup_links
+from . import models, schemas, signup_links, usage
 from .audit import Audit
 from .auth import get_audit, require_admin
 from .database import get_db
@@ -223,3 +224,13 @@ def delete_feedback(feedback_id: int, db: Session = Depends(get_db), audit: Audi
     audit.log("admin.feedback_deleted", f"Deleted feedback #{feedback_id}", entity_type="feedback", entity_id=feedback_id)
     db.commit()
     return Response(status_code=204)
+
+
+# -----------------------------------------
+# Usage counts (see usage.py)
+# -----------------------------------------
+
+@router.get("/usage", response_model=schemas.UsageSummary)
+def usage_counts(db: Session = Depends(get_db)):
+    """Totals and weekly trends across every workspace. Counts only, never a workspace's events."""
+    return usage.summary(db)

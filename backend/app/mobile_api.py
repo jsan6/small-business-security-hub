@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import mobile_checks, models, schemas
+from . import mobile_checks, models, schemas, usage
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -145,6 +145,7 @@ def add_mobile_device(
         "device.phone_add", f'Added {mobile_checks.KIND_LABELS[device.kind]} "{device.name}"',
         entity_type="phone", entity_id=device.id,
     )
+    usage.record(db, "phone_added")
     db.commit()
     return _read(db, device, user)
 
@@ -244,5 +245,6 @@ def save_check(
         entity_type="phone", entity_id=device.id,
         changes={"answers": [None, dict(payload.answers)]},
     )
+    usage.record(db, "phone_check_finished")
     db.commit()
     return _read(db, device, user)

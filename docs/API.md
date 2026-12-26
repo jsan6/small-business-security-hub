@@ -66,6 +66,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/admin/feedback` | The admin only: feedback, newest first (at most 500), optionally `?status=new\|read\|resolved`. Each item has the message (plain text), page, account type, status, the sender's name and email, and the workspace's name, plus `counts` per status |
 | PATCH | `/admin/feedback/{id}` | `{status}`: mark it `new`, `read` or `resolved` |
 | DELETE | `/admin/feedback/{id}` | Delete it. The admin's audit log records `admin.feedback_deleted`, without the message |
+| GET | `/admin/usage` | The admin only: usage counts across every workspace. For each event: `total`, `workspaces` (how many did it at least once), `last_7_days`, `last_30_days` and `weekly` (8 weeks, oldest first, matching `week_starts`). Counts only, never a workspace's events |
+| POST | `/usage` | Anyone signed in: `{event}`, one of `guide_started`, `guide_finished` (each counted once per workspace) or `phone_check_started`. Everything else is counted by the server itself. 60 an hour per person. Returns 204 |
 | POST | `/feedback` | Anyone signed in: `{message, page}`. The message is trimmed, must not be empty and is at most 2,000 characters (422 otherwise). The page is kept without anything after `?` or `#`, so link tokens are never saved. 10 messages an hour per person (429 after). Returns `{received: true}` |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
 | GET | `/backups/{name}` | Download a saved backup (owners only) |
