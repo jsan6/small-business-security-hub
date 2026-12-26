@@ -426,19 +426,19 @@ Without the file, sign-ins are recorded without a location and the server logs o
 
 Every record belongs to a **workspace**: one person, household, business or team. People only ever see their own workspace's data. That includes assets, assessments, risks, remediation, devices and their reports, pairing codes, people, the audit log, the score and its history, reminders, and settings. A copy you install for yourself has a single workspace, and works as it always has.
 
-**Running a shared server.** Set `SECURITY_HUB_HOSTED=1` to let anyone sign up. It's off by default.
-- **Sign-up:** the sign-in screen offers **Create an account**. Each sign-up gets a new workspace with that person as its owner. Emails are unique across the server. Sign-ups are limited to 5 an hour from one address.
+**Running a shared server.** Set `SECURITY_HUB_HOSTED=1` to run one server for many workspaces. It's off by default. Who may sign up is then set by `SIGNUP_MODE`:
+
+| `SIGNUP_MODE` | Who can create an account |
+|---|---|
+| `invite` | Only people with a **sign-up link** from the server's admin. Use this for a private beta |
+| `open` | Anyone. The sign-in screen offers **Create an account** |
+| `closed` | Nobody. Also what happens when `SIGNUP_MODE` is missing or misspelled, so a mistake never opens sign-up to everyone. The server prints a warning at startup |
+
+- **Sign-up:** each sign-up gets a new workspace with that person as its owner. Emails are unique across the server. New accounts are limited to 5 an hour from one address.
+- **Sign-up links** (`invite`): the [admin](#the-servers-admin) creates them on the **Admin** page, optionally with a label such as "Mum". Each link is shown once, works once, for 14 days, and starts a new workspace. Only a hash of it is stored, and it never appears in the audit log or the server log. The Admin page lists every link as unused, used, expired or cancelled (without the link itself), and unused ones can be cancelled. Wrong, used, expired and cancelled links are refused, and too many attempts from one address are blocked for a while. Creating, using, cancelling and expiry are recorded in the admin's own audit log, by label only. The new workspace records its own sign-up as usual.
+- **Sign-up links and invites are different:** a sign-up link creates an account in a *new* workspace. A [workspace invite](#invite-links) adds an account to the owner's *existing* workspace, whatever `SIGNUP_MODE` says, because an owner is vouching for that person. Neither kind of link works in the other's place.
 - **Backups:** backups and restores are hidden from customers, because a backup is the whole database. Whoever runs the server backs it up with `python -m app.manage backup`.
 - **Several workspaces without sign-up:** in-app backups are refused whenever a database holds more than one workspace, even without `SECURITY_HUB_HOSTED`.
-
-**The server's admin.** Whoever runs the server can make their own account the **admin**, which is separate from being a workspace owner. It can only be granted on the command line, from `backend/`:
-
-```bash
-python -m app.manage make-admin you@example.com
-python -m app.manage remove-admin you@example.com
-```
-
-An admin sees an **Admin** page with totals across the whole server, such as how many workspaces (personal and business) and accounts there are and how many joined recently. It shows counts only: never another workspace's people, devices, domains, risks or answers. Being admin doesn't open any other workspace's pages either: everywhere else, the admin sees only their own workspace, like anyone else. Other people get `404` from the admin pages, as if they didn't exist. Whether an account is the admin appears only in that person's own account details, never in the People list, and granting or removing it is recorded in the audit log of the admin's own workspace. `list-users` marks the admin.
 
 **How isolation works.** It is enforced in one place, [backend/app/tenancy.py](../backend/app/tenancy.py), not by each route remembering to filter.
 - **Which workspace:** a request's workspace comes from the signed-in user, or for a device's checker from its token. Never from anything in the request.
@@ -446,6 +446,17 @@ An admin sees an **Admin** page with totals across the whole server, such as how
 - **Writes:** new rows are stamped with the workspace. Saving a row from another workspace, or moving one between workspaces, is refused.
 - **Fail closed:** code that queries workspace data without a workspace fails with an error instead of seeing everything. The few lookups that must search every workspace are marked `with unscoped(db):`: sign-in by email, session and device tokens, pairing codes, invite links, unsubscribe links, the hourly jobs, the admin page's counts, and the command line.
 - **Tests:** [backend/tests/test_isolation.py](../backend/tests/test_isolation.py) creates two workspaces with data in every feature and checks that neither can list, read, change or delete the other's records.
+
+### The server's admin
+
+Whoever runs the server can make their own account the **admin**, which is separate from being a workspace owner. It can only be granted on the command line, from `backend/`:
+
+```bash
+python -m app.manage make-admin you@example.com
+python -m app.manage remove-admin you@example.com
+```
+
+An admin sees an **Admin** page with the [sign-up links](#workspaces) and totals across the whole server, such as how many workspaces (personal and business) and accounts there are and how many joined recently. It shows counts only: never another workspace's people, devices, domains, risks or answers. Being admin doesn't open any other workspace's pages either: everywhere else, the admin sees only their own workspace, like anyone else. Other people get `404` from the admin pages, as if they didn't exist. Whether an account is the admin appears only in that person's own account details, never in the People list, and granting or removing it is recorded in the audit log of the admin's own workspace. `list-users` marks the admin.
 
 ## Audit log
 

@@ -51,6 +51,7 @@ def world(tmp_path_factory):
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SECURITY_HUB_HOSTED", "1")
+        patch.setenv("SIGNUP_MODE", "open")  # these tests sign up freely
         app.dependency_overrides[get_db] = isolated_db
         app.dependency_overrides[domains_api.get_domain_network] = NoNetwork
         for limiter in (login_limiter, auth.signup_limiter, devices.pairing_limiter, invites.invite_limiter):
@@ -440,7 +441,7 @@ def test_a_session_cannot_reach_or_write_into_another_workspace(world):
 
 def test_every_table_is_scoped_or_deliberately_global():
     """A new model must either belong to a workspace or be added here on purpose."""
-    global_models = {models.Workspace, models.UserSession}
+    global_models = {models.Workspace, models.UserSession, models.SignupLink}
     every_model = {mapper.class_ for mapper in models.Base.registry.mappers}
     assert every_model - set(tenancy.SCOPED_MODELS) == global_models
     for model in tenancy.SCOPED_MODELS:

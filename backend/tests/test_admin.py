@@ -35,6 +35,7 @@ def server(tmp_path, monkeypatch):
             db.close()
 
     monkeypatch.setenv("SECURITY_HUB_HOSTED", "1")
+    monkeypatch.setenv("SIGNUP_MODE", "open")  # these tests sign up freely
     monkeypatch.setattr(manage, "SessionLocal", Session)
     app.dependency_overrides[get_db] = isolated_db
     for limiter in (login_limiter, auth.signup_limiter):

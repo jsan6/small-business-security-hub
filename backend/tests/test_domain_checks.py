@@ -657,6 +657,7 @@ def two_workspaces(tmp_path, network, monkeypatch):
             db.close()
 
     monkeypatch.setenv("SECURITY_HUB_HOSTED", "1")
+    monkeypatch.setenv("SIGNUP_MODE", "open")  # these tests sign up freely
     app.dependency_overrides[get_db] = isolated_db
     _reset_limits()
     try:

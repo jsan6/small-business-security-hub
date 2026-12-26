@@ -73,10 +73,14 @@ export interface User {
 
 export interface AuthStatus {
   setup_required: boolean
-  // Anyone can create their own workspace (a shared, hosted server).
+  // Anyone can create their own workspace (a shared server with SIGNUP_MODE=open).
   signup_open: boolean
+  // closed, invite (only with a sign-up link from the admin) or open.
+  signup_mode: SignupMode
   user: User | null
 }
+
+export type SignupMode = 'closed' | 'invite' | 'open'
 
 export async function getAuthStatus(): Promise<AuthStatus> {
   const response = await api.get('/auth/status')
@@ -93,8 +97,8 @@ export async function setupOwner(data: {
   return response.data
 }
 
-/** Create a new workspace with this person as its owner (only when sign-up is open). */
-export async function signUp(data: Parameters<typeof setupOwner>[0]): Promise<User> {
+/** Create a new workspace with this person as its owner. In invite mode, `signup_token` is required. */
+export async function signUp(data: Parameters<typeof setupOwner>[0] & { signup_token?: string }): Promise<User> {
   const response = await api.post('/auth/signup', data)
   return response.data
 }
@@ -534,6 +538,7 @@ export type AuditCategory =
   | 'backup'
   | 'audit'
   | 'email'
+  | 'admin'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
 export type AuditChanges = Record<string, [unknown, unknown]>
@@ -1163,4 +1168,58 @@ export interface AdminOverview {
 export async function getAdminOverview(): Promise<AdminOverview> {
   const response = await api.get<AdminOverview>('/admin/overview')
   return response.data
+}
+
+// -----------------------------------------
+// Sign-up links (the admin's, for SIGNUP_MODE=invite; see backend/app/signup_links.py)
+// -----------------------------------------
+
+export type SignupLinkStatus = 'unused' | 'used' | 'expired' | 'cancelled'
+
+export interface SignupLink {
+  id: number
+  label: string | null
+  status: SignupLinkStatus
+  created_at: string
+  expires_at: string
+  used_at: string | null
+  cancelled_at: string | null
+}
+
+export interface SignupLinksPage {
+  mode: SignupMode
+  /** Why sign-up is closed, if that looks like a mistake. */
+  warning: string | null
+  links: SignupLink[]
+}
+
+export async function getSignupLinks(): Promise<SignupLinksPage> {
+  const response = await api.get<SignupLinksPage>('/admin/signup-links')
+  return response.data
+}
+
+/** A new link. Its token is in this response only. */
+export async function createSignupLink(label?: string): Promise<SignupLink & { token: string }> {
+  const response = await api.post<SignupLink & { token: string }>('/admin/signup-links', { label })
+  return response.data
+}
+
+export async function cancelSignupLink(id: number): Promise<void> {
+  await api.delete(`/admin/signup-links/${id}`)
+}
+
+/** For whoever opens a link: is it still good? Changes nothing. */
+export async function checkSignupLink(token: string): Promise<{ expires_at: string }> {
+  const response = await api.post<{ expires_at: string }>('/auth/signup-links/check', { token })
+  return response.data
+}
+
+export function signupLinkUrl(token: string): string {
+  return `${window.location.origin}${window.location.pathname}#signup=${encodeURIComponent(token)}`
+}
+
+/** The token in this page's address, if it was opened from a sign-up link. */
+export function signupTokenFromLocation(): string | null {
+  const match = /^#signup=([^&]+)$/.exec(window.location.hash)
+  return match ? decodeURIComponent(match[1]) : null
 }

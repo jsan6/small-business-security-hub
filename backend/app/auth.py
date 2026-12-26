@@ -6,7 +6,7 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import login_events, models, schemas
+from . import login_events, models, schemas, signup_links
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import get_db
 from .security import (
@@ -182,9 +182,11 @@ def auth_status(
         session = session_for_token(db, token)
         user = db.get(models.User, session.user_id) if session else None
 
+    signup_mode = signup_links.mode()
     return {
         "setup_required": has_users == 0,
-        "signup_open": hosted(),
+        "signup_open": signup_mode == "open",
+        "signup_mode": signup_mode,
         "user": user if user is not None and user.is_active else None,
     }
 
@@ -241,15 +243,22 @@ def setup(
 
 @router.post("/signup", response_model=schemas.MeRead, status_code=201)
 def signup(
-    payload: schemas.SetupRequest,
+    payload: schemas.SignupRequest,
     request: Request,
     response: Response,
     db: Session = Depends(get_db),
     audit: Audit = Depends(request_audit),
 ):
-    """Create a new workspace with this person as its owner. Only when sign-up is open."""
+    """Create a new workspace with this person as its owner.
+
+    Depends on SIGNUP_MODE (see signup_links.py): closed refuses everyone,
+    invite needs a sign-up link from the admin, open lets anyone in.
+    """
     if not hosted():
         raise HTTPException(404, "Not Found")
+    mode = signup_links.mode()
+    if mode == "closed":
+        raise HTTPException(403, "Sign-up is closed on this Security Hub.")
 
     client = _client_id(request)
     wait = signup_limiter.retry_after(_SIGNUP_KEY, client)
@@ -258,13 +267,30 @@ def signup(
             429, "Too many new accounts from here. Try again later.", headers={"Retry-After": str(wait)}
         )
 
+    # A link is required in invite mode. In open mode one is optional, but if
+    # it's given it must be valid, and it's used up.
+    link = None
+    if mode == "invite" or payload.signup_token:
+        if mode == "invite" and not payload.signup_token:
+            raise HTTPException(403, "Sign-up on this Security Hub needs a sign-up link from its admin.")
+        link = signup_links.usable(db, request, payload.signup_token)
+
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
     if _email_taken(db, email):
         raise HTTPException(409, "An account with that email already exists. Sign in instead.")
 
+    if link is not None:
+        signup_links.claim(db, link)
     _new_workspace(db, payload.profile)
     user = _create_owner(db, payload, email)
+    if link is not None:
+        db.execute(
+            update(models.SignupLink)
+            .where(models.SignupLink.id == link.id)
+            .values(used_by_user_id=user.id)
+            .execution_options(synchronize_session=False)
+        )
     # Counted after success, so mistakes in the form don't use up the limit.
     signup_limiter.record_failure(_SIGNUP_KEY, client)
 
@@ -272,7 +298,8 @@ def signup(
     audit.log(
         "auth.signup",
         f"Signed up ({email}) as owner of a new workspace, for "
-        + ("personal use" if payload.profile == "personal" else "a business or team"),
+        + ("personal use" if payload.profile == "personal" else "a business or team")
+        + (" with a sign-up link" if link is not None else ""),
         entity_type="user",
         entity_id=user.id,
     )
@@ -281,7 +308,24 @@ def signup(
     _start_session(db, response, user)
     db.refresh(user)
 
+    if link is not None:
+        # In the admin's own log: which link, never who used it or the token.
+        signup_links.log_for_creator(
+            db, link, "admin.signup_link_used",
+            f"Sign-up link {signup_links.describe(link)} was used to create a new workspace",
+            audit.ip_address, audit.user_agent,
+        )
+
     return user
+
+
+@router.post("/signup-links/check", response_model=schemas.SignupLinkPreview)
+def check_signup_link(payload: schemas.SignupLinkToken, request: Request, db: Session = Depends(get_db)):
+    """For whoever opens a sign-up link: is it still good, and until when? Changes nothing."""
+    if signup_links.mode() == "closed":
+        raise HTTPException(403, "Sign-up is closed on this Security Hub.")
+    link = signup_links.usable(db, request, payload.token)
+    return {"expires_at": link.expires_at}
 
 
 @router.post("/login", response_model=schemas.MeRead)
@@ -588,5 +632,8 @@ def delete_user(
     )
     # No more emails, and their unsubscribe links stop mattering.
     db.execute(delete(models.EmailPreference).where(models.EmailPreference.user_id == user.id))
+    # Sign-up links they made or used stay listed, without them.
+    db.execute(update(models.SignupLink).where(models.SignupLink.created_by_user_id == user.id).values(created_by_user_id=None))
+    db.execute(update(models.SignupLink).where(models.SignupLink.used_by_user_id == user.id).values(used_by_user_id=None))
     db.delete(user)
     db.commit()

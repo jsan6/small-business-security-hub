@@ -22,7 +22,7 @@ It is a documentation and workflow tool. It is **not** a vulnerability scanner o
 - **Weekly email summary.** Opt-in, per person: the score, its change since last week and how many things need attention, on Monday morning in your own time zone. It carries counts only, never titles or names. Quiet weeks send nothing except a monthly all-clear. Mail settings come from environment variables, never the database.
 - **The Fortress.** The score drawn as a castle. Each wall section is a control, each camp outside the walls is an open risk, and each lantern is a device check. Every part can be reached with the keyboard and opens the page that fixes it.
 - **Security Wrapped.** A month in review as shareable cards, worked out on the server from data already stored, without exposing a single audit entry.
-- **Teams.** Owners and members, one-time invite links so no password passes between people, sign-in history with new-device alerts, a field-level audit log with CSV export, backups and restore, and an optional hosted mode where each sign-up gets its own isolated workspace.
+- **Teams.** Owners and members, one-time invite links so no password passes between people, sign-in history with new-device alerts, a field-level audit log with CSV export, backups and restore, and an optional hosted mode where each sign-up gets its own isolated workspace, with invite-only sign-up links for a private beta.
 
 | | |
 |---|---|
