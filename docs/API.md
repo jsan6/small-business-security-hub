@@ -7,7 +7,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 |---|---|---|
 | GET | `/`, `/health` | Service info and health check (public) |
 | GET | `/auth/status` | Whether setup is needed, and the signed-in user, if any (public) |
-| POST | `/auth/signup` | Only with `SECURITY_HUB_HOSTED=1`: create a new workspace with this person as owner (same fields as setup). Limited to 5 an hour per address |
+| POST | `/auth/signup` | Only with `SECURITY_HUB_HOSTED=1`: create a new workspace with this person as owner (same fields as setup, plus `signup_token`). `SIGNUP_MODE=closed` (also when missing or invalid) refuses everyone with 403; `invite` needs a valid `signup_token` (403 without one, 400 if wrong, used, expired or cancelled); `open` needs none. Limited to 5 new accounts an hour per address |
+| POST | `/auth/signup-links/check` | For whoever opens a sign-up link: `{token}` → `{expires_at}`, or 400. Changes nothing. Wrong links are rate-limited (10 per address per 15 minutes) |
 | POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user, with `is_admin` (only in your own account details, never in `/users`) |
@@ -60,6 +61,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
 | GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `device`, `domain`, `backup`, `audit`, `email`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
 | GET | `/admin/overview` | The server's admin only (404 for everyone else): counts across the server, `{workspaces, personal_workspaces, business_workspaces, accounts, active_accounts, new_accounts_7_days, new_accounts_30_days}`. Never any workspace's records. Admin is granted with `python -m app.manage make-admin` |
+| GET / POST | `/admin/signup-links` | The admin's sign-up links, newest first, each `unused`, `used`, `expired` or `cancelled`, plus the current `mode`; never the tokens. POST `{label?}` makes a new one, valid for 14 days; its `token` is in that response only. At most 50 unused at once |
+| DELETE | `/admin/signup-links/{id}` | Cancel an unused link (409 if it's used, expired or already cancelled) |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
 | GET | `/backups/{name}` | Download a saved backup (owners only) |
 | POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |

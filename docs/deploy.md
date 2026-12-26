@@ -7,14 +7,15 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 ## Before you start
 
 - [ ] Device data encryption is built and its key is set (decision 3 in [decisions.md](decisions.md), **not built yet**). Until it is, testers shouldn't add devices.
-- [ ] Invite-only sign-up is built and set to `SIGNUP_MODE=invite` (decision 4, **not built yet**). Until then, `SECURITY_HUB_HOSTED=1` lets **anyone** who finds the site create an account.
+- [ ] `SIGNUP_MODE=invite` is set, so only people with a sign-up link from the admin can create an account. If it's missing or misspelled, sign-up is closed, and the server warns at startup.
+- [ ] Your own account is the admin (`python -m app.manage make-admin you@example.com`), so you can create sign-up links on the Admin page.
 - [ ] The privacy page exists and matches what the server stores (**not built yet**).
 - [ ] The README's remaining items are understood: no independent security review yet, and audit entries other than sign-ins keep IP addresses indefinitely.
 
 ## 1. The server
 
 - [ ] Run the app with `python -m app.serve` (or `python start.py`) as **a single process**. Sign-in, invite and email rate limits are kept in memory, so several processes or replicas would each have their own limits.
-- [ ] Set `SECURITY_HUB_HOSTED=1`. This gives each sign-up its own workspace and hides the built-in backup controls from customers, because a backup holds everyone's data.
+- [ ] Set `SECURITY_HUB_HOSTED=1` and `SIGNUP_MODE=invite`. Hosted mode gives each sign-up its own workspace and hides the built-in backup controls from customers, because a backup holds everyone's data. Change to `SIGNUP_MODE=open` only when you're ready for anyone to sign up.
 - [ ] Keep the default `--host 127.0.0.1` and put a reverse proxy (or your platform's load balancer) in front. Start with `--forwarded-allow-ips <proxy address>` so sign-in limits, sign-in history and the audit log see each person's real address. Without it, everyone appears to come from the proxy.
 - [ ] Build the web interface (`npm run build` in `frontend/`) as part of the deploy, or use `python start.py`, which builds it.
 - [ ] Don't pass `--api-docs` in production.

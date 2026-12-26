@@ -27,6 +27,7 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   backup: 'Backups and restores',
   audit: 'Audit log exports',
   email: 'Email summaries',
+  admin: 'Sign-up links (admin)',
 }
 
 const CATEGORY_BADGES: Record<string, string> = {
@@ -41,6 +42,7 @@ const CATEGORY_BADGES: Record<string, string> = {
   backup: 'bg-rose-500/10 text-rose-300',
   audit: 'bg-slate-700 text-slate-200',
   email: 'bg-fuchsia-500/10 text-fuchsia-300',
+  admin: 'bg-orange-500/10 text-orange-300',
 }
 
 const SHORT_CATEGORY: Record<string, string> = {
@@ -55,6 +57,7 @@ const SHORT_CATEGORY: Record<string, string> = {
   backup: 'Backup',
   audit: 'Audit',
   email: 'Email',
+  admin: 'Admin',
 }
 
 const inputClass =

@@ -6,6 +6,7 @@ import {
   apiErrorMessage,
   changePassword,
   checkInvite,
+  checkSignupLink,
   login,
   logout,
   setupOwner,
@@ -70,10 +71,13 @@ export function SetupScreen({
   onDone,
   mode = 'setup',
   onSignIn,
+  signupToken,
 }: {
   onDone: (user: User) => void
   mode?: 'setup' | 'signup'
   onSignIn?: () => void
+  /** From the admin's sign-up link, when sign-up is invite-only. */
+  signupToken?: string
 }) {
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
   const [name, setName] = useState('')
@@ -101,7 +105,7 @@ export function SetupScreen({
       setBusy(true)
       setError('')
       const details = { name: name.trim(), email: email.trim(), password, profile }
-      onDone(await (mode === 'signup' ? signUp(details) : setupOwner(details)))
+      onDone(await (mode === 'signup' ? signUp({ ...details, signup_token: signupToken }) : setupOwner(details)))
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to create the account.'))
     } finally {
@@ -717,4 +721,109 @@ export function UnsubscribeScreen({ token, onLeave }: { token: string; onLeave: 
       </div>
     </AuthLayout>
   )
+}
+
+// -----------------------------------------
+// Sign-up link from the admin (SIGNUP_MODE=invite)
+// -----------------------------------------
+
+/**
+ * Opened from a sign-up link (…#signup=token). Checks the link first, which
+ * changes nothing, then shows the usual sign-up form with the token attached.
+ * The account gets a new workspace of its own.
+ */
+export function SignupLinkScreen({
+  token,
+  signedInAs,
+  onDone,
+  onLeave,
+  onSignOut,
+}: {
+  token: string
+  signedInAs?: User
+  onDone: (user: User) => void
+  onLeave: () => void
+  onSignOut: () => void
+}) {
+  const [check, setCheck] = useState<'checking' | 'ready' | string>('checking')
+
+  useEffect(() => {
+    if (signedInAs) return
+    let ignore = false
+
+    checkSignupLink(token)
+      .then(() => {
+        if (!ignore) setCheck('ready')
+      })
+      .catch((err) => {
+        if (!ignore) setCheck(apiErrorMessage(err, 'Unable to check this sign-up link.'))
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [token, signedInAs])
+
+  async function handleSignOut() {
+    try {
+      await logout()
+    } finally {
+      onSignOut()
+    }
+  }
+
+  if (signedInAs) {
+    return (
+      <AuthLayout
+        title="You're already signed in"
+        intro={
+          <>
+            This browser is signed in as <strong className="text-white">{signedInAs.email}</strong>. A sign-up link
+            creates a new account, so sign out first if it's meant for you.
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+          >
+            Sign out and create an account
+          </button>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            Go to Security Hub instead
+          </button>
+        </div>
+      </AuthLayout>
+    )
+  }
+
+  if (check === 'checking') {
+    return (
+      <div role="status" className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300">
+        Checking your sign-up link…
+      </div>
+    )
+  }
+
+  if (check !== 'ready') {
+    return (
+      <AuthLayout title="This sign-up link doesn't work" intro={<span role="alert">{check}</span>}>
+        <button
+          type="button"
+          onClick={onLeave}
+          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+        >
+          Go to sign in
+        </button>
+      </AuthLayout>
+    )
+  }
+
+  return <SetupScreen mode="signup" signupToken={token} onDone={onDone} onSignIn={onLeave} />
 }

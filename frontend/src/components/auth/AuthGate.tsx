@@ -8,6 +8,7 @@ import {
   clearInviteFromLocation,
   getAuthStatus,
   inviteTokenFromLocation,
+  signupTokenFromLocation,
   unsubscribeTokenFromLocation,
   type User,
 } from '../../services/api'
@@ -17,6 +18,7 @@ import {
   InviteScreen,
   LoginScreen,
   SetupScreen,
+  SignupLinkScreen,
   UnsubscribeScreen,
 } from './AuthScreens'
 
@@ -36,6 +38,8 @@ export default function AuthGate() {
   const [signupOpen, setSignupOpen] = useState(false)
   // Opened from an invite link (…#invite=token).
   const [inviteToken, setInviteToken] = useState(() => inviteTokenFromLocation())
+  // Opened from the admin's sign-up link (…#signup=token).
+  const [signupToken, setSignupToken] = useState(() => signupTokenFromLocation())
   // Opened from a weekly email's unsubscribe link (…#unsubscribe=token).
   const [unsubscribeToken, setUnsubscribeToken] = useState(() => unsubscribeTokenFromLocation())
 
@@ -44,6 +48,8 @@ export default function AuthGate() {
     function handleHashChange() {
       const token = inviteTokenFromLocation()
       if (token) setInviteToken(token)
+      const signup = signupTokenFromLocation()
+      if (signup) setSignupToken(signup)
       const unsubscribe = unsubscribeTokenFromLocation()
       if (unsubscribe) setUnsubscribeToken(unsubscribe)
     }
@@ -115,6 +121,29 @@ export default function AuthGate() {
           clearInviteFromLocation() // clears any #… token from the address
           setUnsubscribeToken(null)
         }}
+      />
+    )
+  }
+
+  if (signupToken && state.phase !== 'loading' && state.phase !== 'unreachable') {
+    function leaveSignup() {
+      clearInviteFromLocation() // clears any #… token from the address
+      setSignupToken(null)
+    }
+
+    return (
+      <SignupLinkScreen
+        token={signupToken}
+        signedInAs={state.phase === 'signed-in' ? state.user : undefined}
+        onDone={(user) => {
+          leaveSignup()
+          signedIn(user)
+        }}
+        onLeave={() => {
+          leaveSignup()
+          setState((current) => (current.phase === 'signed-in' ? current : { phase: 'login' }))
+        }}
+        onSignOut={() => setState({ phase: 'login' })}
       />
     )
   }

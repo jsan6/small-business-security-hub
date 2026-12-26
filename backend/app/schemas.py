@@ -249,8 +249,10 @@ class MeRead(UserRead):
 
 class AuthStatus(BaseModel):
     setup_required: bool
-    # Anyone can create their own workspace (SECURITY_HUB_HOSTED=1).
+    # Anyone can create their own workspace (SIGNUP_MODE=open on a shared server).
     signup_open: bool = False
+    # closed, invite (only with a sign-up link) or open. See signup_links.py.
+    signup_mode: Literal["closed", "invite", "open"] = "closed"
     user: MeRead | None
 
 
@@ -262,6 +264,11 @@ class SetupRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
     # Who this copy is for: one person or household, or a business or team.
     profile: Literal["personal", "business"] = "business"
+
+
+class SignupRequest(SetupRequest):
+    # Required when SIGNUP_MODE=invite: the token from the admin's sign-up link.
+    signup_token: str | None = Field(default=None, max_length=200)
 
 
 class LoginRequest(BaseModel):
@@ -866,3 +873,45 @@ class AdminOverview(BaseModel):
     active_accounts: int
     new_accounts_7_days: int
     new_accounts_30_days: int
+
+
+SignupLinkStatus = Literal["unused", "used", "expired", "cancelled"]
+
+
+class SignupLinkCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    label: str | None = Field(default=None, max_length=120)
+
+
+class SignupLinkRead(BaseModel):
+    """A sign-up link without its token, which is shown only once."""
+
+    id: int
+    label: str | None
+    status: SignupLinkStatus
+    created_at: datetime
+    expires_at: datetime
+    used_at: datetime | None
+    cancelled_at: datetime | None
+
+
+class SignupLinkCreated(SignupLinkRead):
+    token: str
+
+
+class SignupLinksPage(BaseModel):
+    mode: Literal["closed", "invite", "open"]
+    # Why sign-up is closed when it may not be meant to be (no secrets).
+    warning: str | None
+    links: list[SignupLinkRead]
+
+
+class SignupLinkToken(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=200)
+
+
+class SignupLinkPreview(BaseModel):
+    expires_at: datetime

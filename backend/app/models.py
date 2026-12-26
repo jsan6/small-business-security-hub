@@ -790,3 +790,35 @@ class EmailPreference(WorkspaceScoped, Base):
 
 # Registers the hooks that keep each workspace's data separate.
 from . import tenancy  # noqa: E402,F401
+
+
+class SignupLink(Base):
+    """A one-time link from the server's admin that lets someone create an
+    account in a new workspace of their own (SIGNUP_MODE=invite).
+
+    Not part of any workspace, unlike Invite, which joins an existing one.
+    Only the token's SHA-256 hash is stored. A link works once, until it
+    expires, and not after it's cancelled.
+    """
+
+    __tablename__ = "signup_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+
+    # Who it's for, as the admin wrote it ("Mum"). Only a label.
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    used_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    cancelled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # When its expiry was written to the audit log, so that happens once.
+    expiry_logged_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

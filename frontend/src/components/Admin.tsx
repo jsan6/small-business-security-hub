@@ -3,6 +3,7 @@ import { Building2, Home, Lock, UserCheck, UserPlus, Users } from 'lucide-react'
 
 import { apiErrorMessage, getAdminOverview, type AdminOverview } from '../services/api'
 import { FormError } from './auth/fields'
+import SignupLinks from './SignupLinks'
 
 function Stat({ label, value, detail, Icon }: { label: string; value: number; detail?: string; Icon: typeof Users }) {
   return (
@@ -89,6 +90,8 @@ export default function Admin() {
           </div>
         </section>
       )}
+
+      <SignupLinks />
     </div>
   )
 }

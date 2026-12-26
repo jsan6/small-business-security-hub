@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from . import backup, models
+    from . import backup, models, signup_links
     from .database import SessionLocal
     from .tenancy import unscoped
     from .web import create_app
@@ -143,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  First time? Open the link to create your account.")
     for note in notes:
         print(f"  {note}")
+    if warning := signup_links.startup_warning():
+        print(f"  WARNING: {warning}")
     if backup.supported():
         print(f"  Data:    {backup.database_path()}")
         if args.no_auto_backup:

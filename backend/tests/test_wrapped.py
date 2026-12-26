@@ -359,6 +359,7 @@ def test_isolation_through_the_api(tmp_path):
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("SECURITY_HUB_HOSTED", "1")
+        patch.setenv("SIGNUP_MODE", "open")  # these tests sign up freely
         app.dependency_overrides[get_db] = isolated_db
         for limiter in (login_limiter, auth.signup_limiter):
             limiter.reset()
