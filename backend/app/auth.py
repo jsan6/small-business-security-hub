@@ -26,7 +26,7 @@ from .security import (
     session_for_token,
     verify_password,
 )
-from .tenancy import hosted, unscoped, use_workspace
+from .tenancy import unscoped, use_workspace
 
 # New workspaces per address, when sign-up is open: 5 an hour, 50 in total.
 signup_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=50, max_per_client=5)
@@ -254,8 +254,6 @@ def signup(
     Depends on SIGNUP_MODE (see signup_links.py): closed refuses everyone,
     invite needs a sign-up link from the admin, open lets anyone in.
     """
-    if not hosted():
-        raise HTTPException(404, "Not Found")
     mode = signup_links.mode()
     if mode == "closed":
         raise HTTPException(403, "Sign-up is closed on this Security Hub.")
