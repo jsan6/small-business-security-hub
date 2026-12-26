@@ -1,0 +1,76 @@
+# Deploying Security Hub online
+
+A checklist for running a hosted copy safely, for example the invite-only beta. It describes what to set up; nothing here has been deployed yet.
+
+Security Hub was built to run on your own computer first. Putting it on the internet means other people's data is on a server you're responsible for, so go through every section before inviting anyone. Items marked **(not built yet)** depend on work still to come; see [decisions.md](decisions.md).
+
+## Before you start
+
+- [ ] Device data encryption is built and its key is set (decision 3 in [decisions.md](decisions.md), **not built yet**). Until it is, testers shouldn't add devices.
+- [ ] Invite-only sign-up is built and set to `SIGNUP_MODE=invite` (decision 4, **not built yet**). Until then, `SECURITY_HUB_HOSTED=1` lets **anyone** who finds the site create an account.
+- [ ] The privacy page exists and matches what the server stores (**not built yet**).
+- [ ] The README's remaining items are understood: no independent security review yet, and audit entries other than sign-ins keep IP addresses indefinitely.
+
+## 1. The server
+
+- [ ] Run the app with `python -m app.serve` (or `python start.py`) as **a single process**. Sign-in, invite and email rate limits are kept in memory, so several processes or replicas would each have their own limits.
+- [ ] Set `SECURITY_HUB_HOSTED=1`. This gives each sign-up its own workspace and hides the built-in backup controls from customers, because a backup holds everyone's data.
+- [ ] Keep the default `--host 127.0.0.1` and put a reverse proxy (or your platform's load balancer) in front. Start with `--forwarded-allow-ips <proxy address>` so sign-in limits, sign-in history and the audit log see each person's real address. Without it, everyone appears to come from the proxy.
+- [ ] Build the web interface (`npm run build` in `frontend/`) as part of the deploy, or use `python start.py`, which builds it.
+- [ ] Don't pass `--api-docs` in production.
+- [ ] Run the server as an ordinary user with no other privileges, on a machine or container used only for Security Hub.
+
+## 2. HTTPS
+
+- [ ] Serve only over HTTPS. Terminate TLS at the proxy or platform with an automatically renewed certificate (for example Let's Encrypt), or give the app `--certfile` and `--keyfile` itself.
+- [ ] Redirect plain HTTP to HTTPS at the proxy.
+- [ ] Set `COOKIE_SECURE=1`, so the session cookie is never sent over plain HTTP.
+- [ ] Check that the app sees requests as HTTPS: the proxy must send `X-Forwarded-Proto: https` and be trusted with `--forwarded-allow-ips`. The app then adds `Strict-Transport-Security` by itself.
+- [ ] Run Security Hub's own **Domain check** against the live site, and fix anything it reports about HTTPS and security headers.
+
+## 3. The database: managed PostgreSQL
+
+- [ ] Use a managed PostgreSQL service with **automatic daily backups and point-in-time recovery** turned on, kept for at least 7 days.
+- [ ] Install the driver (`pip install "psycopg[binary]"`) and set `DATABASE_URL=postgresql+psycopg://…` with TLS required by the provider (for example `?sslmode=require`).
+- [ ] Give the app a database user that owns only Security Hub's database. Don't use the provider's admin account.
+- [ ] Make sure the database accepts connections only from the app server (private network or IP allow-list), never from the whole internet.
+- [ ] **Take a snapshot before every deploy.** On PostgreSQL the server applies new migrations automatically when it starts, and the pre-upgrade backup it makes for SQLite doesn't happen.
+- [ ] Rehearse a restore into a separate database once before inviting anyone, and note how long it took.
+- [ ] The built-in backups (`/backups` and `python -m app.manage backup`) only work with SQLite, so the provider's backups replace them.
+
+## 4. Secrets in environment variables
+
+- [ ] Keep every secret in environment variables or your platform's secret store: `DATABASE_URL`, `SMTP_PASSWORD`, `SENTRY_DSN` and the data key. Never in the repository, the database, a Dockerfile, or a file served by the app.
+- [ ] Don't keep a `.env` file in the project folder on the server. If your platform needs one, keep it outside the folder and readable only by the app's user.
+- [ ] Give each secret only to the service that needs it, and keep a private list of where each one lives and how to rotate it.
+- [ ] Use separate secrets for development and production. Development data should be synthetic only.
+
+## 5. The encryption key **(not built yet)**
+
+The key that encrypts device data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
+
+- [ ] Generate it once, on a trusted computer: `python -c "import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`.
+- [ ] Store it in the platform's secret store for the app.
+- [ ] **Back it up separately from the database**, for example in a password manager, plus a printed copy kept somewhere safe. Database backups are useless without it.
+- [ ] Never put it in the database, its backups, logs, the repository or Sentry.
+- [ ] Before inviting anyone, test that a database backup restores and decrypts with the backed-up key.
+
+## 6. Error reporting with Sentry **(not built yet)**
+
+- [ ] Create a Sentry project and set `SENTRY_DSN` in the environment. With no DSN set, nothing is sent.
+- [ ] Turn off personal data: `send_default_pii=False`, and drop request bodies, cookies and the `Authorization` header in `before_send`. Errors must not carry passwords, session tokens, device reports or email addresses.
+- [ ] Name Sentry on the privacy page: it receives error details from the server, not personal data.
+- [ ] Turn on alerts for new errors, so you hear about problems before your testers do.
+
+## 7. Email (optional)
+
+- [ ] To send weekly summaries, set `EMAIL_MODE=smtp`, `SECURITY_HUB_URL` (the public `https://` address) and the `SMTP_*` settings, as described in the guide's [Weekly email summary](GUIDE.md#weekly-email-summary) section.
+- [ ] Use a sending service that supports SPF, DKIM and DMARC for your domain, and run the Domain check on that domain.
+- [ ] Use **Send me a test email** before turning it on for anyone else.
+
+## 8. After launch
+
+- [ ] Check Sentry and the server log for the first days.
+- [ ] Apply security updates to the server, Python packages (`pip list --outdated`) and npm packages, and redeploy, at least monthly.
+- [ ] Review the audit log's sign-in records for repeated failures.
+- [ ] Keep a written note of how to restore from backup and who to contact, in case you're not the one doing it.

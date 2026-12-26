@@ -96,6 +96,8 @@ The tests build their own temporary databases and never touch `security_hub.db`.
 - [API overview](docs/API.md): every route, with its parameters and who can use it
 - [Mac checker](agent/README.md) and [Windows checker](agent/windows/README.md): what each check reads, and how to run the checker by hand
 - [Product brief](docs/PRODUCT-BRIEF.md): the problem, the target user and the non-goals
+- [Decisions](docs/decisions.md): the choices that shape the product, why they were made, and which are built
+- [Deploying online](docs/deploy.md): a checklist for hosting a copy safely (HTTPS, managed PostgreSQL, secrets, the encryption key, error reporting)
 
 ## Status and roadmap
 
