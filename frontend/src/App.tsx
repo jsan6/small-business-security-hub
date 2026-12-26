@@ -15,6 +15,7 @@ import {
   LockKeyhole,
   LogOut,
   Menu,
+  MessageSquare,
   Monitor,
   Plus,
   RefreshCw,
@@ -47,6 +48,8 @@ import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
 import Admin from './components/Admin'
+import AdminFeedback from './components/AdminFeedback'
+import SendFeedback from './components/SendFeedback'
 import { ActivityPage } from './components/SignIns'
 import Devices from './components/Devices'
 import DomainCheck from './components/DomainCheck'
@@ -69,6 +72,7 @@ const navigation = [
   { label: 'Account', icon: UserCog },
   // The server's admin only (granted with python -m app.manage make-admin).
   { label: 'Admin', icon: Gauge, adminOnly: true },
+  { label: 'Feedback', icon: MessageSquare, adminOnly: true },
 ]
 
 const emptyForm: AssetPayload = {
@@ -565,11 +569,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <Menu size={22} aria-hidden="true" />
               </button>
               <div>
-                <p className="text-xs text-slate-400">{activePage === 'Admin' ? 'Server' : 'Workspace'} / {activePage}</p>
+                <p className="text-xs text-slate-400">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {activePage}</p>
                 <h2 className="text-lg font-semibold text-white">{activePage}</h2>
               </div>
             </div>
             <div className="flex items-center gap-3">
+              <SendFeedback page={activePage} />
               <button
                 onClick={() => void loadData()}
                 className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
@@ -856,6 +861,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Admin (the server's admin only; the API refuses everyone else) */}
             {activePage === 'Admin' && user.is_admin && <Admin />}
+            {activePage === 'Feedback' && user.is_admin && <AdminFeedback />}
 
 
             <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">

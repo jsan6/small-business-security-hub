@@ -633,5 +633,7 @@ def delete_user(
     # Sign-up links they made or used stay listed, without them.
     db.execute(update(models.SignupLink).where(models.SignupLink.created_by_user_id == user.id).values(created_by_user_id=None))
     db.execute(update(models.SignupLink).where(models.SignupLink.used_by_user_id == user.id).values(used_by_user_id=None))
+    # Feedback goes with the account that sent it.
+    db.execute(delete(models.Feedback).where(models.Feedback.user_id == user.id))
     db.delete(user)
     db.commit()

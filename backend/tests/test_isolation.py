@@ -442,7 +442,7 @@ def test_a_session_cannot_reach_or_write_into_another_workspace(world):
 
 def test_every_table_is_scoped_or_deliberately_global():
     """A new model must either belong to a workspace or be added here on purpose."""
-    global_models = {models.Workspace, models.UserSession, models.SignupLink}
+    global_models = {models.Workspace, models.UserSession, models.SignupLink, models.Feedback}
     every_model = {mapper.class_ for mapper in models.Base.registry.mappers}
     assert every_model - set(tenancy.SCOPED_MODELS) == global_models
     for model in tenancy.SCOPED_MODELS:

@@ -3,12 +3,16 @@
   Admin only  GET /admin/overview
               GET /admin/signup-links, POST /admin/signup-links,
               DELETE /admin/signup-links/{id} (cancel an unused one)
+              GET /admin/feedback, PATCH /admin/feedback/{id} (mark it new,
+              read or resolved), DELETE /admin/feedback/{id}
 
 Admin is separate from workspace roles. It's granted only on the command
 line (python -m app.manage make-admin you@example.com), never through the API.
 
-Everything here is a count across workspaces. These routes never return a
-workspace's records: no names, emails, devices, domains, risks or answers.
+Everything here is a count across workspaces, except feedback that people
+chose to send the admin, which comes with the sender's name and email (the
+form says so). These routes never return a workspace's records: no devices,
+domains, risks or answers.
 Being an admin also gives no access to another workspace's own pages, which
 stay scoped to the admin's own workspace like anyone else's.
 """
@@ -138,5 +142,84 @@ def cancel_signup_link(link_id: int, db: Session = Depends(get_db), audit: Audit
         f"Cancelled sign-up link {signup_links.describe(link)}",
         entity_type="signup_link", entity_id=link.id,
     )
+    db.commit()
+    return Response(status_code=204)
+
+
+# -----------------------------------------
+# Feedback (sent with "Send feedback"; see feedback.py)
+# -----------------------------------------
+
+FEEDBACK_SHOWN = 500
+
+
+@router.get("/feedback", response_model=schemas.FeedbackPage)
+def list_feedback(status: schemas.FeedbackStatus | None = None, db: Session = Depends(get_db)):
+    """Feedback, newest first, with who sent it. Messages are plain text."""
+    query = select(models.Feedback).order_by(models.Feedback.id.desc()).limit(FEEDBACK_SHOWN)
+    if status:
+        query = query.where(models.Feedback.status == status)
+    items = db.scalars(query).all()
+    counts = dict(db.execute(
+        select(models.Feedback.status, func.count()).group_by(models.Feedback.status)
+    ).all())
+
+    user_ids = {item.user_id for item in items}
+    workspace_ids = {item.workspace_id for item in items}
+    with unscoped(db):
+        people = {
+            person.id: person
+            for person in db.scalars(select(models.User).where(models.User.id.in_(user_ids)))
+        }
+        names = dict(db.execute(
+            select(models.WorkspaceSettings.workspace_id, models.WorkspaceSettings.name)
+            .where(models.WorkspaceSettings.workspace_id.in_(workspace_ids))
+        ).all())
+
+    def read(item: models.Feedback) -> dict:
+        sender = people.get(item.user_id)
+        return {
+            "id": item.id,
+            "created_at": item.created_at,
+            "account_type": item.account_type,
+            "page": item.page,
+            "message": item.message,
+            "status": item.status,
+            "status_changed_at": item.status_changed_at,
+            "sender_name": sender.name if sender else None,
+            "sender_email": sender.email if sender else None,
+            "workspace_name": names.get(item.workspace_id),
+        }
+
+    return {
+        "counts": {name: counts.get(name, 0) for name in ("new", "read", "resolved")},
+        "items": [read(item) for item in items],
+    }
+
+
+def _feedback(db: Session, feedback_id: int) -> models.Feedback:
+    item = db.get(models.Feedback, feedback_id)
+    if item is None:
+        raise HTTPException(404, "Feedback not found")
+    return item
+
+
+@router.patch("/feedback/{feedback_id}", status_code=204)
+def mark_feedback(feedback_id: int, payload: schemas.FeedbackUpdate, db: Session = Depends(get_db)):
+    """Mark it new, read or resolved."""
+    item = _feedback(db, feedback_id)
+    if item.status != payload.status:
+        item.status = payload.status
+        item.status_changed_at = models.utc_now()
+        db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/feedback/{feedback_id}", status_code=204)
+def delete_feedback(feedback_id: int, db: Session = Depends(get_db), audit: Audit = Depends(get_audit)):
+    """Delete it for good. The audit log notes that, without the message."""
+    item = _feedback(db, feedback_id)
+    db.delete(item)
+    audit.log("admin.feedback_deleted", f"Deleted feedback #{feedback_id}", entity_type="feedback", entity_id=feedback_id)
     db.commit()
     return Response(status_code=204)

@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # -----------------------------------------
@@ -915,3 +915,65 @@ class SignupLinkToken(BaseModel):
 
 class SignupLinkPreview(BaseModel):
     expires_at: datetime
+
+
+# -----------------------------------------
+# Feedback ("Send feedback", read by the server's admin)
+# -----------------------------------------
+
+FEEDBACK_MAX_LENGTH = 2000
+FeedbackStatus = Literal["new", "read", "resolved"]
+
+
+def clean_page(value: str) -> str:
+    """A page name or path only: anything after "?" or "#" is dropped, so a
+    link's token (#invite=…, #signup=…, ?token=…) is never kept."""
+    page = value.split("#", 1)[0].split("?", 1)[0]
+    page = "".join(ch for ch in page if ch.isprintable()).strip()
+    return page[:100] or "Unknown"
+
+
+class FeedbackCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(max_length=FEEDBACK_MAX_LENGTH * 2)  # checked properly below, after trimming
+    page: str = Field(default="", max_length=2000)
+
+    @field_validator("message")
+    @classmethod
+    def _message(cls, value: str) -> str:
+        value = value.replace("\x00", "").strip()
+        if not value:
+            raise ValueError("Write a message first.")
+        if len(value) > FEEDBACK_MAX_LENGTH:
+            raise ValueError(f"Keep it under {FEEDBACK_MAX_LENGTH:,} characters.")
+        return value
+
+    @field_validator("page")
+    @classmethod
+    def _page(cls, value: str) -> str:
+        return clean_page(value)
+
+
+class FeedbackUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: FeedbackStatus
+
+
+class FeedbackRead(BaseModel):
+    id: int
+    created_at: datetime
+    account_type: str
+    page: str
+    message: str
+    status: FeedbackStatus
+    status_changed_at: datetime | None
+    sender_name: str | None
+    sender_email: str | None
+    workspace_name: str | None
+
+
+class FeedbackPage(BaseModel):
+    counts: dict[FeedbackStatus, int]
+    items: list[FeedbackRead]
