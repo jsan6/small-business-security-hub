@@ -10,7 +10,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/auth/signup` | Only with `SECURITY_HUB_HOSTED=1`: create a new workspace with this person as owner (same fields as setup). Limited to 5 an hour per address |
 | POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
-| GET | `/auth/me` | The signed-in user |
+| GET | `/auth/me` | The signed-in user, with `is_admin` (only in your own account details, never in `/users`) |
 | POST | `/auth/change-password` | Change your password; ends your other sessions |
 | GET | `/devices` | Paired devices, each with its latest report |
 | POST | `/devices/pairing-codes` | A one-time pairing code, valid for 15 minutes (owners only) |
@@ -59,6 +59,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
 | GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `device`, `domain`, `backup`, `audit`, `email`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET | `/admin/overview` | The server's admin only (404 for everyone else): counts across the server, `{workspaces, personal_workspaces, business_workspaces, accounts, active_accounts, new_accounts_7_days, new_accounts_30_days}`. Never any workspace's records. Admin is granted with `python -m app.manage make-admin` |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
 | GET | `/backups/{name}` | Download a saved backup (owners only) |
 | POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |

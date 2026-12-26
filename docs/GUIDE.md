@@ -431,11 +431,20 @@ Every record belongs to a **workspace**: one person, household, business or team
 - **Backups:** backups and restores are hidden from customers, because a backup is the whole database. Whoever runs the server backs it up with `python -m app.manage backup`.
 - **Several workspaces without sign-up:** in-app backups are refused whenever a database holds more than one workspace, even without `SECURITY_HUB_HOSTED`.
 
+**The server's admin.** Whoever runs the server can make their own account the **admin**, which is separate from being a workspace owner. It can only be granted on the command line, from `backend/`:
+
+```bash
+python -m app.manage make-admin you@example.com
+python -m app.manage remove-admin you@example.com
+```
+
+An admin sees an **Admin** page with totals across the whole server, such as how many workspaces (personal and business) and accounts there are and how many joined recently. It shows counts only: never another workspace's people, devices, domains, risks or answers. Being admin doesn't open any other workspace's pages either: everywhere else, the admin sees only their own workspace, like anyone else. Other people get `404` from the admin pages, as if they didn't exist. Whether an account is the admin appears only in that person's own account details, never in the People list, and granting or removing it is recorded in the audit log of the admin's own workspace. `list-users` marks the admin.
+
 **How isolation works.** It is enforced in one place, [backend/app/tenancy.py](../backend/app/tenancy.py), not by each route remembering to filter.
 - **Which workspace:** a request's workspace comes from the signed-in user, or for a device's checker from its token. Never from anything in the request.
 - **Reads:** every database query on workspace data, including lookups by id, joins, subqueries and bulk changes, only sees that workspace's rows. Another workspace's record isn't found, so the API answers `404`, exactly as for an id that doesn't exist.
 - **Writes:** new rows are stamped with the workspace. Saving a row from another workspace, or moving one between workspaces, is refused.
-- **Fail closed:** code that queries workspace data without a workspace fails with an error instead of seeing everything. The few lookups that must search every workspace are marked `with unscoped(db):`: sign-in by email, session and device tokens, pairing codes, invite links, the hourly score job, and the command line.
+- **Fail closed:** code that queries workspace data without a workspace fails with an error instead of seeing everything. The few lookups that must search every workspace are marked `with unscoped(db):`: sign-in by email, session and device tokens, pairing codes, invite links, unsubscribe links, the hourly jobs, the admin page's counts, and the command line.
 - **Tests:** [backend/tests/test_isolation.py](../backend/tests/test_isolation.py) creates two workspaces with data in every feature and checks that neither can list, read, change or delete the other's records.
 
 ## Audit log
@@ -445,7 +454,7 @@ Security Hub keeps a record of who did what, and when. Owners can review it on t
 **What is recorded**
 
 - **Sign-in and passwords:** account setup, sign-ins, failed sign-ins (with the email that was tried), sign-outs and password changes. Attempts already blocked by the rate limit aren't recorded, so a flood of guesses can't fill the log.
-- **People:** adding, changing, resetting the password of, and removing a person; creating and cancelling invite links, and joining with one. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
+- **People:** adding, changing, resetting the password of, and removing a person; creating and cancelling invite links, and joining with one; granting or removing the server admin on the command line. This includes resets done with `python -m app.manage reset-password`, which are recorded as coming from the command line.
 - **Records:** every create, update and delete of assets, assessments, risks and remediation actions, with field-level before and after values. Updates that change nothing aren't recorded.
 - **Email summaries:** turning the weekly email on or off, unsubscribing from an email link, each summary or test sent, and failures (see [Weekly email summary](#weekly-email-summary)).
 - **Exports and backups:** downloading the audit log as CSV is itself recorded, along with the filters used, as are making, downloading and restoring backups. A restore is recorded in the restored data.

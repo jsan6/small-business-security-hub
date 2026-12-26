@@ -51,3 +51,15 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 **Why.** A small group of people who know the founder gives honest feedback, and keeps the amount of real personal data small while the service is young.
 
 **In practice, once built.** `SIGNUP_MODE` is `closed`, `invite` or `open`. Sign-up links reuse the invite-link design: shown once, stored only as a hash, one use, expiring. Each one starts its own new workspace. The beta also adds a **Send feedback** button, usage counts kept in Security Hub's own database (no outside trackers), and a privacy page.
+
+---
+
+## 5. A server admin, separate from workspace owners
+
+**Status:** in effect
+
+**Decision.** Whoever runs the server has an admin flag on their own account, separate from workspace roles. Admins see totals across the server (and, as the beta grows, feedback and usage counts), but never another workspace's records, and the flag opens no other workspace's pages.
+
+**Why.** Running a beta needs a view across accounts, but friends and family trust the service with details about their homes and devices. Keeping the admin to counts means even the person running it can't browse anyone's data through the app.
+
+**In practice.** Granted only with `python -m app.manage make-admin`, never through the API. Admin routes answer `404` to everyone else. Tests check that admin responses contain no names, emails or device details, and that an admin can't reach another workspace's records.

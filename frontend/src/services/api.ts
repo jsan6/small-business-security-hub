@@ -67,6 +67,8 @@ export interface User {
   must_change_password: boolean
   created_at: string
   last_login_at: string | null
+  /** The server's admin. Only on your own account (sign-in, /auth/me), never in the People list. */
+  is_admin?: boolean
 }
 
 export interface AuthStatus {
@@ -1142,4 +1144,23 @@ export function browserTimeZone(): string {
   } catch {
     return 'UTC'
   }
+}
+
+// -----------------------------------------
+// Admin (the server's admin only; totals, never records)
+// -----------------------------------------
+
+export interface AdminOverview {
+  workspaces: number
+  personal_workspaces: number
+  business_workspaces: number
+  accounts: number
+  active_accounts: number
+  new_accounts_7_days: number
+  new_accounts_30_days: number
+}
+
+export async function getAdminOverview(): Promise<AdminOverview> {
+  const response = await api.get<AdminOverview>('/admin/overview')
+  return response.data
 }

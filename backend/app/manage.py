@@ -13,6 +13,11 @@ Backups (see app/backup.py):
     python -m app.manage list-backups
     python -m app.manage restore path/to/security-hub-manual-20261218-093000.db
 
+The server's admin (sees totals across workspaces, never their records):
+
+    python -m app.manage make-admin you@example.com
+    python -m app.manage remove-admin you@example.com
+
 Weekly email summaries (see app/email_summaries.py; set up with EMAIL_MODE etc.):
 
     python -m app.manage send-summaries --dry-run
@@ -49,7 +54,8 @@ def list_users() -> int:
 
         for user in users:
             state = "active" if user.is_active else "deactivated"
-            print(f"{user.email}  ({user.name}, {user.role}, {state}, workspace {user.workspace_id})")
+            admin = ", server admin" if user.is_admin else ""
+            print(f"{user.email}  ({user.name}, {user.role}{admin}, {state}, workspace {user.workspace_id})")
 
     return 0
 
@@ -170,6 +176,37 @@ def restore(file: str, assume_yes: bool) -> int:
     return 0
 
 
+def set_admin(email: str, admin: bool) -> int:
+    """Grant or remove the server admin flag. The only way to change it."""
+    email = normalize_email(email)
+    with SessionLocal() as db:
+        with unscoped(db):
+            user = db.scalar(select(models.User).where(models.User.email == email))
+        if user is None:
+            print(f"No account with email {email}. Run list-users to see accounts.")
+            return 1
+        if user.is_admin == admin:
+            print(f"{email} {'is already' if admin else 'is not'} an admin. Nothing changed.")
+            return 0
+
+        use_workspace(db, user.workspace_id)
+        user.is_admin = admin
+        cli_audit(db).log(
+            "user.admin_granted" if admin else "user.admin_removed",
+            f'{"Made" if admin else "Removed"} "{user.email}" {"the" if admin else "as"} server admin from the command line',
+            entity_type="user",
+            entity_id=user.id,
+            changes={"is_admin": [not admin, admin]},
+        )
+        db.commit()
+
+    if admin:
+        print(f"{email} is now an admin. They'll see Admin in the menu after reloading the page.")
+    else:
+        print(f"{email} is no longer an admin.")
+    return 0
+
+
 def send_summaries(dry_run: bool) -> int:
     from . import email_sender, email_summaries
 
@@ -239,6 +276,11 @@ def main(argv: list[str] | None = None) -> int:
     restore_parser.add_argument("file")
     restore_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
 
+    make_admin = commands.add_parser("make-admin", help="Make an account the server's admin")
+    make_admin.add_argument("email")
+    remove_admin = commands.add_parser("remove-admin", help="Remove an account's admin access")
+    remove_admin.add_argument("email")
+
     summaries = commands.add_parser("send-summaries", help="Send the weekly email summaries that are due now")
     summaries.add_argument("--dry-run", action="store_true", help="Only show who would get one")
     test = commands.add_parser("test-email", help="Send a test summary to one account's own address")
@@ -254,6 +296,8 @@ def main(argv: list[str] | None = None) -> int:
         return list_backups()
     if args.command == "restore":
         return restore(args.file, args.yes)
+    if args.command in ("make-admin", "remove-admin"):
+        return set_admin(args.email, args.command == "make-admin")
     if args.command == "send-summaries":
         return send_summaries(args.dry_run)
     if args.command == "test-email":
