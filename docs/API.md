@@ -7,7 +7,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 |---|---|---|
 | GET | `/`, `/health` | Service info and health check (public) |
 | GET | `/auth/status` | Whether setup is needed, and the signed-in user, if any (public) |
-| POST | `/auth/signup` | Only with `SECURITY_HUB_HOSTED=1`: create a new workspace with this person as owner (same fields as setup, plus `signup_token`). `SIGNUP_MODE=closed` (also when missing or invalid) refuses everyone with 403; `invite` needs a valid `signup_token` (403 without one, 400 if wrong, used, expired or cancelled); `open` needs none. Limited to 5 new accounts an hour per address |
+| POST | `/auth/signup` | Create a new workspace with this person as owner (same fields as setup, plus `signup_token`). `SIGNUP_MODE=closed` (also when missing or invalid) refuses everyone with 403; `invite` needs a valid `signup_token` (403 without one, 400 if wrong, used, expired or cancelled); `open` needs none. Limited to 5 new accounts an hour per address |
 | POST | `/auth/signup-links/check` | For whoever opens a sign-up link: `{token}` → `{expires_at}`, or 400. Changes nothing. Wrong links are rate-limited (10 per address per 15 minutes) |
 | POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |

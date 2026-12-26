@@ -95,7 +95,9 @@ def age(server, link_id, days=15):
     ("1", "", "closed"),          # missing: closed, never open
     ("1", "yes", "closed"),       # invalid: closed
     ("1", "opne", "closed"),
-    ("", "open", "closed"),       # a copy for one person has no sign-up at all
+    ("", "", "closed"),           # a copy run locally: closed unless set
+    ("", "invite", "invite"),     # ...and the same setting as a shared server when set
+    ("", "opne", "closed"),
 ])
 def test_mode_is_closed_unless_clearly_set(monkeypatch, hosted, value, expected):
     monkeypatch.setenv("SECURITY_HUB_HOSTED", hosted)
@@ -113,7 +115,25 @@ def test_startup_warns_when_a_shared_server_is_closed_by_accident(monkeypatch):
     assert signup_links.startup_warning() is None  # closed on purpose
     monkeypatch.setenv("SECURITY_HUB_HOSTED", "")
     monkeypatch.delenv("SIGNUP_MODE")
-    assert signup_links.startup_warning() is None
+    assert signup_links.startup_warning() is None  # a personal copy: closed is normal
+    monkeypatch.setenv("SIGNUP_MODE", "opne")
+    assert 'SIGNUP_MODE="opne"' in signup_links.startup_warning()  # a typo is worth a warning
+
+
+def test_links_work_the_same_on_a_copy_run_locally(server):
+    """With SIGNUP_MODE=invite, a local copy behaves like the shared server."""
+    server["monkeypatch"].delenv("SECURITY_HUB_HOSTED")
+    with new_client() as anon:
+        assert anon.post("/auth/signup", json=person(20)).status_code == 403  # needs a link
+    link = create_link(server["admin"])
+    with new_client() as friend_client:
+        assert friend_client.post("/auth/signup-links/check", json={"token": link["token"]}).status_code == 200
+        joined = friend_client.post("/auth/signup", json=person(21, signup_token=link["token"]))
+        assert joined.status_code == 201, joined.text
+    assert statuses(server["admin"])["Mum"] == "used"
+    server["monkeypatch"].delenv("SIGNUP_MODE")
+    with new_client() as anon:
+        assert anon.post("/auth/signup", json=person(22)).status_code == 403  # unset: closed
 
 
 def test_closed_mode_blocks_every_sign_up(server):

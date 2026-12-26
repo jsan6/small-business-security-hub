@@ -384,10 +384,11 @@ def test_signup_makes_a_separate_workspace_and_emails_stay_unique(world):
         assert len(c.get("/users").json()) == 1
 
 
-def test_signup_is_closed_unless_hosted(world, monkeypatch):
+def test_signup_is_closed_on_a_personal_copy_by_default(world, monkeypatch):
     monkeypatch.delenv("SECURITY_HUB_HOSTED")
+    monkeypatch.delenv("SIGNUP_MODE")
     with TestClient(app, headers=CSRF_HEADERS) as c:
-        assert c.post("/auth/signup", json=account("D")).status_code == 404
+        assert c.post("/auth/signup", json=account("D")).status_code == 403
         assert c.get("/auth/status").json()["signup_open"] is False
 
 

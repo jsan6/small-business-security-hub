@@ -1,13 +1,15 @@
 """Who may create a new account, and the admin's sign-up links.
 
-SIGNUP_MODE, read on a shared server (SECURITY_HUB_HOSTED=1):
+SIGNUP_MODE, read the same way on a shared server (SECURITY_HUB_HOSTED=1)
+and on a copy run locally, so sign-up links can be tried before deploying:
 
   closed  nobody can sign up (also when the setting is missing or invalid)
   invite  only with a sign-up link from the server's admin
   open    anyone can sign up
 
-A copy someone installs for themselves (not hosted) has no sign-up at all:
-the first account is made at first run, and others join by workspace invite.
+A copy someone installs for themselves normally leaves SIGNUP_MODE unset, so
+it has no sign-up: the first account is made at first run, and others join
+by workspace invite.
 
 Sign-up links and workspace invites are different things:
   - a sign-up link (this file) creates an account in a NEW workspace;
@@ -56,15 +58,14 @@ def configured_mode() -> str | None:
 
 def mode() -> str:
     """Who may sign up right now. Anything unclear means closed, never open."""
-    if not tenancy.hosted():
-        return "closed"
     return configured_mode() or "closed"
 
 
 def startup_warning() -> str | None:
-    """For the server's startup message, when a shared server's sign-up is closed by accident."""
-    if tenancy.hosted() and configured_mode() is None:
-        raw = os.getenv("SIGNUP_MODE", "").strip()
+    """For the server's startup message, when sign-up is closed by accident:
+    SIGNUP_MODE misspelled anywhere, or missing on a shared server."""
+    raw = os.getenv("SIGNUP_MODE", "").strip()
+    if configured_mode() is None and (raw or tenancy.hosted()):
         reason = f'SIGNUP_MODE="{raw}" isn\'t closed, invite or open' if raw else "SIGNUP_MODE isn't set"
         return f"Sign-up is closed: {reason}. For the beta, set SIGNUP_MODE=invite."
     return None
