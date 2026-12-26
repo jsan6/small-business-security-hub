@@ -77,6 +77,14 @@ def get_audit(
     return Audit(db, user, *request_details(request))
 
 
+def require_admin(user: models.User = Depends(current_user)) -> models.User:
+    """The server's admin. Anyone else gets 404, so the admin pages don't advertise themselves."""
+    if not user.is_admin:
+        raise HTTPException(404, "Not Found")
+
+    return user
+
+
 def require_owner(user: models.User = Depends(current_user)) -> models.User:
     if user.role != "owner":
         raise HTTPException(403, "Only an owner can manage users")
@@ -181,7 +189,7 @@ def auth_status(
     }
 
 
-@router.post("/setup", response_model=schemas.UserRead, status_code=201)
+@router.post("/setup", response_model=schemas.MeRead, status_code=201)
 def setup(
     payload: schemas.SetupRequest,
     request: Request,
@@ -231,7 +239,7 @@ def setup(
     return user
 
 
-@router.post("/signup", response_model=schemas.UserRead, status_code=201)
+@router.post("/signup", response_model=schemas.MeRead, status_code=201)
 def signup(
     payload: schemas.SetupRequest,
     request: Request,
@@ -276,7 +284,7 @@ def signup(
     return user
 
 
-@router.post("/login", response_model=schemas.UserRead)
+@router.post("/login", response_model=schemas.MeRead)
 def login(
     payload: schemas.LoginRequest,
     request: Request,
@@ -371,12 +379,12 @@ def logout(
     response.delete_cookie(**cookie_settings())
 
 
-@router.get("/me", response_model=schemas.UserRead)
+@router.get("/me", response_model=schemas.MeRead)
 def me(user: models.User = Depends(_authenticated_user)):
     return user
 
 
-@router.post("/change-password", response_model=schemas.UserRead)
+@router.post("/change-password", response_model=schemas.MeRead)
 def change_password(
     payload: schemas.ChangePasswordRequest,
     db: Session = Depends(get_db),

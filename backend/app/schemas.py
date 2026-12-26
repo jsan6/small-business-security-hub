@@ -240,11 +240,18 @@ class UserRead(BaseModel):
     last_login_at: datetime | None
 
 
+class MeRead(UserRead):
+    """The signed-in person's own account. Only here, never in the People list,
+    so owners can't tell which account runs the server."""
+
+    is_admin: bool
+
+
 class AuthStatus(BaseModel):
     setup_required: bool
     # Anyone can create their own workspace (SECURITY_HUB_HOSTED=1).
     signup_open: bool = False
-    user: UserRead | None
+    user: MeRead | None
 
 
 class SetupRequest(BaseModel):
@@ -844,3 +851,18 @@ class EmailUnsubscribeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     token: str = Field(min_length=1, max_length=200)
+
+
+# -----------------------------------------
+# Admin (server-wide totals only)
+# -----------------------------------------
+
+
+class AdminOverview(BaseModel):
+    workspaces: int
+    personal_workspaces: int
+    business_workspaces: int
+    accounts: int
+    active_accounts: int
+    new_accounts_7_days: int
+    new_accounts_30_days: int

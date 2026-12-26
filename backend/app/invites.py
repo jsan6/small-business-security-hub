@@ -199,7 +199,7 @@ def check_invite(payload: schemas.InviteToken, request: Request, db: Session = D
     }
 
 
-@router.post("/accept", response_model=schemas.UserRead, status_code=201)
+@router.post("/accept", response_model=schemas.MeRead, status_code=201)
 def accept_invite(
     payload: schemas.InviteAccept,
     request: Request,

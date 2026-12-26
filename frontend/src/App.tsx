@@ -7,6 +7,7 @@ import {
   Building2,
   Home,
   FileText,
+  Gauge,
   Globe,
   History,
   Laptop,
@@ -45,6 +46,7 @@ import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
+import Admin from './components/Admin'
 import { ActivityPage } from './components/SignIns'
 import Devices from './components/Devices'
 import DomainCheck from './components/DomainCheck'
@@ -65,6 +67,8 @@ const navigation = [
   { label: 'Reports', icon: FileText },
   { label: 'Audit Log', icon: History, ownerOnly: true },
   { label: 'Account', icon: UserCog },
+  // The server's admin only (granted with python -m app.manage make-admin).
+  { label: 'Admin', icon: Gauge, adminOnly: true },
 ]
 
 const emptyForm: AssetPayload = {
@@ -471,35 +475,45 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           </div>
 
           <div className="px-4 py-6">
-            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              Workspace
-            </p>
-            <nav className="space-y-1">
-              {navigation.filter((item) => !item.ownerOnly || user.role === 'owner').map((item) => {
-                const Icon = item.icon
-                const active = activePage === item.label
+            {[
+              { heading: 'Workspace', items: navigation.filter((item) => !item.adminOnly && (!item.ownerOnly || user.role === 'owner')) },
+              // The server's admin only: totals across workspaces, not part of this one.
+              { heading: 'Server', items: user.is_admin ? navigation.filter((item) => item.adminOnly) : [] },
+            ]
+              .filter((group) => group.items.length > 0)
+              .map((group, index) => (
+                <div key={group.heading} className={index > 0 ? 'mt-6' : undefined}>
+                  <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                    {group.heading}
+                  </p>
+                  <nav aria-label={group.heading} className="space-y-1">
+                    {group.items.map((item) => {
+                      const Icon = item.icon
+                      const active = activePage === item.label
 
-                return (
-                  <button
-                    key={item.label}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => {
-                      setActivePage(item.label)
-                      setMobileMenuOpen(false)
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
-                      active
-                        ? 'bg-cyan-500/10 font-semibold text-cyan-400'
-                        : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
-                    }`}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                    {item.label}
-                    {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
-                  </button>
-                )
-              })}
-            </nav>
+                      return (
+                        <button
+                          key={item.label}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => {
+                            setActivePage(item.label)
+                            setMobileMenuOpen(false)
+                          }}
+                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+                            active
+                              ? 'bg-cyan-500/10 font-semibold text-cyan-400'
+                              : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
+                          }`}
+                        >
+                          <Icon size={18} aria-hidden="true" />
+                          {item.label}
+                          {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
+                        </button>
+                      )
+                    })}
+                  </nav>
+                </div>
+              ))}
           </div>
 
           <div className="mt-auto border-t border-slate-800 p-4">
@@ -551,7 +565,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <Menu size={22} aria-hidden="true" />
               </button>
               <div>
-                <p className="text-xs text-slate-400">Workspace / {activePage}</p>
+                <p className="text-xs text-slate-400">{activePage === 'Admin' ? 'Server' : 'Workspace'} / {activePage}</p>
                 <h2 className="text-lg font-semibold text-white">{activePage}</h2>
               </div>
             </div>
@@ -839,6 +853,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {activePage === 'Account' && (
               <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} />
             )}
+
+            {/* Admin (the server's admin only; the API refuses everyone else) */}
+            {activePage === 'Admin' && user.is_admin && <Admin />}
 
 
             <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">

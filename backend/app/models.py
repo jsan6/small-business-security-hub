@@ -1,7 +1,7 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column
 
@@ -292,6 +292,14 @@ class User(WorkspaceScoped, Base):
     # Set for accounts created or reset by an owner with a temporary password.
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, default=False, nullable=False
+    )
+
+    # Server-wide admin (whoever runs this Security Hub), separate from
+    # workspace roles. Granted only with `python -m app.manage make-admin`.
+    # It opens the /admin pages, which show totals across workspaces and
+    # never another workspace's records; it gives no access to them.
+    is_admin: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
     )
 
     created_at: Mapped[datetime] = mapped_column(
