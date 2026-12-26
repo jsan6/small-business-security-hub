@@ -22,6 +22,7 @@ import {
   getMobileDevices,
   getUsers,
   removeMobileDevice,
+  recordUsage,
   saveMobileCheck,
   updateMobileDevice,
   type MobileAnswer,
@@ -86,6 +87,11 @@ function CheckWalkthrough({
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  // Usage count for the admin: a check was opened.
+  useEffect(() => {
+    recordUsage('phone_check_started')
   }, [])
 
   // Move focus to the new question, so screen readers read it.

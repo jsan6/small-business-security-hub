@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, schemas
+from . import checker_download, models, schemas, usage
 from .audit import Audit, request_details, snapshot
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -250,6 +250,7 @@ def pair_device(payload: schemas.DevicePairRequest, request: Request, db: Sessio
         entity_type="device",
         entity_id=device.id,
     )
+    usage.record(db, "computer_paired")
     db.commit()
     return {"device_id": device.id, "name": device.name, "token": token}
 

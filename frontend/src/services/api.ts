@@ -1267,3 +1267,35 @@ export async function markFeedback(id: number, status: FeedbackStatus): Promise<
 export async function deleteFeedback(id: number): Promise<void> {
   await api.delete(`/admin/feedback/${id}`)
 }
+
+// -----------------------------------------
+// Usage counts (no outside trackers; see backend/app/usage.py)
+// -----------------------------------------
+
+/** The three events the server can't see for itself. */
+export type BrowserUsageEvent = 'guide_started' | 'guide_finished' | 'phone_check_started'
+
+/** Fire and forget: a count that fails to send never gets in anyone's way. */
+export function recordUsage(event: BrowserUsageEvent): void {
+  api.post('/usage', { event }).catch(() => undefined)
+}
+
+export interface UsageEventTotals {
+  event: string
+  total: number
+  workspaces: number
+  last_7_days: number
+  last_30_days: number
+  /** Oldest week first, matching week_starts. */
+  weekly: number[]
+}
+
+export interface UsageSummary {
+  week_starts: string[]
+  events: UsageEventTotals[]
+}
+
+export async function getUsage(): Promise<UsageSummary> {
+  const response = await api.get<UsageSummary>('/admin/usage')
+  return response.data
+}

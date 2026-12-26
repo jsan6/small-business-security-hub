@@ -788,10 +788,6 @@ class EmailPreference(WorkspaceScoped, Base):
     )
 
 
-# Registers the hooks that keep each workspace's data separate.
-from . import tenancy  # noqa: E402,F401
-
-
 class SignupLink(Base):
     """A one-time link from the server's admin that lets someone create an
     account in a new workspace of their own (SIGNUP_MODE=invite).
@@ -850,3 +846,23 @@ class Feedback(Base):
     # "new", then "read" or "resolved", as the admin marks it.
     status: Mapped[str] = mapped_column(String(20), default="new", server_default="new", nullable=False)
     status_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class UsageEvent(WorkspaceScoped, Base):
+    """One thing a workspace did, for the admin's usage totals (see usage.py).
+
+    Only what happened and when: no person, no device names, no text. The
+    admin sees counts across workspaces, never these rows. Deleted with the
+    workspace.
+    """
+
+    __tablename__ = "usage_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+
+# Registers the hooks that keep each workspace's data separate. Keep this
+# last: tenancy lists the WorkspaceScoped models defined above it.
+from . import tenancy  # noqa: E402,F401

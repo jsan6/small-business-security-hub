@@ -977,3 +977,21 @@ class FeedbackRead(BaseModel):
 class FeedbackPage(BaseModel):
     counts: dict[FeedbackStatus, int]
     items: list[FeedbackRead]
+
+
+# -----------------------------------------
+# Usage counts (admin only; see usage.py)
+# -----------------------------------------
+
+class UsageEventTotals(BaseModel):
+    event: str
+    total: int
+    workspaces: int  # how many workspaces did this at least once
+    last_7_days: int
+    last_30_days: int
+    weekly: list[int]  # oldest week first, matching week_starts
+
+
+class UsageSummary(BaseModel):
+    week_starts: list[datetime]
+    events: list[UsageEventTotals]

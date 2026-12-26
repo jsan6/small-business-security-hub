@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from . import models, schemas, score
+from . import models, schemas, score, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -21,6 +21,7 @@ from .mobile_api import router as mobile_router
 from .email_api import router as email_router
 from .admin_api import router as admin_router
 from .feedback import router as feedback_router
+from .usage import router as usage_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
@@ -111,6 +112,7 @@ def create_asset(
 
     db.add(item)
     audit.created("asset", item)
+    usage.record(db, "asset_added")
     db.commit()
     db.refresh(item)
 
@@ -249,6 +251,8 @@ def create_assessment(
 
     db.add(item)
     audit.created("assessment", item)
+    if item.status == "in_place":
+        usage.record(db, "control_in_place")
     db.commit()
     db.refresh(item)
 
@@ -281,6 +285,7 @@ def update_assessment(
 
     changes = payload.model_dump(exclude_unset=True)
     before = snapshot("assessment", item)
+    was_in_place = item.status == "in_place"
 
     for field, value in changes.items():
         setattr(item, field, value)
@@ -289,6 +294,8 @@ def update_assessment(
     item.assessed_at = models.utc_now()
 
     audit.updated("assessment", item, before)
+    if item.status == "in_place" and not was_in_place:
+        usage.record(db, "control_in_place")
     db.commit()
     db.refresh(item)
 
@@ -470,6 +477,8 @@ def create_remediation(
 
     db.add(item)
     audit.created("remediation", item)
+    if item.status == "done":
+        usage.record(db, "task_done")
     db.commit()
     db.refresh(item)
 
@@ -498,12 +507,15 @@ def update_remediation(
 
     _normalize_control_key(changes)
     before = snapshot("remediation", item)
+    was_done = item.status == "done"
 
     for field, value in changes.items():
         setattr(item, field, value)
 
     _sync_completed_at(item)
     audit.updated("remediation", item, before)
+    if item.status == "done" and not was_done:
+        usage.record(db, "task_done")
 
     db.commit()
     db.refresh(item)
@@ -618,4 +630,5 @@ app.include_router(mobile_router)
 app.include_router(email_router)
 app.include_router(admin_router)
 app.include_router(feedback_router)
+app.include_router(usage_router)
 app.include_router(api)
