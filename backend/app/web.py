@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import backup, email_summaries, login_events, score, signup_links
@@ -127,6 +127,13 @@ def create_app(
     web.mount("/api", api_app)
 
     if frontend_dir is not None:
+        index_page = frontend_dir / "index.html"
+
+        @web.get("/privacy", include_in_schema=False)
+        def privacy_page():
+            """The public privacy page: the app shows it for this address, signed in or not."""
+            return FileResponse(index_page)
+
         web.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
 
     return web

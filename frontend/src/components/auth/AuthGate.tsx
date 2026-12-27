@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 
 import App from '../../App'
+import PrivacyPage from '../PrivacyPage'
 import {
   AUTH_EXPIRED_EVENT,
   apiErrorMessage,
   clearInviteFromLocation,
   getAuthStatus,
   inviteTokenFromLocation,
+  PRIVACY_PATH,
   signupTokenFromLocation,
   unsubscribeTokenFromLocation,
   type User,
@@ -111,6 +113,9 @@ export default function AuthGate() {
     clearInviteFromLocation()
     setInviteToken(null)
   }
+
+  // Public: shows the same to everyone, signed in or not.
+  if (window.location.pathname === PRIVACY_PATH) return <PrivacyPage />
 
   // Needs no session, so it shows whatever the sign-in state is.
   if (unsubscribeToken) {

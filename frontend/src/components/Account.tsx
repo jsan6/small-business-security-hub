@@ -20,6 +20,7 @@ import {
 
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups from './Backups'
+import DeleteWorkspace from './DeleteWorkspace'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
@@ -741,6 +742,8 @@ export default function Account({
       {user.role === 'owner' && <People currentUser={user} />}
 
       {user.role === 'owner' && <Backups />}
+
+      <DeleteWorkspace user={user} />
     </div>
   )
 }

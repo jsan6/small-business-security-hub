@@ -9,6 +9,7 @@ import {
   checkSignupLink,
   login,
   logout,
+  PRIVACY_PATH,
   setupOwner,
   signUp,
   unsubscribeEmail,
@@ -44,6 +45,11 @@ function AuthLayout({
           <div className="mt-2 text-sm leading-6 text-slate-300">{intro}</div>
           <div className="mt-6">{children}</div>
         </div>
+        <p className="mt-6 text-center text-xs">
+          <a href={PRIVACY_PATH} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+            Privacy
+          </a>
+        </p>
       </main>
     </div>
   )

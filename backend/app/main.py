@@ -22,6 +22,8 @@ from .email_api import router as email_router
 from .admin_api import router as admin_router
 from .feedback import router as feedback_router
 from .usage import router as usage_router
+from .deletion import router as deletion_router
+from .privacy import router as privacy_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 
@@ -631,4 +633,6 @@ app.include_router(email_router)
 app.include_router(admin_router)
 app.include_router(feedback_router)
 app.include_router(usage_router)
+app.include_router(deletion_router)
+app.include_router(privacy_router)
 app.include_router(api)

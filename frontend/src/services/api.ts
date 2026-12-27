@@ -1299,3 +1299,85 @@ export async function getUsage(): Promise<UsageSummary> {
   const response = await api.get<UsageSummary>('/admin/usage')
   return response.data
 }
+
+// -----------------------------------------
+// Your data: download it, delete the workspace, or leave it (see backend/app/deletion.py)
+// -----------------------------------------
+
+export interface DeletionSummary {
+  /** Type this exactly to confirm: the workspace's name, or the default name the app shows. */
+  confirm_name: string
+  you_are_admin: boolean
+  members: { name: string; email: string; role: UserRole }[]
+  counts: { key: string; label: string; count: number }[]
+}
+
+export async function getDeletionSummary(): Promise<DeletionSummary> {
+  const response = await api.get<DeletionSummary>('/workspace/deletion')
+  return response.data
+}
+
+async function saveJson(path: string, filename: string): Promise<void> {
+  const response = await api.get(path, { responseType: 'blob' })
+  const url = URL.createObjectURL(response.data as Blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** Owners: everything in the workspace, as a JSON file. */
+export function downloadWorkspaceData(): Promise<void> {
+  return saveJson('/workspace/export', `security-hub-workspace-${today()}.json`)
+}
+
+/** Anyone: their own account's data, as a JSON file. */
+export function downloadAccountData(): Promise<void> {
+  return saveJson('/account/export', `security-hub-account-${today()}.json`)
+}
+
+/** Signs the browser out: the server clears the cookie. */
+export async function deleteWorkspace(confirmName: string, password: string): Promise<void> {
+  await api.post('/workspace/delete', { confirm_name: confirmName, password })
+}
+
+/** Members only. Deletes their own account; signs the browser out. */
+export async function leaveWorkspace(password: string): Promise<void> {
+  await api.post('/account/leave', { password })
+}
+
+// -----------------------------------------
+// The public privacy page (see backend/app/privacy.py)
+// -----------------------------------------
+
+export interface PrivacyFacts {
+  contact_email: string | null
+  hosted: boolean
+  sign_in_records_days: number
+  session_days: number
+  invite_days: number
+  signup_link_days: number
+  reports_kept_per_computer: number
+  checks_kept_per_phone: number
+  backups: {
+    built_in: boolean
+    daily_kept: number
+    manual_kept: number
+    before_upgrade_kept: number
+    before_restore_kept: number
+  }
+  email_sending: boolean
+  sign_in_location: boolean
+}
+
+export async function getPrivacyFacts(): Promise<PrivacyFacts> {
+  const response = await api.get<PrivacyFacts>('/privacy')
+  return response.data
+}
+
+export const PRIVACY_PATH = '/privacy'
