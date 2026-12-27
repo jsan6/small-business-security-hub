@@ -463,6 +463,16 @@ An admin sees an **Admin** page with the [sign-up links](#workspaces) and totals
 
 **Usage counts.** The Admin page also shows how Security Hub is being used, counted in its own database with no outside trackers: the Getting started guide started and finished (once per workspace), phone checks opened and finished, assets added, computers paired, phones and tablets added, remediation tasks done, and controls moved to in place. For each, it shows the last 7 and 30 days, all time, how many workspaces did it, and a weekly trend for the last 8 weeks. Each count is stored as only what happened, in which workspace, and when: never who did it, device names or anything typed. The admin sees totals only. Counts belong to their workspace and go with it.
 
+### Downloading and deleting
+
+On the **Account** page, at the bottom:
+
+- **Owners: Delete workspace.** First **See what would be deleted** lists every account in the workspace and counts of its records, and offers **Download my data** (the whole workspace as JSON, without password or key hashes). To delete, type the workspace's name and your password. Everything goes: every account in it (other members are warned by name, because an account belongs to one workspace and has nowhere else to go), devices and their keys, reports, sign-in records, invites, the audit log, the sign-up links its people created, its feedback and every session. Everyone in it is signed out immediately. Only a record that a workspace was deleted, and when, is kept. Backups still hold it until they're replaced.
+- **Members: Leave workspace.** Download your own data, then enter your password. Your account, sign-in records, feedback and email settings are deleted. The workspace and its audit log stay.
+- **From the command line**, whoever runs the server: `python -m app.manage delete-workspace owner@example.com`. It shows what will be deleted and asks for the workspace's name.
+
+The admin can't delete other people's workspaces from the app. See [privacy.md](privacy.md) for what's stored and for how long.
+
 ## Audit log
 
 Security Hub keeps a record of who did what, and when. Owners can review it on the **Audit Log** page and filter it by type of activity, person, date range or text. Each entry can be expanded to show exactly which fields changed, with their before and after values. Members don't see the page, and the API refuses them with `403`.

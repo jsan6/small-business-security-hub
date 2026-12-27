@@ -1,0 +1,67 @@
+# Privacy: what's stored, and deleting it
+
+> **Not legal advice.** The privacy page and this document describe what the code does. They haven't been reviewed by a lawyer. Have them reviewed before a wider launch, especially if you have users outside your own country (for example the UK or EU, where GDPR applies).
+
+The public page is at **`/privacy`** (no sign-in needed), linked from the sign-in screen and the footer of every page. It's built from `GET /api/privacy`, which reads the server's real settings, so its numbers can't drift from the code. The code is [backend/app/privacy.py](../backend/app/privacy.py) and [frontend/src/components/PrivacyPage.tsx](../frontend/src/components/PrivacyPage.tsx).
+
+**Contact address.** Set `PRIVACY_CONTACT_EMAIL` on the server. Until it's set, the page shows a visible placeholder, "[contact email to be added]".
+
+## What's stored, and for how long
+
+| Data | What it holds | How long |
+|---|---|---|
+| Accounts | Name, email, role, password hash, admin flag | Until the account or workspace is deleted |
+| Workspace data | Assets, assessments, risks, tasks, domains, settings, score history, reminder state | Until deleted |
+| Computers | Name, model, OS, token hash; reports with each check's result and evidence | Newest **90** reports per computer |
+| Phones | Name, type, owner; checklist answers | Newest **20** checks per phone |
+| Sign-in records | Time, outcome, IP address, browser, OS, device type; city and country only if a GeoLite2 file is installed | **90 days** (removed by the hourly job in `app.serve`) |
+| Sessions | Hash of the sign-in cookie | **14 days**, or sign-out |
+| Audit log | Who changed what, when, the IP address and User-Agent | **No limit yet** |
+| Domain scans | Results of each domain check | **No limit yet** |
+| Score snapshots | Score and its parts at each change | **No limit yet** |
+| Usage events | Event name, workspace, time (no person) | **No limit yet** |
+| Invites, pairing codes, sign-up links | Hashes, invited email, who created them | Usable for 14 days (sign-up links), 7 days (invites) or 15 minutes (pairing codes); **the expired rows are kept with no limit yet** |
+| Feedback | Message, page, account type, sender | Until the admin deletes it, or the sender's account is deleted |
+| Email preferences | On/off, frequency, unsubscribe link hashes | Until deleted |
+| Deleted-workspace records | Workspace number, time, and how (`owner` or `command line`) | **No limit**: kept on purpose, see below |
+
+**Expired sessions** are removed when someone tries to use them. There's no sweep yet, so an expired session nobody uses again stays in the table. It can't be used to sign in.
+
+**Gaps to decide on before a wider launch:** the rows marked "no limit yet" above. The privacy page says "until you delete it" for those, which is true today. Adding limits (for example the audit log after a year) is a small, separate change.
+
+## Outside services
+
+- **None by default.** No ads, no analytics, no trackers, no fonts or scripts from other sites.
+- **Email**, only when `EMAIL_MODE=smtp`: the summaries go through the configured SMTP provider. The privacy page mentions it only when it's on.
+- **Domain check:** looks up the domain the person types (DNS) and connects to it.
+- **Hosting:** on a hosted copy, the hosting and database provider stores the data.
+- **Sentry** (planned): add it to the privacy page *before* switching it on.
+
+## Backups
+
+- **Built-in (SQLite):** daily automatic backups, the newest 7 kept (`BACKUP_KEEP`). Up to 20 manual, 5 before-upgrade and 5 before-restore backups are also kept. Deleted data stays in backups until they're replaced: about a week for daily backups, longer for the others.
+- **Hosted (PostgreSQL):** the provider's backups, typically 7 to 35 days. Check yours, and update the privacy page if it's outside that range.
+
+## Deleting
+
+**An owner deletes the workspace** (Account page, or `python -m app.manage delete-workspace owner@example.com` for whoever runs the server):
+
+- The owner first sees what will be deleted: every account (named), and counts of assets, computers, phones, domains, assessments, risks, tasks, audit entries and sign-in records. They can download everything as JSON.
+- To confirm, they type the workspace's name and their password again. Five wrong passwords in 15 minutes blocks further tries for a while. (There's no two-step sign-in yet. When there is, its code should be required here too.)
+- **Everything in the workspace is deleted:** every scoped table ([backend/app/tenancy.py](../backend/app/tenancy.py) lists them), so devices and their keys, reports, phones, domains, invites, pairing codes, sign-in records, the audit log, settings and email preferences. Also the workspace's feedback, the sign-up links its people created, and every session, so everyone in it is signed out at once.
+- **Other members' accounts are deleted too.** An account belongs to exactly one workspace, so there's nowhere to move them. The owner is warned, with their names, before confirming.
+- If the owner was the server's admin, the admin role goes too. Grant it to another account with `make-admin`.
+- Admins can't delete other people's workspaces from the app. There's no route for it. Whoever runs the server can, with the command above.
+
+**A member leaves** (Account page): their account, sign-in records, feedback, email preferences and sessions are deleted. The workspace and its audit log stay. The audit log keeps entries that name them, which is how it records history. Owners can't leave; they delete the workspace instead.
+
+**What's kept after a workspace is deleted:** one row in `deleted_workspaces` with the old workspace number, the time and `owner` or `command line`. No names, emails or device details. It's there so the admin can tell that a workspace was deleted on purpose, not lost.
+
+**The audit log and deletion.** The audit log is a plain table in each workspace. It isn't tamper-evident (there's no hash chain or signature), and it's deleted with its workspace, because it contains people's names, emails and IP addresses. So the record that a deletion happened has to live outside the workspace, in `deleted_workspaces`. If a tamper-evident log is added later, it should hash its entries per workspace, so deleting a workspace removes its chain without breaking anyone else's.
+
+## Before a wider launch
+
+- [ ] Have the privacy page and this document reviewed by someone qualified.
+- [ ] Set `PRIVACY_CONTACT_EMAIL`.
+- [ ] Decide retention limits for the "no limit yet" rows.
+- [ ] Confirm your database provider's backup retention, and that the page's description matches.

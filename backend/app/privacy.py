@@ -1,0 +1,47 @@
+"""Facts for the public privacy page, read from the code's own settings.
+
+  Public   GET /privacy
+
+The page's wording lives in the frontend (PrivacyPage.tsx). Every number on
+it, and whether email and sign-in locations are switched on, comes from here,
+so the page describes what this server actually does.
+
+PRIVACY_CONTACT_EMAIL sets the address people can write to. Until it's set,
+the page shows a visible placeholder.
+"""
+
+import os
+
+from fastapi import APIRouter
+
+from . import backup, devices, login_events, mobile_api, signup_links, tenancy
+from .invites import INVITE_LIFETIME
+from .security import SESSION_LIFETIME
+
+router = APIRouter(tags=["privacy"])
+
+
+@router.get("/privacy")
+def privacy_facts() -> dict:
+    contact = os.getenv("PRIVACY_CONTACT_EMAIL", "").strip()
+    email_mode = os.getenv("EMAIL_MODE", "off").strip().lower() or "off"
+    return {
+        "contact_email": contact or None,
+        "hosted": tenancy.hosted(),
+        "sign_in_records_days": login_events.RETENTION.days,
+        "session_days": SESSION_LIFETIME.days,
+        "invite_days": INVITE_LIFETIME.days,
+        "signup_link_days": signup_links.LIFETIME.days,
+        "reports_kept_per_computer": devices.REPORTS_KEPT_PER_DEVICE,
+        "checks_kept_per_phone": mobile_api.CHECKS_KEPT_PER_DEVICE,
+        "backups": {
+            # Built-in backups are SQLite only; a hosted PostgreSQL server uses its provider's.
+            "built_in": backup.supported(),
+            "daily_kept": backup.auto_keep(),
+            "manual_kept": backup.KEEP["manual"],
+            "before_upgrade_kept": backup.KEEP["pre-upgrade"],
+            "before_restore_kept": backup.KEEP["pre-restore"],
+        },
+        "email_sending": email_mode == "smtp",
+        "sign_in_location": login_events._geoip_path().is_file(),
+    }

@@ -97,6 +97,7 @@ The tests build their own temporary databases and never touch `security_hub.db`.
 - [Mac checker](agent/README.md) and [Windows checker](agent/windows/README.md): what each check reads, and how to run the checker by hand
 - [Product brief](docs/PRODUCT-BRIEF.md): the problem, the target user and the non-goals
 - [Decisions](docs/decisions.md): the choices that shape the product, why they were made, and which are built
+- [Privacy](docs/privacy.md): what's stored, why and for how long, deleting a workspace, and what still needs a decision (the public page is at `/privacy`)
 - [Deploying online](docs/deploy.md): a checklist for hosting a copy safely (HTTPS, managed PostgreSQL, secrets, the encryption key, error reporting)
 
 ## Status and roadmap

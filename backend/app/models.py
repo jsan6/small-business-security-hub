@@ -863,6 +863,23 @@ class UsageEvent(WorkspaceScoped, Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
 
 
+class DeletedWorkspace(Base):
+    """The only trace a deleted workspace leaves: when it was deleted, and how.
+
+    No names, emails or device details. Not part of any workspace (the
+    workspace's own audit log is deleted with it), so it survives.
+    """
+
+    __tablename__ = "deleted_workspaces"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # The deleted workspace's number. A bare id: no foreign key, since that row is gone.
+    workspace_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    deleted_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    # "owner" (in the app) or "command line" (python -m app.manage delete-workspace).
+    method: Mapped[str] = mapped_column(String(20), nullable=False)
+
+
 # Registers the hooks that keep each workspace's data separate. Keep this
 # last: tenancy lists the WorkspaceScoped models defined above it.
 from . import tenancy  # noqa: E402,F401

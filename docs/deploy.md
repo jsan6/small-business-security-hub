@@ -75,3 +75,4 @@ The key that encrypts device data (`SECURITY_HUB_DATA_KEY`) has to survive anyth
 - [ ] Apply security updates to the server, Python packages (`pip list --outdated`) and npm packages, and redeploy, at least monthly.
 - [ ] Review the audit log's sign-in records for repeated failures.
 - [ ] Keep a written note of how to restore from backup and who to contact, in case you're not the one doing it.
+- [ ] Set `PRIVACY_CONTACT_EMAIL`, and read the privacy page at `/privacy` on the live site: check that it matches your email and backup setup. Have it reviewed before a wider launch (see [privacy.md](privacy.md)).

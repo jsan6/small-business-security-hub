@@ -18,6 +18,10 @@ The server's admin (sees totals across workspaces, never their records):
     python -m app.manage make-admin you@example.com
     python -m app.manage remove-admin you@example.com
 
+Deleting a workspace, for example when someone asks by email (see app/deletion.py):
+
+    python -m app.manage delete-workspace owner@example.com
+
 Weekly email summaries (see app/email_summaries.py; set up with EMAIL_MODE etc.):
 
     python -m app.manage send-summaries --dry-run
@@ -254,6 +258,40 @@ def test_email(email: str) -> int:
     return 0
 
 
+def delete_workspace(email: str) -> int:
+    """Delete the workspace this account belongs to, with every account in it."""
+    from . import deletion
+
+    email = normalize_email(email)
+    with SessionLocal() as db:
+        with unscoped(db):
+            user = db.scalar(select(models.User).where(models.User.email == email))
+        if user is None:
+            print(f"No account with email {email}. Run list-users to see accounts.")
+            return 1
+
+        workspace_id = user.workspace_id
+        use_workspace(db, workspace_id)
+        name = deletion.confirm_name(db)
+        found = deletion.summary(db, workspace_id)
+        print(f'Workspace "{name}" (number {workspace_id}) will be deleted for good, with:')
+        for member in found["members"]:
+            print(f"  account  {member['email']} ({member['role']})")
+        for item in found["counts"]:
+            if item["count"]:
+                print(f"  {item['count']:>7}  {item['label']}")
+        print("Existing backups still hold it until they're replaced.")
+        if input(f'Type the workspace name ("{name}") to delete it: ').strip() != name:
+            print("The name didn't match. Nothing was deleted.")
+            return 1
+
+        deletion.delete_workspace(db, workspace_id, method="command line")
+        db.commit()
+
+    print(f'Deleted workspace "{name}".')
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.manage")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -281,6 +319,11 @@ def main(argv: list[str] | None = None) -> int:
     remove_admin = commands.add_parser("remove-admin", help="Remove an account's admin access")
     remove_admin.add_argument("email")
 
+    delete_parser = commands.add_parser(
+        "delete-workspace", help="Delete the workspace an account belongs to, with all its accounts and data",
+    )
+    delete_parser.add_argument("email", help="Any account in the workspace")
+
     summaries = commands.add_parser("send-summaries", help="Send the weekly email summaries that are due now")
     summaries.add_argument("--dry-run", action="store_true", help="Only show who would get one")
     test = commands.add_parser("test-email", help="Send a test summary to one account's own address")
@@ -298,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
         return restore(args.file, args.yes)
     if args.command in ("make-admin", "remove-admin"):
         return set_admin(args.email, args.command == "make-admin")
+    if args.command == "delete-workspace":
+        return delete_workspace(args.email)
     if args.command == "send-summaries":
         return send_summaries(args.dry_run)
     if args.command == "test-email":

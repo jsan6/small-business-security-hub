@@ -1,0 +1,293 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ArrowLeft, RefreshCw, Shield } from 'lucide-react'
+
+import { apiErrorMessage, getPrivacyFacts, type PrivacyFacts } from '../services/api'
+
+/*
+ * The public privacy page. Every number on it comes from GET /privacy, which
+ * reads the server's real settings, so the page can't drift from the code.
+ * Anything with no time limit in the code says "until you delete it".
+ * docs/privacy.md lists the same facts and what still needs a limit.
+ */
+
+const UNTIL_DELETED = 'Until you delete it, or the workspace'
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="border-t border-slate-800 pt-6">
+      <h2 id={id} className="text-lg font-semibold text-white">
+        {title}
+      </h2>
+      <div className="mt-3 space-y-3 text-sm leading-6 text-slate-300">{children}</div>
+    </section>
+  )
+}
+
+interface Row {
+  what: string
+  holds: string
+  why: string
+  kept: string
+}
+
+function rows(facts: PrivacyFacts): Row[] {
+  const location = facts.sign_in_location
+    ? ', and a rough location (city and country) worked out from the address on this server'
+    : ''
+  return [
+    {
+      what: 'Your account',
+      holds:
+        'Your name, email address, role, and your password stored only as a one-way hash (we can’t read it).',
+      why: 'So you can sign in and others in your workspace know who did what.',
+      kept: UNTIL_DELETED,
+    },
+    {
+      what: 'Your workspace',
+      holds:
+        'Its name and type, and what you enter: assets, security assessments, risks, tasks, domains and settings, plus score history and reminder settings.',
+      why: 'This is the product: it’s how Security Hub tracks your security.',
+      kept: UNTIL_DELETED,
+    },
+    {
+      what: 'Computers you pair',
+      holds:
+        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found. Its key is stored only as a hash.',
+      why: 'To show each computer’s security and count it in your score.',
+      kept: `The newest ${facts.reports_kept_per_computer} reports per computer; the computer until you remove it`,
+    },
+    {
+      what: 'Phones you add',
+      holds: 'Each phone’s name and type, and your answers to its checklist, with the system version if you typed it.',
+      why: 'To show each phone’s security.',
+      kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
+    },
+    {
+      what: 'Sign-in records',
+      holds: `Each sign-in attempt: when, whether it worked, the internet (IP) address, the browser, system and device type${location}.`,
+      why: 'So you can spot sign-ins that weren’t you, and to slow down password guessing.',
+      kept: `${facts.sign_in_records_days} days, then removed automatically`,
+    },
+    {
+      what: 'Being signed in',
+      holds: 'One cookie in your browser. The server keeps only a hash of it.',
+      why: 'To keep you signed in between pages.',
+      kept: `${facts.session_days} days, or until you sign out`,
+    },
+    {
+      what: 'Audit log',
+      holds:
+        'A record of changes in the workspace: who changed what and when, with the IP address and browser it came from. Never passwords.',
+      why: 'So owners can see what changed and who changed it.',
+      kept: UNTIL_DELETED,
+    },
+    {
+      what: 'Invites and sign-up links',
+      holds: 'The invited email address, and who sent it. Links are stored only as hashes.',
+      why: 'So people can join.',
+      kept: `Usable for ${facts.invite_days} days (invites) or ${facts.signup_link_days} days (sign-up links); the record stays until the workspace is deleted`,
+    },
+    {
+      what: 'Feedback you send',
+      holds: 'Your message, which page you were on (without anything after “?” or “#”), your workspace type and when.',
+      why: 'So we can fix what isn’t working.',
+      kept: 'Until we delete it, or you delete your account',
+    },
+    {
+      what: 'Usage numbers',
+      holds:
+        'A count of a few actions, such as “a guide was started”: the action and the time, per workspace. Not who did it.',
+      why: 'So we know which parts of the product are used.',
+      kept: UNTIL_DELETED,
+    },
+    {
+      what: 'Email settings',
+      holds: 'Whether you want emails, and how often.',
+      why: 'To send only the emails you asked for.',
+      kept: UNTIL_DELETED,
+    },
+  ]
+}
+
+function Facts({ facts }: { facts: PrivacyFacts }) {
+  const backups = facts.backups
+  return (
+    <>
+      <Section id="privacy-what" title="What we keep, why, and for how long">
+        {/* Focusable so the table can be scrolled sideways from the keyboard on a phone. */}
+        <div
+          role="region"
+          aria-label="What Security Hub stores (scrolls sideways on small screens)"
+          tabIndex={0}
+          className="overflow-x-auto rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        >
+          <table className="w-full min-w-[40rem] text-left text-sm">
+            <caption className="sr-only">What Security Hub stores</caption>
+            <thead className="text-xs uppercase tracking-wide text-slate-400">
+              <tr>
+                <th scope="col" className="py-2 pr-4 font-semibold">What</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">What it holds</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Why</th>
+                <th scope="col" className="py-2 font-semibold">How long</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800 align-top">
+              {rows(facts).map((row) => (
+                <tr key={row.what}>
+                  <th scope="row" className="py-3 pr-4 font-medium text-white">{row.what}</th>
+                  <td className="py-3 pr-4">{row.holds}</td>
+                  <td className="py-3 pr-4">{row.why}</td>
+                  <td className="py-3">{row.kept}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Your browser also remembers a few display choices on your own device, such as which chart you last looked
+          at. Those never leave it.
+        </p>
+      </Section>
+
+      <Section id="privacy-not" title="What we don’t do">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>No ads.</li>
+          <li>We don’t sell your data, or share it for anyone’s marketing.</li>
+          <li>No outside trackers or analytics. The usage numbers above are counted in our own database.</li>
+        </ul>
+      </Section>
+
+      <Section id="privacy-services" title="Outside services">
+        <p>Security Hub doesn’t send your data to other companies, with these exceptions:</p>
+        <ul className="list-disc space-y-1 pl-5">
+          {facts.email_sending ? (
+            <li>Email: the security summaries you choose to get go through our email provider, which sees your address and the message.</li>
+          ) : (
+            <li>Email isn’t switched on here, so nothing is sent by email.</li>
+          )}
+          <li>
+            The domain check looks up the domain you type, the way any browser would: it asks the internet’s address
+            book (DNS) and connects to that website.
+          </li>
+          {facts.hosted && <li>The company that runs our server stores the database for us.</li>}
+          <li>We plan to add error reporting (Sentry) later. This page will say so before it’s switched on.</li>
+        </ul>
+      </Section>
+
+      <Section id="privacy-backups" title="Backups">
+        {backups.built_in ? (
+          <p>
+            We back up the database every day and keep the newest {backups.daily_kept} daily backups, so something
+            you delete can stay in a backup for about {backups.daily_kept} days. A few extra backups are also made by
+            hand and before upgrades and restores (we keep up to {backups.manual_kept},{' '}
+            {backups.before_upgrade_kept} and {backups.before_restore_kept} of those). They’re replaced as new ones
+            are made, so occasionally deleted data can stay longer, until those are replaced too.
+          </p>
+        ) : (
+          <p>
+            Our database provider keeps its own backups, usually for between 7 and 35 days. Something you delete can
+            stay in those backups until they’re replaced.
+          </p>
+        )}
+        <p>Backups are only used to recover from a mistake or a failure, never for anything else.</p>
+      </Section>
+
+      <Section id="privacy-delete" title="Getting or deleting your data">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <strong className="text-white">Download:</strong> on the Account page, “Download my data” gives you a
+            file (JSON) with your data. Owners get the whole workspace.
+          </li>
+          <li>
+            <strong className="text-white">Delete the workspace:</strong> owners can delete it on the Account page.
+            This deletes everything in it, including every account in it, and signs everyone out straight away.
+          </li>
+          <li>
+            <strong className="text-white">Leave:</strong> anyone else can leave on the Account page. That deletes
+            their account, sign-in records and feedback. The workspace keeps its audit log, which still shows what
+            they changed.
+          </li>
+        </ul>
+        <p>
+          After a deletion we keep only a note that a workspace was deleted, and when. It has no names, emails or
+          device details.
+        </p>
+      </Section>
+
+      <Section id="privacy-contact" title="Questions">
+        <p>
+          Email{' '}
+          {facts.contact_email ? (
+            <a href={`mailto:${facts.contact_email}`} className="text-cyan-300 underline underline-offset-2">
+              {facts.contact_email}
+            </a>
+          ) : (
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-100">[contact email to be added]</span>
+          )}{' '}
+          with any question about your data, or if you can’t delete something yourself.
+        </p>
+      </Section>
+    </>
+  )
+}
+
+export default function PrivacyPage() {
+  const [facts, setFacts] = useState<PrivacyFacts | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    document.title = 'Privacy · Security Hub'
+    let active = true
+    getPrivacyFacts()
+      .then((result) => active && setFacts(result))
+      .catch((err) => active && setError(apiErrorMessage(err, 'This page couldn’t load. Try again.')))
+    return () => {
+      active = false
+    }
+  }, [attempt])
+
+  return (
+    <div className="min-h-screen bg-[#080d18] px-4 py-10 text-slate-200">
+      <main className="mx-auto max-w-4xl">
+        <a href="/" className="inline-flex items-center gap-2 text-sm text-cyan-300 underline-offset-2 hover:underline">
+          <ArrowLeft size={16} aria-hidden="true" />
+          Back to Security Hub
+        </a>
+
+        <div className="mt-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+            <Shield size={24} aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Privacy</h1>
+        </div>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">
+          What Security Hub keeps about you, why, for how long, and how to delete it. In plain English.
+        </p>
+
+        <div className="mt-8 space-y-8">
+          {facts ? (
+            <Facts facts={facts} />
+          ) : error ? (
+            <div role="alert" className="space-y-3 text-sm">
+              <p>{error}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setError('')
+                  setAttempt((n) => n + 1)
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-slate-200 hover:bg-slate-800"
+              >
+                <RefreshCw size={15} aria-hidden="true" />
+                Try again
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-400">Loading…</p>
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}

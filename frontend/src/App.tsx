@@ -41,6 +41,7 @@ import {
   type AssetPayload,
   type DashboardData,
   type User,
+  PRIVACY_PATH,
 } from './services/api'
 import RiskRegister from './components/RiskRegister'
 import SecurityAssessments from './components/SecurityAssessments'
@@ -865,7 +866,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
 
             <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">
-              <p>Small Business Security Hub · MVP</p>
+              <p>
+                Small Business Security Hub · MVP ·{' '}
+                <a href={PRIVACY_PATH} className="underline-offset-2 hover:text-slate-200 hover:underline">
+                  Privacy
+                </a>
+              </p>
               <p>Security documentation and risk management platform</p>
             </footer>
           </div>

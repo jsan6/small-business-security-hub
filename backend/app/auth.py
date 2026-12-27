@@ -595,23 +595,12 @@ def reset_password(
     return user
 
 
-@users_router.delete("/{user_id}", status_code=204)
-def delete_user(
-    user_id: int,
-    db: Session = Depends(get_db),
-    owner: models.User = Depends(require_owner),
-    audit: Audit = Depends(get_audit),
-):
-    user = _get_user(db, user_id)
+def remove_account(db: Session, user: models.User) -> None:
+    """Delete one account from its workspace, keeping the workspace's history.
 
-    if user.id == owner.id:
-        raise HTTPException(422, "You can't delete your own account.")
-
-    if user.role == "owner" and user.is_active and _active_owner_count(db) <= 1:
-        raise HTTPException(422, "There must be at least one active owner.")
-
-    audit.deleted("user", user)
-
+    Used when an owner removes someone, and when a member leaves. The caller
+    audits it and commits.
+    """
     # Keep their history: the email snapshot on each event still says who it was.
     db.execute(
         update(models.AuditEvent)
@@ -630,10 +619,31 @@ def delete_user(
     )
     # No more emails, and their unsubscribe links stop mattering.
     db.execute(delete(models.EmailPreference).where(models.EmailPreference.user_id == user.id))
+    # Their dismissed and snoozed reminders.
+    db.execute(delete(models.ReminderState).where(models.ReminderState.user_id == user.id))
     # Sign-up links they made or used stay listed, without them.
     db.execute(update(models.SignupLink).where(models.SignupLink.created_by_user_id == user.id).values(created_by_user_id=None))
     db.execute(update(models.SignupLink).where(models.SignupLink.used_by_user_id == user.id).values(used_by_user_id=None))
     # Feedback goes with the account that sent it.
     db.execute(delete(models.Feedback).where(models.Feedback.user_id == user.id))
     db.delete(user)
+
+
+@users_router.delete("/{user_id}", status_code=204)
+def delete_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+):
+    user = _get_user(db, user_id)
+
+    if user.id == owner.id:
+        raise HTTPException(422, "You can't delete your own account.")
+
+    if user.role == "owner" and user.is_active and _active_owner_count(db) <= 1:
+        raise HTTPException(422, "There must be at least one active owner.")
+
+    audit.deleted("user", user)
+    remove_account(db, user)
     db.commit()
