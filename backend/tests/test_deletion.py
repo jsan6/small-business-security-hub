@@ -290,6 +290,16 @@ def test_anyone_can_download_their_own_account(world):
         assert secret not in text
 
 
+def test_the_downloads_are_easy_to_read(world):
+    for client, path in ((world["a"], "/workspace/export"), (world["a_member"], "/account/export")):
+        response = client.get(path)
+        assert response.headers["content-type"].startswith("application/json")
+        # One item per line, indented, rather than everything on one line.
+        assert response.text.startswith('{\n  "format": ')
+        assert '\n    "' in response.text
+        assert json.loads(response.text) == response.json()
+
+
 # -----------------------------------------
 # Leaving
 # -----------------------------------------
