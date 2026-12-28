@@ -256,6 +256,11 @@ class MeRead(UserRead):
         return tenancy.hosted()
 
 
+class PasswordWarning(BaseModel):
+    # True: this sign-in's password is on the leaked-password list. None: not known.
+    found: bool | None
+
+
 class AuthStatus(BaseModel):
     setup_required: bool
     # Anyone can create their own workspace (SIGNUP_MODE=open on a shared server).

@@ -2,11 +2,11 @@
 
 from contextlib import nullcontext
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import login_events, models, schemas, signup_links
+from . import login_events, models, pwned_passwords, schemas, signup_links
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import get_db
 from .security import (
@@ -14,6 +14,7 @@ from .security import (
     LoginLimiter,
     SESSION_COOKIE,
     SESSION_LIFETIME,
+    _token_id,
     cookie_settings,
     create_session,
     delete_session,
@@ -111,8 +112,12 @@ def _check_password(password: str, email: str | None = None) -> None:
     if problem:
         raise HTTPException(422, problem)
 
+    # Last, so only a password that's otherwise fine goes to the outside check.
+    if pwned_passwords.check(password) == "found":
+        raise HTTPException(422, pwned_passwords.BREACHED_MESSAGE)
 
-def _start_session(db: Session, response: Response, user: models.User) -> None:
+
+def _start_session(db: Session, response: Response, user: models.User) -> str:
     token = create_session(db, user)
     user.last_login_at = models.utc_now()
     db.commit()
@@ -122,6 +127,7 @@ def _start_session(db: Session, response: Response, user: models.User) -> None:
         max_age=int(SESSION_LIFETIME.total_seconds()),
         **cookie_settings(),
     )
+    return token
 
 
 def _email_taken(db: Session, email: str) -> bool:
@@ -331,6 +337,7 @@ def login(
     payload: schemas.LoginRequest,
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     audit: Audit = Depends(request_audit),
 ):
@@ -399,8 +406,19 @@ def login(
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
 
-    _start_session(db, response, user)
+    token = _start_session(db, response, user)
     db.refresh(user)
+
+    # Passwords set before the leaked-password check existed: check this one
+    # after the response is sent, so sign-in isn't slowed. The task gets only
+    # the hash's two halves, made here; the password stays in this request.
+    # Skipped when a new password is required anyway.
+    if pwned_passwords.enabled() and not user.must_change_password:
+        session_id = _token_id(token)
+        pwned_passwords.start_sign_in_check(session_id)
+        background_tasks.add_task(
+            pwned_passwords.run_sign_in_check, session_id, pwned_passwords.hash_parts(payload.password)
+        )
 
     return user
 
@@ -461,11 +479,36 @@ def change_password(
     user.password_hash = hash_password(payload.new_password)
     user.must_change_password = False
     delete_user_sessions(db, user.id, keep_token=token)
+    if token:
+        pwned_passwords.forget_sign_in_check(_token_id(token))
 
     db.commit()
     db.refresh(user)
 
     return user
+
+
+@router.get("/password-warning", response_model=schemas.PasswordWarning)
+def password_warning(
+    user: models.User = Depends(_authenticated_user),
+    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+):
+    """Whether this sign-in's password is on the leaked-password list.
+
+    found is null when it isn't known: not checked, still checking after a
+    few seconds, the check was unavailable, or the server restarted since.
+    """
+    return {"found": pwned_passwords.sign_in_warning(_token_id(token) if token else None)}
+
+
+@router.post("/password-warning/dismiss", status_code=204)
+def dismiss_password_warning(
+    user: models.User = Depends(_authenticated_user),
+    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
+):
+    """Not now: hide the warning until the next sign-in."""
+    pwned_passwords.dismiss_sign_in_warning(_token_id(token) if token else None)
+    return Response(status_code=204)
 
 
 # -----------------------------------------

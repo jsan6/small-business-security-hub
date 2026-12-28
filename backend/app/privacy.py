@@ -14,7 +14,7 @@ import os
 
 from fastapi import APIRouter
 
-from . import backup, devices, login_events, mobile_api, signup_links, tenancy
+from . import backup, devices, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
 from .security import SESSION_LIFETIME
 
@@ -45,4 +45,5 @@ def privacy_facts() -> dict:
         },
         "email_sending": email_mode == "smtp",
         "sign_in_location": login_events._geoip_path().is_file(),
+        "password_breach_check": pwned_passwords.enabled(),
     }

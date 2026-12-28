@@ -36,7 +36,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import backup, models
+from . import backup, models, pwned_passwords
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -87,6 +87,13 @@ def reset_password(email: str) -> int:
         if getpass.getpass("Repeat new password: ") != password:
             print("The passwords don't match. Nothing was changed.")
             return 1
+
+        leaked = pwned_passwords.check(password)
+        if leaked == "found":
+            print(pwned_passwords.BREACHED_MESSAGE + " Nothing was changed.")
+            return 1
+        if leaked == "unavailable":
+            print(pwned_passwords.UNAVAILABLE_MESSAGE)
 
         user.password_hash = hash_password(password)
         user.must_change_password = False
