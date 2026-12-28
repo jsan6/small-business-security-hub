@@ -69,6 +69,31 @@ def enabled() -> bool:
     return os.getenv("PASSWORD_BREACH_CHECK", "on").strip().lower() not in {"off", "0", "false", "no"}
 
 
+def startup_warning() -> str | None:
+    """For the server's startup output: Python can't make secure connections,
+    so every check would quietly let passwords through.
+
+    The python.org installer for Mac ships without trusted certificates until
+    its "Install Certificates.command" is run. Some Linux systems keep their
+    certificates in a folder that's only read when needed, so its count shows
+    0; a non-empty folder there means all is well. No network is used.
+    """
+    if not enabled():
+        return None
+    if ssl.create_default_context().cert_store_stats().get("x509_ca", 0) > 0:
+        return None
+    capath = ssl.get_default_verify_paths().capath
+    if capath and os.path.isdir(capath) and any(os.scandir(capath)):
+        return None
+    return (
+        "WARNING: Python has no trusted certificates, so it can't make secure connections. "
+        "The leaked-password check will let every password through, and the domain check's "
+        "website tests and email won't work. On a Mac with Python from python.org, open "
+        '"Install Certificates.command" in the Applications > Python folder. '
+        "Set PASSWORD_BREACH_CHECK=off to hide this warning."
+    )
+
+
 class UnexpectedReply(Exception):
     """The service answered, but not with a range reply. Carries no reply text."""
 

@@ -438,3 +438,53 @@ def test_the_privacy_page_says_whether_the_check_is_on(server, monkeypatch):
         assert anyone.get("/privacy").json()["password_breach_check"] is True
         monkeypatch.setenv("PASSWORD_BREACH_CHECK", "off")
         assert anyone.get("/privacy").json()["password_breach_check"] is False
+
+
+# -----------------------------------------
+# The startup warning when Python can't make secure connections
+# -----------------------------------------
+
+class FakeContext:
+    def __init__(self, cas):
+        self.cas = cas
+
+    def cert_store_stats(self):
+        return {"x509": self.cas, "crl": 0, "x509_ca": self.cas}
+
+
+def certificates(monkeypatch, tmp_path, cas, capath_files=0):
+    capath = tmp_path / "certs"
+    capath.mkdir()
+    for n in range(capath_files):
+        (capath / f"{n}.0").write_text("certificate")
+    monkeypatch.setattr(pwned_passwords.ssl, "create_default_context", lambda: FakeContext(cas))
+    paths = pwned_passwords.ssl.get_default_verify_paths()._replace(capath=str(capath))
+    monkeypatch.setattr(pwned_passwords.ssl, "get_default_verify_paths", lambda: paths)
+
+
+def test_a_warning_when_python_has_no_trusted_certificates(monkeypatch, tmp_path):
+    monkeypatch.setenv("PASSWORD_BREACH_CHECK", "on")
+    certificates(monkeypatch, tmp_path, cas=0)
+    warning = pwned_passwords.startup_warning()
+    assert "no trusted certificates" in warning and "Install Certificates.command" in warning
+    assert "PASSWORD_BREACH_CHECK=off" in warning
+
+
+def test_no_warning_when_certificates_are_there(monkeypatch, tmp_path):
+    monkeypatch.setenv("PASSWORD_BREACH_CHECK", "on")
+    certificates(monkeypatch, tmp_path, cas=113)
+    assert pwned_passwords.startup_warning() is None
+
+
+def test_no_warning_for_a_certificate_folder_read_when_needed(monkeypatch, tmp_path):
+    # Some Linux systems: the count shows 0, but the folder has the certificates.
+    monkeypatch.setenv("PASSWORD_BREACH_CHECK", "on")
+    certificates(monkeypatch, tmp_path, cas=0, capath_files=3)
+    assert pwned_passwords.startup_warning() is None
+
+
+def test_no_warning_when_the_check_is_off(monkeypatch, tmp_path):
+    monkeypatch.setenv("PASSWORD_BREACH_CHECK", "off")
+    certificates(monkeypatch, tmp_path, cas=0)
+    assert pwned_passwords.startup_warning() is None
+
