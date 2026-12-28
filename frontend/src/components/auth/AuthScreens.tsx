@@ -258,6 +258,7 @@ export function LoginScreen({
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showForgot, setShowForgot] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -321,14 +322,27 @@ export function LoginScreen({
           </p>
         )}
 
-        <p className="text-sm leading-6 text-slate-400">
-          Forgot your password? Ask the workspace owner to reset it. If you run
-          this copy yourself, use{' '}
-          <code className="rounded bg-slate-950 px-1 py-0.5 text-xs text-slate-300">
-            python -m app.manage reset-password
-          </code>{' '}
-          from the backend folder.
-        </p>
+        <div className="text-sm leading-6 text-slate-400">
+          {/* Only the link shows until it's clicked. A page that emails a
+              one-time code comes later, once email is set up. */}
+          <button
+            type="button"
+            aria-expanded={showForgot}
+            aria-controls="forgot-password-help"
+            onClick={() => setShowForgot((open) => !open)}
+            className="font-medium text-cyan-300 underline-offset-2 hover:underline"
+          >
+            Forgot your password?
+          </button>
+          <p id="forgot-password-help" hidden={!showForgot} className="mt-2">
+            Ask the workspace owner to reset it. If you run this copy
+            yourself, use{' '}
+            <code className="rounded bg-slate-950 px-1 py-0.5 text-xs text-slate-300">
+              python -m app.manage reset-password
+            </code>{' '}
+            from the backend folder.
+          </p>
+        </div>
       </form>
     </AuthLayout>
   )
