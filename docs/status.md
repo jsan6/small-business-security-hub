@@ -42,7 +42,6 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Problem | Where | Since |
 |---|---|---|
 | Opening a phone check is counted twice on the development site, because React runs effects twice there. The built app counts once | `Phones.tsx` | Known |
-| Adding a phone or tablet starts its self-check straight away. It should just add it, with the check as its own button where "Check again" is | `Phones.tsx` | Found 2026-12-28 |
 | "Download my data" is one long line, hard to read | `deletion.py` | Found 2026-12-28 |
 | No way to recover a forgotten password except asking the owner, or the server's runner using the command line. Wanted: a "Forgot your password?" page that emails a one-time code. Needs email set up first | Sign-in screen | Found 2026-12-28 |
 | The weekly email summary has never been sent for real: no email provider is set up | Email | Known |
