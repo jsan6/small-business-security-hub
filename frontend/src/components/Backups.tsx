@@ -73,6 +73,26 @@ function useBackupStatus(reload: number) {
 }
 
 // -----------------------------------------
+// On a shared server (no in-app backups)
+// -----------------------------------------
+
+/** Shown instead of Backups on a shared server, which doesn't offer them (GET /backups is 404 there). */
+export function HostedBackupsNote() {
+  return (
+    <section aria-labelledby="backups-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+      <h2 id="backups-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
+        <DatabaseBackup size={19} aria-hidden="true" />
+        Backups
+      </h2>
+      <p className="mt-1 max-w-2xl text-sm text-slate-400">
+        This Security Hub is run for you, and whoever runs it backs up everything on it. To keep a copy of your
+        own, use <strong className="font-medium text-slate-200">Download my data</strong> at the bottom of this page.
+      </p>
+    </section>
+  )
+}
+
+// -----------------------------------------
 // Overview reminder (owners)
 // -----------------------------------------
 

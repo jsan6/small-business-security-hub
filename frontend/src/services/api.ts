@@ -69,6 +69,8 @@ export interface User {
   last_login_at: string | null
   /** The server's admin. Only on your own account (sign-in, /auth/me), never in the People list. */
   is_admin?: boolean
+  /** A shared server (only on your own account): its runner does the backups, so the app doesn't offer them. */
+  server_hosted?: boolean
 }
 
 export interface AuthStatus {

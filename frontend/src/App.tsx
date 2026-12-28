@@ -654,7 +654,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   </button>
                 </section>
 
-                {user.role === 'owner' && <BackupReminder onOpenBackups={openBackups} />}
+                {user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
 
                 <OverviewInsights
                   refreshKey={refreshKey}

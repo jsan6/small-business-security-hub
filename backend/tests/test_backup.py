@@ -89,6 +89,15 @@ def test_backups_are_owner_only(client):
         assert member.post("/backups/restore", content=b"x").status_code == 403
 
 
+@pytest.mark.parametrize("hosted", ["", "1"])
+def test_the_app_is_told_whether_backups_are_offered(client, monkeypatch, hosted):
+    """On a shared server the frontend mustn't even ask for /backups, which is 404 there."""
+    monkeypatch.setenv("SECURITY_HUB_HOSTED", hosted)
+    assert client.get("/auth/me").json()["server_hosted"] is bool(hosted)
+    assert client.get("/auth/status").json()["user"]["server_hosted"] is bool(hosted)
+    assert client.get("/backups").status_code == (404 if hosted else 200)
+
+
 def test_restore_replaces_data_and_signs_everyone_out(client, backup_dir):
     made = client.post("/backups").json()
     client.post("/risks", json={"title": "Added after the backup", "description": "d"})
