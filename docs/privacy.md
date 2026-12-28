@@ -35,6 +35,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 - **None by default.** No ads, no analytics, no trackers, no fonts or scripts from other sites.
 - **Email**, only when `EMAIL_MODE=smtp`: the summaries go through the configured SMTP provider. The privacy page mentions it only when it's on.
 - **Domain check:** looks up the domain the person types (DNS) and connects to it.
+- **Have I Been Pwned (leaked-password check)**, on unless `PASSWORD_BREACH_CHECK=off`: when a password is set, and after each sign-in, the server sends the first 5 characters of the password's SHA-1 hash to `api.pwnedpasswords.com` and gets back 800 to 1,000 hash endings (with `Add-Padding: true`, so the reply's size gives nothing away). The match is done on our server, so the service never learns the password, its full hash or whether it matched. Nothing about the check is stored or logged; after sign-in only a yes/no is kept in memory for that session. Their terms ask for no key and no attribution for this API; the privacy page names them anyway.
 - **Hosting:** on a hosted copy, the hosting and database provider stores the data.
 - **Sentry** (planned): add it to the privacy page *before* switching it on.
 
