@@ -712,7 +712,7 @@ export default function Account({
         </section>
 
         <section aria-labelledby="password-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-          <h2 id="password-heading" className="text-lg font-semibold text-white">Change password</h2>
+          <h2 id="password-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-white">Change password</h2>
           <p className="mt-1 text-sm text-slate-400">
             Changing your password signs you out on other devices.
           </p>

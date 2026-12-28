@@ -1,3 +1,4 @@
+import logging
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -26,9 +27,15 @@ from .deletion import router as deletion_router
 from .privacy import router as privacy_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
+from . import pwned_passwords
 
 #browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
 from fastapi.middleware.cors import CORSMiddleware
+
+# Said once when the server starts (both app.serve and uvicorn --reload),
+# so a broken certificate setup can't quietly turn the leaked-password check off.
+if _certificate_warning := pwned_passwords.startup_warning():
+    logging.getLogger("security_hub").warning(_certificate_warning)
 
 # The schema is managed by Alembic. Run `alembic upgrade head` from backend/
 # before starting the API; the app no longer creates tables on startup.

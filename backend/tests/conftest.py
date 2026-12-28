@@ -8,6 +8,9 @@ import pytest
 # so tests never write to the development database (security_hub.db).
 _test_db_dir = tempfile.mkdtemp(prefix="security_hub_tests_")
 os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(_test_db_dir, 'test.db')}"
+# Never ask the real leaked-password service from tests. test_pwned_passwords
+# turns the check on with a fake service.
+os.environ["PASSWORD_BREACH_CHECK"] = "off"
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 

@@ -55,6 +55,7 @@ import { ActivityPage } from './components/SignIns'
 import Devices from './components/Devices'
 import DomainCheck from './components/DomainCheck'
 import { BackupReminder } from './components/Backups'
+import PasswordBreachBanner from './components/PasswordBreachBanner'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
 import Wrapped from './components/Wrapped'
@@ -238,6 +239,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
+
+  function openPasswordForm() {
+    setActivePage('Account')
+    // Wait for the Account page to render, then move focus to Change password.
+    window.setTimeout(() => {
+      const heading = document.getElementById('password-heading')
+      heading?.scrollIntoView({ block: 'start' })
+      heading?.focus({ preventScroll: true })
+    }, 0)
+  }
 
   function openBackups() {
     setActivePage('Account')
@@ -602,6 +613,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           </header>
 
           <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8 print:max-w-none print:p-0">
+
+            <PasswordBreachBanner user={user} onChangePassword={openPasswordForm} />
 
             {error && (
               <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">

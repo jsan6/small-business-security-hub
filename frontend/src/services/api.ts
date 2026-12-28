@@ -114,6 +114,18 @@ export async function logout(): Promise<void> {
   await api.post('/auth/logout')
 }
 
+// After sign-in: was this password found on the leaked-password list?
+// found is null when it isn't known (not checked, or the check was unavailable).
+export async function getPasswordWarning(): Promise<{ found: boolean | null }> {
+  const response = await api.get<{ found: boolean | null }>('/auth/password-warning')
+  return response.data
+}
+
+// Not now: hide the warning until the next sign-in.
+export async function dismissPasswordWarning(): Promise<void> {
+  await api.post('/auth/password-warning/dismiss')
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -1377,6 +1389,7 @@ export interface PrivacyFacts {
   }
   email_sending: boolean
   sign_in_location: boolean
+  password_breach_check: boolean
 }
 
 export async function getPrivacyFacts(): Promise<PrivacyFacts> {

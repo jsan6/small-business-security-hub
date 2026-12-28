@@ -15,6 +15,8 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 ## 1. The server
 
 - [ ] Run the app with `python -m app.serve` (or `python start.py`) as **a single process**. Sign-in, invite and email rate limits are kept in memory, so several processes or replicas would each have their own limits.
+- [ ] The leaked-password banner keeps its result in memory, so it needs a single worker process. Before running more than one, move the result to the database or a shared cache.
+- [ ] The server must be able to reach `https://api.pwnedpasswords.com` for the leaked-password check. If it can't, passwords are allowed and the log says `Leaked-password check unavailable`; watch for that line. If Python has no trusted certificates, the server warns about it at startup.
 - [ ] Set `SECURITY_HUB_HOSTED=1` and `SIGNUP_MODE=invite`. Hosted mode gives each sign-up its own workspace and hides the built-in backup controls from customers, because a backup holds everyone's data. Change to `SIGNUP_MODE=open` only when you're ready for anyone to sign up.
 - [ ] Keep the default `--host 127.0.0.1` and put a reverse proxy (or your platform's load balancer) in front. Start with `--forwarded-allow-ips <proxy address>` so sign-in limits, sign-in history and the audit log see each person's real address. Without it, everyone appears to come from the proxy.
 - [ ] Build the web interface (`npm run build` in `frontend/`) as part of the deploy, or use `python start.py`, which builds it.
@@ -60,6 +62,7 @@ The key that encrypts device data (`SECURITY_HUB_DATA_KEY`) has to survive anyth
 
 - [ ] Create a Sentry project and set `SENTRY_DSN` in the environment. With no DSN set, nothing is sent.
 - [ ] Turn off personal data: `send_default_pii=False`, and drop request bodies, cookies and the `Authorization` header in `before_send`. Errors must not carry passwords, session tokens, device reports or email addresses.
+- [ ] Turn off local-variable capture (`include_local_variables=False`), or scrub the functions in `app/pwned_passwords.py`, `security.py` and `auth.py`. Their local variables hold passwords and password hashes, and Sentry would otherwise send them with an error's stack trace.
 - [ ] Name Sentry on the privacy page: it receives error details from the server, not personal data.
 - [ ] Turn on alerts for new errors, so you hear about problems before your testers do.
 
