@@ -29,6 +29,7 @@ def privacy_facts() -> dict:
         "contact_email": contact or None,
         "hosted": tenancy.hosted(),
         "sign_in_records_days": login_events.RETENTION.days,
+        "unknown_sign_in_days": login_events.UNKNOWN_ACCOUNT_RETENTION.days,
         "session_days": SESSION_LIFETIME.days,
         "invite_days": INVITE_LIFETIME.days,
         "signup_link_days": signup_links.LIFETIME.days,

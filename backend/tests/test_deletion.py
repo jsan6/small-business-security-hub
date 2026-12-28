@@ -290,6 +290,16 @@ def test_anyone_can_download_their_own_account(world):
         assert secret not in text
 
 
+def test_the_downloads_are_easy_to_read(world):
+    for client, path in ((world["a"], "/workspace/export"), (world["a_member"], "/account/export")):
+        response = client.get(path)
+        assert response.headers["content-type"].startswith("application/json")
+        # One item per line, indented, rather than everything on one line.
+        assert response.text.startswith('{\n  "format": ')
+        assert '\n    "' in response.text
+        assert json.loads(response.text) == response.json()
+
+
 # -----------------------------------------
 # Leaving
 # -----------------------------------------
@@ -361,6 +371,7 @@ def test_privacy_facts_are_public_and_come_from_the_code(monkeypatch):
         facts = visitor.get("/privacy").json()
         assert facts["contact_email"] is None
         assert facts["sign_in_records_days"] == login_events.RETENTION.days == 90
+        assert facts["unknown_sign_in_days"] == login_events.UNKNOWN_ACCOUNT_RETENTION.days == 30
         assert facts["session_days"] == SESSION_LIFETIME.days
         assert facts["reports_kept_per_computer"] == devices.REPORTS_KEPT_PER_DEVICE
         assert facts["checks_kept_per_phone"] == mobile_api.CHECKS_KEPT_PER_DEVICE

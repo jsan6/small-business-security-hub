@@ -531,6 +531,8 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const addButtonRef = useRef<HTMLButtonElement>(null)
+  // The Add button is hidden while the form is open, so focus returns to it when it's back.
+  const focusAddButton = useRef(false)
 
   const load = useCallback(async () => {
     try {
@@ -576,7 +578,13 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
         </div>
         {!adding && (
           <button
-            ref={addButtonRef}
+            ref={(button) => {
+              addButtonRef.current = button
+              if (button && focusAddButton.current) {
+                focusAddButton.current = false
+                button.focus()
+              }
+            }}
             type="button"
             onClick={() => setAdding(true)}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-cyan-500 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10"
@@ -595,13 +603,15 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
           me={user.id}
           people={people}
           onCancel={() => {
+            focusAddButton.current = true
             setAdding(false)
-            addButtonRef.current?.focus()
           }}
           onAdded={(device) => {
+            // Adding doesn't start the check: it has its own Check now button,
+            // for when the person has the device with them.
+            focusAddButton.current = true
             setAdding(false)
-            void changed(`${device.name} added.`)
-            setChecking(device)
+            void changed(`${device.name} added. Use Check now when you have it with you.`)
           }}
         />
       )}

@@ -36,6 +36,10 @@ logger = logging.getLogger(__name__)
 
 # How long sign-in records, and the network details on sign-in audit entries, are kept.
 RETENTION = timedelta(days=90)
+# How long failed sign-ins with an email that has no account are kept, both
+# the sign-in record and its audit entry. They belong to no workspace, and
+# nothing about what was typed is stored for them (see auth.py).
+UNKNOWN_ACCOUNT_RETENTION = timedelta(days=30)
 _CLEAN_UP_EVERY_SECONDS = 60 * 60
 
 FAILED_OUTCOMES = ("wrong_password", "deactivated", "rate_limited")
@@ -241,15 +245,31 @@ def delete_expired(db: Session) -> int:
 
     Also clears the address and browser from sign-in audit entries that old.
     Who signed in and when stays in the audit log; only those network
-    details go. This is the one change ever made to an audit entry.
+    details go. Failed sign-ins with an email that has no account go entirely,
+    audit entry included, after UNKNOWN_ACCOUNT_RETENTION. These are the only
+    changes ever made to the audit log.
     """
-    cutoff = models.utc_now() - RETENTION
+    now = models.utc_now()
+    cutoff = now - RETENTION
+    unknown_cutoff = now - UNKNOWN_ACCOUNT_RETENTION
     with unscoped(db):
         removed = db.execute(
             delete(models.LoginEvent)
-            .where(models.LoginEvent.occurred_at < cutoff)
+            .where(or_(
+                models.LoginEvent.occurred_at < cutoff,
+                (models.LoginEvent.outcome == "unknown_account") & (models.LoginEvent.occurred_at < unknown_cutoff),
+            ))
             .execution_options(synchronize_session=False)
         ).rowcount
+        db.execute(
+            delete(models.AuditEvent)
+            .where(
+                models.AuditEvent.workspace_id.is_(None),
+                models.AuditEvent.action == "auth.login_failed",
+                models.AuditEvent.occurred_at < unknown_cutoff,
+            )
+            .execution_options(synchronize_session=False)
+        )
         db.execute(
             update(models.AuditEvent)
             .where(

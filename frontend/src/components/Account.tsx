@@ -19,7 +19,7 @@ import {
 } from '../services/api'
 
 import { ChangePasswordForm } from './auth/AuthScreens'
-import Backups from './Backups'
+import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
@@ -741,7 +741,7 @@ export default function Account({
 
       {user.role === 'owner' && <People currentUser={user} />}
 
-      {user.role === 'owner' && <Backups />}
+      {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups />)}
 
       <DeleteWorkspace user={user} />
     </div>

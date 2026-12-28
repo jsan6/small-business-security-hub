@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 
 # -----------------------------------------
@@ -245,6 +245,15 @@ class MeRead(UserRead):
     so owners can't tell which account runs the server."""
 
     is_admin: bool
+
+    @computed_field
+    @property
+    def server_hosted(self) -> bool:
+        """A shared server (SECURITY_HUB_HOSTED): whoever runs it does the
+        backups, so the app doesn't offer them."""
+        from . import tenancy
+
+        return tenancy.hosted()
 
 
 class AuthStatus(BaseModel):

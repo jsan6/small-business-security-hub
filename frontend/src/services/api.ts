@@ -69,6 +69,8 @@ export interface User {
   last_login_at: string | null
   /** The server's admin. Only on your own account (sign-in, /auth/me), never in the People list. */
   is_admin?: boolean
+  /** A shared server (only on your own account): its runner does the backups, so the app doesn't offer them. */
+  server_hosted?: boolean
 }
 
 export interface AuthStatus {
@@ -1359,6 +1361,8 @@ export interface PrivacyFacts {
   contact_email: string | null
   hosted: boolean
   sign_in_records_days: number
+  /** Failed sign-ins with an email that has no account: kept this long, without what was typed. */
+  unknown_sign_in_days: number
   session_days: number
   invite_days: number
   signup_link_days: number

@@ -69,6 +69,13 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: `${facts.sign_in_records_days} days, then removed automatically`,
     },
     {
+      what: 'Sign-in tries for an email with no account',
+      holds:
+        'When, the internet (IP) address and the browser. Not what was typed: people sometimes type their password into the email box by mistake.',
+      why: 'To spot someone guessing at accounts.',
+      kept: `${facts.unknown_sign_in_days} days, then removed automatically`,
+    },
+    {
       what: 'Being signed in',
       holds: 'One cookie in your browser. The server keeps only a hash of it.',
       why: 'To keep you signed in between pages.',
@@ -77,7 +84,8 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Audit log',
       holds:
-        'A record of changes in the workspace: who changed what and when, with the IP address and browser it came from. Never passwords.',
+        'A record of changes in the workspace: who changed what and when, with the IP address and browser it came from (removed from sign-in entries after ' +
+        `${facts.sign_in_records_days} days). Never passwords.`,
       why: 'So owners can see what changed and who changed it.',
       kept: UNTIL_DELETED,
     },

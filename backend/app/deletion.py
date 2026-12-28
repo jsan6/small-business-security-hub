@@ -23,10 +23,10 @@ acts on the signed-in person's own workspace. Whoever runs the server can
 use python -m app.manage delete-workspace.
 """
 
+import json
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
@@ -166,8 +166,10 @@ def _signed_out() -> Response:
     return response
 
 
-def _download(data: dict, filename: str) -> JSONResponse:
-    return JSONResponse(data, headers={
+def _download(data: dict, filename: str) -> Response:
+    # Indented, so it can be read in any text editor, not only by a program.
+    body = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    return Response(body, media_type="application/json", headers={
         "Content-Disposition": f'attachment; filename="{filename}"',
         "Cache-Control": "no-store",
     })

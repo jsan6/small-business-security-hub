@@ -367,14 +367,19 @@ def login(
         login_limiter.record_failure(email, client)
         # Blocked attempts (429 above) are not logged, so the rate limit also
         # caps how fast failures can add rows. An unknown email belongs to no
-        # workspace, so that event is kept but shown to no one.
+        # workspace, so that event is shown to no one and deleted after
+        # UNKNOWN_ACCOUNT_RETENTION (login_events.py). What was typed is never
+        # stored for it: people sometimes type their password into the email box.
         with unscoped(db) if user is None else nullcontext():
-            audit.log(
-                "auth.login_failed",
-                f"Failed sign-in for {email[:200]}"
-                + (" (account deactivated)" if valid and user and not user.is_active else ""),
-                actor_email=email[:254],
-            )
+            if user is None:
+                audit.log("auth.login_failed", "Failed sign-in with an email that has no account")
+            else:
+                audit.log(
+                    "auth.login_failed",
+                    f"Failed sign-in for {user.email}"
+                    + (" (account deactivated)" if valid and not user.is_active else ""),
+                    actor_email=user.email,
+                )
             login_events.record(
                 db,
                 request,
