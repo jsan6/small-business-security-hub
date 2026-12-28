@@ -173,6 +173,16 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           ) : (
             <li>Email isn’t switched on here, so nothing is sent by email.</li>
           )}
+          {facts.password_breach_check && (
+            <li>
+              When you set a password, and when you sign in, we check it against{' '}
+              <a href="https://haveibeenpwned.com/Passwords" className="text-cyan-300 underline">
+                Have I Been Pwned
+              </a>
+              ’s list of leaked passwords. Only the first 5 characters of a scrambled version of your password are
+              sent, never the password itself, and their reply doesn’t tell them whether it matched.
+            </li>
+          )}
           <li>
             The domain check looks up the domain you type, the way any browser would: it asks the internet’s address
             book (DNS) and connects to that website.
