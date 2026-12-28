@@ -361,6 +361,7 @@ def test_privacy_facts_are_public_and_come_from_the_code(monkeypatch):
         facts = visitor.get("/privacy").json()
         assert facts["contact_email"] is None
         assert facts["sign_in_records_days"] == login_events.RETENTION.days == 90
+        assert facts["unknown_sign_in_days"] == login_events.UNKNOWN_ACCOUNT_RETENTION.days == 30
         assert facts["session_days"] == SESSION_LIFETIME.days
         assert facts["reports_kept_per_computer"] == devices.REPORTS_KEPT_PER_DEVICE
         assert facts["checks_kept_per_phone"] == mobile_api.CHECKS_KEPT_PER_DEVICE

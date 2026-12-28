@@ -168,8 +168,50 @@ def test_an_unknown_email_belongs_to_no_one_and_the_typed_email_is_not_kept(owne
     assert event.user_id is None and event.workspace_id is None
     stored = {column.key: getattr(event, column.key) for column in event.__table__.columns}
     assert "my secret passphrase" not in repr(stored)
+    # Nor in the audit log, which used to keep it in the entry's email and description.
+    assert "my secret passphrase" not in everything_stored()
+    with SessionLocal() as db, tenancy.unscoped(db):
+        entry = db.scalars(select(models.AuditEvent).order_by(models.AuditEvent.id.desc())).first()
+    assert (entry.action, entry.workspace_id, entry.actor_email) == ("auth.login_failed", None, None)
+    assert entry.summary == "Failed sign-in with an email that has no account"
     # Nobody sees it in the app.
     assert "unknown_account" not in owner.get("/sign-ins").text
+
+
+def whole_database() -> str:
+    """Every value in every table, as one string to search."""
+    with SessionLocal() as db, tenancy.unscoped(db):
+        return "\n".join(
+            repr(row)
+            for table in models.Base.metadata.sorted_tables
+            for row in db.execute(select(table)).all()
+        )
+
+
+@pytest.mark.parametrize("typed", ["Hunter2-Correct-Horse!", "my.Passw0rd@typed-in-the-wrong-box"])
+def test_a_password_typed_as_the_email_is_stored_nowhere(owner, caplog, typed):
+    caplog.set_level("DEBUG")
+    assert sign_in(typed, "whatever").status_code == 401
+
+    # Emails are lower-cased when typed, so look for both forms, and for a
+    # recognisable piece in case only part of it were kept.
+    stored = whole_database().lower()
+    for form in (typed.lower(), typed.lower()[:10]):
+        assert form not in stored, form
+        assert form not in caplog.text.lower(), form
+    # The attempt itself is still recorded, without it.
+    assert all_events()[-1].outcome == "unknown_account"
+
+
+def test_a_wrong_password_for_a_real_account_names_the_account_not_the_typing(owner):
+    add_member(owner)
+    # Same account, typed with different case and spaces.
+    assert sign_in(f"  {MEMBER['email'].upper()} ", "not the password").status_code == 401
+    with SessionLocal() as db, tenancy.unscoped(db):
+        entry = db.scalars(select(models.AuditEvent).where(models.AuditEvent.action == "auth.login_failed")).one()
+    assert entry.workspace_id is not None
+    assert entry.actor_email == MEMBER["email"]
+    assert entry.summary == f"Failed sign-in for {MEMBER['email']}"
 
 
 def test_blocked_attempts_are_recorded_once_per_lock_out(owner):
@@ -319,6 +361,38 @@ def test_records_older_than_90_days_are_deleted_and_old_sign_in_audit_details_cl
     assert audit["Signed in|recent browser"] == "203.0.113.8"
     # Only sign-in entries are touched.
     assert audit["Created asset|asset browser"] == "203.0.113.7"
+
+
+def test_sign_ins_for_an_email_with_no_account_go_after_30_days(owner):
+    now = models.utc_now()
+    with owner_db() as db:
+        owner_id = db.scalar(select(models.User.id))
+        db.add_all([
+            models.LoginEvent(outcome="unknown_account", occurred_at=now - timedelta(days=31), ip_address="198.51.100.1"),
+            models.LoginEvent(outcome="unknown_account", occurred_at=now - timedelta(days=29), ip_address="198.51.100.2"),
+            models.LoginEvent(user_id=owner_id, outcome="wrong_password", occurred_at=now - timedelta(days=31),
+                              ip_address="198.51.100.3"),
+            # A failure on a real account is in its workspace: kept like other audit entries.
+            models.AuditEvent(action="auth.login_failed", summary="real account, old",
+                              occurred_at=now - timedelta(days=31)),
+        ])
+        db.commit()
+    with SessionLocal() as db, tenancy.unscoped(db):
+        db.add_all([
+            models.AuditEvent(action="auth.login_failed", summary="no account, old", occurred_at=now - timedelta(days=31)),
+            models.AuditEvent(action="auth.login_failed", summary="no account, recent", occurred_at=now - timedelta(days=29)),
+        ])
+        db.commit()
+
+    login_events.clean_up()
+
+    with SessionLocal() as db, tenancy.unscoped(db):
+        kept_ips = {e.ip_address for e in db.scalars(select(models.LoginEvent))}
+        kept_audit = {e.summary for e in db.scalars(select(models.AuditEvent))}
+    assert "198.51.100.1" not in kept_ips
+    assert {"198.51.100.2", "198.51.100.3"} <= kept_ips
+    assert "no account, old" not in kept_audit
+    assert {"no account, recent", "real account, old"} <= kept_audit
 
 
 def test_clean_up_also_runs_with_sign_ins(owner, monkeypatch):

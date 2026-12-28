@@ -146,3 +146,39 @@ def test_downgrade_refuses_to_merge_workspaces(tmp_path):
             assert connection.execute(text("SELECT COUNT(*) FROM workspaces")).scalar() == 2
     finally:
         file_engine.dispose()
+
+
+def test_failed_sign_ins_with_no_account_forget_what_was_typed(tmp_path):
+    """Entries stored before 5fb7f3e8cdcb lose the typed value; real accounts' entries are untouched."""
+    from sqlalchemy import create_engine, text
+
+    file_engine = create_engine(f"sqlite:///{tmp_path / 'typed.db'}")
+
+    def upgrade(revision):
+        with file_engine.begin() as connection:
+            config = alembic_config()
+            config.attributes["connection"] = connection
+            command.upgrade(config, revision)
+
+    try:
+        upgrade("70c4d4b9f83e")
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01 00:00:00.000000')"))
+            connection.execute(text(
+                "INSERT INTO audit_events (occurred_at, action, summary, actor_email, workspace_id, ip_address) VALUES "
+                "('2026-12-20 00:00:00.000000', 'auth.login_failed', 'Failed sign-in for hunter2 typed here', "
+                "'hunter2 typed here', NULL, '203.0.113.5'),"
+                "('2026-12-20 00:00:00.000000', 'auth.login_failed', 'Failed sign-in for sam@example.com', "
+                "'sam@example.com', 1, '203.0.113.6')"
+            ))
+
+        upgrade("head")
+
+        with file_engine.connect() as connection:
+            rows = connection.execute(text(
+                "SELECT workspace_id, summary, actor_email, ip_address FROM audit_events ORDER BY id"
+            )).all()
+        assert rows[0] == (None, "Failed sign-in with an email that has no account", None, "203.0.113.5")
+        assert rows[1] == (1, "Failed sign-in for sam@example.com", "sam@example.com", "203.0.113.6")
+    finally:
+        file_engine.dispose()

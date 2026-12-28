@@ -14,9 +14,10 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Workspace data | Assets, assessments, risks, tasks, domains, settings, score history, reminder state | Until deleted |
 | Computers | Name, model, OS, token hash; reports with each check's result and evidence | Newest **90** reports per computer |
 | Phones | Name, type, owner; checklist answers | Newest **20** checks per phone |
-| Sign-in records | Time, outcome, IP address, browser, OS, device type; city and country only if a GeoLite2 file is installed | **90 days** (removed by the hourly job in `app.serve`) |
+| Sign-in records | Time, outcome, IP address, browser, OS, device type; city and country only if a GeoLite2 file is installed | **90 days** (removed by the hourly job in `app.serve`, and now and then during sign-ins) |
+| Failed sign-ins with an email that has no account | Time, IP address, browser, in a sign-in record and an audit entry that belong to no workspace. **Never what was typed**: people sometimes type their password into the email box | **30 days** (`login_events.UNKNOWN_ACCOUNT_RETENTION`) |
 | Sessions | Hash of the sign-in cookie | **14 days**, or sign-out |
-| Audit log | Who changed what, when, the IP address and User-Agent | **No limit yet** |
+| Audit log | Who changed what, when, the IP address and User-Agent. Sign-in entries lose the IP address and User-Agent after 90 days | **No limit yet** |
 | Domain scans | Results of each domain check | **No limit yet** |
 | Score snapshots | Score and its parts at each change | **No limit yet** |
 | Usage events | Event name, workspace, time (no person) | **No limit yet** |

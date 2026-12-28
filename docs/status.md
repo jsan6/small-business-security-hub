@@ -33,7 +33,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Invite-only sign-up | Only people with a link can create an account | Yes. `SIGNUP_MODE` closed/invite/open (missing means closed); admin sign-up links, 14 days, one use, cancellable. Tested by hand 2026-12-28 | Nothing known | Yes, 28 |
 | Feedback | A Feedback button and an admin page | Yes. Plain text, 2,000 characters, 10 an hour; mark read or resolved, delete | Nothing known | Yes, 28 |
 | Usage numbers | Counts of what's used, in our own database | Yes. Event, workspace and time only; the admin sees totals and an 8-week trend | Phone checks count twice on the development site (see bugs) | Yes, 18 |
-| Privacy page | A plain-English public page matching the code | Yes, at `/privacy`, with numbers read from the server's settings | The contact email (`PRIVACY_CONTACT_EMAIL`), legal review, and a line about failed sign-ins with unknown emails (see bugs) | Yes, 2 |
+| Privacy page | A plain-English public page matching the code | Yes, at `/privacy`, with numbers read from the server's settings | The contact email (`PRIVACY_CONTACT_EMAIL`) and legal review | Yes, 2 |
 | Deleting and leaving | Owners delete the workspace; members leave | Yes. Shows what will go, a JSON download, the name and password to confirm; everyone signed out; only a minimal record kept. Command line for the server's runner. Tested by hand 2026-12-28 | Two-step code on confirm (no two-step sign-in yet); a notice period for other members (see follow-ups) | Yes, 20 (mutation-checked) |
 | Encryption of device data (step 7) | Device data encrypted in the database | No, not started | All of it | None |
 
@@ -47,7 +47,6 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Adding a phone or tablet starts its self-check straight away. It should just add it, with the check as its own button where "Check again" is | `Phones.tsx` | Found 2026-12-28 |
 | "Download my data" is one long line, hard to read | `deletion.py` | Found 2026-12-28 |
 | No way to recover a forgotten password except asking the owner, or the server's runner using the command line. Wanted: a "Forgot your password?" page that emails a one-time code. Needs email set up first | Sign-in screen | Found 2026-12-28 |
-| A failed sign-in with an email that has no account keeps the typed email in the audit log forever (in no workspace, shown to no one). Its IP and browser are cleared after 90 days. The privacy page doesn't mention it | `auth.py` | Found 2026-12-28 |
 | The weekly email summary has never been sent for real: no email provider is set up | Email | Known |
 | The phone how-to steps were written from memory; check them on a real iPhone and Android | Phones | Known |
 | Backend tests take about 6.5 minutes in CI, mostly waiting for the process to exit | CI | Seen 2026-12-27 |
@@ -80,7 +79,6 @@ Everything below stays until the workspace (or the person) is deleted. Suggested
 | Data | Today | Suggested |
 |---|---|---|
 | Audit log entries | Forever. Sign-in entries lose their IP and browser after 90 days; other entries keep them | 1 year, with IP and browser cleared from **all** entries after 90 days |
-| Failed sign-ins with an unknown email (audit) | Forever, with the typed email | 30 days |
 | Domain check results | Every result, until the domain is removed | The newest 20 per domain (like phone checks) |
 | Score history | Forever | 2 years (Wrapped and the score chart use months, not years) |
 | Usage numbers | Forever | 13 months (enough for a year-on-year comparison) |
@@ -89,4 +87,4 @@ Everything below stays until the workspace (or the person) is deleted. Suggested
 | Feedback | Until the admin deletes it | 1 year after it's marked resolved |
 | Deleted-workspace records | Forever, on purpose (no names or details) | Keep |
 
-What already has a limit: sign-in records (90 days), sessions (14 days), computer reports (newest 90 per computer), phone checks (newest 20 per phone), and built-in backups (7 daily, up to 20 manual, 5 before upgrades, 5 before restores).
+What already has a limit: sign-in records (90 days), failed sign-ins with an email that has no account (30 days, and what was typed is never kept), sessions (14 days), computer reports (newest 90 per computer), phone checks (newest 20 per phone), and built-in backups (7 daily, up to 20 manual, 5 before upgrades, 5 before restores).

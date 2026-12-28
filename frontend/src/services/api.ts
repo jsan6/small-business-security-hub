@@ -1359,6 +1359,8 @@ export interface PrivacyFacts {
   contact_email: string | null
   hosted: boolean
   sign_in_records_days: number
+  /** Failed sign-ins with an email that has no account: kept this long, without what was typed. */
+  unknown_sign_in_days: number
   session_days: number
   invite_days: number
   signup_link_days: number
