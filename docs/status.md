@@ -41,7 +41,6 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 
 | Problem | Where | Since |
 |---|---|---|
-| The Overview is 147px wider than a 390px phone screen, so it scrolls sideways. A table with a "Status" column overflows | Overview | Re-checked 2026-12-28 |
 | On a hosted server, the Account page asks for `/backups` and gets 404 (in-app backups are off when hosted) | `Account.tsx` shows Backups to every owner | Re-checked 2026-12-28 |
 | Opening a phone check is counted twice on the development site, because React runs effects twice there. The built app counts once | `Phones.tsx` | Known |
 | Adding a phone or tablet starts its self-check straight away. It should just add it, with the check as its own button where "Check again" is | `Phones.tsx` | Found 2026-12-28 |

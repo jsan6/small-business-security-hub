@@ -682,7 +682,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   })}
                 </section>
 
-                <section className="grid gap-5 xl:grid-cols-3">
+                <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
                   <div className="rounded-xl border border-slate-800 bg-[#0d1524] xl:col-span-2">
                     <div className="flex items-center justify-between border-b border-slate-800 p-5">
                       <div>
