@@ -197,6 +197,16 @@ The frontend calls the API at `/api` on its own origin, and Vite forwards those 
 - `API_PROXY_TARGET=http://host:port npm run dev` changes where Vite forwards `/api`.
 - `VITE_API_URL=https://api.example.com` (at build time) makes the frontend call that URL directly. The API must then allow that origin in its CORS settings and use `COOKIE_SECURE=true`.
 
+### A throwaway test copy
+
+To try something by hand without touching your real data, run a second copy with its own database:
+
+1. **Backend:** set `DATABASE_URL` to a new file outside the project's database, run `alembic upgrade head` with it, then start uvicorn on another port, such as 8001. Commands that don't get `DATABASE_URL` use your real `security_hub.db`.
+2. **Frontend:** build with `VITE_TEST_COPY=1` into a separate folder, and serve it with `API_PROXY_TARGET=http://127.0.0.1:8001 npx vite preview --host 127.0.0.1 --port 5174 --outDir <that folder>`. Only one Vite dev server can run per project, which is why this uses a build.
+3. **Open it at `127.0.0.1`, not `localhost`.** Browsers share cookies between ports on the same host, so `localhost:5173` and `localhost:5174` would sign each other out.
+
+`VITE_TEST_COPY=1` shows a yellow "TEST COPY" bar on every page and in the tab title. It's off unless set, and a normal build contains no trace of it.
+
 ### Upgrading a database created before Alembic
 
 A `security_hub.db` made by an older version of the app has tables but no Alembic version record, so `alembic upgrade head` would try to create the tables again and fail. Bring it under Alembic once, from `backend/`:
