@@ -206,7 +206,7 @@ def test_other_databases_are_refused(monkeypatch, capsys, command):
 
     monkeypatch.setattr(backup, "engine", Postgres)
     assert manage.main([command]) == 1
-    assert "PostgreSQL support comes in step 4" in capsys.readouterr().err
+    assert '"Upgrading the database" in docs/deploy.md' in capsys.readouterr().err
 
 
 # -----------------------------------------

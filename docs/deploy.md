@@ -37,12 +37,36 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 
 - [ ] Use a managed PostgreSQL service with **automatic daily backups and point-in-time recovery** turned on, kept for at least 7 days.
 - [ ] **Match PostgreSQL versions.** CI ([ci.yml](../.github/workflows/ci.yml)) and local testing use PostgreSQL 17 for now (18 and 19 are also out). They must use the same major version as the hosting provider, so update them when the provider is chosen, and again before any major upgrade there.
-- [ ] Install the driver (`pip install "psycopg[binary]"`) and set `DATABASE_URL=postgresql+psycopg://…` with TLS required by the provider (for example `?sslmode=require`).
+- [ ] Install the driver (`pip install -r requirements-postgres.txt`, from `backend/`) and set `DATABASE_URL` to the address the provider gives you (`postgres://…` or `postgresql://…`), with TLS required by the provider (for example `?sslmode=require`).
 - [ ] Give the app a database user that owns only Security Hub's database. Don't use the provider's admin account.
 - [ ] Make sure the database accepts connections only from the app server (private network or IP allow-list), never from the whole internet.
-- [ ] **Take a snapshot before every deploy.** On PostgreSQL the server applies new migrations automatically when it starts, and the pre-upgrade backup it makes for SQLite doesn't happen.
+- [ ] Check that the database knows every alphabet, so searches ignore capitals like É as they do on SQLite: `SELECT lower('É')` must give `é`. If it doesn't, the database was made with the `C` locale: make it again with a UTF-8 one, such as `en_US.UTF-8`.
+- [ ] **Take a snapshot before every upgrade**, and follow [Upgrading the database](#upgrading-the-database). The site never upgrades a PostgreSQL database itself, and there's no automatic backup as there is with SQLite.
 - [ ] Rehearse a restore into a separate database once before inviting anyone, and note how long it took.
 - [ ] The built-in backups (`/backups` and `python -m app.manage backup`) only work with SQLite, so the provider's backups replace them.
+
+### Upgrading the database
+
+The site refuses to start on PostgreSQL until the database is at the version its code needs, and says so. A new, empty database is refused too: run step 4 once to set it up.
+
+`manage test-migration` and `manage apply-migrations` only work with SQLite files. On PostgreSQL, from `backend/` with its venv active and the new code installed:
+
+1. **Take a snapshot** with the provider, and wait until it says it's finished.
+2. **Rehearse on a copy.** Restore that snapshot into a new, separate database. In a terminal of its own, set `DATABASE_URL` to the **copy's** address, and run:
+
+   ```bash
+   alembic current                                      # the version it's at now
+   alembic -x i-have-a-snapshot=yes upgrade head
+   alembic check                                        # must say: No new upgrade operations detected
+   ```
+
+   Then start the site on the copy, sign in, and look at a few pages. If anything is wrong, stop here: the real database hasn't been touched. Close that terminal, so the copy's address can't be mixed up with the real one.
+3. **Stop the site.** If anyone used it since step 1, take a new snapshot now.
+4. **Apply.** With `DATABASE_URL` set to the real database: `alembic -x i-have-a-snapshot=yes upgrade head`. It all happens or none of it does. If two people run it at once, the second waits, then finds nothing to do.
+5. **Check.** `alembic current` must show `(head)` and `alembic check` must find nothing. Start the site, sign in, and look at a few pages.
+6. **Delete the copy** from step 2. It holds real data.
+
+If step 5 goes wrong, stop the site, restore the snapshot, and go back to the previous code. Don't downgrade to undo an upgrade: a downgrade can delete data, and Alembic refuses it without the same flag.
 
 ## 4. Secrets in environment variables
 

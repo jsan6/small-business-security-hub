@@ -186,7 +186,7 @@ To use a different database, set `DATABASE_URL` for both Alembic and the API, fo
 export DATABASE_URL="postgresql+psycopg://user:pass@localhost/security_hub"
 ```
 
-(PostgreSQL also needs a driver such as `psycopg` installed.)
+(PostgreSQL also needs `requirements-postgres.txt` installed, and the site won't start until you've set the database up: see [Upgrading the database](deploy.md#upgrading-the-database).)
 
 **Frontend (UI on port 5173)**
 
@@ -216,7 +216,7 @@ python -m app.manage apply-migrations   # stop the site first; backs up, asks, t
 - **`apply-migrations`** refuses while the site is running. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question. If the upgrade fails, it prints the command that puts the backup back.
 - **Starting the site also applies new migrations** (`start.py` and `app.serve`), after a checked backup and without asking. Run `apply-migrations` before starting the site on new code if you want to see it first.
 - **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
-- Both commands work only with SQLite for now. PostgreSQL support comes with step 4 in [status.md](status.md).
+- Both commands work only with SQLite files. For PostgreSQL, follow [Upgrading the database](deploy.md#upgrading-the-database). There, `alembic upgrade` and `downgrade` are refused without `-x i-have-a-snapshot=yes`.
 
 ### A throwaway test copy
 

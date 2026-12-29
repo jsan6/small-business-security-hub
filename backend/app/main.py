@@ -46,8 +46,13 @@ if _certificate_warning := pwned_passwords.startup_warning():
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Hold the database's lock while `uvicorn app.main:app` runs. app.serve takes it itself."""
+    """Hold the database's lock while `uvicorn app.main:app` runs. app.serve takes it itself.
+
+    On PostgreSQL, refuse to start on a database that hasn't been upgraded.
+    """
     if not backup.supported():
+        if backup.engine.dialect.name == "postgresql":
+            backup.prepare_database()
         yield
         return
     with db_lock.hold(backup.database_path()):

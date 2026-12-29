@@ -8,7 +8,8 @@ apply-migrations is the one way to upgrade an existing real database by hand
 (alembic/env.py refuses a bare `alembic upgrade`). It needs the site stopped,
 and makes a verified backup first.
 
-SQLite only for now; PostgreSQL support comes in step 4 (docs/status.md).
+SQLite only. A hosted PostgreSQL database is upgraded with the steps in
+docs/deploy.md: a snapshot from the provider, and a rehearsal on a copy of it.
 """
 
 import hashlib
@@ -24,7 +25,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import make_url
 
-from . import backup, db_lock, migration_guard
+from . import backup, db_lock, migration_guard, postgresql
 
 MISSING = "(none)"
 
@@ -32,8 +33,8 @@ MISSING = "(none)"
 def _database() -> Path:
     if not backup.supported():
         raise backup.BackupError(
-            "This command only works with a SQLite database file for now. "
-            "PostgreSQL support comes in step 4 (see docs/status.md)."
+            "This command only works with a SQLite database file. Nothing was changed. "
+            f"For PostgreSQL: {postgresql.STEPS}."
         )
     path = backup.database_path()
     if not path.exists():
