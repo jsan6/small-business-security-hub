@@ -404,6 +404,17 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
 
+### Two-step sign-in
+
+Optional for everyone; the bell reminds people who haven't turned it on.
+
+- **Turning it on:** Account → Two-step sign-in → Turn on. Enter your password, scan the QR code with an authenticator app (or, on the same phone, tap "Open it in your authenticator app", or type the key), then type the 6-digit code. It's only switched on once a code works. You then get **10 recovery codes**, shown once: save them (Copy, Download or Print) and tick "I've saved these". Other devices are signed out.
+- **Signing in:** password first, then a code from the app or a recovery code (`7kq4 m2xd 9wph` works as well as `7KQ4-M2XD-9WPH`). Each recovery code works once. You have 5 minutes and 5 tries per sign-in, and at most 10 wrong codes an hour per account.
+- **Also asked for** when changing your password, deleting the workspace, leaving, turning two-step off and making new recovery codes. Changing your password keeps two-step on.
+- **Someone knows your password:** a right password with a wrong code is recorded in sign-in history ("Right password, wrong two-step code") and the audit log, and the bell shows an urgent alert, at most once an hour.
+- **Lost your phone and your recovery codes:** an owner can choose **Turn off two-step** for you in People (with their own code, if they use two-step). For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
+- **How it works:** standard time-based codes (TOTP, RFC 6238: 6 digits, 30 seconds, one step of clock drift allowed, no code used twice). The QR code is drawn on the server with [segno](https://pypi.org/project/segno/). The secret is stored in plain text until step 7 encrypts it, so don't run a public server before then; recovery codes are stored only as SHA-256 hashes.
+
 ### Invite links
 
 - **One use, seven days:** each link works once and expires after 7 days. Open invites are listed on the Account page with who they're for, and **Cancel invite** stops a link at once. A workspace can have up to 20 open invites.
