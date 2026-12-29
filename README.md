@@ -82,7 +82,7 @@ This sets up a private Python environment, builds the web interface, creates the
 From the project folder, after the [development setup](docs/GUIDE.md#development-setup-two-servers-live-reload):
 
 ```bash
-(cd backend && .venv/bin/python -m pytest)               # API, isolation and migration tests
+(cd backend && .venv/bin/python -m pytest -n 4 --dist loadfile)  # API, isolation and migration tests
 backend/.venv/bin/python -m pytest agent/tests          # Mac checker
 pwsh agent/windows/tests/run-tests.ps1                  # Windows checker
 (cd frontend && npm run lint && npm run build)          # lint, type-check and build
