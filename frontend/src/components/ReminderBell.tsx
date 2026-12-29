@@ -10,9 +10,11 @@ import {
   DatabaseBackup,
   Globe,
   Hourglass,
+  KeyRound,
   Laptop,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   X,
@@ -42,6 +44,8 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   Devices: 'Devices',
   Wrapped: 'your month in security',
   'Domain check': 'Domain check',
+  'Two-step sign-in': 'Two-step sign-in',
+  'Change password': 'Change password',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -58,6 +62,8 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   domain_certificate: Globe,
   phone_to_fix: Smartphone,
   phone_recheck: Smartphone,
+  two_step_off: ShieldCheck,
+  two_step_alert: KeyRound,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

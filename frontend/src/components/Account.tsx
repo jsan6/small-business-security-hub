@@ -7,6 +7,7 @@ import {
   createInvite,
   createUser,
   deleteUser,
+  disableMemberTwoStep,
   getInvites,
   getUsers,
   inviteLink,
@@ -21,6 +22,7 @@ import {
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
+import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
@@ -475,6 +477,24 @@ function People({ currentUser }: { currentUser: User }) {
     }, 'Unable to reset the password.')
   }
 
+  function turnOffTwoStep(user: User) {
+    if (!window.confirm(
+      `Turn off two-step sign-in for ${user.name}? Do this only if they've lost their phone and their recovery codes. They'll be signed out, and can sign in with their password and turn it on again.`,
+    )) {
+      return
+    }
+    // When you use two-step sign-in yourself, your own code confirms it's you.
+    let code: string | undefined
+    if (currentUser.two_step_enabled_at) {
+      code = window.prompt('Enter the code from your authenticator app (or a recovery code) to confirm.')?.trim()
+      if (!code) return
+    }
+
+    void run(async () => {
+      replace(await disableMemberTwoStep(user.id, code))
+    }, 'Unable to turn off two-step sign-in.')
+  }
+
   function remove(user: User) {
     if (!window.confirm(`Remove ${user.name}'s account? This can't be undone. Records they created stay.`)) {
       return
@@ -609,6 +629,12 @@ function People({ currentUser }: { currentUser: User }) {
                         : user.must_change_password
                           ? 'Waiting to choose their password'
                           : `Last sign-in: ${formatDateTime(user.last_login_at)}`}
+                      {' · '}
+                      {user.two_step_enabled_at ? (
+                        <span className="text-emerald-300">Two-step on</span>
+                      ) : (
+                        <span>Two-step off</span>
+                      )}
                     </p>
                   </div>
 
@@ -638,6 +664,16 @@ function People({ currentUser }: { currentUser: User }) {
                           <KeyRound size={14} aria-hidden="true" />
                           Reset password
                         </button>
+                        {user.two_step_enabled_at && (
+                          <button
+                            type="button"
+                            onClick={() => turnOffTwoStep(user)}
+                            aria-label={`Turn off two-step sign-in for ${user.name}`}
+                            className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                          >
+                            Turn off two-step
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => toggleActive(user)}
@@ -732,6 +768,8 @@ export default function Account({
           </div>
         </section>
       </div>
+
+      <TwoStepSettings user={user} onUserChange={onUserChange} />
 
       <RecentSignIns />
 

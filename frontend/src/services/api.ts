@@ -71,6 +71,8 @@ export interface User {
   is_admin?: boolean
   /** A shared server (only on your own account): its runner does the backups, so the app doesn't offer them. */
   server_hosted?: boolean
+  /** When two-step sign-in was turned on; null when it's off. */
+  two_step_enabled_at?: string | null
 }
 
 export interface AuthStatus {
@@ -105,8 +107,72 @@ export async function signUp(data: Parameters<typeof setupOwner>[0] & { signup_t
   return response.data
 }
 
-export async function login(email: string, password: string): Promise<User> {
+/** The password was right; a code finishes signing in. The ticket is in an HttpOnly cookie. */
+export interface TwoStepRequired {
+  two_step_required: true
+}
+
+export async function login(email: string, password: string): Promise<User | TwoStepRequired> {
   const response = await api.post('/auth/login', { email, password })
+  return response.data
+}
+
+export function needsTwoStep(result: User | TwoStepRequired): result is TwoStepRequired {
+  return 'two_step_required' in result
+}
+
+/** The second step of signing in: an authenticator code or a recovery code. */
+export async function finishTwoStep(code: string): Promise<User> {
+  const response = await api.post('/auth/login/two-step', { code })
+  return response.data
+}
+
+// -----------------------------------------
+// Two-step sign-in settings (see backend/app/two_step_api.py)
+// -----------------------------------------
+
+export interface TwoStepStatus {
+  enabled: boolean
+  enabled_at: string | null
+  recovery_codes_left: number
+}
+
+/** Shown once while setting up; never stored by the browser (Cache-Control: no-store). */
+export interface TwoStepSetup {
+  /** The QR code as an SVG data URI, drawn on the server. */
+  qr_image: string
+  key: string
+  setup_link: string
+}
+
+export async function getTwoStep(): Promise<TwoStepStatus> {
+  const response = await api.get<TwoStepStatus>('/auth/two-step')
+  return response.data
+}
+
+export async function startTwoStep(password: string): Promise<TwoStepSetup> {
+  const response = await api.post<TwoStepSetup>('/auth/two-step/start', { password })
+  return response.data
+}
+
+/** Returns the recovery codes: the only time they're shown. */
+export async function enableTwoStep(code: string): Promise<string[]> {
+  const response = await api.post<{ codes: string[] }>('/auth/two-step/enable', { code })
+  return response.data.codes
+}
+
+export async function disableTwoStep(password: string, code: string): Promise<void> {
+  await api.post('/auth/two-step/disable', { password, code })
+}
+
+export async function newRecoveryCodes(password: string, code: string): Promise<string[]> {
+  const response = await api.post<{ codes: string[] }>('/auth/two-step/recovery-codes', { password, code })
+  return response.data.codes
+}
+
+/** Owners: for a member who lost their phone and recovery codes. Needs the owner's own code if they use two-step. */
+export async function disableMemberTwoStep(userId: number, code?: string): Promise<User> {
+  const response = await api.post<User>(`/users/${userId}/two-step/disable`, { code: code || null })
   return response.data
 }
 
@@ -129,10 +195,12 @@ export async function dismissPasswordWarning(): Promise<void> {
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
+  code?: string,
 ): Promise<User> {
   const response = await api.post('/auth/change-password', {
     current_password: currentPassword,
     new_password: newPassword,
+    code: code || null,
   })
   return response.data
 }
@@ -176,7 +244,7 @@ export async function deleteUser(id: number): Promise<void> {
 
 // Sign-in history (see backend/app/login_events.py)
 
-export type LoginOutcome = 'success' | 'wrong_password' | 'deactivated' | 'rate_limited' | 'unknown_account'
+export type LoginOutcome = 'success' | 'wrong_password' | 'deactivated' | 'rate_limited' | 'unknown_account' | 'wrong_code' | 'code_locked'
 
 export interface LoginEvent {
   id: number
@@ -758,13 +826,14 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
+  | 'Two-step sign-in' | 'Change password'
 
 export interface Reminder {
   key: string
   kind:
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
-    | 'phone_to_fix' | 'phone_recheck'
+    | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -1356,13 +1425,13 @@ export function downloadAccountData(): Promise<void> {
 }
 
 /** Signs the browser out: the server clears the cookie. */
-export async function deleteWorkspace(confirmName: string, password: string): Promise<void> {
-  await api.post('/workspace/delete', { confirm_name: confirmName, password })
+export async function deleteWorkspace(confirmName: string, password: string, code?: string): Promise<void> {
+  await api.post('/workspace/delete', { confirm_name: confirmName, password, code: code || null })
 }
 
 /** Members only. Deletes their own account; signs the browser out. */
-export async function leaveWorkspace(password: string): Promise<void> {
-  await api.post('/account/leave', { password })
+export async function leaveWorkspace(password: string, code?: string): Promise<void> {
+  await api.post('/account/leave', { password, code: code || null })
 }
 
 // -----------------------------------------
