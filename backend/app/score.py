@@ -41,7 +41,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
-from . import mobile_checks, models, tenancy
+from . import ages, mobile_checks, models, tenancy
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
@@ -185,7 +185,7 @@ def _device_checks(db: Session) -> tuple[int, int, int]:
     )
 
 
-def _self_checks(db: Session, today: date) -> tuple[int, int, int, int]:
+def _self_checks(db: Session, now: datetime | None) -> tuple[int, int, int, int]:
     """(phones counted, answers done, answers not done, phones too old to count) from each latest self-check."""
     latest: dict[int, tuple] = {}
     for device_id, checked_at, row_id, done, not_done in db.execute(
@@ -200,8 +200,7 @@ def _self_checks(db: Session, today: date) -> tuple[int, int, int, int]:
         current = latest.get(device_id)
         if current is None or (checked_at, row_id) > current[:2]:
             latest[device_id] = (checked_at, row_id, done, not_done)
-    oldest = today - timedelta(days=mobile_checks.STALE_AFTER_DAYS)
-    fresh = [row for row in latest.values() if row[0].date() >= oldest]
+    fresh = [row for row in latest.values() if not ages.older_than(row[0], mobile_checks.STALE_AFTER_DAYS, now)]
     return (
         len(fresh),
         sum(row[2] for row in fresh),
@@ -215,7 +214,10 @@ def current_profile(db: Session) -> str:
     return settings.profile if settings else "business"
 
 
-def compute(db: Session, today: date | None = None, profile: str | None = None) -> Score | None:
+def compute(
+    db: Session, today: date | None = None, profile: str | None = None, now: datetime | None = None,
+) -> Score | None:
+    """The score. `today` (the person's date) decides what's overdue; `now` decides how old checks are."""
     today = today or date.today()
     profile = profile or current_profile(db)
     baseline = BASELINES[profile]
@@ -238,7 +240,7 @@ def compute(db: Session, today: date | None = None, profile: str | None = None) 
         return None
 
     devices_reporting, checks_passed, checks_failed = _device_checks(db)
-    self_devices, self_done, self_not_done, self_stale = _self_checks(db, today)
+    self_devices, self_done, self_not_done, self_stale = _self_checks(db, now)
     counted_weight = checks_passed + checks_failed + SELF_CHECK_WEIGHT * (self_done + self_not_done)
     if counted_weight:
         maxes = WITH_DEVICES_MAX

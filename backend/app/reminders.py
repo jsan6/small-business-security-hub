@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import backup, checker_download, mobile_checks, models, schemas, score, tenancy
+from . import ages, backup, checker_download, mobile_checks, models, schemas, score, tenancy
 from .auth import current_user
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
@@ -130,14 +130,14 @@ def _tasks(db: Session, user: models.User, today: date) -> list[dict]:
     return found
 
 
-def _stale_risks(db: Session, today: date) -> list[dict]:
+def _stale_risks(db: Session, now: datetime) -> list[dict]:
     found = []
     risks = db.scalars(select(models.Risk).where(models.Risk.status.in_(["open", "in_progress"])))
     for risk in risks:
         updated = risk.updated_at.date()
-        days = (today - updated).days
-        if days <= STALE_RISK_DAYS:
+        if not ages.older_than(risk.updated_at, STALE_RISK_DAYS, now):
             continue
+        days = ages.days_old(risk.updated_at, now)
         level = score.risk_level(risk.likelihood, risk.impact)
         found.append(_reminder(
             f"risk:{risk.id}:stale:{updated.isoformat()}", "risk_stale",
@@ -150,7 +150,7 @@ def _stale_risks(db: Session, today: date) -> list[dict]:
     return found
 
 
-def _checklist_review(db: Session, today: date) -> list[dict]:
+def _checklist_review(db: Session, now: datetime) -> list[dict]:
     profile = score.current_profile(db)
     other = {key for name, keys in score.BASELINES.items() if name != profile for key in keys}
 
@@ -163,10 +163,9 @@ def _checklist_review(db: Session, today: date) -> list[dict]:
         if current is None or (item.assessed_at, item.id) > (current.assessed_at, current.id):
             latest[key] = item
 
-    cutoff = today - timedelta(days=REVIEW_AFTER_DAYS)
     old = sorted(
         (item for item in latest.values()
-         if item.status != "not_assessed" and item.assessed_at.date() < cutoff),
+         if item.status != "not_assessed" and ages.older_than(item.assessed_at, REVIEW_AFTER_DAYS, now)),
         key=lambda item: item.assessed_at,
     )
     if not old:
@@ -330,11 +329,11 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
             continue
 
         checked = check.checked_at if check.checked_at.tzinfo else check.checked_at.replace(tzinfo=timezone.utc)
-        if (now - checked).days > mobile_checks.RECHECK_AFTER_DAYS:
+        if ages.older_than(checked, mobile_checks.RECHECK_AFTER_DAYS, now):
             found.append(_reminder(
                 f"phone:{device.id}:recheck:{checked.date().isoformat()}", "phone_recheck", "warning",
                 f"Time to check {device.name} again",
-                f"It was last checked {_plural((now - checked).days, 'day')} ago. Settings change with updates and "
+                f"It was last checked {_plural(ages.days_old(checked, now), 'day')} ago. Settings change with updates and "
                 "new apps; after 180 days its check stops counting towards the score.",
                 "Devices", checked.date() + timedelta(days=mobile_checks.RECHECK_AFTER_DAYS),
             ))
@@ -432,8 +431,8 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
     now = now or datetime.now(timezone.utc)
     items = (
         _tasks(db, user, today)
-        + _stale_risks(db, today)
-        + _checklist_review(db, today)
+        + _stale_risks(db, now)
+        + _checklist_review(db, now)
         + _backup(db, user, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)

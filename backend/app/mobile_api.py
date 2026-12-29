@@ -11,17 +11,15 @@ Everyone in the workspace can see the list, like the Devices page. Members
 can only change phones that are theirs; owners can change any.
 """
 
-from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import mobile_checks, models, schemas, usage
+from . import ages, mobile_checks, models, schemas, usage
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
-from .security import _utc
 
 MAX_MOBILE_DEVICES = 100
 CHECKS_KEPT_PER_DEVICE = 20
@@ -62,17 +60,12 @@ def _latest(db: Session, device_id: int) -> models.MobileCheck | None:
     )
 
 
-def _age(check: models.MobileCheck) -> timedelta:
-    return models.utc_now() - _utc(check.checked_at)
-
-
 def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
     latest = _latest(db, device.id)
     names = {}
     for user_id in {device.owner_user_id, latest.checked_by_user_id if latest else None} - {None}:
         person = db.get(models.User, user_id)
         names[user_id] = person.name if person else None
-    age = _age(latest) if latest else None
     return {
         "id": device.id,
         "name": device.name,
@@ -89,8 +82,8 @@ def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
             "not_done": latest.not_done,
             "answers": latest.answers,
         },
-        "recheck_due": age is not None and age > timedelta(days=mobile_checks.RECHECK_AFTER_DAYS),
-        "stale": age is not None and age > timedelta(days=mobile_checks.STALE_AFTER_DAYS),
+        "recheck_due": latest is not None and ages.older_than(latest.checked_at, mobile_checks.RECHECK_AFTER_DAYS),
+        "stale": latest is not None and ages.older_than(latest.checked_at, mobile_checks.STALE_AFTER_DAYS),
         "can_manage": _may_manage(user, device),
     }
 
