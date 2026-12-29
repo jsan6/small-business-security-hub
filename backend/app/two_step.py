@@ -2,7 +2,8 @@
 
 Codes (TOTP, RFC 6238): HMAC-SHA1 of the 30-second time step under a shared
 secret, cut to 6 digits. The code from one step either side is accepted too,
-for clock drift, and a step can't be used twice (users.two_step_last_step).
+for clock drift, and a step can't be used twice (users.two_step_last_step),
+not even by two requests at the same moment.
 Candidates are compared with hmac.compare_digest, in constant time.
 
 Recovery codes: 10 per person, 12 characters from an alphabet without look-
@@ -39,6 +40,7 @@ import segno
 from fastapi import HTTPException, Response
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from . import models, pwned_passwords, tenancy
 from .security import COOKIE_SECURE, LoginLimiter
@@ -177,14 +179,29 @@ def _spend_recovery_code(db: Session, user: models.User, code: str) -> bool:
 # Checking a code
 # -----------------------------------------
 
+def _use_step(db: Session, user: models.User, step: int) -> bool:
+    """Use up this code's time step, in one statement: False if another request just did."""
+    used = db.execute(
+        update(models.User)
+        .where(
+            models.User.id == user.id,
+            or_(models.User.two_step_last_step.is_(None), models.User.two_step_last_step < step),
+        )
+        .values(two_step_last_step=step)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if used == 1:
+        set_committed_value(user, "two_step_last_step", step)
+    return used == 1
+
+
 def check_code(db: Session, user: models.User, code: str) -> str | None:
     """'app' or 'recovery' if the code is right (and then it's used up), else None."""
     code = (code or "").strip()
     if not code or not enabled(user):
         return None
     step = matching_step(user.two_step_secret, code, user.two_step_last_step)
-    if step is not None:
-        user.two_step_last_step = step
+    if step is not None and _use_step(db, user, step):
         return "app"
     if len(normalise_recovery_code(code)) == 12 and _spend_recovery_code(db, user, code):
         return "recovery"

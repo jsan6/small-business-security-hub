@@ -13,6 +13,7 @@ and are never logged or shown again.
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from . import models, schemas, two_step
@@ -98,9 +99,18 @@ def enable(
         two_step.wrong_code_limiter.record_failure(key, "setup")
         raise HTTPException(400, two_step.WRONG_CODE)
 
-    user.two_step_enabled_at = models.utc_now()
-    user.two_step_last_step = step
-    user.two_step_started_at = None
+    # In one statement, so of two requests at the same moment only one gets
+    # recovery codes (the other's would already have been replaced).
+    turned_on = db.execute(
+        update(models.User)
+        .where(models.User.id == user.id, models.User.two_step_enabled_at.is_(None))
+        .values(two_step_enabled_at=models.utc_now(), two_step_last_step=step, two_step_started_at=None)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if turned_on != 1:
+        db.rollback()
+        raise HTTPException(409, "Two-step sign-in is already on.")
+    db.refresh(user)
     codes = two_step.new_recovery_codes(db, user)
     # Other devices signed in before it was on: sign them out.
     delete_user_sessions(db, user.id, keep_token=token)
