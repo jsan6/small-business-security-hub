@@ -16,6 +16,7 @@ venv/
 *.db
 *.sqlite
 *.sqlite3
+*.db.lock
 
 # MaxMind GeoLite2 files: their licence doesn't allow sharing them in a repo
 geoip/

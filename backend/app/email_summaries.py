@@ -142,7 +142,7 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
     summary.total = sum(counts.values())
     summary.all_clear = summary.total == 0 and monday.day <= 7
 
-    current = score.compute(db, today)
+    current = score.compute(db, today, now=now)
     if current is not None:
         summary.score = current.score
         week_ago = db.scalar(

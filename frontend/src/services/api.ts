@@ -1,5 +1,6 @@
 
 import axios from 'axios'
+import { errorText, messageUnlessUnreachable } from '../utils/apiError'
 
 export const api = axios.create({
   // Same-origin by default (Vite proxies /api to FastAPI; see vite.config.ts).
@@ -33,23 +34,12 @@ api.interceptors.response.use(
 
 /** The API's error message, if it sent one. */
 export function apiErrorMessage(error: unknown, fallback: string): string {
-  if (axios.isAxiosError(error)) {
-    if (!error.response) {
-      return 'Unable to reach the API. Check that the backend is running.'
-    }
+  return errorText(error, fallback, import.meta.env.DEV)
+}
 
-    const detail = error.response.data?.detail
-
-    if (typeof detail === 'string') return detail
-    if (detail && typeof detail.message === 'string') return detail.message
-
-    if (Array.isArray(detail) && detail.length > 0) {
-      // FastAPI validation errors: [{ loc, msg }, ...]
-      return detail.map((item: { msg?: string }) => item.msg).filter(Boolean).join(' ')
-    }
-  }
-
-  return fallback
+/** Your own message for a failed request, or "couldn't reach Security Hub" if there was no answer. */
+export function requestErrorMessage(error: unknown, message: string): string {
+  return messageUnlessUnreachable(error, message, import.meta.env.DEV)
 }
 
 // -----------------------------------------

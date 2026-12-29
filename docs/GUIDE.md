@@ -37,6 +37,10 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── web.py             # Built frontend + API under /api, security headers
 │   │   ├── backup.py          # Backups, restores, start-up migrations
 │   │   ├── backup_api.py      # Owner-only backup routes
+│   │   ├── migration_tools.py # test-migration and apply-migrations
+│   │   ├── migration_guard.py # Refuses bare alembic upgrades and downgrades of the real database
+│   │   ├── db_lock.py         # One running site per database, and none during a migration
+│   │   ├── ages.py            # How old something is, for reminders, the score and Devices
 │   │   ├── workspace.py       # Who this copy is for: personal or business
 │   │   ├── reminders.py       # Reminders for the header bell, and dismiss/snooze routes
 │   │   ├── wrapped.py         # Security Wrapped: a month's figures, from stored data
@@ -56,7 +60,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
 │   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
-│   │   ├── manage.py          # CLI: users, password reset, backups, email summaries
+│   │   ├── manage.py          # CLI: users, password reset, backups, migrations, email summaries
 │   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction, User, AuditEvent)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
@@ -165,14 +169,16 @@ cd backend
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
-alembic upgrade head               # create or update the database schema
+alembic upgrade head               # first time only: create the database
 uvicorn app.main:app --reload
 ```
 
 - Health check: http://127.0.0.1:8000/health
 - Interactive API docs: http://127.0.0.1:8000/docs
 
-In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) on first run and applies any new migrations after that. Run it again whenever you pull changes that add a migration.
+In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) the first time. After that, use the commands in [Testing and applying migrations](#testing-and-applying-migrations) whenever you pull or write a migration.
+
+Only one copy of the site can use a SQLite database at a time: a second `app.serve` or `uvicorn` on the same database says so and stops. The lock is on `security_hub.db.lock`. The system releases it when the site ends, even after a crash, so that file can stay where it is.
 
 To use a different database, set `DATABASE_URL` for both Alembic and the API, for example:
 
@@ -197,6 +203,21 @@ The frontend calls the API at `/api` on its own origin, and Vite forwards those 
 - `API_PROXY_TARGET=http://host:port npm run dev` changes where Vite forwards `/api`.
 - `VITE_API_URL=https://api.example.com` (at build time) makes the frontend call that URL directly. The API must then allow that origin in its CORS settings and use `COOKIE_SECURE=true`.
 
+### Testing and applying migrations
+
+Use only these two commands on your real database, from `backend/` with its venv active:
+
+```bash
+python -m app.manage test-migration     # try the newest migration on a temporary copy
+python -m app.manage apply-migrations   # stop the site first; backs up, asks, then upgrades
+```
+
+- **`test-migration`** copies the database, then goes up, down one step and up again on the copy only. It compares record counts and table structure after each step and prints PASS or FAIL. The real file is only read, and its checksum is compared before and after. If someone uses the site during the test, the checksum changes and the test fails, so stop the site and run it again. It doesn't compare the contents of each record.
+- **`apply-migrations`** refuses while the site is running. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question. If the upgrade fails, it prints the command that puts the backup back.
+- **Starting the site also applies new migrations** (`start.py` and `app.serve`), after a checked backup and without asking. Run `apply-migrations` before starting the site on new code if you want to see it first.
+- **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
+- Both commands work only with SQLite for now. PostgreSQL support comes with step 4 in [status.md](status.md).
+
 ### A throwaway test copy
 
 To try something by hand without touching your real data, run a second copy with its own database:
@@ -215,7 +236,7 @@ A `security_hub.db` made by an older version of the app has tables but no Alembi
 cp security_hub.db security_hub.db.bak   # keep a backup
 python -m app.migrate_assets             # only if assets lacks manufacturer/model/OS/criticality/status/updated_at
 alembic stamp aa1032941b31               # mark it as matching the baseline migration
-alembic upgrade head                     # apply everything after the baseline
+python -m app.manage apply-migrations    # back up, then apply everything after the baseline
 alembic check                            # should print "No new upgrade operations detected."
 ```
 

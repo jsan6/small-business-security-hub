@@ -2,6 +2,7 @@ from logging.config import fileConfig
 
 from alembic import context
 
+from app import migration_guard
 from app import models  # noqa: F401  (registers all tables on Base.metadata)
 from app.database import Base, engine
 
@@ -48,6 +49,10 @@ def _run(connection) -> None:
         # rebuilds the table instead.
         render_as_batch=connection.dialect.name == "sqlite",
         compare_type=True,
+    )
+    # Before anything runs: no bare upgrade or downgrade of the real database.
+    migration_guard.check(
+        connection, context.get_context(), config, context.get_x_argument(as_dictionary=True)
     )
 
     with context.begin_transaction():

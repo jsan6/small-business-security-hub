@@ -28,7 +28,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, delete
 
-from . import models
+from . import migration_guard, models
 from .database import BACKEND_DIR, SessionLocal, engine
 
 KINDS = ("auto", "manual", "pre-upgrade", "pre-restore")
@@ -157,6 +157,24 @@ def _copy_database(source: Path, destination: Path) -> None:
         src.close()
 
 
+def verify_copy(path: Path, source: Path) -> None:
+    """Check that a fresh copy opens, is undamaged and is at the same version as its source."""
+    try:
+        connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+        try:
+            healthy = connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            same = healthy and _read_revision(connection) == read_revision(source)
+        finally:
+            connection.close()
+    except sqlite3.DatabaseError:
+        same = False
+    if not same:
+        raise BackupError(
+            "The backup didn't pass its check, so it wasn't kept, and your data wasn't changed. "
+            "Your disk may be full or failing, or the database damaged. Your earlier backups are still there."
+        )
+
+
 def create_backup(kind: str) -> BackupInfo:
     if kind not in KINDS:
         raise ValueError(f"Unknown backup kind: {kind}")
@@ -177,6 +195,11 @@ def create_backup(kind: str) -> BackupInfo:
         partial = directory / f".{name}.partial"
         try:
             _copy_database(source, partial)
+            # Checked before it gets its name, so a bad backup is never listed
+            # and never pushes out a good one. Not before a restore: that may
+            # be how someone is replacing a damaged database.
+            if kind != "pre-restore":
+                verify_copy(partial, source)
             os.chmod(partial, 0o600)
             os.replace(partial, directory / name)
         finally:
@@ -237,21 +260,58 @@ def _read_revision(connection: sqlite3.Connection) -> str | None:
     return row[0] if row else None
 
 
+def read_revision(path: Path) -> str | None:
+    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+    try:
+        return _read_revision(connection)
+    finally:
+        connection.close()
+
+
 def _tables(connection: sqlite3.Connection) -> set[str]:
     rows = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
     return {row[0] for row in rows}
 
 
-def upgrade_file(path: Path) -> None:
-    """Bring a SQLite database file up to the current schema."""
+def upgrade_file(path: Path, *, backed_up: bool = False) -> None:
+    """Bring a SQLite database file up to the current schema.
+
+    Pass backed_up=True only right after a verified backup: without it, the
+    guard in alembic/env.py refuses to touch the real database.
+    """
     file_engine = create_engine(f"sqlite:///{path}")
     try:
         with file_engine.begin() as connection:
             config = _alembic_config()
             config.attributes["connection"] = connection
+            config.attributes[migration_guard.BACKED_UP] = backed_up
             command.upgrade(config, "head")
     finally:
         file_engine.dispose()
+
+
+def existing_revision(path: Path) -> str | None:
+    """An existing database's version (None if it's empty), or BackupError if it can't be upgraded."""
+    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+    try:
+        revision = _read_revision(connection)
+        has_tables = bool(_tables(connection))
+    finally:
+        connection.close()
+
+    if revision is None and has_tables:
+        raise BackupError(
+            f"{path} was created before database migrations were added. "
+            "See \"Upgrading a database created before Alembic\" in docs/GUIDE.md."
+        )
+
+    if revision is not None and revision not in known_revisions():
+        raise BackupError(
+            f"{path} was created by a newer version of Security Hub. "
+            "Update Security Hub, or restore a backup made with this version."
+        )
+
+    return revision
 
 
 def prepare_database() -> list[str]:
@@ -275,34 +335,16 @@ def prepare_database() -> list[str]:
         upgrade_file(path)
         return [f"Created a new database at {path}"]
 
-    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
-    try:
-        revision = _read_revision(connection)
-        has_tables = bool(_tables(connection))
-    finally:
-        connection.close()
-
+    revision = existing_revision(path)
     if revision == head_revision():
         return []
-
-    if revision is None and has_tables:
-        raise BackupError(
-            f"{path} was created before database migrations were added. "
-            "See \"Upgrading a database created before Alembic\" in the README."
-        )
-
-    if revision is not None and revision not in known_revisions():
-        raise BackupError(
-            f"{path} was created by a newer version of Security Hub. "
-            "Update Security Hub, or restore a backup made with this version."
-        )
 
     notes = []
     if revision is not None:
         safety = create_backup("pre-upgrade")
         notes.append(f"Backed up the database before updating it: {safety.path}")
 
-    upgrade_file(path)
+    upgrade_file(path, backed_up=revision is not None)
     notes.append("Updated the database to the latest version.")
     return notes
 

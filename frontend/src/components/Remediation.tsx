@@ -34,6 +34,7 @@ import {
   type RemediationPriority,
   type RemediationStatus,
   type Risk,
+  requestErrorMessage,
 } from '../services/api'
 import { todayISO } from '../utils/dates'
 
@@ -626,7 +627,7 @@ export default function Remediation() {
       applyData(await fetchAll())
     } catch (err) {
       console.error('Unable to load remediation data:', err)
-      setError('Unable to load remediation actions. Check that the API is running.')
+      setError(requestErrorMessage(err, 'Unable to load remediation actions.'))
     } finally {
       setLoading(false)
     }
@@ -644,7 +645,7 @@ export default function Remediation() {
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load remediation data:', err)
-        setError('Unable to load remediation actions. Check that the API is running.')
+        setError(requestErrorMessage(err, 'Unable to load remediation actions.'))
       })
       .finally(() => {
         if (!ignore) setLoading(false)
@@ -821,7 +822,7 @@ export default function Remediation() {
       setEditing(null)
     } catch (err) {
       console.error('Unable to save remediation action:', err)
-      setError('Unable to save the action. Check the information and try again.')
+      setError(requestErrorMessage(err, 'Unable to save the action. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -839,7 +840,7 @@ export default function Remediation() {
       )
     } catch (err) {
       console.error('Unable to update remediation action:', err)
-      setError('Unable to update the action status.')
+      setError(requestErrorMessage(err, 'Unable to update the action status.'))
     }
   }
 
@@ -854,7 +855,7 @@ export default function Remediation() {
       setEditing(null)
     } catch (err) {
       console.error('Unable to delete remediation action:', err)
-      setError('Unable to delete the action.')
+      setError(requestErrorMessage(err, 'Unable to delete the action.'))
     } finally {
       setSaving(false)
     }

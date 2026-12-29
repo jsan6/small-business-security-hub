@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -6,7 +7,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from . import models, schemas, score, usage
+from . import backup, db_lock, models, schemas, score, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -38,12 +39,25 @@ from fastapi.middleware.cors import CORSMiddleware
 if _certificate_warning := pwned_passwords.startup_warning():
     logging.getLogger("security_hub").warning(_certificate_warning)
 
-# The schema is managed by Alembic. Run `alembic upgrade head` from backend/
-# before starting the API; the app no longer creates tables on startup.
+# The schema is managed by Alembic. Run `alembic upgrade head` (new database) or
+# `python -m app.manage apply-migrations` (existing one) from backend/ before
+# starting the API; the app no longer creates tables on startup.
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Hold the database's lock while `uvicorn app.main:app` runs. app.serve takes it itself."""
+    if not backup.supported():
+        yield
+        return
+    with db_lock.hold(backup.database_path()):
+        yield
+
 
 app = FastAPI(
     title="Small Business Security Hub API",
     version="0.3.0",
+    lifespan=lifespan,
     description=(
         "Security documentation and remediation management platform. "
         "This MVP does not perform automated security scanning "

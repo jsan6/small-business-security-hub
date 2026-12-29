@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import webbrowser
+from contextlib import nullcontext
 from pathlib import Path
 
 from .database import BACKEND_DIR
@@ -96,14 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.certfile:
         os.environ["COOKIE_SECURE"] = "true"
 
-    from sqlalchemy import func, select
-
-    import uvicorn
-
-    from . import backup, models, signup_links, two_step
-    from .database import SessionLocal
-    from .tenancy import unscoped
-    from .web import create_app
+    from . import backup, db_lock
 
     frontend_dir = Path(os.getenv("FRONTEND_DIST", DEFAULT_FRONTEND_DIR)).resolve()
     if not (frontend_dir / "index.html").is_file():
@@ -122,6 +116,26 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+
+    # Held until the server stops; see db_lock.py.
+    lock = db_lock.hold(backup.database_path()) if backup.supported() else nullcontext()
+    try:
+        with lock:
+            return _run(args, frontend_dir)
+    except db_lock.DatabaseInUse as error:
+        print(f"Can't start: {error}", file=sys.stderr)
+        return 1
+
+
+def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
+    from sqlalchemy import func, select
+
+    import uvicorn
+
+    from . import backup, models, signup_links, two_step
+    from .database import SessionLocal
+    from .tenancy import unscoped
+    from .web import create_app
 
     try:
         notes = backup.prepare_database()
