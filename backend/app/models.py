@@ -329,6 +329,13 @@ class User(WorkspaceScoped, Base):
         Integer, nullable=True
     )
 
+    # When a setup that isn't finished yet made its secret. Within 15 minutes,
+    # starting again shows the same key; after that the hourly job clears it.
+    # Empty once two-step is on, or when no setup is pending.
+    two_step_started_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
+
 
 class RecoveryCode(Base):
     """One-time codes for signing in when the authenticator app is lost.
