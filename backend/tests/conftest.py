@@ -15,6 +15,12 @@ os.environ["PASSWORD_BREACH_CHECK"] = "off"
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
+def pytest_configure(config):
+    """In parallel (-n), keep each file's tests together: they share a database and build on each other."""
+    if config.getoption("dist", "no") not in ("no", "loadfile"):
+        raise pytest.UsageError("Run these tests in parallel with: python -m pytest -q -n 4 --dist loadfile")
+
+
 def alembic_config():
     from alembic.config import Config
 

@@ -646,7 +646,8 @@ The Reports page (and the Overview's "What to do next") ranks open remediation a
 # Backend tests (from backend/, with the venv active and requirements-dev.txt installed).
 # tests/conftest.py points DATABASE_URL at a temporary SQLite file and builds
 # it with `alembic upgrade head`, so tests never touch security_hub.db.
-pytest
+pytest -n 4 --dist loadfile   # the full suite, 4 files at a time
+pytest tests/test_score.py    # one file
 
 # Frontend
 npm run lint      # ESLint
@@ -660,6 +661,6 @@ npm run preview   # Serve the production build locally
 1. Edit the models in [backend/app/models.py](../backend/app/models.py).
 2. From `backend/`, generate a migration: `alembic revision --autogenerate -m "add asset location"`.
 3. Read the generated file in `alembic/versions/` and fix anything autogenerate missed. For example, it can't detect renames, and it doesn't backfill data for new NOT NULL columns.
-4. Apply it with `alembic upgrade head`, then run `pytest`.
+4. Run `pytest`, then test and apply it with the two commands in [Testing and applying migrations](#testing-and-applying-migrations).
 
 `tests/test_migrations.py` fails if the models and migrations disagree, and checks that every migration can be downgraded and re-applied. On SQLite, migrations run in Alembic's batch mode, which rebuilds a table to change a column.
