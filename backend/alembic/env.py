@@ -2,7 +2,7 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from app import migration_guard
+from app import migration_guard, postgresql
 from app import models  # noqa: F401  (registers all tables on Base.metadata)
 from app.database import Base, engine
 
@@ -55,8 +55,13 @@ def _run(connection) -> None:
         connection, context.get_context(), config, context.get_x_argument(as_dictionary=True)
     )
 
+    on_postgresql = connection.dialect.name == "postgresql"
     with context.begin_transaction():
+        if on_postgresql:
+            postgresql.wait_for_other_upgrades(connection)
         context.run_migrations()
+        if on_postgresql:
+            postgresql.advance_ids(connection)
 
 
 if context.is_offline_mode():

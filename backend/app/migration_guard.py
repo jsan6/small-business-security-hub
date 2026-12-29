@@ -3,7 +3,10 @@
 alembic/env.py calls this before any migration runs. The real database is the
 default one (database.DEFAULT_DATABASE_URL). What counts is the file actually
 open, so reaching it through DATABASE_URL or a symlink changes nothing. Any
-other database, and a brand-new one with no tables, is unaffected.
+other SQLite file, and a brand-new one with no tables, is unaffected.
+
+On PostgreSQL there's no telling which database is the real one, so all of
+them need the flag that says you have a snapshot (postgresql.py).
 """
 
 import os
@@ -11,7 +14,7 @@ import os
 from alembic.util import CommandError
 from sqlalchemy.engine import make_url
 
-from . import database
+from . import database, postgresql
 
 BACKUP_FLAG = "i-have-a-backup"
 # Set in Config.attributes by backup.upgrade_file, once a verified backup exists.
@@ -45,7 +48,12 @@ def check(connection, migration_context, config, x_arguments: dict) -> None:
     # and revision have other names. Looking at the command, not its steps,
     # refuses it even when there'd be nothing to do.
     work = getattr(migration_context.opts.get("fn"), "__name__", "")
-    if work not in ("upgrade", "downgrade") or not is_real_database(connection):
+    if work not in ("upgrade", "downgrade"):
+        return
+    if connection.dialect.name == "postgresql":
+        postgresql.check_allowed(work, x_arguments)
+        return
+    if not is_real_database(connection):
         return
 
     if work == "downgrade":

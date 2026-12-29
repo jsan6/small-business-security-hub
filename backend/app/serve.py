@@ -5,7 +5,8 @@
     python -m app.serve --host 0.0.0.0 --certfile cert.pem --keyfile key.pem
 
 Before starting it creates or updates the database (backing it up first),
-and while it runs it makes a backup every day. The frontend must already be
+and while it runs it makes a backup every day. On PostgreSQL it does neither:
+it refuses to start until the database is upgraded (docs/deploy.md). The frontend must already be
 built (frontend/dist); start.py in the project folder does that for you.
 """
 

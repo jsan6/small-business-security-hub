@@ -22,9 +22,13 @@ def pytest_configure(config):
 
 
 def alembic_config():
+    from argparse import Namespace
+
     from alembic.config import Config
 
-    return Config(str(BACKEND_DIR / "alembic.ini"))
+    # PostgreSQL upgrades need the flag that says there's a snapshot (app/postgresql.py).
+    flags = ["i-have-a-snapshot=yes"] if databases.ON_POSTGRESQL else []
+    return Config(str(BACKEND_DIR / "alembic.ini"), cmd_opts=Namespace(x=flags))
 
 
 def _hash_passwords_cheaply():

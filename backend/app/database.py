@@ -12,9 +12,22 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 # it is started from (start.py runs from the project root).
 DEFAULT_DATABASE_URL = f"sqlite:///{BACKEND_DIR / 'security_hub.db'}"
 
-DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+
+def with_driver(url: str) -> str:
+    """Hosting providers write postgres:// or postgresql://, without naming the driver we install."""
+    scheme, separator, rest = url.partition("://")
+    return f"postgresql+psycopg://{rest}" if separator and scheme in ("postgres", "postgresql") else url
+
+
+def engine_options(url: str) -> dict:
+    if url.startswith("sqlite"):
+        return {"connect_args": {"check_same_thread": False}}
+    # A hosted database closes idle connections. Check each one before using it, and replace a dead one.
+    return {"pool_pre_ping": True}
+
+
+DATABASE_URL = with_driver(os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL))
+engine = create_engine(DATABASE_URL, **engine_options(DATABASE_URL))
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 

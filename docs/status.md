@@ -7,7 +7,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 - [x] Manual test of sign-up links locally with `SIGNUP_MODE=invite`. Done on a throwaway test copy on 2026-12-28. All six steps passed: a new link makes a separate workspace; reused and cancelled links are refused; download, then delete; the deleted account can't sign in; the audit log shows the link events.
 - [ ] Legal review of the privacy page and [privacy.md](privacy.md) before a wider launch. They describe what the code does, and aren't legal advice.
 - [ ] Set `PRIVACY_CONTACT_EMAIL`, and decide retention limits for the data that has none yet (see [Kept with no time limit](#kept-with-no-time-limit)).
-- [ ] Run the app itself on PostgreSQL at least once before hosting. CI runs the tests on SQLite and on PostgreSQL 17, and they pass on both.
+- [x] Run the app itself on PostgreSQL at least once before hosting. Done 2026-12-29 on a throwaway PostgreSQL 17 database: set-up, saving, searching and the main pages. CI runs the tests on SQLite and PostgreSQL 17, and they pass on both. Do it again on the hosting provider's own database.
 
 ## Features
 
@@ -98,7 +98,7 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 2. ~~Leaked-password check~~ Done (PR #41), tested by hand against the real service
 3. ~~Two-step sign-in with recovery codes (also asked for on delete, leave and password change)~~ Done (PR #42), tested by hand on an iPhone
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
-4. PostgreSQL: run the app and the tests on it in CI
+4. PostgreSQL: run the app and the tests on it in CI. Done except for enforcing links between records on SQLite too, which waits for a hand test
 5. Step 7: encrypt device data
 6. Email sending, and "Forgot your password?" with an emailed code
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)

@@ -28,7 +28,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, delete
 
-from . import migration_guard, models
+from . import migration_guard, models, postgresql
 from .database import BACKEND_DIR, SessionLocal, engine
 
 KINDS = ("auto", "manual", "pre-upgrade", "pre-restore")
@@ -318,9 +318,14 @@ def prepare_database() -> list[str]:
     """Create or upgrade the database before the app starts.
 
     Makes a pre-upgrade backup before changing an existing database. Returns
-    notes to show the person.
+    notes to show the person. PostgreSQL is only checked, never changed.
     """
-    if not supported():
+    if engine.dialect.name == "postgresql":
+        if problem := postgresql.why_not_ready(engine, head_revision(), known_revisions()):
+            raise BackupError(problem)
+        return []
+
+    if not supported():  # an in-memory SQLite database
         config = _alembic_config()
         with engine.begin() as connection:
             config.attributes["connection"] = connection
