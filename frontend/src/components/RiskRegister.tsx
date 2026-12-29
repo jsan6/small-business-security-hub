@@ -15,11 +15,13 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  Trash2,
   X,
 } from 'lucide-react'
 
 import {
   createRisk,
+  deleteRisk,
   getRisks,
   updateRisk,
   type Risk,
@@ -109,6 +111,7 @@ export default function RiskRegister() {
   const [risks, setRisks] = useState<Risk[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] =
@@ -239,6 +242,28 @@ export default function RiskRegister() {
     } catch (err) {
       console.error('Unable to update risk:', err)
       setError(requestErrorMessage(err, 'Unable to update the risk status.'))
+    }
+  }
+
+  async function handleDelete(risk: Risk) {
+    const confirmed = window.confirm(
+      `Delete the risk "${risk.title}"? This can't be undone. ` +
+        'Any remediation actions linked to it stay, without the link.',
+    )
+    if (!confirmed) return
+
+    try {
+      setDeletingId(risk.id)
+      setError('')
+
+      await deleteRisk(risk.id)
+
+      setRisks((current) => current.filter((item) => item.id !== risk.id))
+    } catch (err) {
+      console.error('Unable to delete risk:', err)
+      setError(requestErrorMessage(err, 'Unable to delete the risk.'))
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -395,7 +420,7 @@ export default function RiskRegister() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left">
+            <table className="w-full min-w-[1000px] text-left">
               <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-5 py-4 font-medium">Risk</th>
@@ -404,6 +429,9 @@ export default function RiskRegister() {
                   <th className="px-5 py-4 font-medium">Risk Level</th>
                   <th className="px-5 py-4 font-medium">Status</th>
                   <th className="px-5 py-4 font-medium">Update Status</th>
+                  <th className="px-5 py-4 font-medium">
+                    <span className="sr-only">Delete</span>
+                  </th>
                 </tr>
               </thead>
 
@@ -465,6 +493,19 @@ export default function RiskRegister() {
                           <option value="mitigated">Mitigated</option>
                           <option value="accepted">Accepted</option>
                         </select>
+                      </td>
+
+                      <td className="px-5 py-5">
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(risk)}
+                          disabled={deletingId === risk.id}
+                          aria-label={`Delete risk ${risk.title}`}
+                          className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs text-slate-300 transition hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
+                        >
+                          <Trash2 size={15} aria-hidden="true" />
+                          Delete risk
+                        </button>
                       </td>
                     </tr>
                   )
