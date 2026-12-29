@@ -77,7 +77,7 @@ export default function AuthGate() {
         if (ignore) return
         setState({
           phase: 'unreachable',
-          message: apiErrorMessage(err, 'Unable to reach the API.'),
+          message: apiErrorMessage(err, 'Security Hub couldn’t load. Try again.'),
         })
       })
 

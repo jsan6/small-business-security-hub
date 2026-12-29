@@ -26,6 +26,7 @@ import {
   type Assessment,
   type AssessmentStatus,
   type EvidenceStatus,
+  requestErrorMessage,
 } from '../services/api'
 
 import {
@@ -568,7 +569,7 @@ export default function SecurityAssessments() {
       setAssessments(data)
     } catch (err) {
       console.error('Unable to load assessments:', err)
-      setError('Unable to load assessments. Check that the API is running.')
+      setError(requestErrorMessage(err, 'Unable to load assessments.'))
     } finally {
       setLoading(false)
     }
@@ -586,7 +587,7 @@ export default function SecurityAssessments() {
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load assessments:', err)
-        setError('Unable to load assessments. Check that the API is running.')
+        setError(requestErrorMessage(err, 'Unable to load assessments.'))
       })
       .finally(() => {
         if (!ignore) setLoading(false)
@@ -704,7 +705,7 @@ export default function SecurityAssessments() {
       setEditing(null)
     } catch (err) {
       console.error('Unable to save assessment:', err)
-      setError('Unable to save the assessment. Check the information and try again.')
+      setError(requestErrorMessage(err, 'Unable to save the assessment. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -735,7 +736,7 @@ export default function SecurityAssessments() {
       setEditing(null)
     } catch (err) {
       console.error('Unable to clear assessment:', err)
-      setError('Unable to clear the assessment.')
+      setError(requestErrorMessage(err, 'Unable to clear the assessment.'))
       await loadAssessments()
     } finally {
       setSaving(false)

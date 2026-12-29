@@ -16,6 +16,7 @@ import {
   type Assessment,
   type RemediationAction,
   type Risk,
+  requestErrorMessage,
 } from '../services/api'
 import { todayISO } from '../utils/dates'
 import { useWorkspace } from '../workspace'
@@ -201,7 +202,7 @@ export default function Reports() {
       setData(await fetchReportData())
     } catch (err) {
       console.error('Unable to load report data:', err)
-      setError('Unable to load report data. Check that the API is running.')
+      setError(requestErrorMessage(err, 'Unable to load report data.'))
     } finally {
       setLoading(false)
     }
@@ -219,7 +220,7 @@ export default function Reports() {
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load report data:', err)
-        setError('Unable to load report data. Check that the API is running.')
+        setError(requestErrorMessage(err, 'Unable to load report data.'))
       })
       .finally(() => {
         if (!ignore) setLoading(false)

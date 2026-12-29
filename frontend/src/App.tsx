@@ -37,11 +37,13 @@ import {
   deleteAsset,
   getWorkspace,
   logout,
+  apiErrorMessage,
   type Asset,
   type AssetPayload,
   type DashboardData,
   type User,
   PRIVACY_PATH,
+  requestErrorMessage,
 } from './services/api'
 import RiskRegister from './components/RiskRegister'
 import SecurityAssessments from './components/SecurityAssessments'
@@ -76,6 +78,8 @@ const navigation = [
   { label: 'Admin', icon: Gauge, adminOnly: true },
   { label: 'Feedback', icon: MessageSquare, adminOnly: true },
 ]
+
+const LOAD_FAILED = 'Your data couldn’t be loaded. Try again.'
 
 const emptyForm: AssetPayload = {
   name: '',
@@ -288,8 +292,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
       setDashboard(dashboardData)
       setAssets(assetData.items)
-    } catch {
-      setError('Unable to connect to the API. Check that your backend is running.')
+    } catch (err) {
+      setError(apiErrorMessage(err, LOAD_FAILED))
     } finally {
       setLoading(false)
     }
@@ -306,9 +310,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         setDashboard(dashboardData)
         setAssets(assetData.items)
       })
-      .catch(() => {
+      .catch((err) => {
         if (!ignore) {
-          setError('Unable to connect to the API. Check that your backend is running.')
+          setError(apiErrorMessage(err, LOAD_FAILED))
         }
       })
       .finally(() => {
@@ -393,8 +397,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       setModalOpen(false)
       setEditingAsset(null)
       await loadData()
-    } catch {
-      setError('Unable to save the asset. Check the information and try again.')
+    } catch (err) {
+      setError(requestErrorMessage(err, 'Unable to save the asset. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -413,8 +417,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       await deleteAsset(asset.id)
       setSuccess(`${asset.name} was deleted.`)
       await loadData()
-    } catch {
-      setError('Unable to delete this asset. Please try again.')
+    } catch (err) {
+      setError(requestErrorMessage(err, 'Unable to delete this asset. Please try again.'))
     }
   }
 

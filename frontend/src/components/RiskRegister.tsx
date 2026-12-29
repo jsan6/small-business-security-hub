@@ -24,6 +24,7 @@ import {
   updateRisk,
   type Risk,
   type RiskPayload,
+  requestErrorMessage,
 } from '../services/api'
 import { useWorkspace } from '../workspace'
 import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
@@ -124,7 +125,7 @@ export default function RiskRegister() {
       setRisks(data)
     } catch (err) {
       console.error('Unable to load risks:', err)
-      setError('Unable to load risks. Check that the API is running.')
+      setError(requestErrorMessage(err, 'Unable to load risks.'))
     } finally {
       setLoading(false)
     }
@@ -142,7 +143,7 @@ export default function RiskRegister() {
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load risks:', err)
-        setError('Unable to load risks. Check that the API is running.')
+        setError(requestErrorMessage(err, 'Unable to load risks.'))
       })
       .finally(() => {
         if (!ignore) setLoading(false)
@@ -215,7 +216,7 @@ export default function RiskRegister() {
       await loadRisks()
     } catch (err) {
       console.error('Unable to create risk:', err)
-      setError('Unable to create risk. Check the information and try again.')
+      setError(requestErrorMessage(err, 'Unable to create risk. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -237,7 +238,7 @@ export default function RiskRegister() {
       )
     } catch (err) {
       console.error('Unable to update risk:', err)
-      setError('Unable to update the risk status.')
+      setError(requestErrorMessage(err, 'Unable to update the risk status.'))
     }
   }
 
