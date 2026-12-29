@@ -250,7 +250,7 @@ class RemediationAction(WorkspaceScoped, Base):
     )
 
     # Optional links to what this action addresses. The API clears risk_id
-    # when a risk is deleted (SQLite does not enforce ON DELETE by default).
+    # when a risk is deleted itself, so the audit log can say how many.
     risk_id: Mapped[int | None] = mapped_column(
         ForeignKey("risks.id", ondelete="SET NULL"),
         index=True,

@@ -668,4 +668,4 @@ npm run preview   # Serve the production build locally
 3. Read the generated file in `alembic/versions/` and fix anything autogenerate missed. For example, it can't detect renames, and it doesn't backfill data for new NOT NULL columns.
 4. Run `pytest` (CI also runs it on PostgreSQL), then test and apply it with the two commands in [Testing and applying migrations](#testing-and-applying-migrations).
 
-`tests/test_migrations.py` fails if the models and migrations disagree, and checks that every migration can be downgraded and re-applied. On SQLite, migrations run in Alembic's batch mode, which rebuilds a table to change a column.
+`tests/test_migrations.py` fails if the models and migrations disagree, and checks that every migration can be downgraded and re-applied. On SQLite, migrations run in Alembic's batch mode, which rebuilds a table to change a column. SQLite enforces links between records (foreign keys) like PostgreSQL does, except while a migration runs, because dropping the old table would also delete what belongs to it.

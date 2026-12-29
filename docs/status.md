@@ -98,7 +98,7 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 2. ~~Leaked-password check~~ Done (PR #41), tested by hand against the real service
 3. ~~Two-step sign-in with recovery codes (also asked for on delete, leave and password change)~~ Done (PR #42), tested by hand on an iPhone
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
-4. PostgreSQL: run the app and the tests on it in CI. Done except for enforcing links between records on SQLite too, which waits for a hand test
+4. ~~PostgreSQL: run the app and the tests on it in CI, and make SQLite and PostgreSQL behave the same~~ Done (PRs #45 to #51)
 5. Step 7: encrypt device data
 6. Email sending, and "Forgot your password?" with an emailed code
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
