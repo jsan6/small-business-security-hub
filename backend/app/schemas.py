@@ -351,6 +351,8 @@ class TwoStepStatus(BaseModel):
     enabled: bool
     enabled_at: datetime | None
     recovery_codes_left: int
+    # Off, but a setup started in the last 15 minutes: Continue shows the same key.
+    setup_pending: bool = False
 
 
 class UserCreate(BaseModel):

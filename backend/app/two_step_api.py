@@ -49,6 +49,7 @@ def status(db: Session = Depends(get_db), user: models.User = Depends(current_us
         "enabled": two_step.enabled(user),
         "enabled_at": user.two_step_enabled_at,
         "recovery_codes_left": two_step.recovery_codes_left(db, user) if two_step.enabled(user) else 0,
+        "setup_pending": two_step.setup_pending(user),
     }
 
 
@@ -59,14 +60,16 @@ def start(
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
 ):
-    """A new secret, not switched on until a code from it works."""
+    """The key to add to the app; switched on only once a code from it works.
+
+    Within 15 minutes of starting, it's the same key again (leaving Safari for
+    the app can reload the page); after that, a new one. Always needs the password.
+    """
     if two_step.enabled(user):
         raise HTTPException(409, "Two-step sign-in is already on.")
     _confirm_password(user, payload.password, request)
 
-    secret = two_step.new_secret()
-    user.two_step_secret = secret
-    user.two_step_last_step = None
+    secret = two_step.start_setup(user)
     db.commit()
 
     link = two_step.setup_uri(secret, user.email)
@@ -97,6 +100,7 @@ def enable(
 
     user.two_step_enabled_at = models.utc_now()
     user.two_step_last_step = step
+    user.two_step_started_at = None
     codes = two_step.new_recovery_codes(db, user)
     # Other devices signed in before it was on: sign them out.
     delete_user_sessions(db, user.id, keep_token=token)
@@ -121,7 +125,7 @@ def disable(
     two_step.turn_off(db, user)
     audit.log("auth.two_step_off", "Turned off two-step sign-in", entity_type="user", entity_id=user.id)
     db.commit()
-    return {"enabled": False, "enabled_at": None, "recovery_codes_left": 0}
+    return {"enabled": False, "enabled_at": None, "recovery_codes_left": 0, "setup_pending": False}
 
 
 @router.post("/auth/two-step/recovery-codes", response_model=schemas.RecoveryCodes)

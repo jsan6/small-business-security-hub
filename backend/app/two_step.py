@@ -32,11 +32,12 @@ import struct
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote, urlencode
 
 import segno
 from fastapi import HTTPException, Response
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import models, pwned_passwords, tenancy
@@ -210,7 +211,65 @@ def turn_off(db: Session, user: models.User) -> None:
     user.two_step_secret = None
     user.two_step_enabled_at = None
     user.two_step_last_step = None
+    user.two_step_started_at = None
     db.execute(delete(models.RecoveryCode).where(models.RecoveryCode.user_id == user.id))
+
+
+# -----------------------------------------
+# Setting up: one key for 15 minutes
+# -----------------------------------------
+
+# Leaving Safari for the authenticator app can reload the page. Starting again
+# within this long shows the same key, so the entry already added still works.
+PENDING_SETUP = timedelta(minutes=15)
+
+
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def setup_pending(user: models.User, now: datetime | None = None) -> bool:
+    """Off, with a setup started less than 15 minutes ago."""
+    if enabled(user) or not user.two_step_secret or user.two_step_started_at is None:
+        return False
+    return (now or models.utc_now()) - _aware(user.two_step_started_at) < PENDING_SETUP
+
+
+def start_setup(user: models.User, now: datetime | None = None) -> str:
+    """The secret to show: the pending one if it's recent, otherwise a new one."""
+    if setup_pending(user, now):
+        return user.two_step_secret
+    user.two_step_secret = new_secret()
+    user.two_step_started_at = now or models.utc_now()
+    user.two_step_last_step = None
+    return user.two_step_secret
+
+
+def clear_abandoned_setups(db: Session, now: datetime | None = None) -> int:
+    """For the hourly job: pending secrets over 15 minutes old (or with no start
+    time) are cleared. Accounts with two-step on are never touched."""
+    cutoff = (now or models.utc_now()) - PENDING_SETUP
+    with tenancy.unscoped(db):
+        return db.execute(
+            update(models.User)
+            .where(
+                models.User.two_step_enabled_at.is_(None),
+                models.User.two_step_secret.is_not(None),
+                or_(models.User.two_step_started_at.is_(None), models.User.two_step_started_at < cutoff),
+            )
+            .values(two_step_secret=None, two_step_started_at=None, two_step_last_step=None)
+            .execution_options(synchronize_session=False)
+        ).rowcount
+
+
+def clean_up() -> int:
+    """For the app server's hourly job."""
+    from .database import SessionLocal
+
+    with SessionLocal() as db:
+        cleared = clear_abandoned_setups(db)
+        db.commit()
+        return cleared
 
 
 # -----------------------------------------

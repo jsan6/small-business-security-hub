@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, email_summaries, login_events, score, signup_links
+from . import backup, email_summaries, login_events, score, signup_links, two_step
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -58,6 +58,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             await run_in_threadpool(login_events.clean_up)
         except Exception:
             logger.exception("Deleting old sign-in records failed")
+
+        try:
+            # Two-step setups abandoned for over 15 minutes lose their unused secret.
+            await run_in_threadpool(two_step.clean_up)
+        except Exception:
+            logger.exception("Clearing abandoned two-step setups failed")
 
         try:
             # Sign-up links that ran out unused get one "expired" audit entry.

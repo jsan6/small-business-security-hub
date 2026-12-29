@@ -186,6 +186,7 @@ def test_turning_it_on_needs_the_password_and_a_working_code(server):
     assert all(len(code) == 14 and code.count("-") == 2 for code in codes)
     assert owner.get("/auth/two-step").json() == {
         "enabled": True, "enabled_at": owner.get("/auth/two-step").json()["enabled_at"], "recovery_codes_left": 10,
+        "setup_pending": False,
     }
     assert owner.post("/auth/two-step/start", json={"password": PASSWORD}).status_code == 409
 
@@ -550,3 +551,89 @@ def test_hosted_mode_warns_while_secrets_are_unencrypted(server, monkeypatch):
         assert "stored unencrypted (1 account)" in warning and "step 7" in warning
         monkeypatch.delenv("SECURITY_HUB_HOSTED")
         assert two_step.startup_warning(db) is None          # a copy on your own computer
+
+
+# -----------------------------------------
+# Leaving for the authenticator app and coming back
+# -----------------------------------------
+
+def age_setup(server, email, minutes):
+    """Pretend the pending setup was started this many minutes ago."""
+    with server["Session"]() as db, tenancy.unscoped(db):
+        db.execute(update(models.User).where(models.User.email == email)
+                   .values(two_step_started_at=models.utc_now() - timedelta(minutes=minutes)))
+        db.commit()
+
+
+def test_starting_again_within_15_minutes_shows_the_same_key(server, caplog, monkeypatch):
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setattr(two_step.logger, "disabled", False)
+    owner = server["owner"]
+    first = owner.post("/auth/two-step/start", json={"password": PASSWORD}).json()
+    assert owner.get("/auth/two-step").json()["setup_pending"] is True
+
+    # The page reloaded while the person was in their app: Continue, password again.
+    assert owner.post("/auth/two-step/start", json={"password": "wrong"}).status_code == 400
+    age_setup(server, OLIVE, 14)
+    again = owner.post("/auth/two-step/start", json={"password": PASSWORD}).json()
+    assert again["key"] == first["key"] and again["qr_image"] == first["qr_image"]
+
+    # A code from the key saved the first time turns it on.
+    first_key = first["key"].replace(" ", "")
+    turned_on = owner.post("/auth/two-step/enable", json={"code": server["clock"].code(first_key)})
+    assert turned_on.status_code == 200
+    status = owner.get("/auth/two-step").json()
+    assert status["enabled"] is True and status["setup_pending"] is False
+
+    # Once it's on, the key is never shown again, and it was never logged.
+    assert owner.post("/auth/two-step/start", json={"password": PASSWORD}).status_code == 409
+    assert first_key not in owner.get("/auth/two-step").text and first_key not in owner.get("/auth/me").text
+    assert first_key not in caplog.text and first["key"] not in caplog.text
+
+
+def test_after_15_minutes_starting_again_makes_a_new_key(server):
+    owner = server["owner"]
+    first = owner.post("/auth/two-step/start", json={"password": PASSWORD}).json()
+    age_setup(server, OLIVE, 16)
+    assert owner.get("/auth/two-step").json()["setup_pending"] is False
+    second = owner.post("/auth/two-step/start", json={"password": PASSWORD}).json()
+    assert second["key"] != first["key"]
+    # The old key no longer turns it on; the new one does.
+    old = first["key"].replace(" ", "")
+    assert owner.post("/auth/two-step/enable", json={"code": server["clock"].code(old)}).status_code == 400
+    new = second["key"].replace(" ", "")
+    assert owner.post("/auth/two-step/enable", json={"code": server["clock"].code(new)}).status_code == 200
+
+
+def test_the_hourly_job_clears_abandoned_setups_only(server):
+    member = add_member(server)
+    turn_on(server, member, email=MEMBER["email"])                  # two-step on: never touched
+    on_secret = secret_of(server, MEMBER["email"])
+    link = server["owner"].post("/admin/signup-links", json={"label": "B"}).json()["token"]
+    bea = client()
+    assert bea.post("/auth/signup", json={"name": "Bea", "email": "bea@example.com", "password": PASSWORD,
+                                           "profile": "personal", "signup_token": link}).status_code == 201
+
+    server["owner"].post("/auth/two-step/start", json={"password": PASSWORD})
+    bea.post("/auth/two-step/start", json={"password": PASSWORD})
+    age_setup(server, OLIVE, 16)                                    # abandoned
+    age_setup(server, "bea@example.com", 10)                         # still in progress
+    # Even an account with two-step on and an old start time is left alone.
+    age_setup(server, MEMBER["email"], 60)
+
+    with server["Session"]() as db:
+        assert two_step.clear_abandoned_setups(db) == 1
+        db.commit()
+    assert secret_of(server, OLIVE) is None
+    assert secret_of(server, "bea@example.com") is not None
+    assert secret_of(server, MEMBER["email"]) == on_secret
+
+    # A pending secret with no start time (made before start times existed) counts as abandoned.
+    with server["Session"]() as db, tenancy.unscoped(db):
+        db.execute(update(models.User).where(models.User.email == "bea@example.com").values(two_step_started_at=None))
+        db.commit()
+    with server["Session"]() as db:
+        assert two_step.clear_abandoned_setups(db) == 1
+        db.commit()
+    assert secret_of(server, "bea@example.com") is None
+    assert secret_of(server, MEMBER["email"]) == on_secret
