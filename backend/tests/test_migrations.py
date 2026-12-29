@@ -223,3 +223,51 @@ def test_existing_accounts_come_through_two_step_with_it_off(tmp_path):
         assert "recovery_codes" not in tables
     finally:
         file_engine.dispose()
+
+
+def test_leftover_asset_defaults_go_and_nothing_else_changes(tmp_path):
+    """A database from before Alembic ends up the same as a new one, with its assets untouched."""
+    import sqlalchemy as sa
+    from alembic.operations import Operations
+
+    from app import migration_tools
+
+    file_engine, migrate = _file_database(tmp_path, "leftover.db")
+    new_engine, migrate_new = _file_database(tmp_path, "new.db")
+    try:
+        migrate("194db64dc380")
+        with file_engine.begin() as connection:
+            with Operations(MigrationContext.configure(connection)).batch_alter_table("assets") as batch_op:
+                batch_op.alter_column("criticality", existing_type=sa.String(20), server_default="medium")
+                batch_op.alter_column("status", existing_type=sa.String(30), server_default="active")
+            connection.execute(sa.text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01 00:00:00')"))
+            # The first asset relies on the defaults; the second has its own values.
+            connection.execute(sa.text(
+                "INSERT INTO assets (id, workspace_id, name, asset_type, created_at, updated_at) "
+                "VALUES (1, 1, 'Laptop', 'laptop', '2026-12-01 00:00:00', '2026-12-02 00:00:00')"
+            ))
+            connection.execute(sa.text(
+                "INSERT INTO assets (id, workspace_id, name, asset_type, criticality, status, notes, created_at, updated_at) "
+                "VALUES (2, 1, 'Router', 'network', 'high', 'retired', 'n', '2026-12-01 00:00:00', '2026-12-02 00:00:00')"
+            ))
+
+        def assets():
+            with file_engine.connect() as connection:
+                return connection.execute(sa.text("SELECT * FROM assets ORDER BY id")).mappings().all()
+
+        before = assets()
+        assert (before[0]["criticality"], before[0]["status"]) == ("medium", "active")
+        leftover = migration_tools.picture(tmp_path / "leftover.db").structure
+        assert "DEFAULT" in leftover["column assets.criticality"] and "DEFAULT" in leftover["column assets.status"]
+
+        migrate("c41f7a9e2d63")
+        migrate_new("c41f7a9e2d63")
+        assert assets() == before
+        assert (migration_tools.picture(tmp_path / "leftover.db").structure
+                == migration_tools.picture(tmp_path / "new.db").structure)
+
+        migrate("194db64dc380", down=True)  # nothing to undo, and nothing lost
+        assert assets() == before
+    finally:
+        file_engine.dispose()
+        new_engine.dispose()

@@ -24,7 +24,7 @@ from app import backup, database, db_lock, manage, migration_tools
 from app import web  # noqa: F401  (imported before any test swaps the database it would keep)
 from tests.conftest import BACKEND_DIR
 
-OLDER = "cbfe084630cf"
+OLDER = migration_tools._newest_and_previous()[1]  # one migration behind
 INI = str(BACKEND_DIR / "alembic.ini")
 
 
