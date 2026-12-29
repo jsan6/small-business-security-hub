@@ -42,7 +42,7 @@ RETENTION = timedelta(days=90)
 UNKNOWN_ACCOUNT_RETENTION = timedelta(days=30)
 _CLEAN_UP_EVERY_SECONDS = 60 * 60
 
-FAILED_OUTCOMES = ("wrong_password", "deactivated", "rate_limited")
+FAILED_OUTCOMES = ("wrong_password", "deactivated", "rate_limited", "wrong_code", "code_locked")
 
 DEFAULT_GEOIP_DATABASE = Path(__file__).resolve().parent.parent / "geoip" / "GeoLite2-City.mmdb"
 

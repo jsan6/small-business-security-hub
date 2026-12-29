@@ -7,6 +7,12 @@ from sqlalchemy.orm import Session
 from app import backup, models, reminders
 from tests.conftest import in_new_workspace, make_client
 
+
+@pytest.fixture(autouse=True)
+def no_two_step_reminders(monkeypatch):
+    """They apply to everyone without two-step sign-in; test_two_step.py covers them."""
+    monkeypatch.setattr(reminders, "_two_step", lambda db, user, now: [])
+
 TODAY = date.today()
 NOW = datetime.now(timezone.utc)
 

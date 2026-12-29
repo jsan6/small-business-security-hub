@@ -100,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    from . import backup, models, signup_links
+    from . import backup, models, signup_links, two_step
     from .database import SessionLocal
     from .tenancy import unscoped
     from .web import create_app
@@ -145,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {note}")
     if warning := signup_links.startup_warning():
         print(f"  WARNING: {warning}")
+    with SessionLocal() as db:
+        if warning := two_step.startup_warning(db):
+            print(f"  WARNING: {warning}")
     if backup.supported():
         print(f"  Data:    {backup.database_path()}")
         if args.no_auto_backup:

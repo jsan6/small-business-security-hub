@@ -21,6 +21,11 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Re-check a phone  never checked, or last checked over 90 days ago; same people
     Certificate       owners only: a checked domain's HTTPS certificate expires
                       within 21 days (urgent within 7), from its latest check
+    Two-step off      anyone who hasn't turned on two-step sign-in
+    Two-step alert    urgent: someone entered this person's password correctly
+                      but not their two-step code, in the last 7 days. Keyed
+                      by the hour of the latest attempt, so it shows at most
+                      once an hour
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
@@ -384,6 +389,44 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
     return found
 
 
+TWO_STEP_ALERT_DAYS = 7
+
+
+def _two_step(db: Session, user: models.User, now: datetime) -> list[dict]:
+    found = []
+    if user.two_step_enabled_at is None:
+        found.append(_reminder(
+            "two_step:off", "two_step_off", "warning",
+            "Turn on two-step sign-in",
+            "Then someone who learns your password still can't sign in as you. "
+            "It takes about 2 minutes, with an authenticator app on your phone.",
+            "Two-step sign-in",
+        ))
+    latest = db.scalar(
+        select(models.LoginEvent)
+        .where(
+            models.LoginEvent.user_id == user.id,
+            models.LoginEvent.outcome.in_(["wrong_code", "code_locked"]),
+            models.LoginEvent.occurred_at >= now - timedelta(days=TWO_STEP_ALERT_DAYS),
+        )
+        .order_by(models.LoginEvent.occurred_at.desc(), models.LoginEvent.id.desc())
+        .limit(1)
+    )
+    if latest is not None:
+        when = latest.occurred_at if latest.occurred_at.tzinfo else latest.occurred_at.replace(tzinfo=timezone.utc)
+        where = ", ".join(part for part in (latest.city, latest.country) if part)
+        found.append(_reminder(
+            f"two_step:alert:{when:%Y-%m-%dT%H}", "two_step_alert", "urgent",
+            "Someone entered your password correctly but not your two-step code",
+            "If this wasn't you, change your password now. "
+            f"Last try: {when:%b} {when.day} at {when:%H:%M} UTC"
+            + (f", from {latest.browser}" if latest.browser else "")
+            + (f" near {where}" if where else "") + ".",
+            "Change password", when.date(),
+        ))
+    return found
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first."""
     now = now or datetime.now(timezone.utc)
@@ -398,6 +441,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _wrapped(db, today)
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
+        + _two_step(db, user, now)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
 

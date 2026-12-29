@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import login_events, models, pwned_passwords, schemas, signup_links
+from . import login_events, models, pwned_passwords, schemas, signup_links, two_step
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import get_db
 from .security import (
@@ -332,7 +332,7 @@ def check_signup_link(payload: schemas.SignupLinkToken, request: Request, db: Se
     return {"expires_at": link.expires_at}
 
 
-@router.post("/login", response_model=schemas.MeRead)
+@router.post("/login", response_model=schemas.MeRead | schemas.TwoStepRequired)
 def login(
     payload: schemas.LoginRequest,
     request: Request,
@@ -398,28 +398,104 @@ def login(
             db.commit()
         raise HTTPException(401, "Incorrect email or password.")
 
-    login_limiter.record_success(email)
-    audit.actor = user
-    audit.log("auth.login", "Signed in", entity_type="user", entity_id=user.id)
-    login_events.record(db, request, "success", user, audit)
-
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(payload.password)
+
+    # For the leaked-password check after sign-in: only the hash's two
+    # halves, made here; the password stays in this request. Skipped when a
+    # new password is required anyway.
+    parts = (
+        pwned_passwords.hash_parts(payload.password)
+        if pwned_passwords.enabled() and not user.must_change_password
+        else None
+    )
+
+    if two_step.enabled(user):
+        # Not signed in yet: a code finishes it (POST /auth/login/two-step).
+        # The ticket goes in its own HttpOnly cookie, never in this body.
+        db.commit()
+        two_step.start_ticket(response, user, parts)
+        return schemas.TwoStepRequired()
+
+    _finish_sign_in(db, request, response, background_tasks, audit, user, parts)
+    return schemas.MeRead.model_validate(user)
+
+
+def _finish_sign_in(db, request, response, background_tasks, audit, user, parts, how: str | None = None) -> None:
+    login_limiter.record_success(user.email)
+    audit.actor = user
+    audit.log(
+        "auth.login",
+        "Signed in with a recovery code" if how == "recovery"
+        else "Signed in with a two-step code" if how == "app"
+        else "Signed in",
+        entity_type="user", entity_id=user.id,
+    )
+    login_events.record(db, request, "success", user, audit)
 
     token = _start_session(db, response, user)
     db.refresh(user)
 
-    # Passwords set before the leaked-password check existed: check this one
-    # after the response is sent, so sign-in isn't slowed. The task gets only
-    # the hash's two halves, made here; the password stays in this request.
-    # Skipped when a new password is required anyway.
-    if pwned_passwords.enabled() and not user.must_change_password:
+    # Passwords set before the leaked-password check existed: checked after
+    # the response is sent, so sign-in isn't slowed.
+    if parts is not None and pwned_passwords.enabled():
         session_id = _token_id(token)
         pwned_passwords.start_sign_in_check(session_id)
-        background_tasks.add_task(
-            pwned_passwords.run_sign_in_check, session_id, pwned_passwords.hash_parts(payload.password)
-        )
+        background_tasks.add_task(pwned_passwords.run_sign_in_check, session_id, parts)
 
+
+@router.post("/login/two-step", response_model=schemas.MeRead)
+def finish_two_step(
+    payload: schemas.TwoStepCode,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    audit: Audit = Depends(request_audit),
+    ticket_token: str | None = Cookie(default=None, alias=two_step.TICKET_COOKIE),
+):
+    """The second step: a code from the authenticator app, or a recovery code.
+
+    Only the halfway ticket's cookie works here, and it works nowhere else.
+    """
+    pending = two_step.ticket(ticket_token)
+    if pending is None:
+        raise HTTPException(401, "Your sign-in timed out. Enter your email and password again.")
+
+    with unscoped(db):
+        user = db.get(models.User, pending.user_id)
+    if user is None or not user.is_active or not two_step.enabled(user):
+        two_step.end_ticket(response, ticket_token)
+        raise HTTPException(401, "Enter your email and password again.")
+    use_workspace(db, user.workspace_id)
+
+    key = f"user:{user.id}"
+    wait = two_step.wrong_code_limiter.email_retry_after(key)
+    if wait:
+        raise HTTPException(429, two_step.TOO_MANY, headers={"Retry-After": str(wait)})
+
+    how = two_step.check_code(db, user, payload.code)
+    if how is None:
+        # The password was right and the code wasn't: someone may know it.
+        # Recorded in sign-in history and the audit log; the bell tells the
+        # person (reminders.py).
+        two_step.wrong_code_limiter.record_failure(key, _client_id(request))
+        left = two_step.spend_try(ticket_token)
+        audit.actor = user
+        audit.log(
+            "auth.two_step_failed",
+            "Correct password, wrong two-step code"
+            + ("" if left else f" ({two_step.TICKET_TRIES} wrong codes: sign-in stopped)"),
+            entity_type="user", entity_id=user.id,
+        )
+        login_events.record(db, request, "wrong_code" if left else "code_locked", user)
+        db.commit()
+        if not left:
+            raise HTTPException(401, "Too many wrong codes. Enter your email and password again.")
+        raise HTTPException(400, f"{two_step.WRONG_CODE} {left} {'try' if left == 1 else 'tries'} left.")
+
+    two_step.end_ticket(response, ticket_token)
+    _finish_sign_in(db, request, response, background_tasks, audit, user, pending.parts, how)
     return user
 
 
@@ -465,6 +541,8 @@ def change_password(
         raise HTTPException(422, "Choose a password different from your current one.")
 
     _check_password(payload.new_password, user.email)
+    # Two-step sign-in stays on; changing the password needs its code.
+    two_step.confirm(db, user, payload.code)
 
     audit.actor = user
     audit.log(
@@ -657,6 +735,7 @@ def remove_account(db: Session, user: models.User) -> None:
     )
 
     delete_user_sessions(db, user.id)
+    db.execute(delete(models.RecoveryCode).where(models.RecoveryCode.user_id == user.id))
     db.execute(delete(models.LoginEvent).where(models.LoginEvent.user_id == user.id))
     # Their phones and tablets stay listed, belonging to nobody (SQLite doesn't
     # apply ON DELETE SET NULL, and a new person could otherwise reuse the id).
