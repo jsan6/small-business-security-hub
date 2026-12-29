@@ -1,4 +1,5 @@
 import os
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,10 @@ os.environ["DATABASE_URL"] = databases.blank_url()
 # Never ask the real leaked-password service from tests. test_pwned_passwords
 # turns the check on with a fake service.
 os.environ["PASSWORD_BREACH_CHECK"] = "off"
+# Never read or make this computer's real data key. Each run gets a folder of its own.
+os.environ.pop("SECURITY_HUB_DATA_KEY", None)
+_key_folder = tempfile.TemporaryDirectory(prefix="security-hub-test-key-")
+os.environ["SECURITY_HUB_DATA_KEY_FILE"] = str(Path(_key_folder.name) / "data.key")
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 

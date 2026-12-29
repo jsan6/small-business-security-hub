@@ -18,6 +18,11 @@ Migrations (see app/migration_tools.py):
     python -m app.manage test-migration      # up, down, up on a temporary copy
     python -m app.manage apply-migrations    # stop the site first; backs up, asks, upgrades
 
+The key that will encrypt sensitive data (see app/data_key.py):
+
+    python -m app.manage key copy     # to the clipboard, to save in your password manager
+    python -m app.manage key check    # paste your saved copy; shows only its fingerprint
+
 The server's admin (sees totals across workspaces, never their records):
 
     python -m app.manage make-admin you@example.com
@@ -41,7 +46,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import backup, db_lock, migration_tools, models, pwned_passwords, two_step
+from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -376,6 +381,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     apply_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
 
+    key = commands.add_parser("key", help="The data key: save a copy, and check the copy")
+    key_actions = key.add_subparsers(dest="key_command", required=True)
+    key_actions.add_parser("copy", help="Put the key on the clipboard, without showing it")
+    key_actions.add_parser("check", help="Check that your saved copy is right")
+
     make_admin = commands.add_parser("make-admin", help="Make an account the server's admin")
     make_admin.add_argument("email")
     remove_admin = commands.add_parser("remove-admin", help="Remove an account's admin access")
@@ -410,6 +420,8 @@ def main(argv: list[str] | None = None) -> int:
         return test_migration()
     if args.command == "apply-migrations":
         return apply_migrations(args.yes)
+    if args.command == "key":
+        return key_commands.copy() if args.key_command == "copy" else key_commands.check()
     if args.command in ("make-admin", "remove-admin"):
         return set_admin(args.email, args.command == "make-admin")
     if args.command == "delete-workspace":

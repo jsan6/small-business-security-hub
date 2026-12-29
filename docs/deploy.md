@@ -75,11 +75,11 @@ If step 5 goes wrong, stop the site, restore the snapshot, and go back to the pr
 - [ ] Give each secret only to the service that needs it, and keep a private list of where each one lives and how to rotate it.
 - [ ] Use separate secrets for development and production. Development data should be synthetic only.
 
-## 5. The encryption key **(not built yet)**
+## 5. The encryption key **(partly built: nothing is encrypted yet)**
 
-The key that encrypts device data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
+The key that will encrypt sensitive data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
 
-- [ ] Generate it once, on a trusted computer: `python -c "import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`.
+- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). The command for it isn't built yet; it comes before encryption is switched on.
 - [ ] Store it in the platform's secret store for the app.
 - [ ] **Back it up separately from the database**, for example in a password manager, plus a printed copy kept somewhere safe. Database backups are useless without it.
 - [ ] Never put it in the database, its backups, logs, the repository or Sentry.

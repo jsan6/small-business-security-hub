@@ -158,6 +158,21 @@ A backup is a complete copy of the database: every record, account and audit ent
 - Backups contain password hashes and all your data, so they are created readable only by the account that runs Security Hub. Store copies as carefully as the data itself. Making, downloading and restoring backups are all recorded in the audit log.
 - Built-in backups work with the default SQLite database. If you set `DATABASE_URL` to a database server, use that server's own backup tools.
 
+### The data key
+
+Some of what Security Hub stores will soon be encrypted: two-step sign-in secrets and check results. **Nothing is encrypted yet**, but the key is made the first time the site starts, so you can save a copy before it matters. Without the key, encrypted data can't be read again.
+
+On a Mac it's in `~/Library/Application Support/Security Hub/data.key`, which only your account can read and Time Machine skips. Elsewhere it's `%LOCALAPPDATA%\Security Hub\data.key` (Windows) or `~/.local/share/security-hub/data.key` (Linux). From `backend/`, with its environment active:
+
+```bash
+python -m app.manage key copy    # puts it on the clipboard; save it in your password manager
+python -m app.manage key check   # paste it back from the password manager to check your copy
+```
+
+Neither shows the key, only a fingerprint that identifies it. On Windows and Linux, `key copy` shows where the file is instead. Keep the key in your password manager, not in the same folder as your backups, and never paste it into a chat or an email.
+
+For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
+
 ### Development setup (two servers, live reload)
 
 For working on the code, run the API and the Vite dev server separately.

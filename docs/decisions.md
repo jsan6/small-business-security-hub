@@ -32,13 +32,13 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 
 ## 3. Device data is encrypted in the database
 
-**Status:** decided, not built yet
+**Status:** decided, being built. The key exists; nothing is encrypted yet. Changed 2026-12-29: names and models stay readable, and more kinds of check results are included
 
-**Decision.** Device reports, and the names and models of computers, phones and tablets, are stored encrypted with AES-GCM. The key comes from an environment variable and is kept and backed up separately from the database.
+**Decision.** Two-step sign-in secrets, device reports, phone check answers (with their copies in the audit log) and domain check results are stored encrypted with AES-GCM. The key is kept and backed up separately from the database. The names and models of devices stay readable.
 
-**Why.** Device details describe someone's home or business: what they own and which protections are off. A leaked database file or backup shouldn't reveal them.
+**Why.** Device details describe someone's home or business: what they own and which protections are off. A leaked database file or backup shouldn't reveal which protections are off, or let anyone make sign-in codes. Names and models also appear in audit log entries, which have to be searchable, so encrypting one copy would protect little. Text people typed, such as risks and notes, stays readable too: a lost key would destroy it, while check results can be made again.
 
-**In practice, once built.** The key is set in `SECURITY_HUB_DATA_KEY`. A migration encrypts data already stored, and the key can be rotated. This protects against a leaked database or backup. It doesn't protect against someone who controls the running server, because the server holds the key. **Until this is built, beta testers shouldn't add devices to a hosted copy.**
+**In practice, once built.** On a shared server the key is set in `SECURITY_HUB_DATA_KEY`. At home it's a file only that account can read, outside the project folder, made on the first start. A migration encrypts data already stored, and the key can be rotated. This protects against a leaked database or backup. It doesn't protect against someone who controls the running server, because the server holds the key. **Until this is built, beta testers shouldn't add devices to a hosted copy.**
 
 ---
 
