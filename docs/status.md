@@ -46,9 +46,10 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | The weekly email summary has never been sent for real: no email provider is set up | Email | Known |
 | The phone how-to steps were written from memory; check them on a real iPhone and Android | Phones | Known |
 | Backend tests take about 6.5 minutes in CI, mostly waiting for the process to exit | CI | Seen 2026-12-27 |
-| "Can't reach the server" shows developer wording to everyone ("Unable to reach the API. Check that the backend is running."). Wanted for users: "Couldn't reach Security Hub. Check your connection and try again."; keep the developer wording only in development | `apiErrorMessage` in `api.ts` | Found 2026-12-29 |
-| Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29 |
+| "Can't reach the server" shows developer wording to everyone ("Unable to reach the API. Check that the backend is running."). Wanted for users: "Couldn't reach Security Hub. Check your connection and try again."; keep the developer wording only in development | `apiErrorMessage` in `api.ts` | Found 2026-12-29. **Fixed** in `fix/migration-safety`. |
+| Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29. **Fixed** in `fix/migration-safety`. It was a real bug in the app, not only the tests |
 | Retest two-step setup with Google Authenticator, with the Mac plugged in. The one failure seen was the Mac sleeping on low battery, not the app | Two-step sign-in | Found 2026-12-29 |
+| Fix the `assets` table differences before the PostgreSQL step: databases from before Alembic have leftover defaults on `criticality` ('medium') and `status` ('active') that a new database doesn't. Harmless; `test-migration` shows them as notes. Needs a small migration | `assets` table | Found 2026-12-29 |
 
 ## Agreed order before friends and family
 
