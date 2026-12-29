@@ -761,8 +761,7 @@ def remove_account(db: Session, user: models.User) -> None:
     delete_user_sessions(db, user.id)
     db.execute(delete(models.RecoveryCode).where(models.RecoveryCode.user_id == user.id))
     db.execute(delete(models.LoginEvent).where(models.LoginEvent.user_id == user.id))
-    # Their phones and tablets stay listed, belonging to nobody (SQLite doesn't
-    # apply ON DELETE SET NULL, and a new person could otherwise reuse the id).
+    # Their phones and tablets stay listed, belonging to nobody.
     db.execute(
         update(models.MobileDevice)
         .where(models.MobileDevice.owner_user_id == user.id)

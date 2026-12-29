@@ -67,6 +67,14 @@ def _ignore_case_in_every_alphabet(connection, _record):
         )
 
 
+@event.listens_for(Engine, "checkout")
+def _enforce_links(connection, _record, _proxy):
+    """PostgreSQL always refuses a row that points to one that doesn't exist. SQLite only does if asked,
+    each time a connection is opened. Set on every use, because migrations turn it off (alembic/env.py)."""
+    if isinstance(connection, sqlite3.Connection):
+        connection.execute("PRAGMA foreign_keys = ON")
+
+
 class Base(DeclarativeBase):
     pass
 

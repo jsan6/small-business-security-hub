@@ -41,6 +41,18 @@ def run_migrations_online() -> None:
         _run(connection)
 
 
+def _stop_enforcing_links(connection) -> None:
+    """SQLite changes a column by copying the table and dropping the old one.
+
+    With links enforced, dropping a table first deletes its rows, and
+    everything that belongs to them. database.py turns it back on.
+    """
+    connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+    if connection.exec_driver_sql("PRAGMA foreign_keys").scalar():
+        # SQLite ignores the setting once a transaction has written something.
+        raise RuntimeError("Nothing was changed: links between records must be off before a migration starts.")
+
+
 def _run(connection) -> None:
     context.configure(
         connection=connection,
@@ -54,6 +66,10 @@ def _run(connection) -> None:
     migration_guard.check(
         connection, context.get_context(), config, context.get_x_argument(as_dictionary=True)
     )
+
+    # After configure: anything run before it makes Alembic leave the commit to the caller.
+    if connection.dialect.name == "sqlite":
+        _stop_enforcing_links(connection)
 
     on_postgresql = connection.dialect.name == "postgresql"
     with context.begin_transaction():
