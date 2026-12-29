@@ -1,11 +1,11 @@
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app import backup, models, reminders
 from tests.conftest import in_new_workspace, make_client
+from tests.databases import new_database
 
 
 @pytest.fixture(autouse=True)
@@ -18,11 +18,9 @@ NOW = datetime.now(timezone.utc)
 
 
 @pytest.fixture
-def db(tmp_path):
+def db():
     """An empty, fully migrated database of its own, so reminders are predictable."""
-    path = tmp_path / "reminders.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}")
+    engine = new_database()
     with Session(engine) as session:
         in_new_workspace(session)
         yield session

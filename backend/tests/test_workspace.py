@@ -1,21 +1,20 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import backup, models, score, tenancy
+from app import models, score, tenancy
 from app.database import SessionLocal, get_db
 from app.main import app
 from tests.conftest import CSRF_HEADERS, in_new_workspace, make_client, owner_db
+from tests.databases import new_database
 from tests.test_score import TODAY, assess
 
 
 @pytest.fixture
-def fresh_client(tmp_path):
+def fresh_client():
     """A client on its own empty database, so the first-run setup can be tested."""
-    path = tmp_path / "fresh.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     FreshSession = sessionmaker(bind=engine, autoflush=False)
 
     def fresh_db():
@@ -104,10 +103,8 @@ def test_members_can_read_but_not_change_workspace(client):
         assert anonymous.get("/workspace").status_code == 401
 
 
-def test_score_uses_the_workspace_checklist(tmp_path):
-    path = tmp_path / "profiles.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}")
+def test_score_uses_the_workspace_checklist():
+    engine = new_database()
     try:
         with Session(engine) as db:
             in_new_workspace(db)

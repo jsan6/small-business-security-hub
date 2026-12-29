@@ -3,21 +3,19 @@
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app import ages, backup, mobile_api, mobile_checks, models, reminders, score
+from app import ages, mobile_api, mobile_checks, models, reminders, score
 from tests.conftest import in_new_workspace
+from tests.databases import new_database
 
 EVENING = datetime(2026, 12, 29, 1, 30, tzinfo=timezone.utc)
 LOCAL_DATE = date(2026, 12, 28)
 
 
 @pytest.fixture
-def db(tmp_path):
-    path = tmp_path / "ages.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}")
+def db():
+    engine = new_database()
     with Session(engine) as session:
         in_new_workspace(session)
         yield session

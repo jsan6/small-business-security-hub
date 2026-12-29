@@ -1,6 +1,6 @@
 # Runs on every pull request and every push to main, on Linux:
-# the API's tests (including workspace isolation and migrations), the Mac
-# checker's tests on the oldest and newest Python it supports, and the
+# the API's tests (including workspace isolation and migrations) on SQLite and
+# on PostgreSQL, the Mac checker's tests on the oldest and newest Python it supports, and the
 # frontend's lint, type-check and production build.
 #
 # The Windows checker has its own workflow (windows-checker.yml), which only
@@ -34,6 +34,43 @@ jobs:
         working-directory: backend
         # One worker per processor. loadfile keeps each file's tests together.
         run: python -m pytest -q -n auto --dist loadfile
+
+  backend-postgresql:
+    name: Backend tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # Must match the hosting provider's major version (docs/deploy.md).
+        # Change EXPECT_POSTGRESQL below with it.
+        image: postgres:17
+        env:
+          POSTGRES_USER: security_hub_test
+          POSTGRES_DB: security_hub_test
+          # No password: it lives only for this job, on this machine.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['127.0.0.1:5432:5432']
+        # In memory, for speed.
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: python -m pip install -r backend/requirements-dev.txt -r backend/requirements-postgres.txt
+      - name: pytest
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://security_hub_test@localhost/security_hub_test
+          # The run fails if it isn't really using this version.
+          EXPECT_POSTGRESQL: '17'
+        run: python -m pytest -q -n auto --dist loadfile -rxX
 
   checker:
     name: Mac checker tests (Python ${{ matrix.python }})

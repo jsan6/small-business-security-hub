@@ -10,6 +10,9 @@ from sqlalchemy import create_engine
 
 from app import backup
 from tests.conftest import TEST_OWNER, make_client, sign_in_owner
+from tests.databases import sqlite_only
+
+pytestmark = sqlite_only
 
 OLDER_REVISION = "44a56801da91"  # users and sessions, before audit events
 

@@ -36,7 +36,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 ## 3. The database: managed PostgreSQL
 
 - [ ] Use a managed PostgreSQL service with **automatic daily backups and point-in-time recovery** turned on, kept for at least 7 days.
-- [ ] **Match PostgreSQL versions.** CI and local testing use PostgreSQL 17 for now (18 and 19 are also out). They must use the same major version as the hosting provider, so update them when the provider is chosen, and again before any major upgrade there.
+- [ ] **Match PostgreSQL versions.** CI ([ci.yml](../.github/workflows/ci.yml)) and local testing use PostgreSQL 17 for now (18 and 19 are also out). They must use the same major version as the hosting provider, so update them when the provider is chosen, and again before any major upgrade there.
 - [ ] Install the driver (`pip install "psycopg[binary]"`) and set `DATABASE_URL=postgresql+psycopg://…` with TLS required by the provider (for example `?sslmode=require`).
 - [ ] Give the app a database user that owns only Security Hub's database. Don't use the provider's admin account.
 - [ ] Make sure the database accepts connections only from the app server (private network or IP allow-list), never from the whole internet.

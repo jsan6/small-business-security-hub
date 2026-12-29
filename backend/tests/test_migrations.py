@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
@@ -5,6 +7,7 @@ from alembic.migration import MigrationContext
 from app import models  # noqa: F401
 from app.database import Base, engine
 from tests.conftest import alembic_config
+from tests.databases import blank_database, sqlite_only
 
 
 def test_migrations_match_models():
@@ -29,11 +32,11 @@ def test_downgrade_and_upgrade_round_trip():
     command.upgrade(config, "head")
 
 
-def test_risk_updated_at_backfills_from_the_audit_log(tmp_path):
+def test_risk_updated_at_backfills_from_the_audit_log():
     """Risks from before the column get their latest audit time, else created_at."""
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import text
 
-    file_engine = create_engine(f"sqlite:///{tmp_path / 'backfill.db'}")
+    file_engine = blank_database()
 
     def upgrade(revision):
         with file_engine.begin() as connection:
@@ -63,14 +66,12 @@ def test_risk_updated_at_backfills_from_the_audit_log(tmp_path):
     finally:
         file_engine.dispose()
 
-    assert rows[1].startswith("2026-03-01")  # latest audit entry for risk 1
-    assert rows[2].startswith("2026-02-01")  # no audit entries: created_at
+    assert str(rows[1]).startswith("2026-03-01")  # latest audit entry for risk 1
+    assert str(rows[2]).startswith("2026-02-01")  # no audit entries: created_at
 
 
-def _file_database(tmp_path, name):
-    from sqlalchemy import create_engine
-
-    file_engine = create_engine(f"sqlite:///{tmp_path / name}")
+def _own_database():
+    file_engine = blank_database()
 
     def migrate(revision, down=False):
         with file_engine.begin() as connection:
@@ -84,17 +85,17 @@ def _file_database(tmp_path, name):
 BEFORE_WORKSPACES = "ffe9f15eaa3c"
 
 
-def test_workspaces_migration_keeps_existing_data_together(tmp_path):
+def test_workspaces_migration_keeps_existing_data_together():
     """Data from before workspaces, including a paired device, all joins one workspace."""
     from sqlalchemy import text
 
-    file_engine, migrate = _file_database(tmp_path, "existing.db")
+    file_engine, migrate = _own_database()
     try:
         migrate(BEFORE_WORKSPACES)
         with file_engine.begin() as connection:
             connection.execute(text(
                 "INSERT INTO users (id, email, name, password_hash, role, is_active, must_change_password, created_at) "
-                "VALUES (1, 'me@example.com', 'Me', 'x', 'owner', 1, 0, '2026-12-01 00:00:00')"
+                "VALUES (1, 'me@example.com', 'Me', 'x', 'owner', true, false, '2026-12-01 00:00:00')"
             ))
             connection.execute(text(
                 "INSERT INTO devices (id, name, platform, model, os_name, os_version, token_hash, paired_at) "
@@ -108,7 +109,8 @@ def test_workspaces_migration_keeps_existing_data_together(tmp_path):
             assert connection.execute(text("SELECT id FROM workspaces")).scalars().all() == [1]
             for table in ("users", "devices", "audit_events"):
                 assert connection.execute(text(f"SELECT DISTINCT workspace_id FROM {table}")).scalars().all() == [1]
-            assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
+            if connection.dialect.name == "sqlite":  # PostgreSQL never lets a link break
+                assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
         migrate(BEFORE_WORKSPACES, down=True)
         with file_engine.connect() as connection:
@@ -117,10 +119,10 @@ def test_workspaces_migration_keeps_existing_data_together(tmp_path):
         file_engine.dispose()
 
 
-def test_a_new_empty_database_gets_no_workspace_until_setup(tmp_path):
+def test_a_new_empty_database_gets_no_workspace_until_setup():
     from sqlalchemy import text
 
-    file_engine, migrate = _file_database(tmp_path, "empty.db")
+    file_engine, migrate = _own_database()
     try:
         migrate("head")
         with file_engine.connect() as connection:
@@ -129,11 +131,11 @@ def test_a_new_empty_database_gets_no_workspace_until_setup(tmp_path):
         file_engine.dispose()
 
 
-def test_downgrade_refuses_to_merge_workspaces(tmp_path):
+def test_downgrade_refuses_to_merge_workspaces():
     import pytest
     from sqlalchemy import text
 
-    file_engine, migrate = _file_database(tmp_path, "two.db")
+    file_engine, migrate = _own_database()
     try:
         migrate("head")
         with file_engine.begin() as connection:
@@ -148,11 +150,11 @@ def test_downgrade_refuses_to_merge_workspaces(tmp_path):
         file_engine.dispose()
 
 
-def test_failed_sign_ins_with_no_account_forget_what_was_typed(tmp_path):
+def test_failed_sign_ins_with_no_account_forget_what_was_typed():
     """Entries stored before 5fb7f3e8cdcb lose the typed value; real accounts' entries are untouched."""
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import text
 
-    file_engine = create_engine(f"sqlite:///{tmp_path / 'typed.db'}")
+    file_engine = blank_database()
 
     def upgrade(revision):
         with file_engine.begin() as connection:
@@ -184,11 +186,11 @@ def test_failed_sign_ins_with_no_account_forget_what_was_typed(tmp_path):
         file_engine.dispose()
 
 
-def test_existing_accounts_come_through_two_step_with_it_off(tmp_path):
+def test_existing_accounts_come_through_two_step_with_it_off():
     """cbfe084630cf adds empty columns and an empty table: nobody's sign-in changes."""
-    from sqlalchemy import create_engine, text
+    from sqlalchemy import inspect, text
 
-    file_engine = create_engine(f"sqlite:///{tmp_path / 'two_step.db'}")
+    file_engine = blank_database()
 
     def migrate(direction, revision):
         with file_engine.begin() as connection:
@@ -203,7 +205,7 @@ def test_existing_accounts_come_through_two_step_with_it_off(tmp_path):
             connection.execute(text(
                 "INSERT INTO users (id, workspace_id, email, name, password_hash, role, is_active, "
                 "must_change_password, is_admin, created_at) VALUES "
-                "(1, 1, 'sam@example.com', 'Sam', 'hash', 'owner', 1, 0, 0, '2026-12-01 00:00:00.000000')"
+                "(1, 1, 'sam@example.com', 'Sam', 'hash', 'owner', true, false, false, '2026-12-01 00:00:00.000000')"
             ))
 
         migrate("upgrade", "head")
@@ -219,21 +221,22 @@ def test_existing_accounts_come_through_two_step_with_it_off(tmp_path):
         migrate("downgrade", "5fb7f3e8cdcb")
         with file_engine.connect() as connection:
             assert connection.execute(text("SELECT email FROM users")).scalar() == "sam@example.com"
-            tables = {r[0] for r in connection.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
+            tables = inspect(connection).get_table_names()
         assert "recovery_codes" not in tables
     finally:
         file_engine.dispose()
 
 
-def test_leftover_asset_defaults_go_and_nothing_else_changes(tmp_path):
+@sqlite_only  # the leftovers only exist in SQLite files from before Alembic
+def test_leftover_asset_defaults_go_and_nothing_else_changes():
     """A database from before Alembic ends up the same as a new one, with its assets untouched."""
     import sqlalchemy as sa
     from alembic.operations import Operations
 
     from app import migration_tools
 
-    file_engine, migrate = _file_database(tmp_path, "leftover.db")
-    new_engine, migrate_new = _file_database(tmp_path, "new.db")
+    file_engine, migrate = _own_database()
+    new_engine, migrate_new = _own_database()
     try:
         migrate("194db64dc380")
         with file_engine.begin() as connection:
@@ -257,14 +260,14 @@ def test_leftover_asset_defaults_go_and_nothing_else_changes(tmp_path):
 
         before = assets()
         assert (before[0]["criticality"], before[0]["status"]) == ("medium", "active")
-        leftover = migration_tools.picture(tmp_path / "leftover.db").structure
+        leftover = migration_tools.picture(Path(file_engine.url.database)).structure
         assert "DEFAULT" in leftover["column assets.criticality"] and "DEFAULT" in leftover["column assets.status"]
 
         migrate("c41f7a9e2d63")
         migrate_new("c41f7a9e2d63")
         assert assets() == before
-        assert (migration_tools.picture(tmp_path / "leftover.db").structure
-                == migration_tools.picture(tmp_path / "new.db").structure)
+        assert (migration_tools.picture(Path(file_engine.url.database)).structure
+                == migration_tools.picture(Path(new_engine.url.database)).structure)
 
         migrate("194db64dc380", down=True)  # nothing to undo, and nothing lost
         assert assets() == before
