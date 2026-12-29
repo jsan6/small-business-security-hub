@@ -20,7 +20,7 @@ from alembic.config import main as alembic_cli
 from alembic.util import CommandError
 from sqlalchemy import create_engine
 
-from app import backup, database, db_lock, manage, migration_guard, migration_tools
+from app import backup, database, db_lock, manage, migration_tools
 from app import web  # noqa: F401  (imported before any test swaps the database it would keep)
 from tests.conftest import BACKEND_DIR
 
@@ -332,21 +332,50 @@ def test_a_bare_upgrade_of_the_real_database_is_refused(tmp_path, monkeypatch, c
     engine.dispose()
 
 
-@pytest.mark.parametrize("kind", ["symlink", "hard link"])
-def test_another_name_for_the_real_database_is_still_the_real_database(real, tmp_path, kind):
-    link = tmp_path / "link.db"
-    link.symlink_to(real) if kind == "symlink" else link.hardlink_to(real)
-    engine = create_engine(f"sqlite:///{link}")
-    config = backup._alembic_config()
+def another_name(real, kind):
+    """A different path to the same file."""
+    folder = real.parent
+    if kind == "symlink":
+        (folder / "link.db").symlink_to(real)
+        return folder / "link.db"
+    if kind == "hard link":
+        (folder / "hard.db").hardlink_to(real)
+        return folder / "hard.db"
+    if kind == "symlinked folder":
+        (folder / "shortcut").symlink_to(folder, target_is_directory=True)
+        return folder / "shortcut" / real.name
+    if kind == "dot dot":
+        (folder / "inner").mkdir()
+        return f"{folder}/inner/../{real.name}"
+    other_case = folder / real.name.upper()
+    if not other_case.exists():
+        pytest.skip("this disk treats REAL.DB and real.db as different files")
+    return other_case
+
+
+@pytest.mark.parametrize("odd_side", ["the file opened", "the default address"])
+@pytest.mark.parametrize("kind", ["symlink", "hard link", "symlinked folder", "dot dot", "other case"])
+def test_another_name_for_the_real_database_is_still_the_real_database(real, monkeypatch, kind, odd_side):
+    """SQLite tidies some paths when it opens them, so the odd name is tried on both sides."""
     from alembic import command
 
-    with engine.begin() as connection:
-        if kind == "hard link":  # comparing the paths as text wouldn't notice
-            assert migration_guard.open_file(connection) != str(real)
-        config.attributes["connection"] = connection
-        with pytest.raises(CommandError, match="Refused"):
-            command.downgrade(config, "-1")
-    engine.dispose()
+    opened, default = another_name(real, kind), real
+    if odd_side == "the default address":
+        opened, default = default, opened
+    monkeypatch.setattr(database, "DEFAULT_DATABASE_URL", f"sqlite:///{default}")
+
+    before = real.read_bytes()
+    engine = create_engine(f"sqlite:///{opened}")
+    try:
+        for change, target in ((command.downgrade, "-1"), (command.upgrade, "head")):
+            config = backup._alembic_config()
+            with engine.begin() as connection:
+                config.attributes["connection"] = connection
+                with pytest.raises(CommandError, match="Refused"):
+                    change(config, target)
+    finally:
+        engine.dispose()
+    assert real.read_bytes() == before
 
 
 def test_a_brand_new_real_database_can_be_created(tmp_path, monkeypatch):
