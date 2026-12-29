@@ -66,7 +66,12 @@ def blank_url(template: str | None = None) -> str:
     _on_server(f'CREATE DATABASE "{name}" TEMPLATE "{copy_of}"')
     _made.append(name)
     # Thrown away anyway, so don't wait for the disk on every commit.
-    _on_server(f'ALTER DATABASE "{name}" SET synchronous_commit = off')
+    # And in a time zone other than UTC, so a time that isn't converted shows up
+    # on every computer (CI's server is in UTC, a Mac's is in local time).
+    _on_server(
+        f'ALTER DATABASE "{name}" SET synchronous_commit = off',
+        f'ALTER DATABASE "{name}" SET timezone = \'America/New_York\'',
+    )
     return _server.set(database=name).render_as_string(hide_password=False)
 
 
