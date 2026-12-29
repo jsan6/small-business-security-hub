@@ -11,14 +11,15 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import auth, backup, devices, domains_api, invites, models, tenancy
+from app import auth, devices, domains_api, invites, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import BACKEND_DIR, CSRF_HEADERS
+from tests.databases import new_database
 from tests.test_devices import REPORT
 
 PASSWORD = "a long and unusual passphrase"
@@ -36,11 +37,9 @@ def account(letter: str) -> dict:
 
 
 @pytest.fixture(scope="module")
-def world(tmp_path_factory):
+def world():
     """Workspaces A and B on their own database, with sign-up open."""
-    path = tmp_path_factory.mktemp("isolation") / "isolation.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     IsolatedSession = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():

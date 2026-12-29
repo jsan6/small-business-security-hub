@@ -7,14 +7,15 @@ from datetime import timedelta
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, backup, invites, manage, models, signup_links, tenancy
+from app import auth, invites, manage, models, signup_links, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
+from tests.databases import new_database
 
 PASSWORD = "a long and unusual passphrase"
 ADMIN = {"name": "Admin Person", "email": "admin@example.com", "password": PASSWORD, "profile": "personal"}
@@ -26,11 +27,9 @@ def person(n: int, **extra) -> dict:
 
 
 @pytest.fixture
-def server(tmp_path, monkeypatch):
+def server(monkeypatch):
     """A shared server in invite mode, on a database of its own, with its admin signed in."""
-    path = tmp_path / "signup.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     Session = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():

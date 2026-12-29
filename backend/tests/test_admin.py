@@ -3,14 +3,15 @@ and gets no access to other workspaces' records."""
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, backup, manage, models, tenancy
+from app import auth, manage, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
+from tests.databases import new_database
 
 PASSWORD = "a long and unusual passphrase"
 
@@ -20,11 +21,9 @@ def account(letter: str) -> dict:
 
 
 @pytest.fixture
-def server(tmp_path, monkeypatch):
+def server(monkeypatch):
     """Two workspaces on a database of their own: A (personal) and B (business), each with records."""
-    path = tmp_path / "admin.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     Session = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():

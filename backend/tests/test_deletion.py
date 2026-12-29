@@ -9,7 +9,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from app import auth, backup, deletion, devices, domains_api, invites, manage, models, tenancy
@@ -18,6 +18,7 @@ from app.feedback import feedback_limiter
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
+from tests.databases import new_database
 from tests.test_devices import REPORT
 from tests.test_isolation import PASSWORD, NoNetwork, _fill
 
@@ -47,11 +48,9 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
 
 
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def world(monkeypatch):
     """A (personal owner who is also the admin, plus a member) and B, on a database of their own."""
-    path = tmp_path / "deletion.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     Session = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():

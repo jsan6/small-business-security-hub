@@ -7,7 +7,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 - [x] Manual test of sign-up links locally with `SIGNUP_MODE=invite`. Done on a throwaway test copy on 2026-12-28. All six steps passed: a new link makes a separate workspace; reused and cancelled links are refused; download, then delete; the deleted account can't sign in; the audit log shows the link events.
 - [ ] Legal review of the privacy page and [privacy.md](privacy.md) before a wider launch. They describe what the code does, and aren't legal advice.
 - [ ] Set `PRIVACY_CONTACT_EMAIL`, and decide retention limits for the data that has none yet (see [Kept with no time limit](#kept-with-no-time-limit)).
-- [ ] Run the app on PostgreSQL at least once before hosting. Every test uses SQLite, and the PostgreSQL driver isn't in `requirements.txt` (see [deploy.md](deploy.md)).
+- [ ] Run the app itself on PostgreSQL at least once before hosting. CI runs the tests on SQLite and on PostgreSQL 17; the known problems there are marked `fails_on_postgresql` in the tests.
 
 ## Features
 

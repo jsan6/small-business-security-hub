@@ -16,7 +16,7 @@ import dns.exception
 import dns.resolver
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
 from app import auth, backup, domain_checks, domains_api, models, tenancy
@@ -35,6 +35,7 @@ from app.domain_network import (
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import alembic_config, make_client, owner_db, sign_in_owner
+from tests.databases import new_database
 
 DOMAIN = "acme-shop.com"
 PUBLIC_IP = "93.184.216.34"
@@ -640,13 +641,11 @@ def test_signed_out_visitors_get_nothing(owner):
 # -----------------------------------------
 
 @pytest.fixture
-def two_workspaces(tmp_path, network, monkeypatch):
+def two_workspaces(network, monkeypatch):
     """Owners A and B in separate workspaces, each with the same domain added.
     On a database of their own, like test_isolation.py, so the shared test
     database keeps a single workspace."""
-    path = tmp_path / "domains.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     IsolatedSession = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():

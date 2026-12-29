@@ -1,13 +1,13 @@
 import os
-import tempfile
 from pathlib import Path
 
 import pytest
 
-# Point the app at a throwaway SQLite file before app.database is imported,
+from tests import databases
+
+# Point the app at a throwaway database before app.database is imported,
 # so tests never write to the development database (security_hub.db).
-_test_db_dir = tempfile.mkdtemp(prefix="security_hub_tests_")
-os.environ["DATABASE_URL"] = f"sqlite:///{os.path.join(_test_db_dir, 'test.db')}"
+os.environ["DATABASE_URL"] = databases.blank_url()
 # Never ask the real leaked-password service from tests. test_pwned_passwords
 # turns the check on with a fake service.
 os.environ["PASSWORD_BREACH_CHECK"] = "off"
@@ -27,10 +27,25 @@ def alembic_config():
     return Config(str(BACKEND_DIR / "alembic.ini"))
 
 
+def _hash_passwords_cheaply():
+    """Real hashing is slow on purpose, and the tests hash hundreds of passwords.
+
+    test_auth.py checks that the app itself keeps the full cost.
+    """
+    from argon2 import PasswordHasher
+
+    from app import security
+
+    security._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    security._DUMMY_HASH = security._hasher.hash("nobody's password")
+
+
 @pytest.fixture(scope="session", autouse=True)
 def migrated_database():
     """Build the test database by running every migration, as in production."""
     from alembic import command
+
+    _hash_passwords_cheaply()
 
     command.upgrade(alembic_config(), "head")
     yield

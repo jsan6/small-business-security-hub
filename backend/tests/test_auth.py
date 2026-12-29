@@ -277,3 +277,22 @@ def test_cli_reset_password(owner, monkeypatch, capsys):
     # Put the owner's password back for the test modules that run after this one.
     passwords = iter([TEST_OWNER["password"], TEST_OWNER["password"]])
     assert manage.main(["reset-password", TEST_OWNER["email"]]) == 0
+
+
+def test_the_app_hashes_passwords_at_full_cost():
+    """The tests use a cheap hash (conftest.py), so check the app's own code in a fresh copy."""
+    import importlib.util
+
+    from argon2.profiles import RFC_9106_LOW_MEMORY as recommended
+
+    from app import security
+
+    spec = importlib.util.spec_from_file_location("app.security_as_shipped", security.__file__)
+    shipped = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(shipped)
+
+    assert shipped._hasher.time_cost >= recommended.time_cost
+    assert shipped._hasher.memory_cost >= recommended.memory_cost
+    assert shipped.hash_password("correct horse battery staple").startswith(
+        f"$argon2id$v=19$m={shipped._hasher.memory_cost},t={shipped._hasher.time_cost},"
+    )

@@ -1,0 +1,3 @@
+# The PostgreSQL driver: only for a server, or for running the tests on PostgreSQL.
+# A copy at home uses SQLite and doesn't need it.
+psycopg[binary]>=3.3,<4.0

@@ -10,14 +10,14 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
-from app import auth, backup, devices, models, reminders, tenancy, wrapped
+from app import auth, devices, models, reminders, tenancy, wrapped
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS, in_new_workspace, make_client
+from tests.databases import new_database
 
 NOW = datetime(2026, 12, 21, 15, 0, tzinfo=timezone.utc)
 UTC = timedelta(0)
@@ -32,10 +32,8 @@ def november(db, offset=UTC) -> dict:
 
 
 @pytest.fixture
-def engine(tmp_path):
-    path = tmp_path / "wrapped.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}")
+def engine():
+    engine = new_database()
     yield engine
     engine.dispose()
 
@@ -347,11 +345,9 @@ def test_one_workspaces_month_never_includes_anothers(engine):
             november(nobody)
 
 
-def test_isolation_through_the_api(tmp_path):
+def test_isolation_through_the_api():
     """Two customers signed up on a hosted server: each sees only their own month."""
-    path = tmp_path / "isolation.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
 
     def isolated_db():
         with Session(engine) as db:

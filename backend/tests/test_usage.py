@@ -5,14 +5,15 @@ from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, backup, devices, manage, mobile_checks, models, tenancy, usage
+from app import auth, devices, manage, mobile_checks, models, tenancy, usage
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
+from tests.databases import new_database
 from tests.test_devices import REPORT
 
 PASSWORD = "a long and unusual passphrase"
@@ -31,11 +32,9 @@ def new_client():
 
 
 @pytest.fixture
-def server(tmp_path, monkeypatch):
+def server(monkeypatch):
     """Workspace A (the admin's, personal) and workspace B (business, with a member)."""
-    path = tmp_path / "usage.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     Session = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():

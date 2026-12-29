@@ -6,15 +6,16 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, backup, manage, models, tenancy, web
+from app import auth, manage, models, tenancy, web
 from app.database import get_db
 from app.feedback import feedback_limiter
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
+from tests.databases import new_database
 
 PASSWORD = "a long and unusual passphrase"
 LIMITERS = (login_limiter, auth.signup_limiter, feedback_limiter)
@@ -33,11 +34,9 @@ def new_client():
 
 
 @pytest.fixture
-def server(tmp_path, monkeypatch):
+def server(monkeypatch):
     """The admin's own workspace, plus workspace B (business) with an owner and a member."""
-    path = tmp_path / "feedback.db"
-    backup.upgrade_file(path)
-    engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+    engine = new_database()
     Session = sessionmaker(bind=engine, autoflush=False)
 
     def isolated_db():
