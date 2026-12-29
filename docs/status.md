@@ -46,10 +46,43 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | The weekly email summary has never been sent for real: no email provider is set up | Email | Known |
 | The phone how-to steps were written from memory; check them on a real iPhone and Android | Phones | Known |
 | Backend tests take about 6.5 minutes in CI, mostly waiting for the process to exit | CI | Seen 2026-12-27 |
-| "Can't reach the server" shows developer wording to everyone ("Unable to reach the API. Check that the backend is running."). Wanted for users: "Couldn't reach Security Hub. Check your connection and try again."; keep the developer wording only in development | `apiErrorMessage` in `api.ts` | Found 2026-12-29. **Fixed** in `fix/migration-safety`. |
-| Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29. **Fixed** in `fix/migration-safety`. It was a real bug in the app, not only the tests |
+| "Can't reach the server" shows developer wording to everyone ("Unable to reach the API. Check that the backend is running."). Wanted for users: "Couldn't reach Security Hub. Check your connection and try again."; keep the developer wording only in development | `apiErrorMessage` in `api.ts` | Found 2026-12-29. **Fixed** in PR #44. |
+| Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29. **Fixed** in PR #44. It was a real bug in the app, not only the tests |
 | Retest two-step setup with Google Authenticator, with the Mac plugged in. The one failure seen was the Mac sleeping on low battery, not the app | Two-step sign-in | Found 2026-12-29 |
 | Fix the `assets` table differences before the PostgreSQL step: databases from before Alembic have leftover defaults on `criticality` ('medium') and `status` ('active') that a new database doesn't. Harmless; `test-migration` shows them as notes. Needs a small migration | `assets` table | Found 2026-12-29 |
+
+## Fix before deploy
+
+Found 2026-12-29. Recorded, not started.
+
+### Local dates compared with UTC dates
+
+A hosted server runs in UTC, so in the evening in the Americas its date is already tomorrow. On a Mac at home the server and the person share a time zone, so most of these don't show. Line numbers are as of PR #44.
+
+| Where | What a user would see |
+|---|---|
+| `backend/app/score.py:221` (used at line 271) | **A task due today counts as overdue in the score from the evening**, so the score drops 5 points per task a few hours early. The Remediation page still says it's due today |
+| `backend/app/reminders.py:527` | Nothing yet: the bell always snoozes for 7 days. But snoozing until tomorrow would be refused in the evening ("Snooze for between 1 and 90 days"), because tomorrow is already the server's today. Fix it before offering shorter snoozes |
+| `backend/app/reminders.py:293` | The "Your month in security is ready" reminder starts the month at midnight UTC. Someone whose only activity was on the last evening of the month doesn't get it |
+| `backend/app/reminders.py:456` | Nothing: it allows 2 days either way. Listed so it isn't "found" again |
+| `frontend/src/services/api.ts:1406`, `backend/app/audit_api.py:167` | A file downloaded in the evening has tomorrow's date in its name |
+
+### Pages that look empty when they fail to load
+
+When a page's data can't be loaded, the error shows, but so do zeros and empty lists under it, as if the data were gone. Wanted: only the error, with a **Try again** button, on every page that loads data. Checked in the browser with every request failing:
+
+| Page | Shown under the error |
+|---|---|
+| Risk Register | "Open Risks 0", "No risks found", "Create your first risk" |
+| Remediation | "Open Actions 0", "Overdue 0", "No remediation actions yet" |
+| Asset Inventory | "Total Assets 0", "No matching assets found" |
+| Security Assessments | "0 of 21 controls assessed", every control "Not assessed" |
+| Account, two-step sign-in | **"Off" and a "Turn on" button, even if it's on** |
+| Domain check | "Add your business's domain above to run the first check" |
+| Overview | Dashes for the counts (fine), but "No matching assets found" in the asset list |
+| Devices | "Loading devices…" that never ends |
+
+Reports, Audit Log, Wrapped, Admin and Feedback, and the rest of the Account page, show no false data, but need the Try again button too.
 
 ## Agreed order before friends and family
 
@@ -60,12 +93,13 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 1. ~~Quick-fix batch: failed sign-ins don't keep the typed email, the Overview phone width, the hosted backups message, adding a phone without starting its check, readable downloads~~ Done (PR #39)
 2. ~~Leaked-password check~~ Done (PR #41), tested by hand against the real service
 3. ~~Two-step sign-in with recovery codes (also asked for on delete, leave and password change)~~ Done (PR #42), tested by hand on an iPhone
+   - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
 4. PostgreSQL: run the app and the tests on it in CI
 5. Step 7: encrypt device data
 6. Email sending, and "Forgot your password?" with an emailed code
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
 8. A short "Welcome to Security Hub!" walkthrough on first sign-in: secure your account, add your devices, see your first score
-9. Deploy, following [deploy.md](deploy.md)
+9. Everything in [Fix before deploy](#fix-before-deploy), then deploy, following [deploy.md](deploy.md)
 
 Later: passkeys, a tamper-evident audit log, an offboarding checklist, an incident guide, policy templates, and the notice period below.
 
