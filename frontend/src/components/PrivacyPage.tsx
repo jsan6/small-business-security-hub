@@ -43,6 +43,13 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: UNTIL_DELETED,
     },
     {
+      what: 'Two-step sign-in, if you turn it on',
+      holds:
+        'The secret your authenticator app shares with us to make its codes, and your recovery codes as one-way hashes (we can’t read them). Never included in “Download my data”.',
+      why: 'So a code from your phone is needed as well as your password.',
+      kept: 'Until you turn it off, or your account is deleted',
+    },
+    {
       what: 'Your workspace',
       holds:
         'Its name and type, and what you enter: assets, security assessments, risks, tasks, domains and settings, plus score history and reminder settings.',

@@ -238,6 +238,8 @@ class UserRead(BaseModel):
     must_change_password: bool
     created_at: datetime
     last_login_at: datetime | None
+    # When two-step sign-in was turned on; empty when it's off.
+    two_step_enabled_at: datetime | None = None
 
 
 class MeRead(UserRead):
@@ -297,6 +299,60 @@ class ChangePasswordRequest(BaseModel):
 
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=1, max_length=256)
+    # Needed when two-step sign-in is on.
+    code: str | None = Field(default=None, max_length=40)
+
+
+class TwoStepRequired(BaseModel):
+    """The password was right; sign-in finishes with a code (POST /auth/login/two-step)."""
+    two_step_required: Literal[True] = True
+
+
+class TwoStepCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=1, max_length=40)
+
+
+class TwoStepPassword(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=256)
+
+
+class TwoStepConfirm(BaseModel):
+    """Password and code, for turning it off or getting new recovery codes."""
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=256)
+    code: str = Field(min_length=1, max_length=40)
+
+
+class OwnerCode(BaseModel):
+    """The owner's own code, when the owner has two-step on."""
+    model_config = ConfigDict(extra="forbid")
+
+    code: str | None = Field(default=None, max_length=40)
+
+
+class TwoStepSetup(BaseModel):
+    # Shown once, while setting up. Sent with Cache-Control: no-store.
+    # The QR code as an SVG data URI, ready for an <img>.
+    qr_image: str
+    key: str
+    setup_link: str
+
+
+class RecoveryCodes(BaseModel):
+    codes: list[str]
+
+
+class TwoStepStatus(BaseModel):
+    enabled: bool
+    enabled_at: datetime | None
+    recovery_codes_left: int
+    # Off, but a setup started in the last 15 minutes: Continue shows the same key.
+    setup_pending: bool = False
 
 
 class UserCreate(BaseModel):
@@ -374,7 +430,7 @@ class InviteAccept(InviteToken):
 # SIGN-IN HISTORY SCHEMAS
 # -----------------------------------------
 
-LoginOutcome = Literal["success", "wrong_password", "deactivated", "rate_limited", "unknown_account"]
+LoginOutcome = Literal["success", "wrong_password", "deactivated", "rate_limited", "unknown_account", "wrong_code", "code_locked"]
 
 
 class LoginEventRead(BaseModel):
@@ -643,12 +699,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 

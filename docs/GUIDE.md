@@ -404,6 +404,19 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
 
+### Two-step sign-in
+
+Optional for everyone; the bell reminds people who haven't turned it on.
+
+- **Turning it on:** Account → Two-step sign-in → Turn on. Enter your password, then add Security Hub to an authenticator app: on a phone, tap "Open in authenticator app" or copy the key (they come first on small screens); on a computer, scan the QR code. Then type the 6-digit code. It's only switched on once a code works. You then get **10 recovery codes**, shown once: save them (Copy all, Download or Print) and tick "I've saved these". Other devices are signed out.
+- **Coming back from the app:** if the page reloaded while you were in your authenticator app, the Account page says "Setup in progress". Choose Continue and enter your password: for 15 minutes you get the **same key**, so the entry you added still works. After that a new key is made, and the hourly job clears unfinished setups (never touching accounts with two-step on).
+- **Copy buttons on a phone:** on a plain `http://` address (a phone on home Wi-Fi), browsers don't offer the normal clipboard, so Copy falls back to another way of copying. If that fails too, it says so and selects the text for you to copy by hand. It never fails silently. Print shows only the recovery codes, your email and the date.
+- **Signing in:** password first, then a code from the app or a recovery code (`7kq4 m2xd 9wph` works as well as `7KQ4-M2XD-9WPH`). Each recovery code works once. You have 5 minutes and 5 tries per sign-in, and at most 10 wrong codes an hour per account.
+- **Also asked for** when changing your password, deleting the workspace, leaving, turning two-step off and making new recovery codes. Changing your password keeps two-step on.
+- **Someone knows your password:** a right password with a wrong code is recorded in sign-in history ("Right password, wrong two-step code") and the audit log, and the bell shows an urgent alert, at most once an hour.
+- **Lost your phone and your recovery codes:** an owner can choose **Turn off two-step** for you in People (with their own code, if they use two-step). For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
+- **How it works:** standard time-based codes (TOTP, RFC 6238: 6 digits, 30 seconds, one step of clock drift allowed, no code used twice). The QR code is drawn on the server with [segno](https://pypi.org/project/segno/). The secret is stored in plain text until step 7 encrypts it, so don't run a public server before then; recovery codes are stored only as SHA-256 hashes.
+
 ### Invite links
 
 - **One use, seven days:** each link works once and expires after 7 days. Open invites are listed on the Account page with who they're for, and **Cancel invite** stops a link at once. A workspace can have up to 20 open invites.
@@ -616,6 +629,7 @@ pytest
 
 # Frontend
 npm run lint      # ESLint
+npm run test      # Frontend tests (Node's built-in test runner, no extra packages)
 npm run build     # Type-check and production build
 npm run preview   # Serve the production build locally
 ```

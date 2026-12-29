@@ -14,7 +14,7 @@ import {
   type DeletionSummary,
   type User,
 } from '../services/api'
-import { FormError, PasswordField, TextField } from './auth/fields'
+import { CodeField, FormError, PasswordField, TextField } from './auth/fields'
 
 const card = 'rounded-xl border border-red-500/30 bg-slate-900/70 p-5 sm:p-6'
 const dangerButton =
@@ -50,9 +50,10 @@ function DownloadButton({ label, download }: { label: string; download: () => Pr
 }
 
 /** Owners: see what will go, download it, then type the name and password to delete. */
-function DeleteForm({ summary, me }: { summary: DeletionSummary; me: string }) {
+function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: string; twoStep: boolean }) {
   const [typed, setTyped] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const others = summary.members.length - 1
@@ -71,7 +72,7 @@ function DeleteForm({ summary, me }: { summary: DeletionSummary; me: string }) {
     try {
       setBusy(true)
       setError('')
-      await deleteWorkspace(typed.trim(), password)
+      await deleteWorkspace(typed.trim(), password, twoStep ? code.trim() : undefined)
       // On a personal copy this may have been the only workspace: then there's
       // no account left to sign in with, so reload into first-time setup.
       const status = await getAuthStatus().catch(() => null)
@@ -158,8 +159,9 @@ function DeleteForm({ summary, me }: { summary: DeletionSummary; me: string }) {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        {twoStep && <CodeField value={code} onChange={(event) => setCode(event.target.value)} />}
         <FormError message={error} />
-        <button type="submit" disabled={busy || !matches || !password} className={dangerButton}>
+        <button type="submit" disabled={busy || !matches || !password || (twoStep && !code.trim())} className={dangerButton}>
           <Trash2 size={16} aria-hidden="true" />
           {busy ? 'Deleting…' : 'Delete this workspace for good'}
         </button>
@@ -168,7 +170,7 @@ function DeleteForm({ summary, me }: { summary: DeletionSummary; me: string }) {
   )
 }
 
-function OwnerSection({ me }: { me: string }) {
+function OwnerSection({ me, twoStep }: { me: string; twoStep: boolean }) {
   const [summary, setSummary] = useState<DeletionSummary | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -196,7 +198,7 @@ function OwnerSection({ me }: { me: string }) {
       </p>
       <FormError message={error} />
       {summary ? (
-        <DeleteForm summary={summary} me={me} />
+        <DeleteForm summary={summary} me={me} twoStep={twoStep} />
       ) : (
         <button type="button" onClick={() => void review()} disabled={loading} className={`${secondaryButton} mt-4`}>
           {loading ? 'Loading…' : 'See what would be deleted'}
@@ -206,8 +208,9 @@ function OwnerSection({ me }: { me: string }) {
   )
 }
 
-function MemberSection() {
+function MemberSection({ twoStep }: { twoStep: boolean }) {
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -220,7 +223,7 @@ function MemberSection() {
     try {
       setBusy(true)
       setError('')
-      await leaveWorkspace(password)
+      await leaveWorkspace(password, twoStep ? code.trim() : undefined)
       endSession('You’ve left the workspace, and your account has been deleted.')
     } catch (err) {
       setError(apiErrorMessage(err, 'You could not leave the workspace.'))
@@ -248,8 +251,9 @@ function MemberSection() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        {twoStep && <CodeField value={code} onChange={(event) => setCode(event.target.value)} />}
         <FormError message={error} />
-        <button type="submit" disabled={busy || !password} className={dangerButton}>
+        <button type="submit" disabled={busy || !password || (twoStep && !code.trim())} className={dangerButton}>
           <LogOut size={16} aria-hidden="true" />
           {busy ? 'Leaving…' : 'Leave and delete my account'}
         </button>
@@ -260,5 +264,6 @@ function MemberSection() {
 
 /** The end of the Account page: delete the workspace (owners) or leave it (members). */
 export default function DeleteWorkspace({ user }: { user: User }) {
-  return user.role === 'owner' ? <OwnerSection me={user.email} /> : <MemberSection />
+  const twoStep = Boolean(user.two_step_enabled_at)
+  return user.role === 'owner' ? <OwnerSection me={user.email} twoStep={twoStep} /> : <MemberSection twoStep={twoStep} />
 }

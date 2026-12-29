@@ -182,3 +182,44 @@ def test_failed_sign_ins_with_no_account_forget_what_was_typed(tmp_path):
         assert rows[1] == (1, "Failed sign-in for sam@example.com", "sam@example.com", "203.0.113.6")
     finally:
         file_engine.dispose()
+
+
+def test_existing_accounts_come_through_two_step_with_it_off(tmp_path):
+    """cbfe084630cf adds empty columns and an empty table: nobody's sign-in changes."""
+    from sqlalchemy import create_engine, text
+
+    file_engine = create_engine(f"sqlite:///{tmp_path / 'two_step.db'}")
+
+    def migrate(direction, revision):
+        with file_engine.begin() as connection:
+            config = alembic_config()
+            config.attributes["connection"] = connection
+            getattr(command, direction)(config, revision)
+
+    try:
+        migrate("upgrade", "5fb7f3e8cdcb")
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01 00:00:00.000000')"))
+            connection.execute(text(
+                "INSERT INTO users (id, workspace_id, email, name, password_hash, role, is_active, "
+                "must_change_password, is_admin, created_at) VALUES "
+                "(1, 1, 'sam@example.com', 'Sam', 'hash', 'owner', 1, 0, 0, '2026-12-01 00:00:00.000000')"
+            ))
+
+        migrate("upgrade", "head")
+        with file_engine.connect() as connection:
+            row = connection.execute(text(
+                "SELECT email, password_hash, two_step_secret, two_step_enabled_at, two_step_last_step FROM users"
+            )).one()
+            codes = connection.execute(text("SELECT count(*) FROM recovery_codes")).scalar()
+        assert row == ("sam@example.com", "hash", None, None, None)
+        assert codes == 0
+
+        # And back down, keeping the account.
+        migrate("downgrade", "5fb7f3e8cdcb")
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT email FROM users")).scalar() == "sam@example.com"
+            tables = {r[0] for r in connection.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
+        assert "recovery_codes" not in tables
+    finally:
+        file_engine.dispose()

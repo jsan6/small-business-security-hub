@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Copy, KeyRound, Link2, RefreshCw, UserPlus, Users } from 'lucide-react'
+import { KeyRound, Link2, RefreshCw, UserPlus, Users } from 'lucide-react'
 
 import {
   apiErrorMessage,
@@ -7,6 +7,7 @@ import {
   createInvite,
   createUser,
   deleteUser,
+  disableMemberTwoStep,
   getInvites,
   getUsers,
   inviteLink,
@@ -18,9 +19,11 @@ import {
   type WorkspaceSettings as WorkspaceSettingsData,
 } from '../services/api'
 
+import CopyButton from './CopyButton'
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
+import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
@@ -50,16 +53,6 @@ function TemporaryPasswordNotice({
   password: string
   onDismiss: () => void
 }) {
-  const [copied, setCopied] = useState(false)
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(password)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
 
   return (
     <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
@@ -71,14 +64,7 @@ function TemporaryPasswordNotice({
         <code className="rounded-md bg-slate-950 px-3 py-2 font-mono text-base tracking-wide text-white">
           {password}
         </code>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10"
-        >
-          <Copy size={15} aria-hidden="true" />
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+        <CopyButton text={password} label="Copy" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10" />
         <button
           type="button"
           onClick={onDismiss}
@@ -132,17 +118,7 @@ function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; on
 
 /** Shows a new invite link once, with a copy button. */
 function InviteLinkNotice({ invite, onDismiss }: { invite: Invite & { token: string }; onDismiss: () => void }) {
-  const [copied, setCopied] = useState(false)
   const link = inviteLink(invite.token)
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
 
   return (
     <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
@@ -155,14 +131,7 @@ function InviteLinkNotice({ invite, onDismiss }: { invite: Invite & { token: str
         {link}
       </code>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10"
-        >
-          <Copy size={15} aria-hidden="true" />
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
+        <CopyButton text={link} label="Copy link" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10" />
         <button
           type="button"
           onClick={onDismiss}
@@ -475,6 +444,24 @@ function People({ currentUser }: { currentUser: User }) {
     }, 'Unable to reset the password.')
   }
 
+  function turnOffTwoStep(user: User) {
+    if (!window.confirm(
+      `Turn off two-step sign-in for ${user.name}? Do this only if they've lost their phone and their recovery codes. They'll be signed out, and can sign in with their password and turn it on again.`,
+    )) {
+      return
+    }
+    // When you use two-step sign-in yourself, your own code confirms it's you.
+    let code: string | undefined
+    if (currentUser.two_step_enabled_at) {
+      code = window.prompt('Enter the code from your authenticator app (or a recovery code) to confirm.')?.trim()
+      if (!code) return
+    }
+
+    void run(async () => {
+      replace(await disableMemberTwoStep(user.id, code))
+    }, 'Unable to turn off two-step sign-in.')
+  }
+
   function remove(user: User) {
     if (!window.confirm(`Remove ${user.name}'s account? This can't be undone. Records they created stay.`)) {
       return
@@ -609,6 +596,12 @@ function People({ currentUser }: { currentUser: User }) {
                         : user.must_change_password
                           ? 'Waiting to choose their password'
                           : `Last sign-in: ${formatDateTime(user.last_login_at)}`}
+                      {' · '}
+                      {user.two_step_enabled_at ? (
+                        <span className="text-emerald-300">Two-step on</span>
+                      ) : (
+                        <span>Two-step off</span>
+                      )}
                     </p>
                   </div>
 
@@ -638,6 +631,16 @@ function People({ currentUser }: { currentUser: User }) {
                           <KeyRound size={14} aria-hidden="true" />
                           Reset password
                         </button>
+                        {user.two_step_enabled_at && (
+                          <button
+                            type="button"
+                            onClick={() => turnOffTwoStep(user)}
+                            aria-label={`Turn off two-step sign-in for ${user.name}`}
+                            className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                          >
+                            Turn off two-step
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => toggleActive(user)}
@@ -732,6 +735,8 @@ export default function Account({
           </div>
         </section>
       </div>
+
+      <TwoStepSettings user={user} onUserChange={onUserChange} />
 
       <RecentSignIns />
 

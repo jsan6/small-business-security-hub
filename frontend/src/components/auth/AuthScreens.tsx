@@ -1,14 +1,17 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Info, Shield } from 'lucide-react'
 
+import axios from 'axios'
 import {
   acceptInvite,
   apiErrorMessage,
   changePassword,
   checkInvite,
   checkSignupLink,
+  finishTwoStep,
   login,
   logout,
+  needsTwoStep,
   PRIVACY_PATH,
   setupOwner,
   signUp,
@@ -18,7 +21,7 @@ import {
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
 
-import { FormError, PasswordField, TextField } from './fields'
+import { CodeField, FormError, PasswordField, TextField } from './fields'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
 
 function AuthLayout({
@@ -259,6 +262,9 @@ export function LoginScreen({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [showForgot, setShowForgot] = useState(false)
+  // After a right password, when two-step sign-in is on: the code step.
+  const [codeStep, setCodeStep] = useState(false)
+  const [code, setCode] = useState('')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -271,13 +277,77 @@ export function LoginScreen({
     try {
       setBusy(true)
       setError('')
-      onDone(await login(email.trim(), password))
+      const result = await login(email.trim(), password)
+      setPassword('')
+      if (needsTwoStep(result)) {
+        setCodeStep(true)
+      } else {
+        onDone(result)
+      }
     } catch (err) {
       setPassword('')
       setError(apiErrorMessage(err, 'Unable to sign in.'))
     } finally {
       setBusy(false)
     }
+  }
+
+  async function handleCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (!code.trim()) {
+      setError('Enter the code from your authenticator app.')
+      return
+    }
+
+    try {
+      setBusy(true)
+      setError('')
+      onDone(await finishTwoStep(code.trim()))
+    } catch (err) {
+      setCode('')
+      const message = apiErrorMessage(err, 'Unable to sign in.')
+      // Timed out or too many wrong codes: back to the password.
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        setCodeStep(false)
+      }
+      setError(message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function startAgain() {
+    setCodeStep(false)
+    setCode('')
+    setError('')
+  }
+
+  if (codeStep) {
+    return (
+      <AuthLayout title="Two-step sign-in" intro="Enter the 6-digit code from your authenticator app.">
+        <form onSubmit={handleCode} className="space-y-5" noValidate>
+          <FormError message={error} />
+
+          <CodeField
+            label="Code"
+            hint="No phone? Enter one of your recovery codes instead, like 7KQ4-M2XD-9WPH. Each one works once."
+            required
+            autoFocus
+            inputMode="text"
+            invalid={!!error}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+          />
+
+          <SubmitButton busy={busy} label="Sign in" busyLabel="Checking…" />
+
+          <button type="button" onClick={startAgain} className="text-sm font-medium text-cyan-300 hover:underline">
+            Start again with a different account
+          </button>
+        </form>
+      </AuthLayout>
+    )
   }
 
   return (
@@ -364,13 +434,16 @@ export function ChangePasswordForm({
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const twoStep = Boolean(user.two_step_enabled_at)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const problem = newPasswordProblem(next, confirm, user.email)
+      || (twoStep && !code.trim() ? 'Enter the code from your authenticator app.' : '')
     if (problem) {
       setError(problem)
       return
@@ -379,10 +452,11 @@ export function ChangePasswordForm({
     try {
       setBusy(true)
       setError('')
-      const updated = await changePassword(current, next)
+      const updated = await changePassword(current, next, twoStep ? code.trim() : undefined)
       setCurrent('')
       setNext('')
       setConfirm('')
+      setCode('')
       onDone(updated)
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to change the password.'))
@@ -422,6 +496,10 @@ export function ChangePasswordForm({
         value={confirm}
         onChange={(event) => setConfirm(event.target.value)}
       />
+
+      {twoStep && (
+        <CodeField required value={code} onChange={(event) => setCode(event.target.value)} />
+      )}
 
       <SubmitButton busy={busy} label={submitLabel} busyLabel="Saving…" />
     </form>

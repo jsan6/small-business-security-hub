@@ -39,6 +39,31 @@ export function TextField({
   )
 }
 
+/** A 6-digit authenticator code, or a recovery code like 7KQ4-M2XD-9WPH. */
+export function CodeField({
+  label = 'Two-step code',
+  hint = 'The 6-digit code from your authenticator app, or one of your recovery codes.',
+  ...props
+}: {
+  label?: string
+  hint?: ReactNode
+  invalid?: boolean
+} & Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  return (
+    <TextField
+      label={label}
+      hint={hint}
+      type="text"
+      autoComplete="one-time-code"
+      autoCapitalize="characters"
+      autoCorrect="off"
+      spellCheck={false}
+      maxLength={20}
+      {...props}
+    />
+  )
+}
+
 /** A password input with a show/hide toggle. */
 export function PasswordField({
   label,

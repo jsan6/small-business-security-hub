@@ -310,6 +310,65 @@ class User(WorkspaceScoped, Base):
         UTCDateTime(), nullable=True
     )
 
+    # Two-step sign-in (see two_step.py). Off while two_step_enabled_at is
+    # empty. The secret is the base32 key the person's authenticator app
+    # holds. PLAIN TEXT until step 7 encrypts it: don't deploy before then
+    # (docs/deploy.md). Never sent anywhere after setup, never exported.
+    # 512 leaves room for step 7's encrypted value and key id.
+    two_step_secret: Mapped[str | None] = mapped_column(
+        String(512), nullable=True
+    )
+
+    two_step_enabled_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
+
+    # The 30-second time step of the last code accepted, so a code can't be
+    # used twice.
+    two_step_last_step: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
+
+    # When a setup that isn't finished yet made its secret. Within 15 minutes,
+    # starting again shows the same key; after that the hourly job clears it.
+    # Empty once two-step is on, or when no setup is pending.
+    two_step_started_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
+
+
+class RecoveryCode(Base):
+    """One-time codes for signing in when the authenticator app is lost.
+
+    Only a SHA-256 hash of each code is stored: the codes are long and
+    random, so a fast hash is enough, and looking one up by its hash means
+    nothing is compared character by character.
+    """
+
+    __tablename__ = "recovery_codes"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+
+    code_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now
+    )
+
+    used_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
+
 
 class UserSession(Base):
     __tablename__ = "user_sessions"

@@ -33,6 +33,8 @@ const OUTCOMES: Record<LoginOutcome, { label: string; failed: boolean }> = {
   deactivated: { label: 'Account deactivated', failed: true },
   rate_limited: { label: 'Blocked: too many attempts', failed: true },
   unknown_account: { label: 'No such account', failed: true },
+  wrong_code: { label: 'Right password, wrong two-step code', failed: true },
+  code_locked: { label: 'Stopped: too many wrong two-step codes', failed: true },
 }
 
 const DEVICE_ICONS = { phone: Smartphone, tablet: Tablet, computer: Monitor, unknown: Monitor }
@@ -249,6 +251,8 @@ function WorkspaceSignIns() {
             <option value="failed">Failed attempts</option>
             <option value="success">Successful sign-ins</option>
             <option value="wrong_password">Wrong password</option>
+            <option value="wrong_code">Right password, wrong two-step code</option>
+            <option value="code_locked">Stopped: too many wrong two-step codes</option>
             <option value="rate_limited">Blocked: too many attempts</option>
             <option value="deactivated">Account deactivated</option>
           </select>

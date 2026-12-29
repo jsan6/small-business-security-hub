@@ -7,6 +7,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 ## Before you start
 
 - [ ] Device data encryption is built and its key is set (decision 3 in [decisions.md](decisions.md), **not built yet**). Until it is, testers shouldn't add devices.
+- [ ] **Blocker: don't deploy until step 7 encrypts `two_step_secret`.** Two-step sign-in secrets are stored as plain text until then, so a copy of the database could make anyone's codes. In hosted mode the server warns at startup while any are stored.
 - [ ] `SIGNUP_MODE=invite` is set, so only people with a sign-up link from the admin can create an account. If it's missing or misspelled, sign-up is closed, and the server warns at startup.
 - [ ] Your own account is the admin (`python -m app.manage make-admin you@example.com`), so you can create sign-up links on the Admin page.
 - [ ] The privacy page exists and matches what the server stores (**not built yet**).
@@ -16,6 +17,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 
 - [ ] Run the app with `python -m app.serve` (or `python start.py`) as **a single process**. Sign-in, invite and email rate limits are kept in memory, so several processes or replicas would each have their own limits.
 - [ ] The leaked-password banner keeps its result in memory, so it needs a single worker process. Before running more than one, move the result to the database or a shared cache.
+- [ ] The two-step sign-in ticket (between a correct password and the code) is also kept in memory, along with its 5-tries count and the per-account limit on wrong codes. Same rule: one worker process, or move them to the database or a shared cache first.
 - [ ] The server must be able to reach `https://api.pwnedpasswords.com` for the leaked-password check. If it can't, passwords are allowed and the log says `Leaked-password check unavailable`; watch for that line. If Python has no trusted certificates, the server warns about it at startup.
 - [ ] Set `SECURITY_HUB_HOSTED=1` and `SIGNUP_MODE=invite`. Hosted mode gives each sign-up its own workspace and hides the built-in backup controls from customers, because a backup holds everyone's data. Change to `SIGNUP_MODE=open` only when you're ready for anyone to sign up.
 - [ ] Keep the default `--host 127.0.0.1` and put a reverse proxy (or your platform's load balancer) in front. Start with `--forwarded-allow-ips <proxy address>` so sign-in limits, sign-in history and the audit log see each person's real address. Without it, everyone appears to come from the proxy.

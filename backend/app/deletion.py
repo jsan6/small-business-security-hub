@@ -15,8 +15,7 @@ plus the rows outside workspaces that belong to its accounts: their sessions,
 feedback, and the sign-up links they created. All in one transaction. The
 only trace left is a DeletedWorkspace row: when, how, and the old number.
 
-There's no two-step sign-in yet, so confirming asks for the password. When
-two-step sign-in exists, its code should be checked in _confirm_password too.
+Confirming asks for the password, and the two-step code when it's on.
 
 The server's admin can't delete anyone else's workspace here: every route
 acts on the signed-in person's own workspace. Whoever runs the server can
@@ -31,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from . import models, tenancy, workspace
+from . import models, tenancy, two_step, workspace
 from .audit import Audit
 from .auth import current_user, get_audit, remove_account
 from .database import get_db
@@ -42,7 +41,7 @@ from .security import LoginLimiter, cookie_settings, verify_password
 DEFAULT_NAMES = {"personal": "Personal", "business": "My Organization"}
 
 # Never included in a download: they'd let someone sign in or pose as a device.
-SECRET_COLUMNS = {"password_hash", "token_hash", "code_hash", "unsubscribe_hashes"}
+SECRET_COLUMNS = {"password_hash", "token_hash", "code_hash", "unsubscribe_hashes", "two_step_secret"}
 
 EXPORT_FORMAT = "security-hub-export/1"
 
@@ -80,6 +79,7 @@ def delete_workspace(db: Session, workspace_id: int, method: str) -> None:
 
         # Outside any workspace, but belonging to its accounts.
         db.execute(delete(models.UserSession).where(models.UserSession.user_id.in_(user_ids)))
+        db.execute(delete(models.RecoveryCode).where(models.RecoveryCode.user_id.in_(user_ids)))
         db.execute(delete(models.Feedback).where(
             or_(models.Feedback.workspace_id == workspace_id, models.Feedback.user_id.in_(user_ids))
         ))
@@ -187,12 +187,14 @@ class DeleteWorkspaceRequest(BaseModel):
 
     confirm_name: str = Field(max_length=200)
     password: str = Field(max_length=1000)
+    code: str | None = Field(default=None, max_length=40)  # when two-step sign-in is on
 
 
 class LeaveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     password: str = Field(max_length=1000)
+    code: str | None = Field(default=None, max_length=40)  # when two-step sign-in is on
 
 
 def _owner(user: models.User = Depends(current_user)) -> models.User:
@@ -205,8 +207,9 @@ def _client_id(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _confirm_password(user: models.User, password: str, request: Request) -> None:
-    """The password again, with its own limit on wrong guesses."""
+def _confirm_password(db: Session, user: models.User, password: str, code: str | None, request: Request) -> None:
+    """The password again, with its own limit on wrong guesses, and the
+    two-step code when it's on."""
     key, client = f"user:{user.id}", _client_id(request)
     wait = confirm_limiter.retry_after(key, client)
     if wait:
@@ -214,6 +217,7 @@ def _confirm_password(user: models.User, password: str, request: Request) -> Non
     if not verify_password(user.password_hash, password):
         confirm_limiter.record_failure(key, client)
         raise HTTPException(400, "That password isn't right.")
+    two_step.confirm(db, user, code)
 
 
 @router.get("/workspace/deletion")
@@ -247,7 +251,7 @@ def delete_my_workspace(
     expected = confirm_name(db)
     if payload.confirm_name.strip() != expected:
         raise HTTPException(422, f'Type the workspace name exactly as shown: "{expected}".')
-    _confirm_password(user, payload.password, request)
+    _confirm_password(db, user, payload.password, payload.code, request)
 
     delete_workspace(db, user.workspace_id, method="owner")
     db.commit()
@@ -278,7 +282,7 @@ def leave_workspace(
         raise HTTPException(
             403, "Owners can't leave: a workspace needs an owner. Delete the workspace, or ask another owner to remove you.",
         )
-    _confirm_password(user, payload.password, request)
+    _confirm_password(db, user, payload.password, payload.code, request)
 
     audit.log("user.left", f"{user.name} ({user.email}) left the workspace", entity_type="user", entity_id=user.id)
     db.flush()  # written now, so remove_account clears it from the account like the rest of their history

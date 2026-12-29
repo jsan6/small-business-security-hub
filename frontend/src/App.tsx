@@ -240,14 +240,18 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
 
-  function openPasswordForm() {
+  // Open the Account page and move focus to one of its sections, once it has rendered.
+  function openAccountSection(headingId: string) {
     setActivePage('Account')
-    // Wait for the Account page to render, then move focus to Change password.
     window.setTimeout(() => {
-      const heading = document.getElementById('password-heading')
+      const heading = document.getElementById(headingId)
       heading?.scrollIntoView({ block: 'start' })
       heading?.focus({ preventScroll: true })
     }, 0)
+  }
+
+  function openPasswordForm() {
+    openAccountSection('password-heading')
   }
 
   function openBackups() {
@@ -596,9 +600,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               </button>
               <ReminderBell
                 refreshKey={refreshKey}
-                // Backup reminders go straight to Account's Backups section; Wrapped opens over the page.
+                // Backup and two-step reminders go straight to their section of the Account page;
+                // Wrapped opens over the page.
                 onNavigate={(page) =>
-                  page === 'Account' ? openBackups() : page === 'Wrapped' ? setWrappedOpen(true) : setActivePage(page)
+                  page === 'Account' ? openBackups()
+                    : page === 'Two-step sign-in' ? openAccountSection('two-step-heading')
+                    : page === 'Change password' ? openPasswordForm()
+                    : page === 'Wrapped' ? setWrappedOpen(true)
+                    : setActivePage(page)
                 }
               />
               <div className="hidden items-center gap-2 sm:flex">

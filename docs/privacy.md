@@ -11,6 +11,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Data | What it holds | How long |
 |---|---|---|
 | Accounts | Name, email, role, password hash, admin flag | Until the account or workspace is deleted |
+| Two-step sign-in (if turned on) | The authenticator secret (`users.two_step_secret`, **plain text until step 7 encrypts it**), when it was turned on, the last code used; recovery codes as SHA-256 hashes (`recovery_codes`). Never in "Download my data" | Until it's turned off or the account is deleted |
 | Workspace data | Assets, assessments, risks, tasks, domains, settings, score history, reminder state | Until deleted |
 | Computers | Name, model, OS, token hash; reports with each check's result and evidence | Newest **90** reports per computer |
 | Phones | Name, type, owner; checklist answers | Newest **20** checks per phone |

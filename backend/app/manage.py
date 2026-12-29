@@ -36,7 +36,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import backup, models, pwned_passwords
+from . import backup, models, pwned_passwords, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -187,6 +187,34 @@ def restore(file: str, assume_yes: bool) -> int:
     return 0
 
 
+def disable_two_step(email: str) -> int:
+    """For someone who lost their phone and their recovery codes, when no other owner can help."""
+    email = normalize_email(email)
+    with SessionLocal() as db:
+        with unscoped(db):
+            user = db.scalar(select(models.User).where(models.User.email == email))
+        if user is None:
+            print(f"No account with email {email}. Run list-users to see accounts.")
+            return 1
+        if not two_step.enabled(user):
+            print(f"Two-step sign-in is already off for {email}. Nothing changed.")
+            return 0
+
+        use_workspace(db, user.workspace_id)
+        two_step.turn_off(db, user)
+        delete_user_sessions(db, user.id)
+        cli_audit(db).log(
+            "user.two_step_off",
+            f'Turned off two-step sign-in for "{user.email}" from the command line and ended their sessions',
+            entity_type="user",
+            entity_id=user.id,
+        )
+        db.commit()
+
+    print(f"Two-step sign-in is off for {email}. They can sign in with their password and turn it on again.")
+    return 0
+
+
 def set_admin(email: str, admin: bool) -> int:
     """Grant or remove the server admin flag. The only way to change it."""
     email = normalize_email(email)
@@ -326,6 +354,11 @@ def main(argv: list[str] | None = None) -> int:
     remove_admin = commands.add_parser("remove-admin", help="Remove an account's admin access")
     remove_admin.add_argument("email")
 
+    two_step_off = commands.add_parser(
+        "disable-two-step", help="Turn off two-step sign-in for an account that lost its phone and recovery codes",
+    )
+    two_step_off.add_argument("email")
+
     delete_parser = commands.add_parser(
         "delete-workspace", help="Delete the workspace an account belongs to, with all its accounts and data",
     )
@@ -350,6 +383,8 @@ def main(argv: list[str] | None = None) -> int:
         return set_admin(args.email, args.command == "make-admin")
     if args.command == "delete-workspace":
         return delete_workspace(args.email)
+    if args.command == "disable-two-step":
+        return disable_two_step(args.email)
     if args.command == "send-summaries":
         return send_summaries(args.dry_run)
     if args.command == "test-email":
