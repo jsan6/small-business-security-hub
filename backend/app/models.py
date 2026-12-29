@@ -12,28 +12,44 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
+def _as_utc(value: datetime) -> datetime:
+    """The same moment in UTC. A time with no time zone is already UTC."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
 class UTCDateTime(TypeDecorator):
     """A timezone-aware UTC datetime on every database.
 
     SQLite drops the timezone when storing, so values would come back naive
     and the API would send times without a "Z" that browsers read as local
-    time. This stores UTC and always returns aware UTC datetimes.
+    time. PostgreSQL returns them in the server's time zone. This stores UTC
+    and always returns aware UTC datetimes.
     """
 
     impl = DateTime(timezone=True)
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
-        if value is not None and value.tzinfo is not None:
-            value = value.astimezone(timezone.utc)
-            if dialect.name == "sqlite":
-                value = value.replace(tzinfo=None)
-        return value
+        if value is None:
+            return None
+        value = _as_utc(value)
+        return value.replace(tzinfo=None) if dialect.name == "sqlite" else value
 
     def process_result_value(self, value, dialect):
-        if value is not None and value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
-        return value
+        return None if value is None else _as_utc(value)
+
+
+class Id(TypeDecorator):
+    """A row's id. PostgreSQL ids stop at 2,147,483,647, and it refuses to even
+    look for a bigger one. No row can have it, so look for nothing instead, and
+    the route answers "not found". Foreign keys to an id use this type too.
+    """
+
+    impl = Integer
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return value if value is None or -(2**31) <= value < 2**31 else None
 
 
 class Workspace(Base):
@@ -46,7 +62,7 @@ class Workspace(Base):
 
     __tablename__ = "workspaces"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
 
 
@@ -72,7 +88,7 @@ class Asset(WorkspaceScoped, Base):
     __tablename__ = "assets"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, index=True
+        Id, primary_key=True, index=True
     )
 
     name: Mapped[str] = mapped_column(
@@ -133,7 +149,7 @@ class ControlAssessment(WorkspaceScoped, Base):
     __tablename__ = "control_assessments"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, index=True
+        Id, primary_key=True, index=True
     )
 
     control_key: Mapped[str] = mapped_column(
@@ -165,7 +181,7 @@ class Risk(WorkspaceScoped, Base):
     __tablename__ = "risks"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, index=True
+        Id, primary_key=True, index=True
     )
 
     title: Mapped[str] = mapped_column(
@@ -206,7 +222,7 @@ class RemediationAction(WorkspaceScoped, Base):
     __tablename__ = "remediation_actions"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, index=True
+        Id, primary_key=True, index=True
     )
 
     title: Mapped[str] = mapped_column(
@@ -262,7 +278,7 @@ class User(WorkspaceScoped, Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, index=True
+        Id, primary_key=True, index=True
     )
 
     # Stored trimmed and lower-cased; used to sign in.
@@ -348,7 +364,7 @@ class RecoveryCode(Base):
     __tablename__ = "recovery_codes"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True
+        Id, primary_key=True
     )
 
     user_id: Mapped[int] = mapped_column(
@@ -405,7 +421,7 @@ class AuditEvent(WorkspaceScoped, Base):
     __tablename__ = "audit_events"
 
     id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, index=True
+        Id, primary_key=True, index=True
     )
 
     # Empty only for events that belong to no workspace, such as a failed
@@ -471,7 +487,7 @@ class LoginEvent(WorkspaceScoped, Base):
 
     __tablename__ = "login_events"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     # Empty only for attempts on an email with no account. Those belong to no
     # workspace and are never shown in the app.
@@ -513,7 +529,7 @@ class ScoreSnapshot(WorkspaceScoped, Base):
 
     __tablename__ = "score_snapshots"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     recorded_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utc_now, index=True, nullable=False
@@ -537,7 +553,7 @@ class WorkspaceSettings(WorkspaceScoped, Base):
 
     __tablename__ = "workspace_settings"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     workspace_id: Mapped[int] = mapped_column(
         _workspace_fk("workspace_settings"), unique=True, index=True, nullable=False
@@ -567,7 +583,7 @@ class ReminderState(WorkspaceScoped, Base):
     __tablename__ = "reminder_states"
     __table_args__ = (UniqueConstraint("user_id", "key", name="uq_reminder_states_user_key"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
@@ -595,7 +611,7 @@ class Device(WorkspaceScoped, Base):
 
     __tablename__ = "devices"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     # A name people recognise, e.g. "Sam's MacBook Air". Defaults to the model.
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -622,7 +638,7 @@ class DeviceReport(WorkspaceScoped, Base):
 
     __tablename__ = "device_reports"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     device_id: Mapped[int] = mapped_column(
         ForeignKey("devices.id", ondelete="CASCADE"), index=True, nullable=False
@@ -649,7 +665,7 @@ class DevicePairingCode(WorkspaceScoped, Base):
 
     __tablename__ = "device_pairing_codes"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     code_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
 
@@ -673,7 +689,7 @@ class Invite(WorkspaceScoped, Base):
 
     __tablename__ = "invites"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
 
@@ -709,7 +725,7 @@ class Domain(WorkspaceScoped, Base):
     __tablename__ = "domains"
     __table_args__ = (UniqueConstraint("workspace_id", "name", name="uq_domains_workspace_name"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     # Lower-case, IDNA (xn--) form, no trailing dot.
     name: Mapped[str] = mapped_column(String(253), nullable=False)
@@ -731,7 +747,7 @@ class DomainScan(WorkspaceScoped, Base):
 
     __tablename__ = "domain_scans"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     domain_id: Mapped[int] = mapped_column(
         ForeignKey("domains.id", ondelete="CASCADE"), index=True, nullable=False
@@ -764,7 +780,7 @@ class MobileDevice(WorkspaceScoped, Base):
 
     __tablename__ = "mobile_devices"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     # e.g. "Sam's iPhone"
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -789,7 +805,7 @@ class MobileCheck(WorkspaceScoped, Base):
 
     __tablename__ = "mobile_checks"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     mobile_device_id: Mapped[int] = mapped_column(
         ForeignKey("mobile_devices.id", ondelete="CASCADE"), index=True, nullable=False
@@ -817,7 +833,7 @@ class EmailPreference(WorkspaceScoped, Base):
 
     __tablename__ = "email_preferences"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
 
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
@@ -858,7 +874,7 @@ class SignupLink(Base):
 
     __tablename__ = "signup_links"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
 
     # Who it's for, as the admin wrote it ("Mum"). Only a label.
@@ -890,7 +906,7 @@ class Feedback(Base):
 
     __tablename__ = "feedback"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
 
     workspace_id: Mapped[int] = mapped_column(
@@ -917,7 +933,7 @@ class UsageEvent(WorkspaceScoped, Base):
 
     __tablename__ = "usage_events"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
     event: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
 
@@ -931,7 +947,7 @@ class DeletedWorkspace(Base):
 
     __tablename__ = "deleted_workspaces"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
     # The deleted workspace's number. A bare id: no foreign key, since that row is gone.
     workspace_id: Mapped[int] = mapped_column(Integer, nullable=False)
     deleted_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)

@@ -54,7 +54,7 @@ def _repeated_failures(db: Session) -> list[dict]:
         )
         .group_by(models.LoginEvent.user_id)
         .having(func.count() >= REPEATED_FAILURES)
-        .order_by(func.count().desc())
+        .order_by(func.count().desc(), models.LoginEvent.user_id)
     ).all()
 
     found = []

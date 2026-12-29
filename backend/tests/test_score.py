@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app import models, score
 from app.database import BACKEND_DIR, SessionLocal
 from tests.conftest import in_new_workspace, make_client, owner_db
-from tests.databases import fails_on_postgresql, new_database
+from tests.databases import new_database
 
 TODAY = date(2026, 12, 18)
 
@@ -248,7 +248,6 @@ def test_changes_through_the_api_are_recorded_automatically(client):
     assert latest_snapshot().id == count
 
 
-@fails_on_postgresql("Times come back in the server's time zone, not UTC")
 def test_overview_returns_score_and_history(client):
     body = client.get("/overview").json()
     current = body["score"]

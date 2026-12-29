@@ -8,7 +8,6 @@ from app import models
 from app.database import SessionLocal
 from app.tenancy import unscoped
 from tests.conftest import TEST_OWNER, make_client
-from tests.databases import fails_on_postgresql
 
 
 def events(client, **params):
@@ -22,7 +21,6 @@ def latest(client, action):
     return next(event for event in items if event["action"] == action)
 
 
-@fails_on_postgresql("Times come back in the server's time zone, not UTC")
 def test_record_changes_are_logged_with_diffs(client):
     asset = client.post("/assets", json={
         "name": "Front desk PC", "asset_type": "desktop", "criticality": "medium",

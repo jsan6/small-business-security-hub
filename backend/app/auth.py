@@ -100,7 +100,8 @@ def require_owner(user: models.User = Depends(current_user)) -> models.User:
 def _clean_email(email: str) -> str:
     cleaned = normalize_email(email)
 
-    if not EMAIL_PATTERN.match(cleaned):
+    # Lowercasing can make a few letters longer (İ), so check the length again.
+    if not EMAIL_PATTERN.match(cleaned) or len(cleaned) > 254:
         raise HTTPException(422, "Enter a valid email address, like name@example.com.")
 
     return cleaned

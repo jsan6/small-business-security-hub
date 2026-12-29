@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .database import get_db
+from .database import NullCharacterError, get_db
 from . import backup, db_lock, models, schemas, score, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
@@ -64,6 +64,11 @@ app = FastAPI(
         "or provide compliance certification."
     ),
 )
+@app.exception_handler(NullCharacterError)
+async def refuse_null_characters(_request: Request, error: NullCharacterError):
+    return JSONResponse({"detail": error.message}, status_code=422)
+
+
 # Reject state-changing requests that lack the CSRF header (see security.py).
 # Registered before CORS so that CORS wraps it and its 403s carry CORS headers.
 @app.middleware("http")
