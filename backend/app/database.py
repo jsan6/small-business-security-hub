@@ -1,7 +1,9 @@
 import os
+import sqlite3
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -14,6 +16,43 @@ DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+
+# -----------------------------------------
+# The same behaviour on SQLite and PostgreSQL
+# -----------------------------------------
+
+class NullCharacterError(ValueError):
+    """Text with a null character, which PostgreSQL can't store. main.py answers 422."""
+
+    message = "The text contains a hidden character that can't be saved. Retype it, or paste it as plain text."
+
+
+def _has_null_character(value) -> bool:
+    """True for such text, or a row or list of rows with some in it."""
+    if isinstance(value, str):
+        return "\x00" in value
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, (list, tuple)):
+        return False
+    return any(_has_null_character(item) for item in value)
+
+
+@event.listens_for(Engine, "before_cursor_execute")
+def _refuse_null_characters(_connection, _cursor, _statement, parameters, _context, _executemany):
+    if _has_null_character(parameters):
+        raise NullCharacterError(NullCharacterError.message)
+
+
+@event.listens_for(Engine, "connect")
+def _ignore_case_in_every_alphabet(connection, _record):
+    """SQLite's own lower() only knows A to Z, so a search for "é" would miss "É"."""
+    if isinstance(connection, sqlite3.Connection):
+        connection.create_function(
+            "lower", 1, lambda value: None if value is None else str(value).lower(), deterministic=True
+        )
+
 
 class Base(DeclarativeBase):
     pass

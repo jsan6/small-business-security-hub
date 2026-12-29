@@ -229,10 +229,10 @@ def _top_closers(db: Session, events: list[models.AuditEvent]) -> list[dict]:
         .where(models.User.is_active.is_(True))
     ).all())
     ranked = sorted(
-        ((names[user_id], count) for user_id, count in counts.items() if user_id in names),
-        key=lambda pair: (-pair[1], pair[0].lower()),
+        ((names[user_id], count, user_id) for user_id, count in counts.items() if user_id in names),
+        key=lambda person: (-person[1], person[0].lower(), person[2]),
     )
-    return [{"name": name, "closed": count} for name, count in ranked[:TOP_CLOSERS_SHOWN]]
+    return [{"name": name, "closed": count} for name, count, _ in ranked[:TOP_CLOSERS_SHOWN]]
 
 
 def build(db: Session, month: Month) -> dict:
@@ -264,7 +264,7 @@ def build(db: Session, month: Month) -> dict:
             models.Risk.id.in_([int(i) for i in mitigated_ids if (i or "").isdigit()])
         )).all()
         if risks:
-            top = min(risks, key=lambda r: (_LEVEL_ORDER[score.risk_level(r.likelihood, r.impact)], r.title.lower()))
+            top = min(risks, key=lambda r: (_LEVEL_ORDER[score.risk_level(r.likelihood, r.impact)], r.title.lower(), r.id))
             win = {"kind": "risk_mitigated", "title": top.title, "level": score.risk_level(top.likelihood, top.impact)}
 
     clear, scored = _clear_days(before, during, month)

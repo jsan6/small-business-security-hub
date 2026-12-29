@@ -114,7 +114,7 @@ def _lose_verification(db: Session, domain: models.Domain, audit: Audit) -> None
 
 @router.get("", response_model=list[schemas.DomainRead])
 def list_domains(db: Session = Depends(get_db), _user: models.User = Depends(current_user)):
-    domains = db.scalars(select(models.Domain).order_by(models.Domain.name)).all()
+    domains = db.scalars(select(models.Domain).order_by(models.Domain.name, models.Domain.id)).all()
     return [_read(db, domain) for domain in domains]
 
 

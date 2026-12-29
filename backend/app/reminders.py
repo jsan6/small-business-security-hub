@@ -105,6 +105,7 @@ def _tasks(db: Session, user: models.User, today: date) -> list[dict]:
         select(models.RemediationAction)
         .where(models.RemediationAction.status != "done")
         .where(models.RemediationAction.due_date.is_not(None))
+        .order_by(models.RemediationAction.id)
     )
     for action in actions:
         if not _is_for(action, user):
@@ -132,7 +133,7 @@ def _tasks(db: Session, user: models.User, today: date) -> list[dict]:
 
 def _stale_risks(db: Session, now: datetime) -> list[dict]:
     found = []
-    risks = db.scalars(select(models.Risk).where(models.Risk.status.in_(["open", "in_progress"])))
+    risks = db.scalars(select(models.Risk).where(models.Risk.status.in_(["open", "in_progress"])).order_by(models.Risk.id))
     for risk in risks:
         updated = risk.updated_at.date()
         if not ages.older_than(risk.updated_at, STALE_RISK_DAYS, now):
@@ -155,7 +156,7 @@ def _checklist_review(db: Session, now: datetime) -> list[dict]:
     other = {key for name, keys in score.BASELINES.items() if name != profile for key in keys}
 
     latest: dict[str, models.ControlAssessment] = {}
-    for item in db.scalars(select(models.ControlAssessment)):
+    for item in db.scalars(select(models.ControlAssessment).order_by(models.ControlAssessment.id)):
         key = item.control_key.upper()
         if key in other:
             continue
@@ -166,7 +167,7 @@ def _checklist_review(db: Session, now: datetime) -> list[dict]:
     old = sorted(
         (item for item in latest.values()
          if item.status != "not_assessed" and ages.older_than(item.assessed_at, REVIEW_AFTER_DAYS, now)),
-        key=lambda item: item.assessed_at,
+        key=lambda item: (item.assessed_at, item.id),
     )
     if not old:
         return []
@@ -211,7 +212,7 @@ def _quiet_devices(db: Session, user: models.User, now: datetime) -> list[dict]:
     if user.role != "owner":
         return []
     found = []
-    for device in db.scalars(select(models.Device)):
+    for device in db.scalars(select(models.Device).order_by(models.Device.id)):
         last = device.last_report_at or device.paired_at
         last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
         days = (now - last).days
@@ -230,7 +231,7 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
     if user.role != "owner":
         return []
     found = []
-    for device in db.scalars(select(models.Device)):
+    for device in db.scalars(select(models.Device).order_by(models.Device.id)):
         report = db.scalar(
             select(models.DeviceReport)
             .where(models.DeviceReport.device_id == device.id)
@@ -263,7 +264,7 @@ def _outdated_checkers(db: Session, user: models.User) -> list[dict]:
     if user.role != "owner":
         return []
     found = []
-    for device in db.scalars(select(models.Device)):
+    for device in db.scalars(select(models.Device).order_by(models.Device.id)):
         report = db.scalar(
             select(models.DeviceReport)
             .where(models.DeviceReport.device_id == device.id)
@@ -309,7 +310,7 @@ def _wrapped(db: Session, today: date) -> list[dict]:
 def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
     """Self-checked phones and tablets: for whoever the device belongs to, and owners."""
     found = []
-    devices = select(models.MobileDevice)
+    devices = select(models.MobileDevice).order_by(models.MobileDevice.id)
     if user.role != "owner":
         devices = devices.where(models.MobileDevice.owner_user_id == user.id)
     for device in db.scalars(devices):
@@ -360,7 +361,7 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
     if user.role != "owner":
         return []
     found = []
-    for domain in db.scalars(select(models.Domain)):
+    for domain in db.scalars(select(models.Domain).order_by(models.Domain.id)):
         latest = db.scalars(
             select(models.DomainScan)
             .where(models.DomainScan.domain_id == domain.id)
@@ -427,7 +428,11 @@ def _two_step(db: Session, user: models.User, now: datetime) -> list[dict]:
 
 
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
-    """Every reminder that applies to this person today, most urgent first."""
+    """Every reminder that applies to this person today, most urgent first.
+
+    Ties keep the order below, and each part reads its rows in id order, so the
+    list is the same every time.
+    """
     now = now or datetime.now(timezone.utc)
     items = (
         _tasks(db, user, today)

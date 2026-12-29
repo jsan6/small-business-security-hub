@@ -147,7 +147,8 @@ class Audit:
 
 
 def request_details(request: Request) -> tuple[str | None, str | None]:
-    ip = request.client.host if request.client else None
+    # An IPv6 address can carry an interface name of any length; the column holds 64.
+    ip = request.client.host[:64] if request.client else None
     return ip, request.headers.get("user-agent")
 
 

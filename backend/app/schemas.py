@@ -478,7 +478,7 @@ class WorkspaceLoginEvents(BaseModel):
 class DomainCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=1, max_length=300)
+    name: str = Field(min_length=1, max_length=253)
 
 
 class DomainScanRequest(BaseModel):
@@ -1007,7 +1007,7 @@ class FeedbackCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(max_length=FEEDBACK_MAX_LENGTH * 2)  # checked properly below, after trimming
-    page: str = Field(default="", max_length=2000)
+    page: str = Field(default="", max_length=100)
 
     @field_validator("message")
     @classmethod
@@ -1019,10 +1019,11 @@ class FeedbackCreate(BaseModel):
             raise ValueError(f"Keep it under {FEEDBACK_MAX_LENGTH:,} characters.")
         return value
 
-    @field_validator("page")
+    # Before the length check: a long address is shortened, never a reason to refuse the message.
+    @field_validator("page", mode="before")
     @classmethod
-    def _page(cls, value: str) -> str:
-        return clean_page(value)
+    def _page(cls, value):
+        return clean_page(value) if isinstance(value, str) else value
 
 
 class FeedbackUpdate(BaseModel):

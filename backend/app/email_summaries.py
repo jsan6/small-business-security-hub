@@ -447,7 +447,7 @@ def plan(now: datetime | None = None) -> list[tuple[str, str]]:
     now = now or datetime.now(timezone.utc)
     rows = []
     with SessionLocal() as db:
-        workspace_ids = db.scalars(select(models.Workspace.id)).all()
+        workspace_ids = db.scalars(select(models.Workspace.id).order_by(models.Workspace.id)).all()
     for workspace_id in workspace_ids:
         with SessionLocal() as db:
             tenancy.use_workspace(db, workspace_id)
@@ -470,7 +470,7 @@ def send_due(now: datetime | None = None) -> dict[str, int]:
         return totals  # nothing is marked as done, so summaries go out once email is set up
 
     with SessionLocal() as db:
-        workspace_ids = db.scalars(select(models.Workspace.id)).all()
+        workspace_ids = db.scalars(select(models.Workspace.id).order_by(models.Workspace.id)).all()
     for workspace_id in workspace_ids:
         with SessionLocal() as db:
             tenancy.use_workspace(db, workspace_id)

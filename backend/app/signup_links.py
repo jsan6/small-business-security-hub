@@ -170,7 +170,7 @@ def log_expired(db: Session) -> int:
             models.SignupLink.cancelled_at.is_(None),
             models.SignupLink.expiry_logged_at.is_(None),
             models.SignupLink.expires_at <= now,
-        )
+        ).order_by(models.SignupLink.id)
     ).all()
     for link in links:
         log_for_creator(db, link, "admin.signup_link_expired", f"Sign-up link {describe(link)} expired without being used")

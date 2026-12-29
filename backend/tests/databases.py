@@ -108,8 +108,3 @@ def new_database() -> Engine:
 
 # For files that test the SQLite-only tools (backups, restore, the lock file).
 sqlite_only = pytest.mark.skipif(ON_POSTGRESQL, reason="SQLite files only; the SQLite run covers this")
-
-
-def fails_on_postgresql(reason: str):
-    """A known PostgreSQL problem. Strict: the run fails once it's fixed, until this mark is removed."""
-    return pytest.mark.xfail(ON_POSTGRESQL, reason=reason, strict=True)

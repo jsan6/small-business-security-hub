@@ -7,7 +7,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 - [x] Manual test of sign-up links locally with `SIGNUP_MODE=invite`. Done on a throwaway test copy on 2026-12-28. All six steps passed: a new link makes a separate workspace; reused and cancelled links are refused; download, then delete; the deleted account can't sign in; the audit log shows the link events.
 - [ ] Legal review of the privacy page and [privacy.md](privacy.md) before a wider launch. They describe what the code does, and aren't legal advice.
 - [ ] Set `PRIVACY_CONTACT_EMAIL`, and decide retention limits for the data that has none yet (see [Kept with no time limit](#kept-with-no-time-limit)).
-- [ ] Run the app itself on PostgreSQL at least once before hosting. CI runs the tests on SQLite and on PostgreSQL 17; the known problems there are marked `fails_on_postgresql` in the tests.
+- [ ] Run the app itself on PostgreSQL at least once before hosting. CI runs the tests on SQLite and on PostgreSQL 17, and they pass on both.
 
 ## Features
 
@@ -83,6 +83,10 @@ When a page's data can't be loaded, the error shows, but so do zeros and empty l
 | Devices | "Loading devices…" that never ends |
 
 Reports, Audit Log, Wrapped, Admin and Feedback, and the rest of the Account page, show no false data, but need the Try again button too.
+
+### Is the GitHub repo meant to stay public?
+
+Decide whether the GitHub repo stays public. It's public now, and status.md lists known security gaps. If it goes private, check GitHub Actions minutes against the plan's limit.
 
 ## Agreed order before friends and family
 
