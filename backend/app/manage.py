@@ -13,6 +13,11 @@ Backups (see app/backup.py):
     python -m app.manage list-backups
     python -m app.manage restore path/to/security-hub-manual-20261218-093000.db
 
+Migrations (see app/migration_tools.py):
+
+    python -m app.manage test-migration      # up, down, up on a temporary copy
+    python -m app.manage apply-migrations    # stop the site first; backs up, asks, upgrades
+
 The server's admin (sees totals across workspaces, never their records):
 
     python -m app.manage make-admin you@example.com
@@ -36,7 +41,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import backup, models, pwned_passwords, two_step
+from . import backup, db_lock, migration_tools, models, pwned_passwords, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -131,6 +136,22 @@ def make_backup() -> int:
 
     print(f"Backup saved: {info.path}")
     return 0
+
+
+def test_migration() -> int:
+    try:
+        return 0 if migration_tools.test_migration().passed else 1
+    except backup.BackupError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+def apply_migrations(skip_question: bool) -> int:
+    try:
+        return migration_tools.apply_migrations(ask=None if skip_question else input)
+    except (backup.BackupError, db_lock.DatabaseInUse) as error:
+        print(f"{error}\nNo migration was applied.", file=sys.stderr)
+        return 1
 
 
 def list_backups() -> int:
@@ -349,6 +370,12 @@ def main(argv: list[str] | None = None) -> int:
     restore_parser.add_argument("file")
     restore_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
 
+    commands.add_parser("test-migration", help="Try the newest migration on a temporary copy of the database")
+    apply_parser = commands.add_parser(
+        "apply-migrations", help="Back up the database, then upgrade it to the newest version (stop the site first)",
+    )
+    apply_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
+
     make_admin = commands.add_parser("make-admin", help="Make an account the server's admin")
     make_admin.add_argument("email")
     remove_admin = commands.add_parser("remove-admin", help="Remove an account's admin access")
@@ -379,6 +406,10 @@ def main(argv: list[str] | None = None) -> int:
         return list_backups()
     if args.command == "restore":
         return restore(args.file, args.yes)
+    if args.command == "test-migration":
+        return test_migration()
+    if args.command == "apply-migrations":
+        return apply_migrations(args.yes)
     if args.command in ("make-admin", "remove-admin"):
         return set_admin(args.email, args.command == "make-admin")
     if args.command == "delete-workspace":
