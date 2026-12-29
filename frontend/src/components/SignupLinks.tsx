@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertTriangle, Copy, Link2 } from 'lucide-react'
+import { AlertTriangle, Link2 } from 'lucide-react'
 
 import {
   apiErrorMessage,
@@ -11,6 +11,7 @@ import {
   type SignupLinkStatus,
   type SignupLinksPage,
 } from '../services/api'
+import CopyButton from './CopyButton'
 import { FormError, TextField } from './auth/fields'
 
 const STATUS: Record<SignupLinkStatus, { label: string; className: string }> = {
@@ -39,17 +40,7 @@ function when(link: SignupLink) {
 
 /** Shows a new link once, with a copy button. */
 function NewLinkNotice({ link, onDismiss }: { link: SignupLink & { token: string }; onDismiss: () => void }) {
-  const [copied, setCopied] = useState(false)
   const url = signupLinkUrl(link.token)
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-    }
-  }
 
   return (
     <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
@@ -59,14 +50,7 @@ function NewLinkNotice({ link, onDismiss }: { link: SignupLink & { token: string
       </p>
       <code className="mt-3 block break-all rounded-md bg-slate-950 px-3 py-2 font-mono text-sm text-white">{url}</code>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10"
-        >
-          <Copy size={15} aria-hidden="true" />
-          {copied ? 'Copied' : 'Copy link'}
-        </button>
+        <CopyButton text={url} label="Copy link" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10" />
         <button
           type="button"
           onClick={onDismiss}

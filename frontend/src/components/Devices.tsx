@@ -2,7 +2,6 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   CheckCircle2,
   ChevronDown,
-  Copy,
   HelpCircle,
   Laptop,
   Pencil,
@@ -27,6 +26,7 @@ import {
   type PairingCode,
   type User,
 } from '../services/api'
+import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
@@ -58,24 +58,6 @@ function isLocal(hostname: string) {
 // Pairing
 // -----------------------------------------
 
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 2000)
-        })
-      }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-400"
-    >
-      <Copy size={13} aria-hidden="true" />
-      {copied ? 'Copied' : label}
-    </button>
-  )
-}
 
 // How to run the checker on each kind of computer (agent/check.py on a Mac,
 // agent/windows/check.ps1 on Windows).

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   BadgeCheck,
   CheckCircle2,
-  Copy,
   Globe,
   HelpCircle,
   Info,
@@ -28,6 +27,7 @@ import {
   type User,
 } from '../services/api'
 import { ago } from '../utils/dates'
+import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
@@ -75,24 +75,6 @@ function daysUntil(iso: string) {
   return Math.floor((new Date(iso).getTime() - Date.now()) / 86_400_000)
 }
 
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 2000)
-        })
-      }}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-100 hover:border-cyan-400"
-    >
-      <Copy size={13} aria-hidden="true" />
-      {copied ? 'Copied' : label}
-    </button>
-  )
-}
 
 function SeverityBadge({ severity }: { severity: DomainSeverity }) {
   return (
