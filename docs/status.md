@@ -35,7 +35,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Usage numbers | Counts of what's used, in our own database | Yes. Event, workspace and time only; the admin sees totals and an 8-week trend | Phone checks count twice on the development site (see bugs) | Yes, 18 |
 | Privacy page | A plain-English public page matching the code | Yes, at `/privacy`, with numbers read from the server's settings | The contact email (`PRIVACY_CONTACT_EMAIL`) and legal review | Yes, 2 |
 | Deleting and leaving | Owners delete the workspace; members leave | Yes. Shows what will go, a JSON download, the name and password to confirm; everyone signed out; only a minimal record kept. Command line for the server's runner. Tested by hand 2026-12-28 | Two-step code on confirm (no two-step sign-in yet); a notice period for other members (see follow-ups) | Yes, 20 (mutation-checked) |
-| Encryption of device data (step 7) | Device data encrypted in the database | No, not started | All of it | None |
+| Encryption of device data (step 7) | Device data encrypted in the database | Started. The key: made on the first start, kept in a private file outside the project, with commands to save a copy and check it. **Nothing is encrypted yet** | The encryption itself, changing or losing the key, backups made with another key, encrypting what's already stored | Yes, 36 (the key only) |
 
 ## Known bugs and follow-ups
 
@@ -84,6 +84,14 @@ When a page's data can't be loaded, the error shows, but so do zeros and empty l
 
 Reports, Audit Log, Wrapped, Admin and Feedback, and the rest of the Account page, show no false data, but need the Try again button too.
 
+### Searches treat `%` and `_` as "anything"
+
+In the asset search and the audit log search (`backend/app/main.py`, `backend/app/audit_api.py`), `%` matches any text and `_` any one character. Searching for `_` or `%` finds everything, and `web_1` also finds `web-1`. Nobody can see another workspace's records this way. Wanted: search for exactly what was typed.
+
+### Two sign-ups with the same email at the same instant
+
+Only one account is made, which is right, but the other person gets a server error. Wanted: "An account with that email already exists. Sign in instead.", as when the two aren't at the same instant.
+
 ### Is the GitHub repo meant to stay public?
 
 Decide whether the GitHub repo stays public. It's public now, and status.md lists known security gaps. If it goes private, check GitHub Actions minutes against the plan's limit.
@@ -99,7 +107,7 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 3. ~~Two-step sign-in with recovery codes (also asked for on delete, leave and password change)~~ Done (PR #42), tested by hand on an iPhone
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
 4. ~~PostgreSQL: run the app and the tests on it in CI, and make SQLite and PostgreSQL behave the same~~ Done (PRs #45 to #51)
-5. Step 7: encrypt device data
+5. Step 7: encrypt sensitive data, in four PRs: the key (this one), encrypting and reading, recovery from a lost or changed key, then switching it on
 6. Email sending, and "Forgot your password?" with an emailed code
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
 8. A short "Welcome to Security Hub!" walkthrough on first sign-in: secure your account, add your devices, see your first score

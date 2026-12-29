@@ -133,7 +133,7 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
 
     import uvicorn
 
-    from . import backup, models, signup_links, two_step
+    from . import backup, data_key, models, signup_links, two_step
     from .database import SessionLocal
     from .tenancy import unscoped
     from .web import create_app
@@ -143,6 +143,10 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
     except backup.BackupError as error:
         print(f"Can't start: {error}", file=sys.stderr)
         return 1
+
+    if backup.supported() and data_key.make_private(backup.database_path()):
+        notes.append("The database could be read by other accounts on this computer. Now only yours can.")
+    notes += data_key.prepare()
 
     with SessionLocal() as db, unscoped(db):
         user_count = db.scalar(select(func.count()).select_from(models.User)) or 0
