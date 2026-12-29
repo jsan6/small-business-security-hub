@@ -135,6 +135,8 @@ export interface TwoStepStatus {
   enabled: boolean
   enabled_at: string | null
   recovery_codes_left: number
+  /** Off, but a setup started in the last 15 minutes: Continue shows the same key. */
+  setup_pending: boolean
 }
 
 /** Shown once while setting up; never stored by the browser (Cache-Control: no-store). */
