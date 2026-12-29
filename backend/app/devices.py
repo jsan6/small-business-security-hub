@@ -18,7 +18,7 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from . import checker_download, models, schemas, usage
@@ -214,16 +214,32 @@ def pair_device(payload: schemas.DevicePairRequest, request: Request, db: Sessio
                 models.DevicePairingCode.code_hash == _hash(normalize_code(payload.code))
             )
         )
+
+    def refuse():
+        pairing_limiter.record_failure(_PAIRING_KEY, client)
+        # One message for every reason, so it doesn't reveal which codes exist.
+        return HTTPException(400, "That pairing code isn't valid. Codes work once, for 15 minutes.")
+
     now = models.utc_now()
     if pairing is None or pairing.used_at is not None or _utc(pairing.expires_at) <= now:
-        pairing_limiter.record_failure(_PAIRING_KEY, client)
-        # One message for all three, so it doesn't reveal which codes exist.
-        raise HTTPException(400, "That pairing code isn't valid. Codes work once, for 15 minutes.")
+        raise refuse()
 
     # The device joins the workspace whose owner made the code.
     use_workspace(db, pairing.workspace_id)
 
     _check_report(payload.report)
+    # Use the code up in one statement, so two devices sending it at the same
+    # moment can't both get in. Undone if anything below fails.
+    claimed = db.execute(
+        update(models.DevicePairingCode)
+        .where(models.DevicePairingCode.id == pairing.id, models.DevicePairingCode.used_at.is_(None))
+        .values(used_at=now)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    if claimed != 1:
+        db.rollback()
+        raise refuse()
+
     token = TOKEN_PREFIX + secrets.token_urlsafe(32)
     identity = payload.report.device
     device = models.Device(
@@ -237,7 +253,6 @@ def pair_device(payload: schemas.DevicePairRequest, request: Request, db: Sessio
         paired_by_user_id=pairing.created_by_user_id,
     )
     db.add(device)
-    pairing.used_at = now
     db.flush()
     _save_report(db, device, payload.report)
 

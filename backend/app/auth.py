@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import login_events, models, pwned_passwords, schemas, signup_links, two_step
 from .audit import Audit, request_audit, request_details, snapshot
-from .database import get_db
+from .database import FIRST_ACCOUNT, WORKSPACE_OWNERS, get_db, one_at_a_time
 from .security import (
     EMAIL_PATTERN,
     LoginLimiter,
@@ -211,13 +211,21 @@ def setup(
     Data from before accounts existed is in this copy's only workspace, so the
     first owner joins it. Otherwise a new workspace is made.
     """
-    with unscoped(db):
+    def refuse_if_done():
         if db.scalar(select(func.count()).select_from(models.User)):
             raise HTTPException(409, "Setup is already complete. Sign in instead.")
-        existing = db.scalars(select(models.Workspace.id).limit(2)).all()
+
+    with unscoped(db):
+        refuse_if_done()
 
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
+
+    # Again, now that nobody else can be doing this at the same moment.
+    one_at_a_time(db, FIRST_ACCOUNT)
+    with unscoped(db):
+        refuse_if_done()
+        existing = db.scalars(select(models.Workspace.id).limit(2)).all()
 
     if len(existing) == 1:
         use_workspace(db, existing[0])
@@ -601,6 +609,20 @@ users_router = APIRouter(
 )
 
 
+def _hold_owners(db: Session, owner: models.User) -> None:
+    """Let one request at a time change who owns this workspace, then look again.
+
+    Without it, two owners removing each other at the same moment would each
+    see the other as the owner who's left.
+    """
+    owner_id = owner.id
+    one_at_a_time(db, WORKSPACE_OWNERS, owner.workspace_id)
+    db.expire_all()
+    owner = db.get(models.User, owner_id)
+    if owner is None or not owner.is_active or owner.role != "owner":
+        raise HTTPException(403, "Only an owner can manage users")
+
+
 def _get_user(db: Session, user_id: int) -> models.User:
     user = db.get(models.User, user_id)
 
@@ -652,6 +674,7 @@ def update_user(
     owner: models.User = Depends(require_owner),
     audit: Audit = Depends(get_audit),
 ):
+    _hold_owners(db, owner)
     user = _get_user(db, user_id)
     changes = payload.model_dump(exclude_unset=True)
     before = snapshot("user", user)
@@ -764,6 +787,7 @@ def delete_user(
     owner: models.User = Depends(require_owner),
     audit: Audit = Depends(get_audit),
 ):
+    _hold_owners(db, owner)
     user = _get_user(db, user_id)
 
     if user.id == owner.id:

@@ -2,9 +2,9 @@ import os
 import sqlite3
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -63,3 +63,27 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# -----------------------------------------
+# One at a time
+# -----------------------------------------
+
+# What to wait for. The numbers only have to differ from each other.
+FIRST_ACCOUNT = 1
+WORKSPACE_OWNERS = 2
+
+
+def one_at_a_time(db: Session, what: int, which: int = 0) -> None:
+    """Wait until no other request is doing this, then hold it until commit or rollback.
+
+    For a rule about several rows ("only one first account", "at least one
+    owner") that a single UPDATE can't check. Read what the rule needs after
+    calling this: anything read before may be out of date.
+    """
+    connection = db.connection()
+    if connection.dialect.name == "postgresql":
+        connection.execute(text("SELECT pg_advisory_xact_lock(:what, :which)"), {"what": what, "which": which})
+    elif not connection.connection.dbapi_connection.in_transaction:
+        # SQLite: be the one writer from now on, instead of from the first write.
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
