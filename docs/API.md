@@ -31,7 +31,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/domains/{id}/scans` | Run a check, `{kind: "basic" \| "verified"}` (owners only). Basic: 10 an hour per person, 30 per workspace. Verified: only for a domain this workspace verified (403 otherwise), once an hour per domain (429 with `Retry-After`), and only while the TXT record is still there (409, and verification is removed). 422 if the domain or a redirect leads to a private address |
 | POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
-| POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person. A `sign_in:` reminder (a new sign-in) can't be hidden from the browser that signed in: 403 |
+| POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
 | POST | `/auth/reset` | "Forgot your password?" (public): `{email}` → `{step: "code", reference, expires_at}`, and a private cookie for this browser. The same for every email, whether or not there's an account. 10 an hour per network address; 409 if this server can't send email |
 | GET | `/auth/reset` | Where this browser is up to: `step` is `email`, `code` or `password` |
 | POST | `/auth/reset/code` | `{code}`: 5 tries per code, 30 an hour per network address. Another browser gets 400, "Finish in the browser where you asked for the code", right or wrong |
@@ -52,7 +52,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
-| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device |
+| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device. A new one also makes a `sign_in:` reminder on your other devices; hiding that reminder from the browser that signed in gets 403 |
 | GET | `/sign-ins` | Everyone's sign-ins in the workspace (owners only), newest first. Query: `user_id`, `outcome`, `failed_only`, `limit` (≤200), `before_id`. Returns `{items, next_before_id, repeated_failures}`: accounts with 3 or more failures in the last 24 hours, and whether each is locked now |
 | GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). The token is returned only when it's created. At most 20 open at once |
 | DELETE | `/invites/{id}` | Cancel an invite link; it stops working at once (owners only) |
