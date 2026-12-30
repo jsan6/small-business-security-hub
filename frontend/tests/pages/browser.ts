@@ -175,6 +175,8 @@ export async function startBrowser() {
         await until(`a “${name}” button`, () => run<boolean>(`Boolean(${button})`))
         await run(`${first}; ${button}.click()`)
       },
+      /** Put the browser in another time zone, such as Etc/GMT+12. */
+      zone: (timezoneId: string) => send('Emulation.setTimezoneOverride', { timezoneId }, session),
       close: () => send('Target.closeTarget', { targetId }),
     }
   }
