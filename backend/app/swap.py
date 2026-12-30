@@ -50,12 +50,24 @@ def _refuse_if_port_in_use() -> None:
 
 
 @contextmanager
-def site_stopped(real: Path):
-    """Hold the database's lock, so the site can't run or start meanwhile."""
+def site_stopped(real: Path, *, private_copy: bool = False):
+    """Hold the database's lock, so the site can't run or start meanwhile.
+
+    private_copy: for a rehearsal. The site may run, because `real` isn't its
+    database. Refuses to believe that about the database this copy uses.
+    """
+    _really_a_copy(real, private_copy)
     with db_lock.hold(real, share_in_process=False):
         db_lock.refuse_if_open_elsewhere(real)
-        _refuse_if_port_in_use()
+        if not private_copy:
+            _refuse_if_port_in_use()
         yield
+
+
+def _really_a_copy(path: Path, private_copy: bool) -> None:
+    used = backup.database_path() if backup.supported() else None
+    if private_copy and used is not None and used.exists() and path.samefile(used):
+        raise RuntimeError("that's the site's own database, not a copy")
 
 
 # -----------------------------------------
@@ -182,13 +194,14 @@ def _put_in_place(copy: Path, real: Path) -> None:
     os.replace(copy, real)
 
 
-def change(real: Path, work, check=lambda copy: None) -> None:
+def change(real: Path, work, check=lambda copy: None, *, private_copy: bool = False) -> None:
     """Replace the database with a changed copy of itself.
 
     work(copy) makes the change. check(copy) looks at the finished file, and
     raises to refuse it. Whatever goes wrong before the rename, `real` is
     exactly as it was, and the copy is deleted.
     """
+    _really_a_copy(real, private_copy)
     if not db_lock.held_only_here(real):
         raise RuntimeError("swap.change needs site_stopped()")
     remove_leftovers(real)
@@ -206,7 +219,8 @@ def change(real: Path, work, check=lambda copy: None) -> None:
 
         # Again, right before it counts: checking the copy can take a while.
         db_lock.refuse_if_open_elsewhere(real)
-        _refuse_if_port_in_use()
+        if not private_copy:
+            _refuse_if_port_in_use()
         _settle(real)
         if backup.checksum(real) != before:
             raise SwapRefused("The database was changed by something else meanwhile, so it was left alone.")

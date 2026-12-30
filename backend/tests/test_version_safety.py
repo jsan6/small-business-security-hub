@@ -105,7 +105,8 @@ def every_command():
 # "key found" and "key lost" are for having the key before the update that needs it: see
 # test_the_keys_file_can_be_put_right, and the same with real commands in test_key_change.py.
 ALLOWED = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
-           "key copy", "key check", "key found", "key lost"}
+           "key copy", "key check", "key found", "key lost",
+           "rehearse-encryption"}  # only reads the real one: test_rehearsal.py
 
 
 def test_the_list_of_commands_is_real():

@@ -16,6 +16,7 @@ Backups (see app/backup.py):
 Migrations (see app/migration_tools.py):
 
     python -m app.manage test-migration      # up, down, up on a temporary copy
+    python -m app.manage rehearse-encryption # try switching encryption on, on a private copy
     python -m app.manage apply-migrations    # stop the site first; backs up, asks, upgrades
     python -m app.manage undo-encryption     # only to go back to the code from before encryption
 
@@ -226,6 +227,16 @@ def restore(file: str, assume_yes: bool) -> int:
     return 0
 
 
+def rehearse_encryption() -> int:
+    from . import rehearsal
+
+    try:
+        return rehearsal.rehearse()
+    except backup.BackupError as error:
+        print(f"{error}\nNothing was rehearsed.", file=sys.stderr)
+        return 1
+
+
 def undo_encryption() -> int:
     try:
         return switch_on.undo()
@@ -380,7 +391,7 @@ def delete_workspace(email: str) -> int:
 # "key found" and "key lost" are how to have a key before the update that needs
 # one. On such a database they only touch the key's file, never the database.
 ANY_VERSION = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
-               "key copy", "key check", "key found", "key lost"}
+               "key copy", "key check", "key found", "key lost", "rehearse-encryption"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -411,6 +422,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     apply_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
 
+    commands.add_parser(
+        "rehearse-encryption", help="Try switching encryption on, on a private copy. Never changes the real database",
+    )
     commands.add_parser(
         "undo-encryption", help="Store everything readable again, to go back to the code from before encryption",
     )
@@ -467,6 +481,8 @@ def main(argv: list[str] | None = None) -> int:
         return test_migration()
     if args.command == "apply-migrations":
         return apply_migrations(args.yes)
+    if args.command == "rehearse-encryption":
+        return rehearse_encryption()
     if args.command == "undo-encryption":
         return undo_encryption()
     if args.command == "key":

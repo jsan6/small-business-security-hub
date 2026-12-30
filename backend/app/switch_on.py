@@ -284,6 +284,19 @@ def confirmed(ask, say) -> bool:
 # Undoing it
 # -----------------------------------------
 
+def swap_in_undone(real: Path, old: Contents, **options) -> None:
+    """old: what `real` holds now, read before."""
+    keys = data_key.available()[0]
+
+    def check(copy: Path) -> None:
+        if (ended := backup.read_revision(copy)) != BEFORE or backup.names_a_key(copy):
+            raise NotProven(f"it ended at version {ended}")
+        compare(old, read(copy, encrypted=False), "admin.encryption_off",
+                lambda before, after: any(before == sealing.hide_reminder(key, after) for key in keys))
+
+    swap.change(real, lambda copy: backup.downgrade_file(copy, BEFORE), check, **options)
+
+
 def undo(ask=input, say=print) -> int:
     """Decrypt everything, on a copy that's then swapped in. For going back to the code before encryption."""
     real = backup.database_path()
@@ -307,16 +320,8 @@ def undo(ask=input, say=print) -> int:
             return 1
         # Not "pre-upgrade": that would take over from the backup made before encryption (backup.way_back).
         say(f"Backup saved first: {backup.create_backup('pre-restore').path}")
-        keys = data_key.available()[0]
-
-        def check(copy: Path) -> None:
-            if (ended := backup.read_revision(copy)) != BEFORE or backup.names_a_key(copy):
-                raise NotProven(f"it ended at version {ended}")
-            compare(old, read(copy, encrypted=False), "admin.encryption_off",
-                    lambda before, after: any(before == sealing.hide_reminder(key, after) for key in keys))
-
         try:
-            swap.change(real, lambda copy: backup.downgrade_file(copy, BEFORE), check)
+            swap_in_undone(real, old)
         except BaseException as error:  # Ctrl+C too
             if backup.read_revision(real) != BEFORE:
                 say(f"It failed: {error or 'stopped'}")

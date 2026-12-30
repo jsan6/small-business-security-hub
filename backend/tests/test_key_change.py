@@ -394,9 +394,11 @@ BACKEND = Path(__file__).parents[1]
 PASSWORD = "a long and unusual passphrase"
 RUN = """
 import sys
-from app import data_key, key_commands, manage
+from app import data_key, key_commands, manage, swap, switch_on
 data_key._skip_in_time_machine = lambda path: None
 key_commands._clipboard_supported = lambda: False  # never the real clipboard
+swap.SITE_PORT = 1  # not the real site's
+switch_on.on_battery = lambda: False
 sys.exit(manage.main(sys.argv[1:]))
 """
 
