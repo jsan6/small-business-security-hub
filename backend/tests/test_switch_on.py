@@ -308,16 +308,19 @@ def test_on_battery_yes_goes_on(real, monkeypatch):
     ("Now drawing from 'AC Power'\n -InternalBattery-0 80%; charging", False), (None, False),
 ])
 def test_reading_the_battery(monkeypatch, shown, expected):
-    from importlib import reload
+    from importlib.util import find_spec, module_from_spec
 
     def run(*_args, **_options):
         if shown is None:
             raise OSError
         return subprocess.CompletedProcess([], 0, shown)
 
-    monkeypatch.undo()  # the real function, not conftest's
     monkeypatch.setattr(sys, "platform", "darwin")
-    fresh = reload(switch_on)
+    # The real function, not conftest's. In a copy of the module: loading the module itself again would
+    # give it a new NotProven, which the tests that run after this one wouldn't recognise.
+    spec = find_spec("app.switch_on")
+    fresh = module_from_spec(spec)
+    spec.loader.exec_module(fresh)
     monkeypatch.setattr(fresh.subprocess, "run", run)
     assert fresh.on_battery() is expected
 
