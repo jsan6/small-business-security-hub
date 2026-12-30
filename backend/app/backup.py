@@ -27,7 +27,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, inspect
 
 from . import data_key, models, postgresql, sealing
 from .database import BACKEND_DIR, SessionLocal, engine
@@ -354,6 +354,14 @@ def names_a_key(path: Path) -> bool:
         connection.close()
 
 
+def site_names_a_key() -> bool:
+    """The same for the site's own database, whatever its version, on SQLite or PostgreSQL."""
+    if supported():
+        return database_path().exists() and names_a_key(database_path())
+    with engine.connect() as connection:
+        return inspect(connection).has_table("encryption_keys") and sealing.in_use(connection) is not None
+
+
 def before_encryption(path: Path) -> bool:
     """For telling people. False if the file can't be read: restoring it says what's wrong."""
     try:
@@ -435,9 +443,10 @@ def _key_for_new_database() -> list[str]:
     try:
         data_key.load()
     except data_key.DataKeyError as error:
+        advice = "" if data_key.hosted() or data_key.from_environment() else (
+            f" If you have a saved copy: {data_key.FOUND_COMMAND}. If not, make a new one: {data_key.LOST_COMMAND}")
         raise BackupError(
-            f"{error} A new database is encrypted from the start, so it needs a key. Nothing was created. "
-            f"If you have a saved copy: {data_key.FOUND_COMMAND}. If not, make a new one: {data_key.LOST_COMMAND}"
+            f"{error} A new database is encrypted from the start, so it needs a key. Nothing was created.{advice}"
         ) from None
     return notes
 

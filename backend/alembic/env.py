@@ -75,6 +75,7 @@ def _run(connection) -> None:
     with context.begin_transaction():
         if on_postgresql:
             postgresql.wait_for_other_upgrades(connection)
+            postgresql.advance_ids(connection)  # a migration may add rows, too
         context.run_migrations()
         if on_postgresql:
             postgresql.advance_ids(connection)

@@ -71,6 +71,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path "$scratch\dist", "$scratch\backups" | Out-Null
           Set-Content -Path "$scratch\dist\index.html" -Value '<!doctype html><title>Security Hub</title>'
           $env:SECURITY_HUB_HOSTED = '1'
+          # A shared server needs its own data key. This one is for this run only, and isn't shown.
+          Push-Location backend
+          $env:SECURITY_HUB_DATA_KEY = python -c "from app import data_key; print(data_key.new_key('hosted').text())"
+          Pop-Location
           $env:DATABASE_URL = "sqlite:///$($scratch -replace '\\', '/')/hub.db"
           $env:BACKUP_DIR = "$scratch\backups"
           $env:FRONTEND_DIST = "$scratch\dist"

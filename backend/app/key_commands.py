@@ -283,7 +283,7 @@ def _other_version() -> str | None:
     With one that's encrypted, it raises: only code that matches may decide about its key.
     """
     problem = backup.version_problem()
-    if problem and backup.supported() and (path := backup.database_path()).exists() and backup.names_a_key(path):
+    if problem and backup.site_names_a_key():
         raise backup.BackupError(problem)
     return problem
 

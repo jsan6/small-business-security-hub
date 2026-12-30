@@ -662,6 +662,18 @@ def test_a_new_database_doesnt_quietly_replace_a_saved_key(tmp_path, monkeypatch
     assert not data_key.key_path().exists() and not (tmp_path / "new.db").exists()
 
 
+@sqlite_only
+def test_a_shared_server_needs_its_key_before_its_database(tmp_path, monkeypatch):
+    monkeypatch.delenv(data_key.KEY_VARIABLE, raising=False)
+    monkeypatch.setenv("SECURITY_HUB_HOSTED", "1")
+    engine = create_engine(f"sqlite:///{tmp_path / 'new.db'}")
+    monkeypatch.setattr(backup, "engine", engine)
+    with pytest.raises(backup.BackupError, match=data_key.KEY_VARIABLE) as refused:
+        backup.prepare_database()
+    assert "key found" not in str(refused.value)  # that's for a key in a file
+    assert not (tmp_path / "new.db").exists()
+
+
 @pytest.mark.parametrize("problem", ["no key is named", "the key is gone"])
 def test_the_developer_start_refuses_too(monkeypatch, tmp_path, problem, key):  # noqa: F811
     """The normal start is in test_sealing.py."""
