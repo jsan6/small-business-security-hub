@@ -17,6 +17,12 @@ def migrate_assets():
             "Assets table does not exist. Check your database location."
         )
 
+    if "alembic_version" in inspector.get_table_names():
+        raise RuntimeError(
+            "This is only for databases from before migrations, and yours has them. Nothing was changed. "
+            "To update it, run: python -m app.manage apply-migrations"
+        )
+
     existing_columns = {
         column["name"]
         for column in inspector.get_columns("assets")

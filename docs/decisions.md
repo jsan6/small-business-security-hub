@@ -40,6 +40,20 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 
 **In practice, once built.** On a shared server the key is set in `SECURITY_HUB_DATA_KEY`. At home it's a file only that account can read, outside the project folder, made on the first start. A migration encrypts data already stored, and the key can be rotated. This protects against a leaked database or backup. It doesn't protect against someone who controls the running server, because the server holds the key. **Until this is built, beta testers shouldn't add devices to a hosted copy.**
 
+**Switching it on (decided 2026-12-30, being built).**
+
+1. The migration works on a copy, which replaces the database only when it's finished and checked. That's the only way to get both "all or nothing" and no old values left in the file. The old file is replaced; a verified backup of it is kept.
+2. No separate manual backup beforehand. `apply-migrations` makes and checks its own, and another manual one would push out the oldest.
+3. To confirm the key, the person types the last 4 characters of its fingerprint. A particular fingerprint doesn't belong in code that others run.
+4. A backup from before encryption is encrypted as it's restored, so nobody ends up without encryption by accident.
+5. On battery power it warns and asks for a `yes`. It doesn't refuse, because losing power is safe.
+6. New installs are encrypted from their first start.
+7. Dismissed reminders are protected too. Their stored codes could be guessed, which would show which checks fail.
+8. Two-step sign-in is set up again after the old backups are cleaned up, because they hold the present secret.
+9. Once a database should be encrypted, the site refuses to start if it isn't.
+
+The database and the code must also be at the same version, however the database is used. Starting the site never upgrades a database, and old code never opens a newer one.
+
 ---
 
 ## 4. Invite-only beta

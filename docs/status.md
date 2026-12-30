@@ -52,6 +52,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | When a page's data couldn't be loaded, zeros and empty lists showed under the error, as if the data were gone. The worst: Account could say two-step sign-in was "Off" when it was on. **Fixed**: only the error and a **Try again** button show, on every page that loads data. If the data had loaded before and a refresh fails, it stays, marked as from the last time it loaded. The wording and checklist also wait until it's known whether the workspace is personal or business. 42 tests in a real browser | Every page | Found and fixed 2026-12-29 |
 | `%` and `_` in the asset and audit log searches meant "anything", so searching for either found everything, and `web_1` also found `web-1`. **Fixed**: searches look for exactly what was typed, on SQLite and PostgreSQL. Capitals still don't matter, including É and é | `contains` in `database.py` | Found and fixed 2026-12-29 |
 | Two people creating an account with the same email at the same instant: only one account was made, but the other person got a server error. **Fixed**: they get the usual "An account with that email already exists. Sign in instead.", and their sign-up link or invite isn't used up. The same for invites and for adding a person | `add_account` in `auth.py` | Found and fixed 2026-12-29 |
+| Starting the site applied a pending migration by itself on SQLite, after a backup but without asking. **Fixed**: it refuses and says to run `apply-migrations`. The developer start and the `manage` commands now refuse a database that's older or newer than the code too | `version_problem` in `backup.py` | Found and fixed 2026-12-30 |
 | The `assets` table had leftover defaults on `criticality` ('medium') and `status` ('active') in databases from before Alembic. **Fixed** by migration `c41f7a9e2d63`; run `apply-migrations` once on such a database | `assets` table | Found and fixed 2026-12-29 |
 
 ## Fix before deploy
@@ -78,13 +79,13 @@ The page loads only the first 50 assets, so with more, the rest don't show, can'
 
 If the link can't be checked because the connection failed, the screen says "This invite link doesn't work" (or "This sign-up link doesn't work") above the real reason, with no Try again button. The link is fine. Wanted: the reason only, and Try again (`frontend/src/components/auth/AuthScreens.tsx`).
 
-### Starting the site applies a pending migration without asking
-
-On SQLite, `app.serve` backs up the database and then applies any pending migration by itself, with no question and no before and after counts (`prepare_database()` in `backend/app/backup.py`). Wanted: refuse to start and point to `apply-migrations`, as it already refuses on PostgreSQL. Creating a brand-new database at the first start should keep working.
-
 ### Clear out the old database copies and backups
 
 After encryption is switched on, the old database copies in `backend/` and the backups made before it still hold unencrypted data. Clear them out then, but **ask Josh first**.
+
+### Set up two-step again after the clean-up
+
+Set up two-step again after the old backups are cleaned up (decision 8). Backups from before encryption hold today's two-step secret, and a new one makes it useless for signing in.
 
 ### Is the GitHub repo meant to stay public?
 

@@ -108,6 +108,12 @@ def revision(path):
     return backup.read_revision(path)
 
 
+def set_revision(path, version):
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE alembic_version SET version_num = ?", (version,))
+    connection.close()
+
+
 def rehearse():
     said = []
     return migration_tools.test_migration(said.append), said
@@ -429,7 +435,8 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def test_starting_the_site_still_upgrades_the_real_database(older_real, frontend, monkeypatch):
+def test_starting_the_site_never_upgrades_the_real_database(older_real, frontend, monkeypatch, capsys):
+    """It refuses and says what to run. After that it starts, on the same data."""
     import uvicorn
 
     from app import serve
@@ -437,21 +444,20 @@ def test_starting_the_site_still_upgrades_the_real_database(older_real, frontend
     started = []
     monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(revision(older_real)))
     monkeypatch.setattr(database, "SessionLocal", database.sessionmaker(bind=backup.engine))
-    assert serve.main(["--port", str(free_port()), "--no-browser", "--no-auto-backup"]) == 0
+    start = ["--port", str(free_port()), "--no-browser", "--no-auto-backup"]
+    before = older_real.read_bytes()
+
+    assert serve.main(start) == 1
+    said = capsys.readouterr().err
+    assert "Can't start: The database needs an update first" in said
+    assert "python -m app.manage apply-migrations" in said
+    assert started == [] and older_real.read_bytes() == before
+    assert backup.list_backups() == []  # nothing was about to change, so there's nothing to back up
+
+    assert manage.main(["apply-migrations", "--yes"]) == 0
+    assert serve.main(start) == 0
     assert started == [backup.head_revision()]
     assert [info.kind for info in backup.list_backups()] == ["pre-upgrade"]
-
-
-def test_the_site_doesnt_start_or_upgrade_if_the_backup_is_bad(older_real, frontend, monkeypatch, capsys):
-    import uvicorn
-
-    from app import serve
-
-    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: pytest.fail("started"))
-    damage(monkeypatch)
-    assert serve.main(["--port", str(free_port()), "--no-browser"]) == 1
-    assert "Can't start: The backup didn't pass its check" in capsys.readouterr().err
-    assert revision(older_real) == OLDER
 
 
 @contextmanager
@@ -515,6 +521,19 @@ def test_two_copies_of_the_site_cant_share_a_database(real, frontend, second):
         assert first.poll() is None
 
 
+@pytest.mark.parametrize("command", ["serve", "uvicorn"])
+@pytest.mark.parametrize("version", ["older", "newer"])
+def test_the_real_thing_doesnt_start_on_another_version(older_real, frontend, command, version):
+    """Both ways of starting, as separate programs."""
+    if version == "newer":
+        set_revision(older_real, "ffffffffffff")
+    before = older_real.read_bytes()
+    with site(older_real, command) as starting:
+        said = wait_until_refused(starting)
+    assert ("apply-migrations" if version == "older" else "newer version of Security Hub") in said
+    assert older_real.read_bytes() == before
+
+
 def test_a_killed_site_never_stops_the_next_one(real, frontend):
     with site(real) as first:
         wait_until_up(first)
@@ -528,17 +547,18 @@ def test_a_killed_site_never_stops_the_next_one(real, frontend):
         wait_until_up(second)
 
 
-def test_apply_refuses_while_the_site_runs(older_real, frontend, capsys, monkeypatch):
+def test_apply_refuses_while_the_site_runs(real, frontend, capsys, monkeypatch):
     monkeypatch.setattr(db_lock, "refuse_if_open_elsewhere", lambda path: None)  # the lock alone must do it
-    with site(older_real, "uvicorn") as running:  # uvicorn doesn't upgrade, so there's something to apply
+    with site(real, "uvicorn") as running:
         wait_until_up(running)
+        set_revision(real, OLDER)  # the site won't start on an older one, so make something to apply now
         assert manage.main(["apply-migrations", "--yes"]) == 1
         assert "already running" in capsys.readouterr().err
-        assert revision(older_real) == OLDER
+        assert revision(real) == OLDER
 
 
 def test_the_site_cant_start_during_an_upgrade(older_real, frontend):
     with db_lock.hold(older_real, share_in_process=False):
         with site(older_real) as starting:
-            assert "Can't start" in wait_until_refused(starting)
+            assert "Can't start: Security Hub is already running" in wait_until_refused(starting)
     assert revision(older_real) == OLDER

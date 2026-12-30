@@ -1,5 +1,5 @@
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -48,14 +48,11 @@ if _certificate_warning := pwned_passwords.startup_warning():
 async def lifespan(_app: FastAPI):
     """Hold the database's lock while `uvicorn app.main:app` runs. app.serve takes it itself.
 
-    On PostgreSQL, refuse to start on a database that hasn't been upgraded.
+    Refuses to start on a database that's older or newer than this code.
     """
-    if not backup.supported():
-        if backup.engine.dialect.name == "postgresql":
-            backup.prepare_database()
-        yield
-        return
-    with db_lock.hold(backup.database_path()):
+    with db_lock.hold(backup.database_path()) if backup.supported() else nullcontext():
+        if problem := backup.version_problem():
+            raise backup.BackupError(problem)
         yield
 
 

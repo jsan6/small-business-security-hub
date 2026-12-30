@@ -307,21 +307,56 @@ def existing_revision(path: Path) -> str | None:
 
     if revision is not None and revision not in known_revisions():
         raise BackupError(
-            f"{path} was created by a newer version of Security Hub. "
-            "Update Security Hub, or restore a backup made with this version."
+            f"{path} was last used by a newer version of Security Hub than this one. Nothing was changed. "
+            "Go back to the newer version (in a copy from GitHub: git switch main, then git pull), "
+            "or restore a backup made with this one."
         )
 
     return revision
 
 
-def prepare_database() -> list[str]:
-    """Create or upgrade the database before the app starts.
+def _is_new(path: Path) -> bool:
+    """No file yet, or one with nothing in it."""
+    return not path.exists() or existing_revision(path) is None
 
-    Makes a pre-upgrade backup before changing an existing database. Returns
-    notes to show the person. PostgreSQL is only checked, never changed.
+
+def version_problem() -> str | None:
+    """Why this code mustn't use the database, or None if they match. Only looks, never changes anything.
+
+    Asked by everything that uses the database: both ways of starting the
+    site, and manage.py. Code that's older than the data could misread it, or
+    save something the newer code can't trust.
     """
     if engine.dialect.name == "postgresql":
-        if problem := postgresql.why_not_ready(engine, head_revision(), known_revisions()):
+        return postgresql.why_not_ready(engine, head_revision(), known_revisions())
+    if not supported():  # an in-memory SQLite database
+        return None
+
+    path = database_path()
+    try:
+        if _is_new(path):
+            return f"There is no database at {path} yet. Starting Security Hub (python -m app.serve) creates it."
+        revision = existing_revision(path)
+    except BackupError as error:
+        return str(error)
+    if revision == head_revision():
+        return None
+    return (
+        f"The database needs an update first ({revision} -> {head_revision()}). Nothing was changed. "
+        "Stop here and run this, from backend/ with its environment active: "
+        "python -m app.manage apply-migrations"
+    )
+
+
+def prepare_database() -> list[str]:
+    """Check the database before the app starts, and create it the first time.
+
+    Raises BackupError if an existing one is older or newer than this code:
+    upgrading is for `manage apply-migrations`, never for starting. Returns
+    notes to show the person.
+    """
+    if engine.dialect.name == "postgresql":
+        if problem := version_problem():
             raise BackupError(problem)
         return []
 
@@ -333,25 +368,16 @@ def prepare_database() -> list[str]:
         return []
 
     path = database_path()
-    if not path.exists():
+    if _is_new(path):
         path.parent.mkdir(parents=True, exist_ok=True)
         # Create it readable only by this account: it holds password hashes.
         path.touch(mode=0o600)
         upgrade_file(path)
         return [f"Created a new database at {path}"]
 
-    revision = existing_revision(path)
-    if revision == head_revision():
-        return []
-
-    notes = []
-    if revision is not None:
-        safety = create_backup("pre-upgrade")
-        notes.append(f"Backed up the database before updating it: {safety.path}")
-
-    upgrade_file(path, backed_up=revision is not None)
-    notes.append("Updated the database to the latest version.")
-    return notes
+    if problem := version_problem():
+        raise BackupError(problem)
+    return []
 
 
 # -----------------------------------------

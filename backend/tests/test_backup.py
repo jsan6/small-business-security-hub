@@ -8,7 +8,7 @@ import pytest
 from alembic import command
 from sqlalchemy import create_engine
 
-from app import backup
+from app import backup, migration_tools
 from tests.conftest import TEST_OWNER, make_client, sign_in_owner
 from tests.databases import encryption_off_only, sqlite_only
 
@@ -212,7 +212,7 @@ def test_backups_in_the_same_second_get_unique_names():
 
 
 @encryption_off_only
-def test_prepare_database_backs_up_then_upgrades(tmp_path, monkeypatch):
+def test_prepare_database_refuses_an_older_database(tmp_path, monkeypatch):
     older = tmp_path / "data" / "security_hub.db"
     older.parent.mkdir()
     make_file_at(older, OLDER_REVISION)
@@ -221,8 +221,13 @@ def test_prepare_database_backs_up_then_upgrades(tmp_path, monkeypatch):
     monkeypatch.setattr(backup, "engine", file_engine)
     monkeypatch.delenv("BACKUP_DIR")
     try:
-        notes = backup.prepare_database()
-        assert any("Backed up" in note for note in notes)
+        before = older.read_bytes()
+        with pytest.raises(backup.BackupError, match=f"{OLDER_REVISION} -> .*apply-migrations"):
+            backup.prepare_database()
+        assert older.read_bytes() == before and backup.list_backups() == []
+
+        # Upgrading is this command's job. It backs up first, next to the database.
+        assert migration_tools.apply_migrations(ask=None) == 0
         assert [info.kind for info in backup.list_backups()] == ["pre-upgrade"]
         assert backup.backup_dir() == (older.parent / "backups").resolve()
 
