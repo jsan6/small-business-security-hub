@@ -42,7 +42,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Problem | Where | Since |
 |---|---|---|
 | Opening a phone check is counted twice on the development site only, because React runs effects twice there in development. Confirmed 2026-12-28: the built test copy recorded one `phone_check_started` for one check. Nothing to fix | `Phones.tsx` | Known |
-| No way to recover a forgotten password except asking the owner, or the server's runner using the command line. Wanted: a "Forgot your password?" page that emails a one-time code. Needs email set up first | Sign-in screen | Found 2026-12-28 |
+| ~~No way to recover a forgotten password except asking the owner, or the server's runner using the command line~~ "Forgot your password?" emails a code | Sign-in screen | Done |
 | The weekly email summary has never been sent for real: no email provider is set up | Email | Known |
 | The phone how-to steps were written from memory; check them on a real iPhone and Android | Phones | Known |
 | Backend tests take about 6.5 minutes in CI, mostly waiting for the process to exit | CI | Seen 2026-12-27 |
@@ -89,9 +89,9 @@ Found 2026-12-30 by reading the code. "This step" is email and "Forgot your pass
 | An address such as `x,victim@example.com` was accepted for an account, and email for it would also have been addressed to `victim@example.com` | `EMAIL_PATTERN` in `security.py` | **Fixed** in this step: only one plain address is accepted, and the sender checks again |
 | `EMAIL_MODE=log` wrote whole emails to the server's log, so codes would have ended up there | `email_sender.py` | **Fixed** in this step: they're caught in a private folder instead |
 | The mail password was in the text form of the mail settings, so a traceback or error report could have shown it. Nothing printed it | `Settings` in `email_sender.py` | **Fixed** in this step |
-| A sign-in that's waiting for its two-step code goes on working for up to 5 minutes after the password was changed. It still needs the code | `finish_two_step` in `auth.py` | This step |
-| **Change password** has no limit on wrong guesses of the current password, so a stolen session could keep guessing | `change_password` in `auth.py` | This step |
-| An owner without two-step sign-in can turn it off for someone else, so getting into that owner's email could lead to other accounts | `disable_for_member` in `two_step_api.py` | This step |
+| A sign-in that's waiting for its two-step code goes on working for up to 5 minutes after the password was changed. It still needs the code | `finish_two_step` in `auth.py` | Done, in this step |
+| **Change password** has no limit on wrong guesses of the current password, so a stolen session could keep guessing | `change_password` in `auth.py` | Done, in this step |
+| An owner without two-step sign-in can turn it off for someone else, so getting into that owner's email could lead to other accounts | `disable_for_member` in `two_step_api.py` | Done, in this step: they must turn on their own first |
 | Anyone can keep a person from signing in, by typing 5 wrong passwords for their email every 15 minutes | `login_limiter` in `security.py` | **Not yet.** In this step, a password reset clears it once |
 | Limits count every IPv6 address separately, and one person can have billions of them. They should count each /64 as one | `_client_id` in `auth.py`, and its copies | **Not yet.** The limits added in this step will do it |
 | Rate limits never forget an email or address they've seen, so a flood of made-up ones slowly uses up memory until a restart | `LoginLimiter` in `security.py` | **Not yet** |
@@ -122,7 +122,7 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
 4. ~~PostgreSQL: run the app and the tests on it in CI, and make SQLite and PostgreSQL behave the same~~ Done (PRs #45 to #51)
 5. ~~Step 7: encrypt sensitive data~~ Built: the key (PR #52), encrypting and reading, changing a key and recovering from a lost one, and switching it on. After it's applied: [clear out the old copies](#clear-out-the-old-database-copies-and-backups), then [set up two-step again](#set-up-two-step-again-after-the-clean-up)
-6. Email sending, and "Forgot your password?" with an emailed code
+6. Email sending, and "Forgot your password?" with an emailed code: being built. Left: changing your email address, and setting up the email provider
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
 8. A short "Welcome to Security Hub!" walkthrough on first sign-in: secure your account, add your devices, see your first score
 9. Everything in [Fix before deploy](#fix-before-deploy), then deploy, following [deploy.md](deploy.md)

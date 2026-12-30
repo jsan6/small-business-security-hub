@@ -42,11 +42,7 @@ class TypedCode(BaseModel):
 
 
 def _delivery(user: models.User) -> str:
-    if not plain_email(user.email):
-        return "unavailable"
-    if email_sender.catching():
-        return "caught"
-    return "sent" if email_sender.status()["available"] else "unavailable"
+    return email_sender.delivery() if plain_email(user.email) else "unavailable"
 
 
 def _read(db: Session, user: models.User) -> EmailAddress:

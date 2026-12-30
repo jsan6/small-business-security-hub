@@ -54,7 +54,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, swap, switch_on, two_step
+from . import backup, db_lock, email_codes, key_commands, migration_tools, models, pwned_passwords, swap, switch_on, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -117,6 +117,7 @@ def reset_password(email: str) -> int:
         user.must_change_password = False
         user.is_active = True
         delete_user_sessions(db, user.id)
+        email_codes.forget(db, user.id)
 
         cli_audit(db).log(
             "user.password_reset",

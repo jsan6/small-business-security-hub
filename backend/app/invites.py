@@ -256,7 +256,7 @@ def accept_invite(
     login_events.record(db, request, "success", user)
 
     code = email_codes.start_confirming(db, user, _client_id(request))
-    _start_session(db, response, user)  # commits the account, the claim and the audit entry together
+    _start_session(db, request, response, user)  # commits the account, the claim and the audit entry together
     db.refresh(user)
     email_codes.send(code)
     return user

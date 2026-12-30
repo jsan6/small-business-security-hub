@@ -171,11 +171,15 @@ def disable_for_member(
     """For someone who lost their phone and their recovery codes.
 
     Only within the owner's own workspace (_get_user can't see others), and
-    with the owner's own code when the owner has two-step on.
+    with the owner's own code. An owner without two-step can't: otherwise
+    getting into that owner's email would lead to other people's accounts.
     """
     member = _get_user(db, user_id)
     if member.id == owner.id:
         raise HTTPException(422, "Turn off your own two-step sign-in on your Account page.")
+    if not two_step.enabled(owner):
+        raise HTTPException(403, "Turn on two-step sign-in for yourself first, on your Account page. "
+                                 "Then you can turn it off for someone else, with your own code.")
     two_step.confirm(db, owner, payload.code)
     if not two_step.enabled(member):
         raise HTTPException(409, "Two-step sign-in is already off for this person.")

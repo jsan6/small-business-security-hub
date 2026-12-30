@@ -1,6 +1,7 @@
 """Codes sent by email: 8 digits that work once, for 15 minutes, with 5 tries.
 
-Used to confirm that an address is yours (email_address_api.py).
+Used to confirm that an address is yours (email_address_api.py), and to reset a
+forgotten password (password_reset_api.py).
 
 The code itself is never stored, logged or shown by the site. The database holds
 an HMAC of it, made with the data key. There are only 100 million codes, so a
@@ -28,7 +29,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from . import data_key, email_sender, models, outbox
-from .security import LoginLimiter
+from .security import LoginLimiter, plain_email
 from .tenancy import unscoped
 
 logger = logging.getLogger("security_hub.email")
@@ -38,6 +39,7 @@ LIFETIME = timedelta(minutes=15)
 TRIES = 5
 
 CONFIRM = "confirm"
+RESET = "reset"
 
 # Emails with a code, for one account: 4 an hour and 8 a day.
 hourly_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=4, max_per_client=10)
@@ -66,13 +68,17 @@ def confirmed(user: models.User) -> bool:
 # The code
 # -----------------------------------------
 
-def _keyed(name: str, value: list) -> str:
+def keyed(name: str, value: list) -> str:
     key = hmac.digest(data_key.load().material, f"security-hub {name} 1".encode(), "sha256")
     return hmac.new(key, json.dumps(value).encode(), hashlib.sha256).hexdigest()
 
 
 def _hash(row: models.EmailCode, address: str, code: str) -> str:
-    return _keyed("emailed code", [row.purpose, row.user_id, row.id, address, email_sender.catching(), code])
+    return keyed("emailed code", [row.purpose, row.user_id, row.id, address, email_sender.catching(), code])
+
+
+def new_code() -> str:
+    return f"{secrets.randbelow(10 ** DIGITS):0{DIGITS}}"
 
 
 def reference(row: models.EmailCode) -> str:
@@ -147,7 +153,7 @@ def _make(number: int) -> EmailMessage | None:
         user = db.get(models.User, row.user_id) if row is not None and row.user_id is not None else None
         if user is None or not user.is_active:
             return None
-        code = f"{secrets.randbelow(10 ** DIGITS):0{DIGITS}}"
+        code = new_code()
         message = _message(user.email, "Confirm your email for Security Hub", _confirm_text(row, code))
         row.code_hash = _hash(row, user.email, code)
         db.commit()
@@ -167,9 +173,9 @@ def _message(to: str, subject: str, text: str) -> EmailMessage:
     return message
 
 
-def _code_lines(row: models.EmailCode, code: str) -> str:
+def _code_lines(row: models.EmailCode, code: str, where: str = "") -> str:
     return (f"Your code is: {code}\n\n"
-            f"Request {reference(row)}, made at {row.created_at:%H:%M} UTC. It works for 15 minutes from when you asked.\n")
+            f"Request {reference(row)}, made at {row.created_at:%H:%M} UTC. It works for 15 minutes from when you asked{where}.\n")
 
 
 DONT_SHARE = ("Don't share this code. Nobody from Security Hub will ask you for it, "
@@ -181,6 +187,25 @@ def _confirm_text(row: models.EmailCode, code: str) -> str:
             "Type it on the Account page in Security Hub, to confirm that this address is yours.\n\n"
             "Didn't ask for this? Ignore this email. Someone may have typed your address by mistake.\n\n"
             f"{DONT_SHARE}")
+
+
+def forget(db: Session, user_id: int) -> None:
+    """The password or address changed, so codes for changing them stop working. The caller commits."""
+    db.execute(delete(models.EmailCode).where(models.EmailCode.user_id == user_id, models.EmailCode.purpose != CONFIRM)
+               .execution_options(synchronize_session=False))
+
+
+def tell_password_changed(user: models.User) -> None:
+    """After it was saved. Only to a confirmed address: another could be a stranger's."""
+    if not confirmed(user) or not plain_email(user.email):
+        return
+    to, when = user.email, _now()
+    outbox.outbox.put(lambda: _message(to, "Your Security Hub password was changed", (
+        f"The password for your Security Hub account was changed on {when.day} {when:%B %Y} at {when:%H:%M} UTC.\n\n"
+        "If that was you, there's nothing to do.\n\n"
+        "If it wasn't: open Security Hub the way you always do, choose \"Forgot your password?\" and set a new one. "
+        "Change the password of your email account too, because someone else may be reading it. "
+        "Then tell whoever runs your Security Hub.\n")))
 
 
 # -----------------------------------------
@@ -204,8 +229,11 @@ def was_not_sent(row: models.EmailCode) -> bool:
     return row.id in _not_sent
 
 
-def spend(db: Session, row: models.EmailCode | None, address: str, typed: str) -> None:
+def spend(db: Session, row: models.EmailCode | None, address: str, typed: str,
+          keep: timedelta | None = None, hint: str = "") -> None:
     """Use up the code, or raise Wrong. The caller commits what the code was for.
+
+    keep: how long its row is needed afterwards. hint: added when the code is wrong.
 
     A try is taken before the code is looked at, in one statement, so sending
     many guesses at the same moment gives nobody more than 5.
@@ -228,12 +256,14 @@ def spend(db: Session, row: models.EmailCode | None, address: str, typed: str) -
     if not taken:
         raise Wrong(NO_TRIES_LEFT if current.tries_left <= 0 else RAN_OUT)
 
-    if current.code_hash is None or not hmac.compare_digest(current.code_hash, _hash(current, address, code)):
+    expected = _hash(current, address, code)  # even if there's nothing to compare it with, to take as long
+    if not hmac.compare_digest(current.code_hash or "", expected):
         left = current.tries_left
-        raise Wrong(f"That code isn't right. {left} {'try' if left == 1 else 'tries'} left." if left else NO_TRIES_LEFT)
+        raise Wrong(f"That code isn't right. {left} {'try' if left == 1 else 'tries'} left.{hint}" if left else NO_TRIES_LEFT)
 
     used = db.execute(
-        update(models.EmailCode).where(this, *_usable()).values(used_at=_now())
+        update(models.EmailCode).where(this, *_usable())
+        .values(used_at=_now(), expires_at=current.expires_at if keep is None else _now() + keep)
         .execution_options(synchronize_session=False)
     ).rowcount
     if used != 1:  # the same code, a moment earlier

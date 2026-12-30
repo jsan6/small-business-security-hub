@@ -466,8 +466,15 @@ def test_an_owner_can_turn_it_off_for_a_member(server):
     people = {u["email"]: u for u in server["owner"].get("/users").json()}
     assert people[MEMBER["email"]]["two_step_enabled_at"] and people[OLIVE]["two_step_enabled_at"] is None
 
-    assert member.post(f"/users/{member_id(server)}/two-step/disable", json={}).status_code == 403
-    done = server["owner"].post(f"/users/{member_id(server)}/two-step/disable", json={})
+    path = f"/users/{member_id(server)}/two-step/disable"
+    assert member.post(path, json={}).status_code == 403
+    # Not without two-step of their own: then getting into the owner's email would be enough.
+    refused = server["owner"].post(path, json={})
+    assert refused.status_code == 403 and "Turn on two-step sign-in for yourself first" in refused.json()["detail"]
+    assert secret_of(server, MEMBER["email"]) is not None and member.get("/auth/me").status_code == 200
+
+    secret, _codes = turn_on(server, server["owner"])
+    done = server["owner"].post(path, json={"code": server["clock"].code(secret)})
     assert done.status_code == 200 and done.json()["two_step_enabled_at"] is None
     assert member.get("/auth/me").status_code == 401   # signed out
     actions = [e["action"] for e in server["owner"].get("/audit").json()["items"]]

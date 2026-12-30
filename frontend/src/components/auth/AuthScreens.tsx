@@ -24,7 +24,7 @@ import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
 import { CodeField, FormError, PasswordField, TextField } from './fields'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
 
-function AuthLayout({
+export function AuthLayout({
   title,
   intro,
   children,
@@ -58,7 +58,7 @@ function AuthLayout({
   )
 }
 
-function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string; busyLabel: string }) {
+export function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string; busyLabel: string }) {
   return (
     <button
       type="submit"
@@ -220,8 +220,8 @@ export function SetupScreen({
         <p className="flex gap-2 rounded-lg bg-slate-800/60 p-3 text-sm leading-6 text-slate-300">
           <Info size={18} className="mt-1 shrink-0 text-cyan-300" aria-hidden="true" />
           <span>
-            There's no email reset. If you forget this password, whoever runs
-            the app can reset it with{' '}
+            If you forget this password, we can email you a code, once your
+            address is confirmed. Whoever runs the app can also reset it with{' '}
             <code className="rounded bg-slate-950 px-1 py-0.5 text-xs">
               python -m app.manage reset-password
             </code>
@@ -252,16 +252,18 @@ export function LoginScreen({
   notice,
   onDone,
   onSignUp,
+  onForgot,
 }: {
   notice?: string
   onDone: (user: User) => void
   onSignUp?: () => void
+  /** With what's in the email box so far. */
+  onForgot: (email: string) => void
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [showForgot, setShowForgot] = useState(false)
   // After a right password, when two-step sign-in is on: the code step.
   const [codeStep, setCodeStep] = useState(false)
   const [code, setCode] = useState('')
@@ -392,27 +394,13 @@ export function LoginScreen({
           </p>
         )}
 
-        <div className="text-sm leading-6 text-slate-400">
-          {/* Only the link shows until it's clicked. A page that emails a
-              one-time code comes later, once email is set up. */}
-          <button
-            type="button"
-            aria-expanded={showForgot}
-            aria-controls="forgot-password-help"
-            onClick={() => setShowForgot((open) => !open)}
-            className="font-medium text-cyan-300 underline-offset-2 hover:underline"
-          >
-            Forgot your password?
-          </button>
-          <p id="forgot-password-help" hidden={!showForgot} className="mt-2">
-            Ask the workspace owner to reset it. If you run this copy
-            yourself, use{' '}
-            <code className="rounded bg-slate-950 px-1 py-0.5 text-xs text-slate-300">
-              python -m app.manage reset-password
-            </code>{' '}
-            from the backend folder.
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={() => onForgot(email.trim())}
+          className="text-sm font-medium text-cyan-300 underline-offset-2 hover:underline"
+        >
+          Forgot your password?
+        </button>
       </form>
     </AuthLayout>
   )

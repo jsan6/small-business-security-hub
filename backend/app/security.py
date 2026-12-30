@@ -1,6 +1,7 @@
 """Password hashing, sessions and sign-in rate limiting."""
 
 import hashlib
+import ipaddress
 import os
 import re
 import secrets
@@ -184,6 +185,18 @@ def cookie_settings() -> dict:
 # -----------------------------------------
 # Sign-in rate limiting
 # -----------------------------------------
+
+def network_of(address: str) -> str:
+    """What a limit should count as one place. One person can have billions of IPv6 addresses,
+    all in the same /64, so those count together."""
+    try:
+        found = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:
+        return address
+    if found.version == 6:
+        found = found.ipv4_mapped or ipaddress.ip_network((found, 64), strict=False)
+    return str(found)
+
 
 class LoginLimiter:
     """Counts failed sign-ins per email and per client address.

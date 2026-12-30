@@ -380,6 +380,13 @@ def end_ticket(response: Response, token: str | None) -> None:
     response.delete_cookie(TICKET_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="strict")
 
 
+def end_tickets(user_id: int) -> None:
+    """Every sign-in of this account that's waiting for a code. After its password was reset."""
+    with _lock:
+        for key in [key for key, found in _tickets.items() if found.user_id == user_id]:
+            del _tickets[key]
+
+
 def reset() -> None:
     """For tests."""
     with _lock:
