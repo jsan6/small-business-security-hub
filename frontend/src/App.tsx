@@ -129,9 +129,11 @@ interface AssetTableProps {
   assets: Asset[]
   onEdit: (asset: Asset) => void
   onDelete: (asset: Asset) => void
+  /** With nothing on the list yet: opens the form to add the first one. */
+  onAddFirst?: () => void
 }
 
-function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
+function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
@@ -196,7 +198,16 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
           {assets.length === 0 && (
             <tr>
               <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
-                No matching assets found.
+                {onAddFirst ? (
+                  <>
+                    Nothing here yet.{' '}
+                    <button type="button" onClick={onAddFirst} className="font-semibold text-cyan-300 hover:underline">
+                      Add your first device
+                    </button>
+                  </>
+                ) : (
+                  'Nothing matches your search or filters.'
+                )}
               </td>
             </tr>
           )}
@@ -728,6 +739,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       assets={filteredAssets}
                       onEdit={openEditAsset}
                       onDelete={(asset) => void handleDelete(asset)}
+                      onAddFirst={assets.length ? undefined : () => {
+                        setActivePage('Asset Inventory')
+                        openNewAsset()
+                      }}
                     />
                   </div>
 
@@ -858,6 +873,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     assets={filteredAssets}
                     onEdit={openEditAsset}
                     onDelete={(asset) => void handleDelete(asset)}
+                    onAddFirst={assets.length ? undefined : openNewAsset}
                   />
                 </section>
                 </>

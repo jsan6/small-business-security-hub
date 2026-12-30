@@ -716,8 +716,7 @@ function GettingStarted({
 }) {
   const { profile } = useWorkspace()
   const personal = profile === 'personal'
-  const { total, assessed, attention } = report.controls
-  const planned = report.actions.open.length + report.actions.done
+  const { total, assessed, attention, unplanned } = report.controls
 
   const steps = [
     {
@@ -741,9 +740,11 @@ function GettingStarted({
     {
       title: 'Plan fixes for the gaps',
       detail: attention
-        ? `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention. Add an action for each, with a due date.`
+        ? unplanned
+          ? `${unplanned} of the ${plural(attention, 'item')} that need${attention === 1 ? 's' : ''} attention ${unplanned === 1 ? 'has' : 'have'} no plan yet. Add an action for each, with a due date.`
+          : `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention, and ${attention === 1 ? 'it has' : 'all have'} a plan.`
         : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
-      done: assessed > 0 && (attention === 0 || planned > 0),
+      done: assessed > 0 && unplanned === 0,
       action: 'Open Remediation',
       page: 'Remediation' as const,
     },

@@ -698,8 +698,8 @@ export default function SecurityAssessments() {
 
   async function handleClear(row: ControlRow) {
     const message = row.custom
-      ? `Delete custom control ${row.key}? This removes its assessment.`
-      : `Clear the assessment for ${row.key}? The control will show as not assessed.`
+      ? `Delete custom control ${row.key}? This removes its answer, evidence status and notes, and can't be undone.`
+      : `Clear the assessment for ${row.key}? This removes your answer, evidence status and notes, and can't be undone. It will show as not assessed.`
 
     if (!window.confirm(message)) return
 
