@@ -409,6 +409,22 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
     return found
 
 
+def _bad_days(db: Session, user: models.User) -> list[dict]:
+    found = []
+    for row, name in bad_day.told_to(db, user):
+        done = row.finished_at is not None
+        when = row.finished_at or row.started_at
+        found.append(_reminder(
+            # With the time: SQLite can give a new row a deleted one's number.
+            f"bad_day:{row.id}:{int(row.started_at.timestamp())}:{'finished' if done else 'started'}", "bad_day",
+            "info" if done else "urgent",
+            f"{name} finished “I think I got hacked”" if done else f"{name} started “I think I got hacked”",
+            f"{when:%b} {when.day} at {when:%H:%M} UTC. Ask how you can help. Their answers are private.",
+            "Overview", when.date(),
+        ))
+    return found
+
+
 TWO_STEP_ALERT_DAYS = 7
 
 
@@ -522,22 +538,6 @@ def _email_address(user: models.User) -> list[dict]:
         "email:unconfirmed", "email_unconfirmed", "info", "Confirm your email address",
         "Then you can get back in with an emailed code if you forget your password. It takes about a minute.", "Your email address",
     )]
-
-
-def _bad_days(db: Session, user: models.User) -> list[dict]:
-    found = []
-    for row, name in bad_day.told_to(db, user):
-        done = row.finished_at is not None
-        when = row.finished_at or row.started_at
-        found.append(_reminder(
-            # With the time: SQLite can give a new row a deleted one's number.
-            f"bad_day:{row.id}:{int(row.started_at.timestamp())}:{'finished' if done else 'started'}", "bad_day",
-            "info" if done else "urgent",
-            f"{name} finished “I think I got hacked”" if done else f"{name} started “I think I got hacked”",
-            f"{when:%b} {when.day} at {when:%H:%M} UTC. Ask how you can help. Their answers are private.",
-            "Overview", when.date(),
-        ))
-    return found
 
 
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
