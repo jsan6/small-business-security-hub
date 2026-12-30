@@ -33,6 +33,8 @@ Signed in, **I think I got hacked** is at the bottom of the menu, and at the top
 
 Progress is saved as you go, encrypted, so you can carry on later or on another device. **What I did and when** can be printed for a bank or the police. Only you can see it in the app; it isn't in the audit log or in the workspace's download. It's deleted 30 days after your last change, or when you choose **Delete my progress**.
 
+**Who is told:** at work, the other owners see in the bell that you started, when, and whether it's finished. At home it asks you first, with nothing chosen. Owners never see your answers.
+
 ## Project layout
 
 ```

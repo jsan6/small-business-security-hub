@@ -5,9 +5,13 @@
   GET  /bad-day                Where this person was in the steps, or null.
   PUT  /bad-day                Save where they are.
   DELETE /bad-day              Forget it.
+  GET  /bad-day/who-knows      Which owners would be told, and whether the person chooses.
 
 Progress is private: every route here is about the signed-in person, and
-owners can't see it anywhere, not even in the workspace's download.
+owners can't see it anywhere, not even in the workspace's download. The most
+they're told is in told_to(): who started, when, and whether it's finished. At
+work that's always so. At home the person decides, because an owner could be
+the one they're afraid of.
 
 The steps themselves are in frontend/src/data/badDay.ts, and also work
 without signing in.
@@ -20,7 +24,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import email_codes, models, schemas, sealing
+from . import email_codes, models, schemas, sealing, workspace
 from .audit import Audit
 from .auth import _client_id, current_user, get_audit
 from .database import get_db
@@ -150,8 +154,49 @@ def _read(row: models.BadDay) -> dict:
     answers = _opened(row)
     return {
         "started_at": row.started_at, "changed_at": row.changed_at, "finished_at": row.finished_at,
+        "owner_told": row.owner_told,
         "answers": answers, "unreadable": answers is None,
     }
+
+
+# -----------------------------------------
+# What an owner is told
+# -----------------------------------------
+
+def who_knows(db: Session, user: models.User) -> dict:
+    names = list(db.scalars(
+        select(models.User.name)
+        .where(models.User.role == "owner", models.User.is_active, models.User.id != user.id)
+        .order_by(models.User.name)
+    ))
+    if not names:
+        return {"names": [], "choice": "nobody"}
+    return {"names": names, "choice": "ask" if workspace.current_profile(db) == "personal" else "always"}
+
+
+def _tell(db: Session, user: models.User, wanted: bool | None) -> bool:
+    choice = who_knows(db, user)["choice"]
+    if choice == "ask" and wanted is None:
+        raise HTTPException(422, "Choose first whether an owner may know that you started this.")
+    return choice == "always" or (choice == "ask" and bool(wanted))
+
+
+def told_to(db: Session, owner: models.User) -> list[tuple[models.BadDay, str]]:
+    """The other people's this owner may know about, with their names. Never read .answers here."""
+    if owner.role != "owner":
+        return []
+    return [(row, name) for row, name in db.execute(
+        select(models.BadDay, models.User.name)
+        .join(models.User, models.User.id == models.BadDay.user_id)
+        .where(models.BadDay.owner_told, models.BadDay.user_id != owner.id,
+               models.BadDay.changed_at > models.utc_now() - KEPT)
+        .order_by(models.BadDay.id)
+    )]
+
+
+@router.get("/bad-day/who-knows", response_model=schemas.BadDayWhoKnows)
+def read_who_knows(db: Session = Depends(get_db), user: models.User = Depends(current_user)):
+    return who_knows(db, user)
 
 
 @router.get("/bad-day", response_model=schemas.BadDayRead | None)
@@ -170,9 +215,10 @@ def save_progress(
     now = models.utc_now()
     row = _mine(db, user)
     if row is None:
+        told = _tell(db, user, payload.tell_owner)
         # One that's too old makes room for the new one.
         db.execute(delete(models.BadDay).where(models.BadDay.user_id == user.id))
-        row = models.BadDay(user_id=user.id, started_at=now)
+        row = models.BadDay(user_id=user.id, started_at=now, owner_told=told)
         db.add(row)
         before = {}
     else:
@@ -183,7 +229,7 @@ def save_progress(
         step: before[step] if before.get(step, {}).get("as") == how else {"as": how, "at": now.isoformat()}
         for step, how in payload.marks.items()
     }
-    row.answers = {**payload.model_dump(exclude={"marks", "finished"}), "marks": marks}
+    row.answers = {**payload.model_dump(exclude={"marks", "finished", "tell_owner"}), "marks": marks}
     row.changed_at = now
     row.finished_at = (row.finished_at or now) if payload.finished else None
     try:

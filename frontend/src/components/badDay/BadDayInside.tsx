@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { apiErrorMessage, BAD_DAY_PATH, forgetBadDay, getBadDay, saveBadDay, type BadDayProgress, type User } from '../../services/api'
+import { apiErrorMessage, BAD_DAY_PATH, forgetBadDay, getBadDay, getWhoKnows, saveBadDay, type BadDayProgress, type User, type WhoKnows } from '../../services/api'
+import type { Answers } from '../../data/badDay'
 import { useLoading } from '../../utils/useLoading'
 import { ChangePasswordForm } from '../auth/AuthScreens'
 import LoadError from '../LoadError'
@@ -48,6 +49,33 @@ function TwoStepHere({ user, onUserChange }: Props) {
   )
 }
 
+/** "Alex", "Alex and Sam", or "Alex, Kim and Sam". */
+function listed(names: string[]) {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/** Said, or asked, before anything starts. At home nothing is chosen in advance. */
+function WhoWillKnow({ who, tell, onTell }: { who: WhoKnows; tell: boolean | null; onTell: (tell: boolean) => void }) {
+  if (who.choice === 'nobody') return <p>Nobody else in Security Hub is told. If you can, ask someone you trust to sit with you.</p>
+  if (who.choice === 'always') {
+    return <p>{listed(who.names)} will see that you started this, when, and whether it’s finished, but not your answers.</p>
+  }
+  return (
+    <fieldset className="rounded-xl border border-slate-600 p-4">
+      <legend className="px-1 font-semibold text-white">Do you want {listed(who.names)} to know?</legend>
+      <p className="text-sm text-slate-300">They’d see that you started this, when, and whether it’s finished. Never your answers. You decide.</p>
+      <div className="mt-3 flex flex-wrap gap-x-6">
+        {([[true, 'Yes, tell them'], [false, 'No, don’t tell anyone']] as const).map(([value, label]) => (
+          <label key={label} className="flex min-h-11 cursor-pointer items-center gap-2">
+            <input type="radio" name="tell-owner" checked={tell === value} onChange={() => onTell(value)} className="h-5 w-5" />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 function asProgress(saved: BadDayProgress | null): Progress | undefined {
   if (!saved?.answers) return undefined
   const { happened, accounts, can_sign_in, in_us, marks } = saved.answers
@@ -60,7 +88,7 @@ function asProgress(saved: BadDayProgress | null): Progress | undefined {
 }
 
 /** Saves the newest progress, one request at a time. If one fails, it's sent again with the next. */
-function useSaving(onSaved: (saved: BadDayProgress) => void) {
+function useSaving(tellOwner: boolean | null, onSaved: (saved: BadDayProgress) => void) {
   const waiting = useRef<Progress | null>(null)
   const sending = useRef(false)
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle')
@@ -79,6 +107,7 @@ function useSaving(onSaved: (saved: BadDayProgress) => void) {
           in_us: next.inUS,
           marks: next.marks,
           finished: next.finished,
+          tell_owner: tellOwner,
         })
         if (waiting.current === next) waiting.current = null
         onSaved(saved)
@@ -106,23 +135,26 @@ function useSaving(onSaved: (saved: BadDayProgress) => void) {
 }
 
 /** "I think I got hacked", signed in: progress is saved, and the Security Hub steps can be done right on the page. */
-export default function BadDayInside({ user, onUserChange }: Props) {
+export default function BadDayInside({ user, onUserChange, startWith }: Props & { startWith?: Answers }) {
+  const [who, setWho] = useState<WhoKnows>({ names: [], choice: 'nobody' })
+  const [tell, setTell] = useState<boolean | null>(null)
   const [saved, setSaved] = useState<BadDayProgress | null>(null)
   const [summary, setSummary] = useState(false)
   // Counts up to begin again from the first screen.
   const [round, setRound] = useState(0)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
-  const saving = useSaving(setSaved)
+  const saving = useSaving(tell, setSaved)
   const loading = useLoading('We couldn’t check whether you started this before.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let current = true
-    getBadDay()
-      .then((value) => {
+    Promise.all([getBadDay(), getWhoKnows()])
+      .then(([value, owners]) => {
         if (!current) return
         setSaved(value)
+        setWho(owners)
         loaded()
       })
       .catch((err) => current && failed(err))
@@ -139,6 +171,7 @@ export default function BadDayInside({ user, onUserChange }: Props) {
       setSaved(null)
       setAsking(false)
       setSummary(false)
+      setTell(null)
       setRound((count) => count + 1)
     } catch (err) {
       setError(apiErrorMessage(err, 'That didn’t work, so nothing was deleted. Try again.'))
@@ -190,7 +223,15 @@ export default function BadDayInside({ user, onUserChange }: Props) {
       {summary && saved?.answers ? (
         <BadDaySummary name={user.name} progress={saved} onBack={() => setSummary(false)} />
       ) : (
-        <BadDay key={round} here={{ action, start: <NoticedList />, saved: asProgress(saved), onProgress: saving.save }} />
+        <BadDay key={round} here={{
+            action,
+            start: <NoticedList />,
+            beforeStart: <WhoWillKnow who={who} tell={tell} onTell={setTell} />,
+            canStart: who.choice !== 'ask' || tell !== null,
+            startWith,
+            saved: asProgress(saved),
+            onProgress: saving.save,
+          }} />
       )}
 
       <div className="mt-10 space-y-3 border-t border-slate-800 pt-4 text-sm leading-6 text-slate-300 print:hidden">
@@ -202,9 +243,13 @@ export default function BadDayInside({ user, onUserChange }: Props) {
             </button>
           </p>
         ) : saved ? (
-          <p>Saved. You can stop, and carry on later or on another device. It’s deleted 30 days after your last change.</p>
+          <p>Saved. You can stop, and carry on later or on another device. It’s deleted 30 days after your last change.
+            {saved.owner_told
+              ? ` ${listed(who.names) || 'An owner'} can see that you started this, when, and whether it’s finished, but not your answers.`
+              : ' Nobody else in Security Hub is told.'}
+          </p>
         ) : (
-          <p>What you choose is saved, so you can stop and carry on later. Only you can see it here.</p>
+          <p>What you choose is saved, so you can stop and carry on later. Only you can see your answers here.</p>
         )}
         {error && <p role="alert" className="text-red-200">{error}</p>}
         {saved && (

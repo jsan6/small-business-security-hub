@@ -390,6 +390,7 @@ export interface BadDayProgress {
   started_at: string
   changed_at: string
   finished_at: string | null
+  owner_told: boolean
   /** null with `unreadable` when the data key it needs isn't here. */
   answers: {
     happened: Happened[]
@@ -406,6 +407,17 @@ export async function getBadDay(): Promise<BadDayProgress | null> {
   return response.data
 }
 
+/** Which owners would see that you started, and whether that's up to you. */
+export interface WhoKnows {
+  names: string[]
+  choice: 'always' | 'ask' | 'nobody'
+}
+
+export async function getWhoKnows(): Promise<WhoKnows> {
+  const response = await api.get<WhoKnows>('/bad-day/who-knows')
+  return response.data
+}
+
 export async function saveBadDay(progress: {
   happened: Happened[]
   accounts: Account[]
@@ -413,6 +425,8 @@ export async function saveBadDay(progress: {
   in_us: boolean
   marks: Record<string, 'done' | 'skipped'>
   finished: boolean
+  /** At home, whether the other owners may know. Only counts the first time. */
+  tell_owner: boolean | null
 }): Promise<BadDayProgress> {
   const response = await api.put<BadDayProgress>('/bad-day', progress)
   return response.data
@@ -971,7 +985,7 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Overview'
 
 export interface Reminder {
   key: string
@@ -979,7 +993,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
-    | 'new_sign_in'
+    | 'new_sign_in' | 'bad_day'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string

@@ -26,6 +26,9 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       but not their two-step code, in the last 7 days. Keyed
                       by the hour of the latest attempt, so it shows at most
                       once an hour
+    Someone hacked    owners only: someone started "I think I got hacked", or
+                      finished it. At home, only if they chose to say so
+                      (bad_day.py). Never what they answered
     New sign-in       urgent: a sign-in from a browser, system or country this
                       account hadn't used before, in the last 7 days. "Was this
                       you?" Whoever just signed in there can't see it or answer
@@ -42,7 +45,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, email_codes, email_sender, login_events, mobile_checks, models, schemas, score, sealing, tenancy
+from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, schemas, score, sealing, tenancy
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -521,6 +524,22 @@ def _email_address(user: models.User) -> list[dict]:
     )]
 
 
+def _bad_days(db: Session, user: models.User) -> list[dict]:
+    found = []
+    for row, name in bad_day.told_to(db, user):
+        done = row.finished_at is not None
+        when = row.finished_at or row.started_at
+        found.append(_reminder(
+            # With the time: SQLite can give a new row a deleted one's number.
+            f"bad_day:{row.id}:{int(row.started_at.timestamp())}:{'finished' if done else 'started'}", "bad_day",
+            "info" if done else "urgent",
+            f"{name} finished “I think I got hacked”" if done else f"{name} started “I think I got hacked”",
+            f"{when:%b} {when.day} at {when:%H:%M} UTC. Ask how you can help. Their answers are private.",
+            "Overview", when.date(),
+        ))
+    return found
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first.
 
@@ -541,6 +560,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _domain_certificates(db, user, now)
         + _two_step(db, user, now)
         + _sign_in_reminders(db, user, now)
+        + _bad_days(db, user)
         + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))

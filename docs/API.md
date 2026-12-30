@@ -106,6 +106,7 @@ All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and r
 |---|---|---|
 | POST | `/auth/sign-out-others` | End your other sessions; this one stays. No password needed, so at most 5 an hour. Audited, and emailed to a confirmed address. Returns `{signed_out}` |
 | GET | `/bad-day` | Where you were in "I think I got hacked", or `null`. Only ever your own |
-| PUT | `/bad-day` | Save it: choices only, no free text. The server adds the times. Kept 30 days after the last change |
+| PUT | `/bad-day` | Save it: choices only, no free text. The server adds the times. Kept 30 days after the last change. At home, the first save needs `tell_owner` |
 | DELETE | `/bad-day` | Forget it |
+| GET | `/bad-day/who-knows` | Which owners would be told that you started: `{names, choice}`. `choice` is `always` at work, `ask` at home, `nobody` if there's no other owner |
 | GET | `/bad-day/noticed` | For "I think I got hacked": your own last 30 days. New devices, wrong passwords and codes, changes to how you sign in, and your devices with what's left to fix. Never anyone else's, owners included |

@@ -10,7 +10,7 @@ after(() => browser?.stop())
 
 const AT = '2026-12-30T15:04:00Z'
 const saved = (changed: object = {}, answers: object = {}) => ({
-  started_at: AT, changed_at: AT, finished_at: null, unreadable: false,
+  started_at: AT, changed_at: AT, finished_at: null, owner_told: false, unreadable: false,
   answers: {
     happened: ['email'], accounts: ['google'], can_sign_in: 'no', in_us: true,
     marks: { 'account-recover': { as: 'done', at: AT }, 'email-secure': { as: 'skipped', at: AT } }, ...answers,
@@ -22,6 +22,7 @@ async function withApp(before: object | null, check: (site: Site, page: Page) =>
   const site = await startSite()
   const page = await browser.newPage()
   site.answers['/bad-day'] = before
+  site.answers['/bad-day/who-knows'] = { names: [], choice: 'nobody' }
   site.answers['PUT /bad-day'] = saved()
   site.answers['DELETE /bad-day'] = null
   site.answers['/bad-day/noticed'] = { days: 30, new_devices: [], wrong_passwords: 2, wrong_codes: 0, changes: [], devices: [] }
@@ -38,7 +39,7 @@ async function withApp(before: object | null, check: (site: Site, page: Page) =>
 const puts = (site: Site) => site.sent.filter((one) => one.to === 'PUT /bad-day').map((one) => one.body)
 
 test('each step is saved as you go', () => withApp(null, async (site, page) => {
-  await page.shows('Only you can see it here.')
+  await page.shows('Only you can see your answers here.')
   await page.click('Start')
   await page.click('Money is missing')
   assert.equal(puts(site).length, 0, 'nothing is saved before there are steps')
@@ -49,7 +50,7 @@ test('each step is saved as you go', () => withApp(null, async (site, page) => {
   await page.click('Skip for now')
   await page.until('three saves', async () => puts(site).length >= 2 && Object.keys((puts(site).at(-1) as { marks: object }).marks).length === 2)
   assert.deepEqual(puts(site).at(-1), {
-    happened: ['money'], accounts: [], can_sign_in: null, in_us: true, finished: false,
+    happened: ['money'], accounts: [], can_sign_in: null, in_us: true, finished: false, tell_owner: null,
     marks: { 'bank-call': 'done', 'money-notes': 'skipped' },
   })
   await page.shows('Saved. You can stop')
@@ -86,12 +87,13 @@ test('if it can’t be read or loaded, it says so and doesn’t pretend you neve
   const site = await startSite()
   const page = await browser.newPage()
   try {
+    site.answers['/bad-day/who-knows'] = { names: [], choice: 'nobody' }
     site.failing.set('/bad-day', 'error')
     await page.open(site.url)
     await page.click('I think I got hacked', 'aside')
     await page.shows('We couldn’t check whether you started this before.')
     await page.shows('Open the steps without saving')
-    assert.ok(!(await page.text()).includes('Only you can see it here.'))
+    assert.ok(!(await page.text()).includes('Only you can see your answers here.'))
   } finally {
     await page.close()
     site.stop()

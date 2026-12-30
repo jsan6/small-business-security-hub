@@ -232,6 +232,9 @@ function accountSteps({ accounts, canSignIn }: Answers): Step[] {
   ]
 }
 
+/** An alert from Security Hub itself, so there's no other site to look at first. */
+const onlyHub = ({ accounts }: Answers) => accounts.length === 1 && accounts[0] === 'hub'
+
 const PATHS: Record<Happened, Path> = {
   money: () => [
     CALL_BANK,
@@ -285,7 +288,7 @@ const PATHS: Record<Happened, Path> = {
     },
   ],
 
-  signin: (answers) => [
+  signin: (answers) => onlyHub(answers) ? accountSteps(answers) : [
     {
       id: 'alert-links',
       title: 'Don’t use the links in the alert',

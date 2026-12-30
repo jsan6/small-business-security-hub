@@ -707,12 +707,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "bad_day"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address", "Overview"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 
@@ -1126,6 +1126,8 @@ class BadDaySave(BaseModel):
     in_us: bool = True
     marks: dict[BadDayStep, Literal["done", "skipped"]] = Field(max_length=60)
     finished: bool = False
+    # At home, whether the other owners may know. Only counts the first time.
+    tell_owner: bool | None = None
 
 
 class BadDayMark(BaseModel):
@@ -1145,6 +1147,14 @@ class BadDayRead(BaseModel):
     started_at: datetime
     changed_at: datetime
     finished_at: datetime | None
+    owner_told: bool
     # None with `unreadable` when the data key it needs isn't here.
     answers: BadDayAnswers | None
     unreadable: bool
+
+
+class BadDayWhoKnows(BaseModel):
+    """Which owners would see that this person started, and whether that's up to them."""
+
+    names: list[str]
+    choice: Literal["always", "ask", "nobody"]

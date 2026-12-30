@@ -83,6 +83,11 @@ interface Props {
   here?: {
     action: (stepId: string) => ReactNode
     start: ReactNode
+    /** Above Start: who will know. */
+    beforeStart: ReactNode
+    canStart: boolean
+    /** Already filled in, such as after an alert. */
+    startWith?: Answers
     /** Where they were: it opens at the first step that isn't marked. */
     saved?: Progress
     onProgress: (progress: Progress) => void
@@ -98,7 +103,7 @@ function firstLeft(progress: Progress) {
 export default function BadDay({ here }: Props) {
   const saved = here?.saved
   const [screen, setScreen] = useState<Screen>(!saved ? 'start' : saved.finished ? 'end' : 'steps')
-  const [answers, setAnswers] = useState<Answers>(saved?.answers ?? NOTHING)
+  const [answers, setAnswers] = useState<Answers>(saved?.answers ?? here?.startWith ?? NOTHING)
   const [marks, setMarks] = useState<Record<string, Mark>>(saved?.marks ?? {})
   const [at, setAt] = useState(() => (saved ? firstLeft(saved) : 0))
   const [inUS, setInUS] = useState(saved?.inUS ?? true)
@@ -158,7 +163,8 @@ export default function BadDay({ here }: Props) {
             another if you can.
           </p>
           <p>In danger right now? Call your local emergency number first.</p>
-          <button type="button" onClick={() => setScreen('happened')} className={BIG_BUTTON}>
+          {here?.beforeStart}
+          <button type="button" disabled={here && !here.canStart} onClick={() => setScreen('happened')} className={BIG_BUTTON}>
             Start
           </button>
           {here?.start}

@@ -214,9 +214,11 @@ def test_nobody_else_sees_it_owners_included(olive, sam):  # noqa: F811
 
     everything = olive.get("/workspace/export").text
     assert "bad_day" not in everything and "bank-call" not in everything
-    for path in ("/audit", "/audit/export.csv", "/reminders", "/account/export", "/overview", "/users"):
+    for path in ("/audit", "/audit/export.csv", "/account/export", "/overview", "/users"):
         found = olive.get(path).text
         assert "bank-call" not in found and "bad_day" not in found.replace('"bad_days": []', ""), path
+
+    assert "bank-call" not in olive.get("/reminders").text  # what it may say is tested below
 
     assert "bank-call" in sam.get("/account/export").text  # it is in their own download
 
@@ -301,3 +303,83 @@ def test_saving_needs_you_signed_in_and_from_the_app(olive, stranger):  # noqa: 
     assert stranger.get("/bad-day").status_code == 401
     olive.headers.pop("X-Requested-With")
     assert save(olive).status_code == 403
+
+
+# -----------------------------------------
+# What an owner is told
+# -----------------------------------------
+
+def told(owner):
+    return [item for item in owner.get("/reminders").json()["items"] if item["kind"] == "bad_day"]
+
+
+def at_home(olive):
+    assert olive.patch("/workspace", json={"profile": "personal"}).status_code == 200
+
+
+def test_at_work_the_owner_sees_three_facts_and_the_person_is_told_so_first(olive, sam):  # noqa: F811
+    assert sam.get("/bad-day/who-knows").json() == {"names": ["Olive"], "choice": "always"}
+    assert told(olive) == []
+    assert save(sam, tell_owner=False).json()["owner_told"] is True  # at work it isn't a choice
+
+    [started] = told(olive)
+    assert started["title"] == "Sam started “I think I got hacked”" and started["severity"] == "urgent"
+    save(sam, finished=True)
+    [finished] = told(olive)
+    assert finished["title"] == "Sam finished “I think I got hacked”"
+    assert finished["key"] != started["key"]  # so it shows even if the first was dismissed
+    for item in (started, finished):
+        for answer in ("bank", "money", "google", "email"):
+            assert answer not in json.dumps(item).lower()
+    assert told(sam) == []
+    sam.delete("/bad-day")
+    assert told(olive) == []
+
+
+def test_at_home_the_person_decides_and_nothing_is_chosen_for_them(olive, sam):  # noqa: F811
+    at_home(olive)
+    assert sam.get("/bad-day/who-knows").json() == {"names": ["Olive"], "choice": "ask"}
+    assert save(sam).status_code == 422  # never decided in silence
+    assert sam.get("/bad-day").json() is None
+
+    assert save(sam, tell_owner=False).json()["owner_told"] is False
+    assert told(olive) == []
+    save(sam, tell_owner=True)  # a stray later value doesn't undo a "no"
+    assert told(olive) == []
+
+    sam.delete("/bad-day")
+    assert save(sam, tell_owner=True).json()["owner_told"] is True
+    assert len(told(olive)) == 1
+
+
+def test_switching_to_a_business_doesnt_reveal_a_no(olive, sam):  # noqa: F811
+    at_home(olive)
+    save(sam, tell_owner=False)
+    olive.patch("/workspace", json={"profile": "business"})
+    save(sam)
+    assert told(olive) == []
+
+
+def test_the_only_owner_isnt_reported_to_anyone(olive, sam):  # noqa: F811
+    assert olive.get("/bad-day/who-knows").json() == {"names": [], "choice": "nobody"}
+    assert save(olive).json()["owner_told"] is False
+    assert told(olive) == [] and told(sam) == []
+
+
+def test_members_arent_told_about_each_other(olive, sam):  # noqa: F811
+    save(sam)
+    kim = {"name": "Kim", "email": "kim@example.com", "temporary_password": "temporary pass 456"}
+    olive.post("/users", json=kim)
+    with browser() as client:
+        sign_in(client, kim["temporary_password"], kim["email"])
+        client.post("/auth/change-password", json={"current_password": kim["temporary_password"], "new_password": PASSWORD})
+        assert client.get("/bad-day/who-knows").json()["names"] == ["Olive"]
+        assert told(client) == []
+
+
+def test_another_workspaces_owner_isnt_told(olive, sam, stranger):  # noqa: F811
+    save(sam)
+    other = {"name": "Other", "email": "other@example.com", "password": PASSWORD, "profile": "business"}
+    assert stranger.post("/auth/signup", json=other).status_code == 201
+    assert told(stranger) == [] and stranger.get("/bad-day/who-knows").json()["names"] == []
+    assert len(told(olive)) == 1
