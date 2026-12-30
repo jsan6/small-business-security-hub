@@ -49,6 +49,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | "Can't reach the server" shows developer wording to everyone ("Unable to reach the API. Check that the backend is running."). Wanted for users: "Couldn't reach Security Hub. Check your connection and try again."; keep the developer wording only in development | `apiErrorMessage` in `api.ts` | Found 2026-12-29. **Fixed** in PR #44. |
 | Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29. **Fixed** in PR #44. It was a real bug in the app, not only the tests |
 | Retest two-step setup with Google Authenticator, with the Mac plugged in. The one failure seen was the Mac sleeping on low battery, not the app | Two-step sign-in | Found 2026-12-29 |
+| Two people creating an account with the same email at the same instant: only one account was made, but the other person got a server error. **Fixed**: they get the usual "An account with that email already exists. Sign in instead.", and their sign-up link or invite isn't used up. The same for invites and for adding a person | `add_account` in `auth.py` | Found and fixed 2026-12-29 |
 | The `assets` table had leftover defaults on `criticality` ('medium') and `status` ('active') in databases from before Alembic. **Fixed** by migration `c41f7a9e2d63`; run `apply-migrations` once on such a database | `assets` table | Found and fixed 2026-12-29 |
 
 ## Fix before deploy
@@ -87,10 +88,6 @@ Reports, Audit Log, Wrapped, Admin and Feedback, and the rest of the Account pag
 ### Searches treat `%` and `_` as "anything"
 
 In the asset search and the audit log search (`backend/app/main.py`, `backend/app/audit_api.py`), `%` matches any text and `_` any one character. Searching for `_` or `%` finds everything, and `web_1` also finds `web-1`. Nobody can see another workspace's records this way. Wanted: search for exactly what was typed.
-
-### Two sign-ups with the same email at the same instant
-
-Only one account is made, which is right, but the other person gets a server error. Wanted: "An account with that email already exists. Sign in instead.", as when the two aren't at the same instant.
 
 ### Is the GitHub repo meant to stay public?
 
