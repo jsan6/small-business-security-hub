@@ -24,7 +24,7 @@
   "recovery_codes_left": 10,
   "setup_pending": false
  },
- "/auth/email": {"email": "sam@example.com", "confirmed": false, "delivery": "sent", "waiting": {"reference": "K7", "expires_at": "2026-12-30T04:15:00Z", "tries_left": 5, "not_sent": false}},
+ "/auth/email": {"email": "sam@example.com", "confirmed": false, "delivery": "sent", "waiting": {"reference": "K7", "expires_at": "2026-12-30T04:15:00Z", "tries_left": 5, "not_sent": false}, "changing": null},
  "/auth/password-warning": {
   "found": null
  },

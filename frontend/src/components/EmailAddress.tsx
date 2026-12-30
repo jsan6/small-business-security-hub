@@ -1,7 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { AtSign } from 'lucide-react'
-import { apiErrorMessage, confirmEmail, getEmailAddress, sendEmailCode, type EmailAddressStatus, type User } from '../services/api'
-import { CodeField, FormError } from './auth/fields'
+import {
+  apiErrorMessage,
+  askToChangeEmail,
+  confirmEmail,
+  finishChangingEmail,
+  getEmailAddress,
+  sendEmailCode,
+  stopChangingEmail,
+  type EmailAddressStatus,
+  type User,
+  type WaitingCode,
+} from '../services/api'
+import { CodeField, FormError, PasswordField, TextField } from './auth/fields'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
@@ -10,13 +21,65 @@ const primary =
 const secondary =
   'inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60'
 
-/** Your own email address on the Account page: is it confirmed, and confirming it with an emailed code. */
-export default function EmailAddress({ user }: { user: Pick<User, 'email'> }) {
-  const [state, setState] = useState<EmailAddressStatus | null>(null)
+/** Which email to look for, and the box for the code in it. */
+function EmailedCode({ waiting, where, label, busy, onCode, children }: {
+  waiting: WaitingCode
+  where?: string
+  label: string
+  busy: boolean
+  onCode: (code: string) => void
+  children: ReactNode
+}) {
   const [code, setCode] = useState('')
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    onCode(code)
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      {waiting.not_sent ? (
+        <p className="text-sm text-amber-200">
+          The email with code {waiting.reference} couldn’t be sent. Try again in a few minutes.
+        </p>
+      ) : (
+        <p className="break-words text-sm text-slate-300">
+          {where && <>We sent an email to <strong className="text-white">{where}</strong>. </>}
+          Look for the email marked <strong className="text-white">{waiting.reference}</strong>. The code in it works
+          until {new Date(waiting.expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}. If it isn’t
+          there in a minute or two, look in your junk or spam folder.
+        </p>
+      )}
+      <CodeField
+        label="Code from the email"
+        hint="8 digits."
+        required
+        inputMode="numeric"
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" className={primary} disabled={busy || !code.trim()}>
+          {busy ? 'Checking…' : label}
+        </button>
+        {children}
+      </div>
+    </form>
+  )
+}
+
+/** Your own email address on the Account page: is it confirmed, confirming it, and changing it. */
+export default function EmailAddress({ user, onUserChange }: { user: User; onUserChange: (user: User) => void }) {
+  const [state, setState] = useState<EmailAddressStatus | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [newEmail, setNewEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [twoStepCode, setTwoStepCode] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
   const loading = useLoading('Unable to load your email address.')
   const { attempt, loaded, failed } = loading
 
@@ -38,18 +101,21 @@ export default function EmailAddress({ user }: { user: Pick<User, 'email'> }) {
     }
   }, [user.email, attempt, loaded, failed])
 
-  async function run(action: () => Promise<EmailAddressStatus>, done: string, fallback: string) {
+  async function run(action: () => Promise<EmailAddressStatus>, done: string, fallback: string): Promise<boolean> {
     try {
       setBusy(true)
       setError('')
       setNotice('')
-      setState(await action())
-      setCode('')
+      const next = await action()
+      setState(next)
       setNotice(done)
+      if (next.email !== user.email) onUserChange({ ...user, email: next.email })
+      return true
     } catch (err) {
       setError(apiErrorMessage(err, fallback))
       // How many tries are left, or that the code has run out.
       getEmailAddress().then(setState).catch(() => {})
+      return false
     } finally {
       setBusy(false)
     }
@@ -59,16 +125,43 @@ export default function EmailAddress({ user }: { user: Pick<User, 'email'> }) {
     void run(sendEmailCode, 'A new code is on its way. The one before it no longer works.', 'Unable to send a code.')
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function closeForm() {
+    setEditing(false)
+    setPassword('')
+    setTwoStepCode('')
+    setError('')
+    heading.current?.focus()
+  }
+
+  async function askToChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void run(() => confirmEmail(code), 'Your email address is confirmed.', 'Unable to check that code.')
+    if (user.two_step_enabled_at && !twoStepCode.trim()) {
+      setError('Enter the code from your authenticator app.')
+      return
+    }
+    const asked = await run(
+      () => askToChangeEmail(newEmail.trim(), password, user.two_step_enabled_at ? twoStepCode.trim() : undefined),
+      '', 'Unable to change your email address.')
+    if (asked) {
+      setNewEmail('')
+      closeForm()
+    }
+  }
+
+  async function finishChanging(code: string) {
+    const changed = await run(
+      () => finishChangingEmail(code),
+      'Your email address is changed. Sign in with the new one from now on. You’ve been signed out everywhere else.',
+      'Unable to check that code.')
+    if (changed) heading.current?.focus()
   }
 
   const waiting = state?.waiting
+  const changing = state?.changing
 
   return (
     <section aria-labelledby="email-address-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="email-address-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
+      <h2 id="email-address-heading" ref={heading} tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
         <AtSign size={20} className="text-cyan-400" aria-hidden="true" />
         Your email address
       </h2>
@@ -105,42 +198,90 @@ export default function EmailAddress({ user }: { user: Pick<User, 'email'> }) {
             is set up, you’ll confirm your address again.
           </p>
         )}
-        {state && !state.confirmed && state.delivery === 'unavailable' && (
-          <p className="text-sm text-slate-400">This Security Hub can’t send email to your address, so there’s nothing to do here.</p>
+        {state?.delivery === 'unavailable' && (
+          <p className="text-sm text-slate-400">
+            This Security Hub can’t send email to your address, so it can’t be confirmed or changed here. Whoever runs
+            this Security Hub can change it for you.
+          </p>
         )}
 
-        {state && !state.confirmed && state.delivery !== 'unavailable' && (
+        {state && !state.confirmed && !changing && !editing && state.delivery !== 'unavailable' && (
           waiting ? (
-            <form onSubmit={submit} className="space-y-4" noValidate>
-              {waiting.not_sent ? (
-                <p className="text-sm text-amber-200">
-                  The email with code {waiting.reference} couldn’t be sent. Try again in a few minutes.
-                </p>
-              ) : (
-                <p className="text-sm text-slate-300">
-                  Look for the email marked <strong className="text-white">{waiting.reference}</strong>. The code in it works
-                  until {new Date(waiting.expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}. If it isn’t
-                  there in a minute or two, look in your junk or spam folder.
-                </p>
-              )}
-              <CodeField
-                label="Code from the email"
-                hint="8 digits."
-                required
-                inputMode="numeric"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-              />
-              <div className="flex flex-wrap gap-3">
-                <button type="submit" className={primary} disabled={busy || !code.trim()}>
-                  {busy ? 'Checking…' : 'Confirm'}
-                </button>
-                <button type="button" className={secondary} disabled={busy} onClick={send}>Send a new code</button>
-              </div>
-            </form>
+            <EmailedCode
+              key={waiting.reference}
+              waiting={waiting}
+              label="Confirm"
+              busy={busy}
+              onCode={(code) => void run(() => confirmEmail(code), 'Your email address is confirmed.', 'Unable to check that code.')}
+            >
+              <button type="button" className={secondary} disabled={busy} onClick={send}>Send a new code</button>
+            </EmailedCode>
           ) : (
             <button type="button" className={primary} disabled={busy} onClick={send}>
               {busy ? 'Sending…' : 'Email me a code'}
+            </button>
+          )
+        )}
+
+        {changing && (
+          <EmailedCode
+            key={changing.reference}
+            waiting={changing}
+            where={changing.new_email}
+            label="Change my address"
+            busy={busy}
+            onCode={(code) => void finishChanging(code)}
+          >
+            <button
+              type="button"
+              className={secondary}
+              disabled={busy}
+              onClick={() => void run(stopChangingEmail, 'Stopped. Your address is still the same.', 'Unable to stop the change.')}
+            >
+              Keep my address
+            </button>
+          </EmailedCode>
+        )}
+
+        {state && !changing && state.delivery !== 'unavailable' && (
+          editing ? (
+            <form onSubmit={askToChange} aria-label="Change your email address" className="space-y-5 border-t border-slate-800 pt-5" noValidate>
+              <p className="text-sm text-slate-300">
+                We’ll email a code to the new address. Nothing changes until you type it in here.
+              </p>
+              <TextField
+                label="New email address"
+                type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+                required
+                maxLength={254}
+                value={newEmail}
+                onChange={(event) => setNewEmail(event.target.value)}
+              />
+              <PasswordField
+                label="Your current password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              {user.two_step_enabled_at && (
+                <CodeField required value={twoStepCode} onChange={(event) => setTwoStepCode(event.target.value)} />
+              )}
+              <div className="flex flex-wrap gap-3">
+                <button type="submit" className={primary} disabled={busy || !newEmail.trim() || !password}>
+                  {busy ? 'Sending…' : 'Send the code'}
+                </button>
+                <button type="button" className={secondary} disabled={busy} onClick={closeForm}>Cancel</button>
+              </div>
+            </form>
+          ) : (
+            <button type="button" className={secondary} disabled={busy} onClick={() => { setEditing(true); setNotice(''); setError('') }}>
+              Change email address
             </button>
           )
         )}

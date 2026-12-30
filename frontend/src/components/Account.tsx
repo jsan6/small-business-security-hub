@@ -727,7 +727,7 @@ export default function Account({
 
       <TwoStepSettings user={user} onUserChange={onUserChange} />
 
-      <EmailAddress user={user} />
+      <EmailAddress user={user} onUserChange={onUserChange} />
 
       <RecentSignIns />
 
