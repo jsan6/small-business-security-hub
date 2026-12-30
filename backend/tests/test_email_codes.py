@@ -6,6 +6,7 @@ Nothing is sent: a fake sender keeps the emails.
 import logging
 import re
 import threading
+from contextlib import contextmanager
 from datetime import timedelta
 
 import pytest
@@ -54,15 +55,33 @@ def smtp(monkeypatch):
         monkeypatch.setenv(name, value)
 
 
+@contextmanager
+def own_outbox(monkeypatch):
+    """Closing a test browser stops the test site, and that stops the outbox without waiting for the
+    email it's sending. Here it does wait, so the email can't turn up later on, or in the next test."""
+    box = outbox.Outbox()
+    stop = box.stop
+
+    def stop_and_wait():
+        sending = box._thread
+        stop()
+        if sending is not None:
+            sending.join(10)
+            assert not sending.is_alive()
+
+    monkeypatch.setattr(box, "stop", stop_and_wait)
+    monkeypatch.setattr(outbox, "outbox", box)
+    yield
+    box.stop()
+
+
 @pytest.fixture
 def post(monkeypatch):
     smtp(monkeypatch)
     made = Post()
     monkeypatch.setattr(email_sender, "current_sender", lambda: (email_sender.settings(), made))
-    box = outbox.Outbox()
-    monkeypatch.setattr(outbox, "outbox", box)
-    yield made
-    box.stop()
+    with own_outbox(monkeypatch):
+        yield made
 
 
 @pytest.fixture
@@ -427,10 +446,8 @@ def at_home(Session, monkeypatch, tmp_path):
     monkeypatch.setenv(caught_emails.FOLDER_VARIABLE, str(tmp_path / "caught"))
     monkeypatch.setattr(email_login, "path", lambda: tmp_path / "email.login")
     monkeypatch.setattr(data_key, "_skip_in_time_machine", lambda path: None)
-    box = outbox.Outbox()
-    monkeypatch.setattr(outbox, "outbox", box)
-    yield
-    box.stop()
+    with own_outbox(monkeypatch):
+        yield
 
 
 def caught_code():
