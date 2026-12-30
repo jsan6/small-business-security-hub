@@ -28,7 +28,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, delete
 
-from . import migration_guard, models, postgresql
+from . import data_key, migration_guard, models, postgresql, sealing
 from .database import BACKEND_DIR, SessionLocal, engine
 
 KINDS = ("auto", "manual", "pre-upgrade", "pre-restore")
@@ -388,6 +388,25 @@ def validate_backup(path: Path) -> str:
     return revision
 
 
+def _check_keys(path: Path) -> None:
+    """Refuse a backup whose encrypted values couldn't be read here. One without any is fine."""
+    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+    try:
+        if "encryption_keys" not in _tables(connection):
+            return
+        needed = connection.execute(
+            "SELECT version, fingerprint FROM encryption_keys WHERE retired_at IS NULL AND lost_at IS NULL"
+        ).fetchall()
+    finally:
+        connection.close()
+    here = {(key.version, key.fingerprint) for key in data_key.available()[0]}
+    if missing := [fingerprint for version, fingerprint in needed if (version, fingerprint) not in here]:
+        raise BackupError(
+            f"This backup needs the data key with fingerprint {', '.join(missing)}, and it isn't here. "
+            f"Nothing was changed. If you have a saved copy, run this first: {data_key.FOUND_COMMAND}"
+        )
+
+
 def _has_active_owner(path: Path) -> bool:
     connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
     try:
@@ -408,6 +427,7 @@ def restore_backup(source: Path) -> BackupInfo:
     """
     with _lock:
         validate_backup(source)
+        _check_keys(source)
 
         work_dir = Path(tempfile.mkdtemp(prefix=".restore-", dir=backup_dir()))
         try:
@@ -438,6 +458,7 @@ def restore_backup(source: Path) -> BackupInfo:
             with SessionLocal() as db:
                 db.execute(delete(models.UserSession))
                 db.commit()
+            sealing.forget_keys()  # the restored data may need a key that was put back while the site ran
 
             return safety
         finally:

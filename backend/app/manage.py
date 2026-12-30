@@ -18,10 +18,13 @@ Migrations (see app/migration_tools.py):
     python -m app.manage test-migration      # up, down, up on a temporary copy
     python -m app.manage apply-migrations    # stop the site first; backs up, asks, upgrades
 
-The key that will encrypt sensitive data (see app/data_key.py):
+The key that encrypts sensitive data (see app/data_key.py and app/key_change.py):
 
     python -m app.manage key copy     # to the clipboard, to save in your password manager
     python -m app.manage key check    # paste your saved copy; shows only its fingerprint
+    python -m app.manage key rotate   # change the key: explains each step, and can be run again
+    python -m app.manage key lost     # the key is gone for good: go on without it
+    python -m app.manage key found    # paste a saved key to put it back
 
 The server's admin (sees totals across workspaces, never their records):
 
@@ -46,7 +49,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, two_step
+from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, sealing, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -193,11 +196,14 @@ def restore(file: str, assume_yes: bool) -> int:
             print("Nothing changed.")
             return 1
 
+    was_encrypted = _encrypted()
     try:
         safety = backup.restore_backup(source)
     except backup.BackupError as error:
         print(error, file=sys.stderr)
         return 1
+    if was_encrypted and not _encrypted():
+        print("WARNING: this backup is from before encryption was switched on, so your data isn't encrypted now.")
 
     with SessionLocal() as db, server_wide(db):
         cli_audit(db).log(
@@ -211,6 +217,11 @@ def restore(file: str, assume_yes: bool) -> int:
 
     print(f"Restored {source.name}. The previous data was saved as {safety.path}")
     return 0
+
+
+def _encrypted() -> bool:
+    with SessionLocal() as db:
+        return sealing.in_use(db) is not None
 
 
 def disable_two_step(email: str) -> int:
@@ -381,10 +392,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     apply_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
 
-    key = commands.add_parser("key", help="The data key: save a copy, and check the copy")
+    key = commands.add_parser("key", help="The data key: save, check, change, or put back a copy")
     key_actions = key.add_subparsers(dest="key_command", required=True)
-    key_actions.add_parser("copy", help="Put the key on the clipboard, without showing it")
-    key_actions.add_parser("check", help="Check that your saved copy is right")
+    for name, what in (("copy", "Put the key on the clipboard, without showing it"), ("check", "Check that your saved copy is right")):
+        key_actions.add_parser(name, help=what).add_argument("--new", action="store_true", help="The new key, while changing it")
+    key_actions.add_parser("rotate", help="Change the key. Everything stays readable")
+    key_actions.add_parser("lost", help="Go on without a key that's gone for good. Deletes nothing")
+    key_actions.add_parser("found", help="Put a saved key back, and read what needed it again")
 
     make_admin = commands.add_parser("make-admin", help="Make an account the server's admin")
     make_admin.add_argument("email")
@@ -423,7 +437,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "apply-migrations":
         return apply_migrations(args.yes)
     if args.command == "key":
-        return key_commands.copy() if args.key_command == "copy" else key_commands.check()
+        if args.key_command in ("copy", "check"):
+            return getattr(key_commands, args.key_command)(args.new)
+        return {"rotate": key_commands.rotate, "lost": key_commands.lost, "found": key_commands.found}[args.key_command]()
     if args.command in ("make-admin", "remove-admin"):
         return set_admin(args.email, args.command == "make-admin")
     if args.command == "delete-workspace":

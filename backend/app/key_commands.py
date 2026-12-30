@@ -1,4 +1,4 @@
-"""python -m app.manage key copy | check. The key is never shown, only its fingerprint.
+"""python -m app.manage key copy | check | rotate | lost | found. The key is never shown, only its fingerprint.
 
 Nothing typed or pasted shows while either command waits, and anything left
 over is thrown away, so it can't land at the shell's prompt (and in its history).
@@ -12,10 +12,13 @@ import subprocess
 import sys
 import time
 import warnings
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
-from . import data_key
+from . import backup, data_key, db_lock, key_change, sealing
+from .audit import cli_audit
+from .database import SessionLocal, engine
 from .data_key import NOT_THE_KEY, DataKeyError
+from .tenancy import server_wide
 
 CLEAR_AFTER_SECONDS = 60
 
@@ -88,16 +91,27 @@ def _stop(_signal, _frame):
     raise KeyboardInterrupt
 
 
-def copy() -> int:
+def _chosen(new: bool) -> data_key.DataKey:
+    """The key in use, or with --new the one that will replace it."""
+    if not new:
+        return data_key.load()
+    key = data_key.waiting()
+    if key is None:
+        raise DataKeyError(f"There's no new key waiting. To make one: {data_key.CHANGE_COMMAND}")
+    return key
+
+
+def copy(new: bool = False) -> int:
+    check_command = data_key.CHECK_COMMAND + (" --new" if new else "")
     try:
-        key = data_key.load()
+        key = _chosen(new)
         if data_key.from_environment():
             print(f"This copy's key comes from {data_key.KEY_VARIABLE}. Save it from where you set that.", file=sys.stderr)
             return 1
         if not _clipboard_supported():
             print("Copying works on a Mac only. Open this file, and save its one line in your password manager:")
-            print(f"  {data_key.key_path()}")
-            print(f"Then check your copy: {data_key.CHECK_COMMAND}")
+            print(f"  {data_key.waiting_path() if new else data_key.key_path()}")
+            print(f"Then check your copy: {check_command}")
             return 0
 
         # Closing the window must clear the clipboard too, like Ctrl+C.
@@ -109,7 +123,9 @@ def copy() -> int:
                     print("Your data key is on the clipboard now. It isn't shown here. Don't copy anything from this window.")
                     print()
                     print("1. Go to your password manager.")
-                    print('2. Make an entry called "Security Hub data key (Mac)".')
+                    print(f'2. Make {"a new" if new else "an"} entry called "Security Hub data key (Mac{f" {key.version}" if new else ""})".')
+                    if new:
+                        print("   Keep the old entry too: backups you already have still need that key.")
                     print("3. Paste into its password box. It must start with SHKEY-")
                     print("4. Save it.")
                     print(f"5. Come back here and press Enter. The clipboard is cleared then, or after {CLEAR_AFTER_SECONDS} seconds.")
@@ -129,7 +145,7 @@ def copy() -> int:
         return 1
 
     print("Cleared the clipboard." if cleared else "The clipboard holds something else now, so it was left alone.")
-    print(f"Next, copy the key back from your password manager and run: {data_key.CHECK_COMMAND}")
+    print(f"Next, copy the key back from your password manager and run: {check_command}")
     return 0
 
 
@@ -157,9 +173,9 @@ def refuse_typed_key(arguments: list[str]) -> bool:
     return True
 
 
-def check() -> int:
+def check(new: bool = False) -> int:
     try:
-        key = data_key.load()
+        key = _chosen(new)
         with _hidden_typing():  # getpass hides the first line; this also hides and drops anything after it
             saved = data_key.parse(_ask())
         if not hmac.compare_digest(saved.text().encode(), key.text().encode()):
@@ -177,6 +193,8 @@ def check() -> int:
         print(f"  {NOT_THE_KEY}")
         if _clipboard_supported() and _clear_clipboard(key):
             print("Cleared the key from the clipboard.")
+        if new:
+            print(f"Now stop Security Hub (Ctrl+C in its window), and run: {data_key.CHANGE_COMMAND}")
     except KeyboardInterrupt:
         print("\nStopped. Nothing was checked.", file=sys.stderr)
         return 1
@@ -184,3 +202,283 @@ def check() -> int:
         print(error, file=sys.stderr)
         return 1
     return 0
+
+
+# -----------------------------------------
+# Changing the key, losing it, and finding it
+# -----------------------------------------
+
+ON_SERVER = "On a shared server the keys come from its settings, not from a file."
+
+
+@contextmanager
+def _site_stopped():
+    """SQLite: hold the database's lock, so the site can't run or start meanwhile."""
+    if not backup.supported():
+        yield
+        return
+    path = backup.database_path()
+    with db_lock.hold(path, share_in_process=False):
+        db_lock.refuse_if_open_elsewhere(path)
+        yield
+
+
+def _command(work) -> int:
+    try:
+        return work()
+    except KeyboardInterrupt:
+        print("\nStopped. Nothing is lost: run the same command again to carry on.", file=sys.stderr)
+        return 1
+    except (DataKeyError, backup.BackupError, db_lock.DatabaseInUse) as error:
+        print(error, file=sys.stderr)
+        return 1
+    finally:
+        sealing.forget_keys()
+
+
+def _back_up() -> None:
+    if backup.supported():
+        print(f"Backup saved first: {backup.create_backup('manual').path}")
+    else:
+        print("This database is backed up by whoever runs its server. Make sure there's a recent backup.")
+
+
+def _log(action: str, summary: str) -> None:
+    with SessionLocal() as db, server_wide(db):
+        cli_audit(db).log(f"admin.{action}", f"{summary} from the command line", entity_type="data_key")
+        db.commit()
+
+
+def _report(result: key_change.Moved) -> None:
+    print(f"Encrypted again with the key in use: {result.changed:,}. Already done: {result.already:,}.")
+    if result.needs_lost_key:
+        print(f"Left as they are, because they need a lost key: {result.needs_lost_key:,}.")
+    if result.damaged:
+        print(f"WARNING: {len(result.damaged):,} couldn't be read, and were left as they are:")
+        for where in result.damaged[:20]:
+            print(f"  {where}")
+
+
+def _state():
+    """(the row of the key in use or None, whether an earlier change isn't finished)"""
+    with engine.connect() as connection:
+        return sealing.in_use(connection), len(key_change.open_rows(connection)) > 1
+
+
+def _the_key(row) -> data_key.DataKey:
+    for key in data_key.available()[0]:
+        if (key.version, key.fingerprint) == (row.version, row.fingerprint):
+            return key
+    with SessionLocal() as db:
+        raise DataKeyError(sealing.why_not_ready(db))
+
+
+def _in_environment() -> bool:
+    return data_key.from_environment() or data_key.hosted()
+
+
+def rotate() -> int:
+    return _command(_rotate)
+
+
+def _rotate() -> int:
+    row, unfinished = _state()
+    if row is None:
+        print("Nothing is encrypted yet, so there's no key to change.")
+        return 1
+    current = _the_key(row)
+    if unfinished or (not _in_environment() and data_key.waiting() == current):
+        print("Finishing the change of key that was started before.")
+        with _site_stopped():
+            return _finish_change(current)
+
+    new = _new_key(row)
+    if new is None:
+        return 1 if _in_environment() else 0
+    if not _in_environment() and not data_key.was_checked(new):
+        _say_how_to_save()
+        return 1
+    with _site_stopped():
+        _back_up()
+        key_change.start_using(engine, new)
+        return _finish_change(new)
+
+
+def _new_key(row) -> data_key.DataKey | None:
+    """The key to change to, if it's ready. Otherwise says what to do first."""
+    if _in_environment():
+        key = data_key.load()
+        if key.version > row.version:
+            return key
+        print(ON_SERVER)
+        print(f"1. Put the new key in {data_key.KEY_VARIABLE}. Its version must be higher than {row.version}.")
+        print(f"2. Put the key you have now in {data_key.OLD_KEYS_VARIABLE}, so everything can still be read.")
+        print(f"3. Restart Security Hub, and run this again: {data_key.CHANGE_COMMAND}")
+        return None
+
+    waiting = data_key.waiting()
+    if waiting is not None and waiting.version <= row.version:
+        data_key.keep(waiting)  # from before a restore, perhaps. Out of the way, but not gone.
+        data_key.waiting_path().unlink()
+        waiting = None
+    if waiting is not None:
+        return waiting
+    try:
+        here = data_key.load()  # newer than the database after restoring an older backup
+    except DataKeyError:
+        here = None
+    if here is not None and here.version > row.version:
+        return here
+    data_key.make_waiting(key_change.next_version(engine))
+    print("Made a new data key. It isn't used yet, and nothing has been changed.")
+    _say_how_to_save()
+    return None
+
+
+def _say_how_to_save() -> None:
+    print("Save it before it's used:")
+    print(f"1. Run: {data_key.COPY_COMMAND} --new")
+    print("2. Follow what it says, to put the key in your password manager. Keep your old entry too.")
+    print(f"3. Run: {data_key.CHECK_COMMAND} --new")
+    print("4. Stop Security Hub (Ctrl+C in its window).")
+    print(f"5. Run this again: {data_key.CHANGE_COMMAND}")
+
+
+def _finish_change(key: data_key.DataKey) -> int:
+    result = key_change.finish(engine)
+    if not _in_environment():
+        data_key.put_in_use(key)
+    _report(result)
+    with engine.connect() as connection:
+        missing = [row.fingerprint for row in key_change.open_rows(connection) if not key_change.is_here(row)]
+    if missing:
+        print(f"Not finished: some data still needs the key with fingerprint {', '.join(missing)}, and it isn't here.", file=sys.stderr)
+        print(f"Put your saved copy back with {data_key.FOUND_COMMAND}, then run this again.", file=sys.stderr)
+        return 1
+    _log("key_changed", f"Changed the data key to the one with fingerprint {key.fingerprint}")
+    print(f"Done. The key in use now has fingerprint {key.fingerprint}. {NOT_THE_KEY}")
+    if _in_environment():
+        print(f"Keep the old key in {data_key.OLD_KEYS_VARIABLE} for as long as you have backups from before today.")
+    else:
+        print("Keep the old key in your password manager too: backups from before today need it.")
+    return 0
+
+
+def lost() -> int:
+    return _command(_lost)
+
+
+def _lost() -> int:
+    row, _ = _state()
+    if row is None:
+        try:
+            key = data_key.load()
+        except data_key.DataKeyMissing:
+            if _in_environment():
+                raise
+            key = data_key.create()
+            print("Nothing is encrypted yet, so nothing is lost. Made a new data key.")
+            print(f"Save it: {data_key.COPY_COMMAND}")
+            return 0
+        print(f"The data key is here ({key.fingerprint}), and nothing is encrypted yet. Nothing was changed.")
+        return 1
+    with _site_stopped():
+        with engine.connect() as connection:
+            missing = [item for item in key_change.open_rows(connection) if not key_change.is_here(item)]
+        if not missing:
+            print(f"The data key is here ({row.fingerprint}). Nothing was changed.")
+            return 1
+
+        if _in_environment():
+            new = data_key.load()
+            if new.version <= row.version:
+                raise DataKeyError(
+                    f"{ON_SERVER} Put a new key in {data_key.KEY_VARIABLE}, with a version higher than {row.version}, "
+                    "then run this again. Nothing was changed."
+                )
+
+        needed = key_change.describe(key_change.count(engine, {item.version for item in missing}))
+        print(f"The missing key has fingerprint {', '.join(item.fingerprint for item in missing)}.")
+        print("LOOK FOR IT FIRST: your password manager, and any other computer that ran this copy.")
+        print(f"If you find it, don't go on. Run this instead: {data_key.FOUND_COMMAND}")
+        print()
+        print("If you go on, Security Hub starts again with a new key. Nothing is deleted, but these can't be read:")
+        for item in needed or ["nothing"]:
+            print(f"  {item}")
+        print("Two-step sign-in stays on. People sign in with a recovery code, then set it up again.")
+        print("Computers and phones stay on your list. Their next check shows as usual.")
+        print("If the key turns up later, everything can be read again.")
+        print()
+        if input("Type LOST to go on without the key: ").strip() != "LOST":
+            print("Nothing was changed.")
+            return 1
+
+        _back_up()
+        if not _in_environment():
+            new = _replacement()
+            data_key.put_in_use(new)
+        key_change.go_on_without(engine, new)
+        _log("key_lost", f"Went on without a lost data key ({', '.join(item.fingerprint for item in missing)})")
+    print("Done. You can start Security Hub again.")
+    if not _in_environment():
+        print(f"There's a new data key ({new.fingerprint}). SAVE IT NOW: {data_key.COPY_COMMAND}")
+    return 0
+
+
+def _replacement() -> data_key.DataKey:
+    """The new key for after a loss: one that was made but never used, or a new one."""
+    with engine.connect() as connection:
+        newest = max(row.version for row in sealing.listed(connection))
+    unused = [key for key in data_key.available()[0] if key.version > newest]
+    if unused:
+        return unused[0]
+    if (waiting := data_key.waiting()) is not None:
+        data_key.keep(waiting)
+        data_key.waiting_path().unlink()
+    return data_key.make_waiting(key_change.next_version(engine))
+
+
+def found() -> int:
+    return _command(_found)
+
+
+def _found() -> int:
+    with engine.connect() as connection:
+        rows = sealing.listed(connection)
+    was_lost = [row for row in rows if row.lost_at is not None]
+    with _site_stopped() if was_lost else nullcontext():
+        if _in_environment():
+            print(f"{ON_SERVER} This uses the ones in {data_key.KEY_VARIABLE} and {data_key.OLD_KEYS_VARIABLE}.")
+        elif not any(key_change.is_here(row) for row in was_lost):
+            _put_back(rows)
+        sealing.forget_keys()
+
+        back = [row for row in was_lost if key_change.is_here(row)]
+        if not back:
+            if was_lost:
+                print(f"Still lost: {', '.join(row.fingerprint for row in was_lost)}.")
+            return 1 if was_lost else 0
+        _the_key(_state()[0])  # the one in use must be here too
+        _back_up()
+        _report(key_change.bring_back(engine))
+        _log("key_found", f"Brought back a lost data key ({', '.join(row.fingerprint for row in back)})")
+    print("Done. What needed that key can be read again. You can start Security Hub.")
+    return 0
+
+
+def _put_back(rows: list) -> None:
+    """Ask for a saved key and store it. Never replaces one that's here."""
+    with _hidden_typing():
+        key = data_key.parse(_ask())
+    current = _state()[0]
+    if current is not None and (key.version, key.fingerprint) == (current.version, current.fingerprint):
+        data_key.put_in_use(key)
+        data_key.remember_checked(key)
+        print(f"Put back the data key with fingerprint {key.fingerprint}. You can start Security Hub.")
+    else:
+        data_key.keep(key)
+        print(f"Saved the data key with fingerprint {key.fingerprint} next to the one in use.")
+        if (key.version, key.fingerprint) not in {(row.version, row.fingerprint) for row in rows}:
+            print("Your data here doesn't use it, but a backup that does can now be restored.")
+    if _clipboard_supported() and _clear_clipboard(key):
+        print("Cleared the key from the clipboard.")
