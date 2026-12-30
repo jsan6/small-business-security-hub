@@ -321,6 +321,9 @@ class Ticket:
     # The password's hash halves for the leaked-password check after sign-in.
     # Never the password. Hidden from repr() (pwned_passwords.HashParts).
     parts: "pwned_passwords.HashParts | None"
+    # How the password was stored then. If that has changed, so has the password,
+    # and the ticket no longer counts. Hidden from repr() too.
+    password_hash: str
     expires: float = field(default_factory=lambda: time.monotonic() + TICKET_SECONDS)
     tries_left: int = TICKET_TRIES
 
@@ -342,7 +345,7 @@ def start_ticket(response: Response, user: models.User, parts) -> None:
     with _lock:
         for key in [k for k, t in _tickets.items() if t.expires <= now]:
             del _tickets[key]
-        _tickets[_ticket_id(token)] = Ticket(user.id, user.email, parts)
+        _tickets[_ticket_id(token)] = Ticket(user.id, user.email, parts, user.password_hash)
     response.set_cookie(
         TICKET_COOKIE, token, max_age=TICKET_SECONDS, httponly=True,
         secure=COOKIE_SECURE, samesite="strict", path="/",
@@ -378,13 +381,6 @@ def end_ticket(response: Response, token: str | None) -> None:
         with _lock:
             _tickets.pop(_ticket_id(token), None)
     response.delete_cookie(TICKET_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="strict")
-
-
-def end_tickets(user_id: int) -> None:
-    """Every sign-in of this account that's waiting for a code. After its password was reset."""
-    with _lock:
-        for key in [key for key, found in _tickets.items() if found.user_id == user_id]:
-            del _tickets[key]
 
 
 def reset() -> None:

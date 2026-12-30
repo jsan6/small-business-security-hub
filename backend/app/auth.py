@@ -504,7 +504,8 @@ def finish_two_step(
 
     with unscoped(db):
         user = db.get(models.User, pending.user_id)
-    if user is None or not user.is_active or not two_step.enabled(user):
+    if (user is None or not user.is_active or not two_step.enabled(user)
+            or user.password_hash != pending.password_hash):  # changed since, however it was changed
         two_step.end_ticket(response, ticket_token)
         raise HTTPException(401, "Enter your email and password again.")
     use_workspace(db, user.workspace_id)

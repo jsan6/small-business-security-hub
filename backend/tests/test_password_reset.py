@@ -211,7 +211,7 @@ def test_a_request_for_nobody_stores_nothing_about_it(stranger, post, Session, c
     [row] = rows(Session)
     assert (row.user_id, row.code_hash, row.new_address) == (None, None, None)
     assert not [record for record in caplog.records
-                if record.name.startswith("security_hub") and "secret.person" in record.getMessage()]
+                if not record.name.startswith("sqlalchemy") and "secret.person" in record.getMessage()]
 
 
 def test_a_code_typed_before_its_email_was_even_made_is_just_wrong(olive, stranger, post, monkeypatch):  # noqa: F811
@@ -261,6 +261,7 @@ def test_two_browsers_can_each_ask_and_neither_spoils_the_other(olive, stranger,
         code_for(other, post)
         for _ in range(5):
             typed(other, wrong(mine))
+        code_for(other, post)  # a second time, which cancels only that browser's first
     assert typed(stranger, mine).status_code == 200 and choose(stranger).status_code == 204
 
 
@@ -359,6 +360,9 @@ def test_any_password_change_cancels_waiting_codes(olive, stranger, post, Sessio
             typed(stranger, code_for(stranger, post))
             [olive_id] = [person["id"] for person in bea.get("/users").json() if person["email"] == EMAIL]
             assert bea.post(f"/users/{olive_id}/reset-password", json={"temporary_password": NEW}).status_code == 200
+            idle()
+            assert (post.sent[-1]["Subject"], post.sent[-1]["To"]) == ("Your Security Hub password was changed", EMAIL)
+            assert NEW not in post.sent[-1].get_content()
     else:
         typed(stranger, code_for(stranger, post))
         if how == "themselves":
@@ -389,14 +393,41 @@ def test_it_clears_the_sign_in_lock(olive, stranger, post):  # noqa: F811
     assert sign_in(stranger, NEW).status_code == 200
 
 
-def test_it_ends_sign_ins_that_are_halfway(olive, stranger, post):  # noqa: F811
+@pytest.mark.parametrize("how", ["a reset", "themselves", "an owner", "the command line"])
+def test_a_new_password_ends_sign_ins_that_are_halfway(olive, stranger, post, Session, monkeypatch, how):  # noqa: F811
     """Someone with the old password, waiting at the two-step screen."""
     _key, recovery = turn_on_two_step(olive)
     with browser() as halfway:
         assert sign_in(halfway, PASSWORD).json() == {"two_step_required": True}
-        typed(stranger, code_for(stranger, post))
-        choose(stranger)
-        assert halfway.post("/auth/login/two-step", json={"code": recovery[0]}).status_code == 401
+        if how == "a reset":
+            typed(stranger, code_for(stranger, post))
+            assert choose(stranger).status_code == 204
+        elif how == "themselves":
+            assert olive.post("/auth/change-password", json={
+                "current_password": PASSWORD, "new_password": NEW, "code": recovery[1]}).status_code == 200
+        elif how == "an owner":
+            token = olive.post("/invites", json={"role": "owner"}).json()["token"]
+            assert stranger.post("/invites/accept", json={"token": token, "name": "Bea", "email": "bea@example.com",
+                                                          "password": PASSWORD}).status_code == 201
+            [olive_id] = [person["id"] for person in stranger.get("/users").json() if person["email"] == EMAIL]
+            assert stranger.post(f"/users/{olive_id}/reset-password", json={"temporary_password": NEW}).status_code == 200
+        else:
+            monkeypatch.setattr(manage, "SessionLocal", Session)
+            monkeypatch.setattr(manage.getpass, "getpass", lambda _question: NEW)
+            assert manage.reset_password(EMAIL) == 0
+        answer = halfway.post("/auth/login/two-step", json={"code": recovery[0]})
+        assert answer.status_code == 401 and answer.json()["detail"] == "Enter your email and password again."
+        assert halfway.get("/auth/me").status_code == 401
+        # The code wasn't used up, and signing in with the new password works as before.
+        assert sign_in(halfway, NEW).json() == {"two_step_required": True}
+        assert halfway.post("/auth/login/two-step", json={"code": recovery[0]}).status_code == 200
+
+
+def test_a_halfway_sign_in_never_shows_how_the_password_is_stored(olive, stranger, Session):  # noqa: F811
+    turn_on_two_step(olive)
+    sign_in(stranger, PASSWORD)
+    [ticket] = two_step._tickets.values()
+    assert ticket.password_hash and ticket.password_hash not in repr(ticket) + str(ticket)
 
 
 def test_a_temporary_password_isnt_asked_for_again(olive, stranger, post, Session):  # noqa: F811

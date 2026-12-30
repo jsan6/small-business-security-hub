@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from . import data_key, email_codes, email_sender, known_browsers, models, outbox, two_step
+from . import data_key, email_codes, email_sender, known_browsers, models, outbox
 from .audit import Audit, request_audit, request_details
 from .auth import _check_password, _clean_email
 from .database import get_db
@@ -265,7 +265,6 @@ def choose_password(payload: NewPassword, response: Response, db: Session = Depe
     audit.log("auth.password_reset", "Reset their password with an emailed code, which signed them out everywhere",
               entity_type="user", entity_id=user.id, actor_email=user.email)
     db.commit()
-    two_step.end_tickets(user.id)  # sign-ins halfway through with the old password
     login_limiter.record_success(user.email)
     email_codes.tell_password_changed(user)
     _forget_cookie(response)
