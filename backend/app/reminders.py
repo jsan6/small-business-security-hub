@@ -26,6 +26,10 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       but not their two-step code, in the last 7 days. Keyed
                       by the hour of the latest attempt, so it shows at most
                       once an hour
+    New sign-in       urgent: a sign-in from a browser, system or country this
+                      account hadn't used before, in the last 7 days. "Was this
+                      you?" Whoever just signed in there can't see it or answer
+                      it: it's for the person's other devices
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
@@ -38,8 +42,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, schemas, score, sealing, tenancy
-from .auth import current_user
+from . import ages, backup, checker_download, email_codes, email_sender, login_events, mobile_checks, models, schemas, score, sealing, tenancy
+from .audit import Audit
+from .auth import current_user, get_audit
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
 from .security import plain_email
@@ -439,6 +444,73 @@ def _two_step(db: Session, user: models.User, now: datetime) -> list[dict]:
     return found
 
 
+NEW_SIGN_IN_DAYS = 7
+NEW_SIGN_INS_SHOWN = 3
+_NEW_SIGN_IN = "sign_in:"
+
+
+def _new_sign_ins(db: Session, user: models.User, now: datetime) -> list[models.LoginEvent]:
+    """Sign-ins from somewhere new that this browser may ask about, latest first.
+
+    Someone who got in with a stolen password mustn't be able to answer "yes,
+    that was me", so a browser never sees a sign-in that looks like its own:
+    the same kind of browser and system, from the same country. The weekly
+    email has no browser, so it counts them all.
+    """
+    found = db.scalars(
+        select(models.LoginEvent)
+        .where(
+            models.LoginEvent.user_id == user.id,
+            models.LoginEvent.outcome == "success",
+            models.LoginEvent.new_device.is_(True),
+            models.LoginEvent.occurred_at >= now - timedelta(days=NEW_SIGN_IN_DAYS),
+        )
+        .order_by(models.LoginEvent.occurred_at.desc(), models.LoginEvent.id.desc())
+    ).all()
+    signed_in_at = db.info.get("signed_in_at")
+    if not found or signed_in_at is None:
+        return list(found)
+    here = db.scalar(
+        select(models.LoginEvent)
+        .where(
+            models.LoginEvent.user_id == user.id,
+            models.LoginEvent.outcome == "success",
+            models.LoginEvent.occurred_at <= signed_in_at,
+        )
+        .order_by(models.LoginEvent.occurred_at.desc(), models.LoginEvent.id.desc())
+        .limit(1)
+    )
+    if here is None:  # signed in over 90 days ago, so before any of these
+        return list(found)
+    return [event for event in found
+            if (event.browser, event.os, event.country) != (here.browser, here.os, here.country)]
+
+
+def _sign_in_reminders(db: Session, user: models.User, now: datetime) -> list[dict]:
+    found = []
+    for event in _new_sign_ins(db, user, now)[:NEW_SIGN_INS_SHOWN]:
+        when = event.occurred_at if event.occurred_at.tzinfo else event.occurred_at.replace(tzinfo=timezone.utc)
+        where = ", ".join(part for part in (event.city, event.country) if part)
+        found.append(_reminder(
+            f"{_NEW_SIGN_IN}{event.id}", "new_sign_in", "urgent",
+            f"New sign-in: {login_events.device_label(event.browser, event.os)}",
+            f"Was this you? {when:%b} {when.day} at {when:%H:%M} UTC" + (f", near {where}" if where else "")
+            + ". If it wasn't, change your password now. That also signs out every other device.",
+            "Change password", when.date(),
+        ))
+    return found
+
+
+def _check_may_answer(db: Session, user: models.User, key: str) -> models.LoginEvent | None:
+    """The sign-in this reminder is about, if it's about one. 403 if it isn't this browser's to answer."""
+    if not key.startswith(_NEW_SIGN_IN):
+        return None
+    for event in _new_sign_ins(db, user, datetime.now(timezone.utc)):
+        if key == f"{_NEW_SIGN_IN}{event.id}":
+            return event
+    raise HTTPException(403, "Answer this on another device you were already signed in on.")
+
+
 def _email_address(user: models.User) -> list[dict]:
     """Only where a code can really be sent."""
     if email_codes.confirmed(user) or not plain_email(user.email) or not email_sender.status()["available"]:
@@ -468,6 +540,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
         + _two_step(db, user, now)
+        + _sign_in_reminders(db, user, now)
         + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
@@ -538,7 +611,14 @@ def dismiss(
     payload: schemas.ReminderKey,
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
+    audit: Audit = Depends(get_audit),
 ):
+    if event := _check_may_answer(db, user, payload.key):
+        audit.log(
+            "auth.new_device_confirmed",
+            f"Said the sign-in from {login_events.device_label(event.browser, event.os)} was them",
+            entity_type="user", entity_id=user.id,
+        )
     state = _state_for(db, user, payload.key)
     state.dismissed = True
     state.snoozed_until = None
@@ -554,6 +634,7 @@ def snooze(
 ):
     if not 0 < (payload.until - date.today()).days <= MAX_SNOOZE_DAYS + 1:
         raise HTTPException(422, f"Snooze for between 1 and {MAX_SNOOZE_DAYS} days")
+    _check_may_answer(db, user, payload.key)
     state = _state_for(db, user, payload.key)
     state.dismissed = False
     state.snoozed_until = payload.until

@@ -375,6 +375,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
+| New sign-in | Your account was signed in to from a browser, system or country it hadn't been used from before, in the last 7 days. "Was this you?" The new device can't see this or answer it, so someone who has your password can't say it was you | You, on your other devices |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
 
@@ -634,7 +635,7 @@ Every sign-in attempt is recorded, successful or not, so people can spot sign-in
 - **What's never kept:** passwords, including wrong ones, and the email typed for an account that doesn't exist (people sometimes type their password into the email box). Attempts on emails with no account belong to no workspace and are never shown.
 - **Blocked attempts** are recorded once per account and address per 15-minute lock-out, so a flood of guesses can't fill the table.
 - **Recent sign-ins** on the **Account** page shows your own last 20, like "Chrome on Windows, Austin, US · 2 hours ago". Nobody else's appear there, owners included.
-- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new.
+- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new. Your other devices also ask about it in the [bell](#reminders).
 - **Owners** get a **Sign-ins** tab on the **Audit Log** page: everyone's sign-ins in the workspace, filterable, with **Repeated failed attempts in the last 24 hours** at the top (3 or more on one account, how many addresses they came from, and whether the account is locked right now).
 - **Kept for 90 days.** Older records are deleted every hour while `app.serve` runs, and after sign-ins otherwise. The same clean-up clears the IP address and browser from sign-in audit entries (`auth.*`, and joining with an invite) more than 90 days old: who signed in and when stays in the audit log. Removing a person also removes their sign-in history.
 

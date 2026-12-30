@@ -58,6 +58,8 @@ def _authenticated_user(
 
     # Everything else in this request sees only the user's own workspace.
     use_workspace(db, user.workspace_id)
+    # When this browser signed in, for the "new sign-in" reminder (reminders.py).
+    db.info["signed_in_at"] = session.created_at
     return user
 
 
