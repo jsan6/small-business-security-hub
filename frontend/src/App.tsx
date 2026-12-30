@@ -30,7 +30,7 @@ import {
 } from 'lucide-react'
 
 import {
-  getAssets,
+  getAllAssets,
   getDashboard,
   createAsset,
   updateAsset,
@@ -124,6 +124,9 @@ function StatusBadge({ value }: { value: string }) {
     </span>
   )
 }
+
+/** How many of the newest assets the Overview shows. */
+const RECENT_ASSETS = 5
 
 interface AssetTableProps {
   assets: Asset[]
@@ -299,11 +302,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   useEffect(() => {
     let ignore = false
 
-    Promise.all([getDashboard(), getAssets()])
+    Promise.all([getDashboard(), getAllAssets()])
       .then(([dashboardData, assetData]) => {
         if (ignore) return
         setDashboard(dashboardData)
-        setAssets(assetData.items)
+        setAssets(assetData)
         loaded()
       })
       .catch((err) => {
@@ -727,7 +730,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       </button>
                     </div>
                     <AssetTable
-                      assets={filteredAssets}
+                      assets={assets.slice(-RECENT_ASSETS).reverse()}
                       onEdit={openEditAsset}
                       onDelete={(asset) => void handleDelete(asset)}
                     />

@@ -16,12 +16,14 @@ import {
   setupOwner,
   signUp,
   unsubscribeEmail,
-  type InvitePreview,
   type User,
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
 
 import { CodeField, FormError, PasswordField, TextField } from './fields'
+import { wasRefused } from '../../utils/apiError'
+import { useLoading } from '../../utils/useLoading'
+import LoadError from '../LoadError'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
 
 export function AuthLayout({
@@ -535,13 +537,86 @@ export function ForcedPasswordChangeScreen({
 }
 
 // -----------------------------------------
-// Accepting an invite link
+// Checking a link
 // -----------------------------------------
 
-type InviteCheck =
-  | { status: 'checking' }
-  | { status: 'invalid'; message: string }
-  | { status: 'ready'; preview: InvitePreview }
+/**
+ * Checks an invite or sign-up link. `refused` says why the link doesn't work.
+ * If the check itself failed, nothing is known about the link: `loading` has
+ * the reason, and tries again.
+ */
+function useLinkCheck<T>(check: (token: string) => Promise<T>, token: string, skip: boolean, fallback: string) {
+  const [found, setFound] = useState<T | null>(null)
+  const [refused, setRefused] = useState('')
+  const loading = useLoading(fallback)
+  const { attempt, loaded, failed } = loading
+
+  // Checking a link changes nothing; it only says what the link is for.
+  useEffect(() => {
+    if (skip) return
+    let ignore = false
+
+    check(token)
+      .then((result) => {
+        if (ignore) return
+        setFound(result)
+        loaded()
+      })
+      .catch((err) => {
+        if (ignore) return
+        if (wasRefused(err)) setRefused(apiErrorMessage(err, fallback))
+        else failed(err)
+      })
+
+    return () => {
+      ignore = true
+    }
+  }, [check, token, skip, fallback, attempt, loaded, failed])
+
+  return { found, refused, loading }
+}
+
+/** While a link is checked, and when it doesn't work or couldn't be checked. */
+function LinkProblem({
+  link,
+  refused,
+  loading,
+  onLeave,
+}: {
+  link: 'invite' | 'sign-up link'
+  refused: string
+  loading: ReturnType<typeof useLoading>
+  onLeave: () => void
+}) {
+  if (!refused && !loading.error) {
+    return (
+      <div role="status" className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300">
+        Checking your {link}…
+      </div>
+    )
+  }
+  return (
+    <AuthLayout
+      title={refused ? `This ${link === 'invite' ? 'invite link' : link} doesn't work` : `We couldn't check your ${link} yet`}
+      intro={refused ? <span role="alert">{refused}</span> : 'Your link may be fine. Keep this page open and try again.'}
+    >
+      <LoadError loading={loading} />
+      {refused && (
+        <button
+          type="button"
+          onClick={onLeave}
+          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+        >
+          Go to sign in
+        </button>
+      )}
+    </AuthLayout>
+  )
+}
+
+// -----------------------------------------
+// Accepting an invite link
+// -----------------------------------------
 
 /** Opened from an invite link: create an account in the workspace that sent it. */
 export function InviteScreen({
@@ -558,31 +633,13 @@ export function InviteScreen({
   onLeave: () => void
   onSignOut: () => void
 }) {
-  const [check, setCheck] = useState<InviteCheck>({ status: 'checking' })
+  const { found: preview, refused, loading } = useLinkCheck(checkInvite, token, !!signedInAs, 'Unable to check this invite link.')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-
-  // Checking a link changes nothing; it only says what the link is for.
-  useEffect(() => {
-    if (signedInAs) return
-    let ignore = false
-
-    checkInvite(token)
-      .then((preview) => {
-        if (!ignore) setCheck({ status: 'ready', preview })
-      })
-      .catch((err) => {
-        if (!ignore) setCheck({ status: 'invalid', message: apiErrorMessage(err, 'Unable to check this invite link.') })
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [token, signedInAs])
 
   async function handleSignOut() {
     try {
@@ -643,29 +700,8 @@ export function InviteScreen({
     )
   }
 
-  if (check.status === 'checking') {
-    return (
-      <div role="status" className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300">
-        Checking your invite…
-      </div>
-    )
-  }
+  if (!preview) return <LinkProblem link="invite" refused={refused} loading={loading} onLeave={onLeave} />
 
-  if (check.status === 'invalid') {
-    return (
-      <AuthLayout title="This invite link doesn't work" intro={<span role="alert">{check.message}</span>}>
-        <button
-          type="button"
-          onClick={onLeave}
-          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
-        >
-          Go to sign in
-        </button>
-      </AuthLayout>
-    )
-  }
-
-  const { preview } = check
   const workspace = preview.workspace_name || 'a Security Hub workspace'
   const expires = new Date(preview.expires_at).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
@@ -831,24 +867,7 @@ export function SignupLinkScreen({
   onLeave: () => void
   onSignOut: () => void
 }) {
-  const [check, setCheck] = useState<'checking' | 'ready' | string>('checking')
-
-  useEffect(() => {
-    if (signedInAs) return
-    let ignore = false
-
-    checkSignupLink(token)
-      .then(() => {
-        if (!ignore) setCheck('ready')
-      })
-      .catch((err) => {
-        if (!ignore) setCheck(apiErrorMessage(err, 'Unable to check this sign-up link.'))
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [token, signedInAs])
+  const { found, refused, loading } = useLinkCheck(checkSignupLink, token, !!signedInAs, 'Unable to check this sign-up link.')
 
   async function handleSignOut() {
     try {
@@ -889,27 +908,7 @@ export function SignupLinkScreen({
     )
   }
 
-  if (check === 'checking') {
-    return (
-      <div role="status" className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300">
-        Checking your sign-up link…
-      </div>
-    )
-  }
-
-  if (check !== 'ready') {
-    return (
-      <AuthLayout title="This sign-up link doesn't work" intro={<span role="alert">{check}</span>}>
-        <button
-          type="button"
-          onClick={onLeave}
-          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
-        >
-          Go to sign in
-        </button>
-      </AuthLayout>
-    )
-  }
+  if (!found) return <LinkProblem link="sign-up link" refused={refused} loading={loading} onLeave={onLeave} />
 
   return <SetupScreen mode="signup" signupToken={token} onDone={onDone} onSignIn={onLeave} />
 }
