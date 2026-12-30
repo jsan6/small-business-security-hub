@@ -32,7 +32,7 @@ Each entry has a status: **in effect** (the code works this way today) or **deci
 
 ## 3. Device data is encrypted in the database
 
-**Status:** decided, being built. The key exists and the encrypting code is written, but it's switched off, so nothing is encrypted yet. Changed 2026-12-29: names and models stay readable, and more kinds of check results are included
+**Status:** decided, being built. The key exists, and the code to encrypt, to change the key and to recover from a lost one is written, but it's switched off, so nothing is encrypted yet. Changed 2026-12-29: names and models stay readable, and more kinds of check results are included
 
 **Decision.** Two-step sign-in secrets, device reports, phone check answers (with their copies in the audit log) and domain check results are stored encrypted with AES-GCM. The key is kept and backed up separately from the database. The names and models of devices stay readable.
 

@@ -239,7 +239,7 @@ def test_the_migration_adds_one_empty_table_and_changes_nothing_else(key):
 def open_session_plain(engine) -> Session:
     """For a database from before encryption_keys: nothing can be on there."""
     patch = pytest.MonkeyPatch()
-    patch.setattr(sealing, "in_use", lambda connection: None)
+    patch.setattr(sealing, "in_use", lambda connection, **_hold: None)
     db = open_session(engine)
     close = db.close
     db.close = lambda: (close(), patch.undo())

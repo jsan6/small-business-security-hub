@@ -175,6 +175,22 @@ How it will be used is in `app/sealing.py`. It's switched off: values are encryp
 
 On Windows and Linux, `key copy` shows where the file is instead. Keep the key in your password manager, not in the same folder as your backups, and never paste it into a chat or an email.
 
+#### Changing the key, losing it, and finding it
+
+These do nothing until encryption is switched on. Stop Security Hub first (`Ctrl+C` in its window); they refuse to run beside it.
+
+```bash
+python -m app.manage key rotate   # change the key, for example if someone may have seen it
+python -m app.manage key lost     # the key is gone for good: go on without it
+python -m app.manage key found    # paste a saved key to put it back
+```
+
+- **Changing it** takes two runs. The first makes a new key and explains how to save and check it (`key copy --new`, `key check --new`). The second makes a backup, then encrypts everything again with the new key. If it's interrupted, nothing is lost and the site still starts: run it again. Older keys stay next to the new one, because backups from before the change need them. Keep them in your password manager too.
+- **A missing key** stops the site from starting, and nothing is changed. If you have a saved copy, `key found` puts it back. That's all it needs.
+- **`key lost`** is for when there's no copy anywhere. It says what can't be read any more, asks you to type `LOST`, makes a backup, and starts a new key. It deletes nothing. Two-step sign-in stays on: sign in with a recovery code and set it up again, or use `disable-two-step`. Computers stay paired, and their next check shows as usual. If the key turns up later, `key found` makes everything readable again.
+- **Restoring a backup** checks first that its key is here. If it isn't, nothing is changed, and it says which key it needs. Backups from before encryption can still be restored.
+- **On a shared server** the keys come from its settings. To change the key: put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
+
 For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
 
 ### Development setup (two servers, live reload)

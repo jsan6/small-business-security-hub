@@ -151,6 +151,7 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
             print(f"Can't start: {problem}", file=sys.stderr)
             return 1
         encrypted = sealing.in_use(db) is not None
+        notes += sealing.start_notes(db)
     notes += data_key.prepare(encrypted)
 
     with SessionLocal() as db, unscoped(db):

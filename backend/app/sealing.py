@@ -97,20 +97,39 @@ def unseal(stored: str, keys: dict[int, data_key.DataKey], table: str, column: s
 # The keys this copy has
 # -----------------------------------------
 
-_keys: dict[int, data_key.DataKey] | None = None
+_keys: list[data_key.DataKey] | None = None
 
 
-def keys() -> dict[int, data_key.DataKey]:
-    """By version. Read once, so the site keeps working if the file goes away while it runs."""
+def _here() -> list[data_key.DataKey]:
+    """Every key here. Read once, so the site keeps working if a file goes away while it runs."""
     global _keys
     if _keys is None:
-        try:
-            key = data_key.load()
-        except data_key.DataKeyError as error:
-            logger.error("%s", error)  # its words never include the key
-            return {}
-        _keys = {key.version: key}
+        found, problems = data_key.available()
+        for problem in problems:
+            logger.error("%s", problem)  # its words never include the key
+        if not found:
+            return []
+        _keys = found
     return _keys
+
+
+def keys(connection=None) -> dict[int, data_key.DataKey]:
+    """By version, for this database.
+
+    Two computers can each have a version 1, and after a move both can be
+    here. The database's own list says which one it means.
+    """
+    found: dict[int, data_key.DataKey] = {}
+    unclear = False
+    for key in _here():
+        unclear |= key.version in found
+        found.setdefault(key.version, key)
+    if unclear and connection is not None:
+        by_fingerprint = {(key.version, key.fingerprint): key for key in _here()}
+        for row in listed(connection):
+            if key := by_fingerprint.get((row.version, row.fingerprint)):
+                found[row.version] = key
+    return found
 
 
 def forget_keys() -> None:
@@ -123,26 +142,36 @@ def forget_keys() -> None:
 # Is it on?
 # -----------------------------------------
 
-def in_use(connection):
+def listed(connection) -> list:
+    """Every key this database has ever used, oldest first."""
+    from . import models
+
+    table = models.EncryptionKey.__table__
+    return connection.execute(select(table).order_by(table.c.version)).all()
+
+
+def in_use(connection, *, hold: bool = False):
     """The row in encryption_keys for the key new values are encrypted with, or None while it's off.
 
-    Takes a session or a connection.
+    Takes a session or a connection. hold: don't let the key be changed until
+    this transaction ends (PostgreSQL; on SQLite the site is stopped for that).
     """
     from . import models
 
     table = models.EncryptionKey.__table__
-    return connection.execute(
+    query = (
         select(table).where(table.c.retired_at.is_(None), table.c.lost_at.is_(None))
         .order_by(table.c.version.desc()).limit(1)
-    ).first()
+    )
+    return connection.execute(query.with_for_update(read=True) if hold else query).first()
 
 
 def _key_for_saving(connection) -> data_key.DataKey | None:
     """None while encryption is off. Never falls back to plain text once it's on."""
-    row = in_use(connection)
+    row = in_use(connection, hold=True)
     if row is None:
         return None
-    key = keys().get(row.version)
+    key = keys(connection).get(row.version)
     if key is None or key.fingerprint != row.fingerprint:
         raise SealingError(
             f"Nothing was saved: this needs the data key with fingerprint {row.fingerprint}, and it isn't here."
@@ -155,16 +184,36 @@ def why_not_ready(db: Session) -> str | None:
     row = in_use(db)
     if row is None:
         return None
+    found, _ = data_key.available()
+    if any((key.version, key.fingerprint) == (row.version, row.fingerprint) for key in found):
+        return None
     needed = f"This database is encrypted with the data key whose fingerprint is {row.fingerprint}."
-    where = data_key.KEY_VARIABLE if data_key.from_environment() or data_key.hosted() else str(data_key.key_path())
-    what_to_do = f"Put your saved copy of that key in {where}, then start again. Your data hasn't been changed."
+    if data_key.from_environment() or data_key.hosted():
+        what_to_do = f"Put your saved copy of that key in {data_key.KEY_VARIABLE}, then start again."
+    else:
+        what_to_do = f"Put your saved copy back with: {data_key.FOUND_COMMAND}"
+    what_to_do += f" If it's gone for good: {data_key.LOST_COMMAND}. Your data hasn't been changed."
     try:
         key = data_key.load()
     except data_key.DataKeyError as error:
         return f"{needed} {error} {what_to_do}"
-    if (key.version, key.fingerprint) != (row.version, row.fingerprint):
-        return f"{needed} The one here is a different key ({key.fingerprint}). {what_to_do}"
-    return None
+    return f"{needed} The one here is a different key ({key.fingerprint}). {what_to_do}"
+
+
+def start_notes(db: Session) -> list[str]:
+    """What the person starting the site should know about their keys."""
+    rows = listed(db)
+    current = in_use(db)
+    if current is None:
+        return []
+    notes = []
+    if any(row.version != current.version and row.retired_at is None and row.lost_at is None for row in rows):
+        notes.append(f"NOTE: Changing the data key isn't finished. Everything still works. To finish, stop the site and run: {data_key.CHANGE_COMMAND}")
+    elif (newest := max((key.version for key in _here()), default=0)) > max(row.version for row in rows):
+        notes.append(f"NOTE: This data uses an older data key (version {current.version}; you have version {newest}). To change to the newer one, stop the site and run: {data_key.CHANGE_COMMAND}")
+    if lost := [row.fingerprint for row in rows if row.lost_at is not None]:
+        notes.append(f"NOTE: Some data needs a lost key ({', '.join(lost)}). If you find it: {data_key.FOUND_COMMAND}")
+    return notes
 
 
 # -----------------------------------------
@@ -180,7 +229,7 @@ def open_stored(connection, stored, table: str, column: str, record: int):
     if stored is None:
         return None
     if is_sealed(stored):
-        return unseal(stored, keys(), table, column, record)
+        return unseal(stored, keys(connection), table, column, record)
     if connection is not None and in_use(connection) is not None:
         raise Unreadable(f"{table}.{column}, record {record}: it isn't encrypted, and should be")
     return stored

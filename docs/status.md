@@ -35,7 +35,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Usage numbers | Counts of what's used, in our own database | Yes. Event, workspace and time only; the admin sees totals and an 8-week trend | Phone checks count twice on the development site (see bugs) | Yes, 18 |
 | Privacy page | A plain-English public page matching the code | Yes, at `/privacy`, with numbers read from the server's settings | The contact email (`PRIVACY_CONTACT_EMAIL`) and legal review | Yes, 2 |
 | Deleting and leaving | Owners delete the workspace; members leave | Yes. Shows what will go, a JSON download, the name and password to confirm; everyone signed out; only a minimal record kept. Command line for the server's runner. Tested by hand 2026-12-28 | Two-step code on confirm (no two-step sign-in yet); a notice period for other members (see follow-ups) | Yes, 20 (mutation-checked) |
-| Encryption of sensitive data (step 7) | Sign-in secrets and check results encrypted in the database | Started. The key: made on the first start, kept in a private file outside the project, with commands to save a copy and check it. The code that encrypts and reads back: written and tested, but **switched off, so nothing is encrypted yet** | Changing or losing the key, backups made with another key, encrypting what's already stored | Yes, 43 for the key and 41 for encrypting, and the whole backend suite runs a second time with encryption on |
+| Encryption of sensitive data (step 7) | Sign-in secrets and check results encrypted in the database | Started. The key: made on the first start, kept in a private file outside the project, with commands to save a copy and check it. The code that encrypts and reads back: written and tested, but **switched off, so nothing is encrypted yet**. Commands to change the key, go on without a lost one, and put one back: written, and rehearsed from start to finish on a throwaway copy. Restoring a backup checks its key first | Switching it on, which encrypts what's already stored. Then: backups from before that hold plain values, and restoring one turns encryption off again (the command says so; the Account page doesn't yet). A command to make a shared server's key | Yes, 43 for the key, 41 for encrypting and 21 for changing or losing the key, and the whole backend suite runs a second time with encryption on |
 
 ## Known bugs and follow-ups
 
@@ -93,7 +93,7 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 3. ~~Two-step sign-in with recovery codes (also asked for on delete, leave and password change)~~ Done (PR #42), tested by hand on an iPhone
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
 4. ~~PostgreSQL: run the app and the tests on it in CI, and make SQLite and PostgreSQL behave the same~~ Done (PRs #45 to #51)
-5. Step 7: encrypt sensitive data, in four PRs: ~~the key~~ (PR #52), encrypting and reading (written, switched off), recovery from a lost or changed key, then switching it on
+5. Step 7: encrypt sensitive data, in four PRs: ~~the key~~ (PR #52), encrypting and reading (written, switched off), changing a key and recovering from a lost one (written, does nothing while encryption is off), then switching it on
 6. Email sending, and "Forgot your password?" with an emailed code
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
 8. A short "Welcome to Security Hub!" walkthrough on first sign-in: secure your account, add your devices, see your first score

@@ -83,6 +83,7 @@ The key that will encrypt sensitive data (`SECURITY_HUB_DATA_KEY`) has to surviv
 - [ ] Store it in the platform's secret store for the app.
 - [ ] **Back it up separately from the database**, for example in a password manager, plus a printed copy kept somewhere safe. Database backups are useless without it.
 - [ ] Never put it in the database, its backups, logs, the repository or Sentry.
+- [ ] After changing the key, keep the old one in `SECURITY_HUB_OLD_DATA_KEYS` for as long as any backup needs it.
 - [ ] Before inviting anyone, test that a database backup restores and decrypts with the backed-up key.
 
 ## 6. Error reporting with Sentry **(not built yet)**
