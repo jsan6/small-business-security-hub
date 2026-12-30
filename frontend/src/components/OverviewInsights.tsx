@@ -22,7 +22,6 @@ import {
 } from 'recharts'
 
 import {
-  apiErrorMessage,
   getAllAssets,
   getAssessments,
   getOverview,
@@ -41,10 +40,11 @@ import { todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
 import { useWorkspace } from '../workspace'
-import { FormError } from './auth/fields'
 import Fortress from './Fortress'
 import MyTasks from './MyTasks'
 import { RiskAging, RiskMatrix } from './RiskCharts'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 // Chart colors, checked with the dataviz palette validator against the card
 // surface (#0d1524): the line passes the lightness band and 3:1 contrast.
@@ -109,39 +109,36 @@ interface RawData {
 }
 
 interface Loaded {
-  key: number
-  overview: OverviewData | null
-  data: RawData | null
-  error: string
+  overview: OverviewData
+  data: RawData
 }
 
 function useOverviewData(refreshKey: number) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [result, setResult] = useState<Loaded | null>(null)
+  const loading = useLoading('Unable to load the security score.')
+  const { attempt, loaded, failed } = loading
+  const [shownKey, setShownKey] = useState(refreshKey)
 
   useEffect(() => {
     let ignore = false
     Promise.all([getOverview(365), getAllAssets(), getAssessments(), getRisks(), getRemediationActions()])
       .then(([overview, assets, assessments, risks, actions]) => {
-        if (!ignore) {
-          setLoaded({ key: refreshKey, overview, data: { assets, assessments, risks, actions }, error: '' })
-        }
+        if (ignore) return
+        setResult({ overview, data: { assets, assessments, risks, actions } })
+        setShownKey(refreshKey)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) {
-          setLoaded((current) => ({
-            key: refreshKey,
-            overview: current?.overview ?? null,
-            data: current?.data ?? null,
-            error: apiErrorMessage(err, 'Unable to load the security score.'),
-          }))
-        }
+        if (ignore) return
+        setShownKey(refreshKey)
+        failed(err)
       })
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, attempt, loaded, failed])
 
-  return { loaded, refreshing: loaded !== null && loaded.key !== refreshKey }
+  return { result, loading, refreshing: loading.busy || shownKey !== refreshKey }
 }
 
 // -----------------------------------------
@@ -819,24 +816,26 @@ export default function OverviewInsights({
   /** Opens Security Wrapped, the look back at a month. */
   onOpenWrapped?: () => void
 }) {
-  const { loaded, refreshing } = useOverviewData(refreshKey)
+  const { result, loading, refreshing } = useOverviewData(refreshKey)
   const { profile } = useWorkspace()
   const report = useMemo(
-    () => (loaded?.data ? buildReport({ ...loaded.data, today: todayISO(), profile }) : null),
-    [loaded, profile],
+    () => (result ? buildReport({ ...result.data, today: todayISO(), profile }) : null),
+    [result, profile],
   )
 
-  if (!loaded) {
+  if (!result && loading.error) return <LoadError loading={loading} />
+
+  if (!result || !report) {
     return <p role="status" className="text-sm text-slate-400">Loading your security score…</p>
   }
 
   return (
     <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
-      <FormError message={loaded.error} />
+      <LoadError loading={loading} />
 
-      {report && <GettingStarted report={report} email={user.email} onNavigate={onNavigate} />}
+      <GettingStarted report={report} email={user.email} onNavigate={onNavigate} />
 
-      {loaded.overview && onOpenWrapped && (
+      {onOpenWrapped && (
         <div className="flex justify-end">
           <button
             type="button"
@@ -848,35 +847,29 @@ export default function OverviewInsights({
         </div>
       )}
 
-      {loaded.overview && (
-        <div className="grid gap-5 xl:grid-cols-3">
-          <ScoreTile score={loaded.overview.score} history={loaded.overview.history} onNavigate={onNavigate} />
-          <div className="xl:col-span-2">
-            <ScoreViews overview={loaded.overview} viewer={user.email} onNavigate={onNavigate} />
-          </div>
+      <div className="grid gap-5 xl:grid-cols-3">
+        <ScoreTile score={result.overview.score} history={result.overview.history} onNavigate={onNavigate} />
+        <div className="xl:col-span-2">
+          <ScoreViews overview={result.overview} viewer={user.email} onNavigate={onNavigate} />
         </div>
-      )}
+      </div>
 
-      {report && loaded.data && (
-        <>
-          <div className="grid gap-5 xl:grid-cols-2">
-            <MyTasks
-              report={report}
-              user={user}
-              onChanged={onChanged}
-              onOpenRemediation={() => onNavigate('Remediation')}
-            />
-            <NextSteps report={report} onNavigate={onNavigate} />
-          </div>
-          <div className="grid gap-5 xl:grid-cols-2">
-            <RiskMatrix risks={loaded.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-            <RiskAging risks={loaded.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-          </div>
-          <div className="grid gap-5 xl:grid-cols-2">
-            <OverdueActions report={report} onNavigate={onNavigate} />
-          </div>
-        </>
-      )}
+      <div className="grid gap-5 xl:grid-cols-2">
+        <MyTasks
+          report={report}
+          user={user}
+          onChanged={onChanged}
+          onOpenRemediation={() => onNavigate('Remediation')}
+        />
+        <NextSteps report={report} onNavigate={onNavigate} />
+      </div>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+        <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+      </div>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <OverdueActions report={report} onNavigate={onNavigate} />
+      </div>
     </div>
   )
 }

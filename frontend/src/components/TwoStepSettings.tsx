@@ -15,6 +15,8 @@ import {
 } from '../services/api'
 import { CodeField, FormError, PasswordField } from './auth/fields'
 import CopyButton from './CopyButton'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const primary =
   'rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
@@ -46,20 +48,27 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [notice, setNotice] = useState('')
+  const loading = useLoading('Unable to load two-step sign-in.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let current = true
     getTwoStep()
       .then((value) => {
-        if (current) setStatus(value)
+        if (!current) return
+        setStatus(value)
+        loaded()
       })
       .catch((err) => {
-        if (current) setError(apiErrorMessage(err, 'Unable to load two-step sign-in.'))
+        if (!current) return
+        // Forget the last answer too: On or Off may have changed since.
+        setStatus(null)
+        failed(err)
       })
     return () => {
       current = false
     }
-  }, [user.two_step_enabled_at])
+  }, [user.two_step_enabled_at, attempt, loaded, failed])
 
   function reset(next: Stage = { name: 'idle' }) {
     setStage(next)
@@ -69,9 +78,16 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
     setSaved(false)
   }
 
-  async function refreshUser() {
-    const { user: updated } = await getAuthStatus()
-    if (updated) onUserChange(updated)
+  /** After switching it on or off: ask again, rather than show what it was before. */
+  async function refresh() {
+    setStatus(null)
+    loading.reload()
+    try {
+      const { user: updated } = await getAuthStatus()
+      if (updated) onUserChange(updated)
+    } catch {
+      // The change itself worked. This section shows its own error if it can't load.
+    }
   }
 
   async function run(action: () => Promise<void>, fallback: string) {
@@ -112,7 +128,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
       await disableTwoStep(password, code.trim())
       reset()
       setNotice('Two-step sign-in is off. You can turn it on again at any time.')
-      await refreshUser()
+      await refresh()
     }, 'Unable to turn off two-step sign-in.')
   }
 
@@ -134,11 +150,8 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
         ? 'Two-step sign-in is on. Other devices were signed out; sign in there again with a code.'
         : 'New recovery codes saved. The old ones no longer work.',
     )
-    await refreshUser()
-    setStatus(await getTwoStep())
+    await refresh()
   }
-
-  const on = status?.enabled ?? Boolean(user.two_step_enabled_at)
 
   return (
     <section aria-labelledby="two-step-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
@@ -158,18 +171,20 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
         )}
         <FormError message={error} />
 
-        {stage.name === 'idle' && (
-          on ? (
+        {stage.name === 'idle' && <LoadError loading={loading} showsOlderData={false} />}
+        {stage.name === 'idle' && !status && !loading.error && (
+          <p role="status" className="text-sm text-slate-400">Loading…</p>
+        )}
+
+        {/* Only what the server said: never a guess about whether it's on. */}
+        {stage.name === 'idle' && status && (
+          status.enabled ? (
             <>
               <p className="text-sm text-slate-200">
                 <span className="font-semibold text-emerald-300">On</span>
-                {status?.enabled_at && <> since {new Date(status.enabled_at).toLocaleDateString()}</>}.{' '}
-                {status && (
-                  <>
-                    {status.recovery_codes_left} of 10 recovery codes left
-                    {status.recovery_codes_left <= 3 && ': make new ones soon'}.
-                  </>
-                )}
+                {status.enabled_at && <> since {new Date(status.enabled_at).toLocaleDateString()}</>}.{' '}
+                {status.recovery_codes_left} of 10 recovery codes left
+                {status.recovery_codes_left <= 3 && ': make new ones soon'}.
               </p>
               <div className="flex flex-wrap gap-3">
                 <button type="button" className={secondary} onClick={() => reset({ name: 'new-codes' })}>
@@ -180,7 +195,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
                 </button>
               </div>
             </>
-          ) : status?.setup_pending ? (
+          ) : status.setup_pending ? (
             <>
               <p className="text-sm text-slate-200">
                 <span className="font-semibold text-amber-300">Setup in progress:</span> finish turning on two-step

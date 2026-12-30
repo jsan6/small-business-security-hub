@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
-from .database import NullCharacterError, get_db
+from .database import NullCharacterError, contains, get_db
 from . import backup, db_lock, models, schemas, score, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
@@ -166,13 +166,13 @@ def list_assets(
     statement = select(models.Asset)
 
     if search:
-        term = f"%{search.strip()}%"
+        term = search.strip()
         statement = statement.where(
             or_(
-                models.Asset.name.ilike(term),
-                models.Asset.manufacturer.ilike(term),
-                models.Asset.model.ilike(term),
-                models.Asset.owner.ilike(term),
+                contains(models.Asset.name, term),
+                contains(models.Asset.manufacturer, term),
+                contains(models.Asset.model, term),
+                contains(models.Asset.owner, term),
             )
         )
 

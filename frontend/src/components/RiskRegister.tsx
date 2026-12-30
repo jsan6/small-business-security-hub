@@ -30,6 +30,8 @@ import {
 } from '../services/api'
 import { useWorkspace } from '../workspace'
 import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 type StatusFilter = 'all' | 'open' | 'in_progress' | 'mitigated' | 'accepted'
 
@@ -109,7 +111,8 @@ function SummaryCard({
 export default function RiskRegister() {
   const { wording } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
-  const [loading, setLoading] = useState(true)
+  const loading = useLoading('Unable to load risks.')
+  const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [error, setError] = useState('')
@@ -119,43 +122,25 @@ export default function RiskRegister() {
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<RiskPayload>(emptyForm)
 
-  async function loadRisks() {
-    try {
-      setError('')
-      setLoading(true)
-
-      const data = await getRisks()
-      setRisks(data)
-    } catch (err) {
-      console.error('Unable to load risks:', err)
-      setError(requestErrorMessage(err, 'Unable to load risks.'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Initial load. State is only set in promise callbacks (loading already
-  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
     let ignore = false
 
     getRisks()
       .then((data) => {
-        if (!ignore) setRisks(data)
+        if (ignore) return
+        setRisks(data)
+        loaded()
       })
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load risks:', err)
-        setError(requestErrorMessage(err, 'Unable to load risks.'))
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
+        failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   const filteredRisks = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -216,7 +201,7 @@ export default function RiskRegister() {
       setForm(emptyForm)
       setShowForm(false)
 
-      await loadRisks()
+      loading.reload()
     } catch (err) {
       console.error('Unable to create risk:', err)
       setError(requestErrorMessage(err, 'Unable to create risk. Check the information and try again.'))
@@ -288,13 +273,15 @@ export default function RiskRegister() {
           </p>
         </div>
 
-        <button
-          onClick={() => setShowForm(true)}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-        >
-          <Plus size={17} />
-          Add Risk
-        </button>
+        {loading.ready && (
+          <button
+            onClick={() => setShowForm(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            <Plus size={17} />
+            Add Risk
+          </button>
+        )}
       </div>
 
       {/* Error message */}
@@ -305,6 +292,17 @@ export default function RiskRegister() {
         </div>
       )}
 
+      <LoadError loading={loading} />
+
+      {!loading.ready && !loading.error && (
+        <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
+          Loading risk register...
+        </p>
+      )}
+
+      {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
+      {loading.ready && (
+      <>
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
@@ -378,24 +376,20 @@ export default function RiskRegister() {
             </select>
 
             <button
-              onClick={() => void loadRisks()}
-              disabled={loading}
+              onClick={loading.reload}
+              disabled={loading.busy}
               title="Refresh risks"
               className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw
                 size={17}
-                className={loading ? 'animate-spin' : ''}
+                className={loading.busy ? 'animate-spin' : ''}
               />
             </button>
           </div>
         </div>
 
-        {loading ? (
-          <div className="p-12 text-center text-sm text-slate-400">
-            Loading risk register...
-          </div>
-        ) : filteredRisks.length === 0 ? (
+        {filteredRisks.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
             <div className="rounded-full bg-slate-800 p-4">
               <ShieldAlert size={25} className="text-slate-400" />
@@ -526,6 +520,8 @@ export default function RiskRegister() {
           </span>
         </div>
       </section>
+      </>
+      )}
 
       {/* Add risk modal */}
       {showForm && (

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Building2, Home, Lock, UserCheck, UserPlus, Users } from 'lucide-react'
 
-import { apiErrorMessage, getAdminOverview, type AdminOverview } from '../services/api'
-import { FormError } from './auth/fields'
+import { getAdminOverview, type AdminOverview } from '../services/api'
 import SignupLinks from './SignupLinks'
 import UsageCounts from './UsageCounts'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 function Stat({ label, value, detail, Icon }: { label: string; value: number; detail?: string; Icon: typeof Users }) {
   return (
@@ -22,23 +23,26 @@ function Stat({ label, value, detail, Icon }: { label: string; value: number; de
 /** Server-wide totals for whoever runs this Security Hub. Counts only, never anyone's records. */
 export default function Admin() {
   const [overview, setOverview] = useState<AdminOverview | null>(null)
-  const [error, setError] = useState('')
+  const loading = useLoading('Unable to load the admin totals.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let ignore = false
 
     getAdminOverview()
       .then((data) => {
-        if (!ignore) setOverview(data)
+        if (ignore) return
+        setOverview(data)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load the admin totals.'))
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   return (
     <div className="space-y-8 text-slate-100">
@@ -62,9 +66,9 @@ export default function Admin() {
         </span>
       </p>
 
-      <FormError message={error} />
+      <LoadError loading={loading} />
 
-      {!overview && !error && (
+      {!overview && !loading.error && (
         <p role="status" className="text-sm text-slate-400">Loading…</p>
       )}
 

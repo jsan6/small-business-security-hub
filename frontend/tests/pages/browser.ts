@@ -1,0 +1,186 @@
+// A small driver for an installed Chrome, over its DevTools protocol, plus the
+// server it talks to: the built app (frontend/dist) and recorded API answers.
+// Nothing to install: Node has the WebSocket client and the web server.
+
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { extname, join, normalize } from 'node:path'
+
+const DIST = join(import.meta.dirname, '../../dist')
+const TYPES: Record<string, string> = {
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+}
+
+// ----------------------------------------- the site
+
+export type Failure = 'error' | 'dropped' | 'silent'
+
+/** The built app, with made-up data recorded from a throwaway site (answers.json). */
+export async function startSite() {
+  const answers = JSON.parse(readFileSync(join(import.meta.dirname, 'answers.json'), 'utf8'))
+  /** API paths that fail for now, and how. */
+  const failing = new Map<string, Failure>()
+  /** Every API path asked for, in order. */
+  const asked: string[] = []
+
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://site')
+    if (pathname.startsWith('/api/')) {
+      const path = pathname.slice(4)
+      asked.push(path)
+      const failure = failing.get(path)
+      if (failure === 'silent') return
+      if (failure === 'dropped') return void request.socket.destroy()
+      if (failure === 'error') return void response.writeHead(500, { 'content-type': 'text/plain' }).end('Internal Server Error')
+      const known = request.method === 'GET' && path in answers
+      response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
+      return void response.end(JSON.stringify(known ? answers[path] : { detail: 'Not recorded' }))
+    }
+    const file = normalize(join(DIST, pathname === '/' ? 'index.html' : pathname))
+    if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
+    response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
+    response.end(readFileSync(file))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
+    answers,
+    failing,
+    asked,
+    stop() {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}
+
+// ----------------------------------------- the browser
+
+function chromePath() {
+  const places = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+  ]
+  const found = places.find((place) => place && existsSync(place))
+  if (!found) throw new Error('These tests need Google Chrome. Install it, or set CHROME_PATH to where it is.')
+  return found
+}
+
+type Reply = { id?: number; result?: Record<string, unknown>; error?: { message: string } }
+
+/** A Chrome of its own: hidden, with an empty profile, closed again by stop(). */
+export async function startBrowser() {
+  const profile = mkdtempSync(join(tmpdir(), 'security-hub-pages-'))
+  const chrome = spawn(chromePath(), [
+    '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1400,1000',
+    '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking',
+    // GitHub's Linux machines don't allow Chrome's own sandbox. Only our own page is opened.
+    ...(process.env.CI ? ['--no-sandbox'] : []),
+    'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] })
+
+  const address = await new Promise<string>((resolve, reject) => {
+    let output = ''
+    chrome.stderr.on('data', (chunk) => {
+      output += chunk
+      const match = /DevTools listening on (ws:\S+)/.exec(output)
+      if (match) resolve(match[1])
+    })
+    chrome.on('error', reject)
+    chrome.on('exit', () => reject(new Error(`Chrome closed before it was ready:\n${output}`)))
+  })
+
+  const socket = new WebSocket(address)
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve)
+    socket.addEventListener('error', reject)
+  })
+  const waiting = new Map<number, (reply: Reply) => void>()
+  socket.addEventListener('message', (event) => {
+    const reply = JSON.parse(String(event.data)) as Reply
+    if (reply.id !== undefined) waiting.get(reply.id)?.(reply)
+  })
+  let lastId = 0
+  function send(method: string, params: object = {}, sessionId?: string) {
+    const id = ++lastId
+    return new Promise<Record<string, unknown>>((resolve, reject) => {
+      waiting.set(id, (reply) => {
+        waiting.delete(id)
+        if (reply.error) reject(new Error(`${method}: ${reply.error.message}`))
+        else resolve(reply.result ?? {})
+      })
+      socket.send(JSON.stringify({ id, method, params, sessionId }))
+    })
+  }
+
+  async function newPage() {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    const session = sessionId as string
+    await send('Page.enable', {}, session)
+    // Remember every text the page ever showed, so a wrong value that only flashes by is caught.
+    await send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `window.seen = new Set()
+        new MutationObserver(() => window.seen.add(document.body?.innerText ?? ''))
+          .observe(document, { childList: true, subtree: true, characterData: true })`,
+    }, session)
+
+    async function run<T>(expression: string): Promise<T> {
+      const reply = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, session) as {
+        result: { value: T }
+        exceptionDetails?: { exception?: { description?: string }; text: string }
+      }
+      if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text)
+      return reply.result.value
+    }
+
+    const text = () => run<string>("document.body?.innerText ?? ''")
+
+    async function until(what: string, check: () => Promise<boolean>, seconds = 10) {
+      const end = Date.now() + seconds * 1000
+      while (!(await check())) {
+        if (Date.now() > end) throw new Error(`Waited ${seconds} s for ${what}. The page says:\n${await text()}`)
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+    }
+
+    return {
+      text,
+      run,
+      until,
+      open: (url: string) => send('Page.navigate', { url }, session),
+      /** Every text shown since the page opened. */
+      seen: () => run<string[]>('[...window.seen]'),
+      shows: (wanted: string, seconds?: number) => until(`“${wanted}”`, async () => (await text()).includes(wanted), seconds),
+      /** Click the button with this text or label, once it's there. `first` runs in the same instant. */
+      async click(name: string, within = 'body', first = '') {
+        const button = `[...document.querySelectorAll(${JSON.stringify(within + ' button')})].find((b) =>
+          !b.disabled && (b.innerText.trim() === ${JSON.stringify(name)} || b.getAttribute('aria-label') === ${JSON.stringify(name)}
+            || b.title === ${JSON.stringify(name)}))`
+        await until(`a “${name}” button`, () => run<boolean>(`Boolean(${button})`))
+        await run(`${first}; ${button}.click()`)
+      },
+      close: () => send('Target.closeTarget', { targetId }),
+    }
+  }
+
+  return {
+    newPage,
+    async stop() {
+      const gone = new Promise((resolve) => chrome.once('exit', resolve))
+      chrome.kill()
+      await gone
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    },
+  }
+}
+
+export type Page = Awaited<ReturnType<Awaited<ReturnType<typeof startBrowser>>['newPage']>>
+export type Site = Awaited<ReturnType<typeof startSite>>

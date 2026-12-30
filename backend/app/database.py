@@ -108,3 +108,14 @@ def one_at_a_time(db: Session, what: int, which: int = 0) -> None:
     elif not connection.connection.dbapi_connection.in_transaction:
         # SQLite: be the one writer from now on, instead of from the first write.
         connection.exec_driver_sql("BEGIN IMMEDIATE")
+
+
+def contains(column, text: str):
+    """The column has exactly this text somewhere in it, ignoring capitals.
+
+    In LIKE, % means "anything" and _ "any one character". Here they're only
+    themselves, so searching for "50%" or "web_1" finds just that.
+    """
+    for special in ("/", "%", "_"):  # "/" first: it's what marks the other two
+        text = text.replace(special, f"/{special}")
+    return column.ilike(f"%{text}%", escape="/")
