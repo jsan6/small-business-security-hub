@@ -13,6 +13,7 @@ from contextlib import contextmanager
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app import auth, devices, invites, models, signup_links, tenancy, two_step, two_step_api
@@ -162,6 +163,110 @@ def test_a_signup_link(server, olive):
     ])
     assert answers == [201] + [400] * (PEOPLE - 1)
     assert server.count(models.Workspace) == 2
+
+
+# -----------------------------------------
+# The same email, twice at once
+# -----------------------------------------
+
+TAKEN = "An account with that email already exists. Sign in instead."
+SAME = "sam@example.com"
+
+
+def together_with_answers(server, requests):
+    """server.together, meeting before the account is saved, and what each was told."""
+    told = []
+
+    def noting(request):
+        answer = request()
+        told.append(answer.json())
+        return answer
+
+    codes = server.together("INSERT INTO users", [lambda r=r: noting(r) for r in requests])
+    return codes, [body["detail"] for body in told if "detail" in body]
+
+
+def same_email(n):
+    # Typed differently, but the same address.
+    return {**person(n), "email": [SAME, "SAM@example.com", " Sam@Example.com ", SAME][n]}
+
+
+def signup_link(olive):
+    return olive.post("/admin/signup-links", json={}).json()["token"]
+
+
+@pytest.fixture
+def admin(server, olive):
+    with server.read() as db:
+        db.scalar(select(models.User)).is_admin = True
+        db.commit()
+    return olive
+
+
+def test_the_same_email_with_open_sign_up(server, olive, monkeypatch):
+    monkeypatch.setenv("SIGNUP_MODE", "open")
+    clients = [browser() for _ in range(PEOPLE)]
+    codes, told = together_with_answers(server, [
+        lambda n=n, c=c: c.post("/auth/signup", json={**same_email(n), "profile": "personal"}) for n, c in enumerate(clients)
+    ])
+    assert codes == [201] + [409] * (PEOPLE - 1)
+    assert told == [TAKEN] * (PEOPLE - 1)
+
+    # One account, and nothing half-made left behind by the others.
+    assert server.count(models.User, models.User.email == SAME) == 1
+    assert server.count(models.Workspace) == server.count(models.WorkspaceSettings) == 2  # Olive's and Sam's
+    assert server.count(models.AuditEvent, models.AuditEvent.action == "auth.signup") == 1
+    assert server.count(models.LoginEvent, models.LoginEvent.outcome == "success") == 2
+    signed_in = [c.get("/auth/status").json()["user"] for c in clients]
+    assert [user["email"] for user in signed_in if user] == [SAME]
+
+
+def test_the_same_email_with_two_sign_up_links(server, admin):
+    links = [signup_link(admin), signup_link(admin)]
+    codes, told = together_with_answers(server, [
+        lambda n=n, link=link, c=browser(): c.post(
+            "/auth/signup", json={**same_email(n), "profile": "personal", "signup_token": link})
+        for n, link in enumerate(links)
+    ])
+    assert codes == [201, 409] and told == [TAKEN]
+    assert server.count(models.User, models.User.email == SAME) == 1
+
+    # The link that wasn't needed still works, for a different email.
+    assert server.count(models.SignupLink, models.SignupLink.used_at.is_(None)) == 1
+    again = [browser().post("/auth/signup", json={**person(9), "profile": "personal", "signup_token": link}).status_code
+             for link in links]
+    assert sorted(again) == [201, 400]
+
+
+def test_the_same_email_with_two_invites(server, olive):
+    tokens = [olive.post("/invites", json={}).json()["token"] for _ in range(2)]
+    codes, told = together_with_answers(server, [
+        lambda n=n, token=token, c=browser(): c.post("/invites/accept", json={**same_email(n), "token": token})
+        for n, token in enumerate(tokens)
+    ])
+    assert codes == [201, 409] and told == [TAKEN]
+    assert server.count(models.User, models.User.email == SAME) == 1
+    assert server.count(models.Invite, models.Invite.used_at.is_(None)) == 1
+
+
+def test_adding_the_same_person_twice(server, olive):
+    cookies = dict(olive.cookies)
+    codes, told = together_with_answers(server, [
+        lambda n=n, c=TestClient(app, headers=CSRF_HEADERS, cookies=cookies): c.post("/users", json={
+            "name": f"Person {n}", "email": same_email(n)["email"], "role": "member", "temporary_password": PASSWORD})
+        for n in range(PEOPLE)
+    ])
+    assert codes == [201] + [409] * (PEOPLE - 1)
+    assert told == ["An account with that email already exists."] * (PEOPLE - 1)
+    assert server.count(models.User, models.User.email == SAME) == 1
+    assert server.count(models.AuditEvent, models.AuditEvent.action == "user.create") == 1
+
+
+def test_another_problem_saving_an_account_is_not_called_a_taken_email(server, olive):
+    with server.Session() as db, tenancy.unscoped(db):
+        broken = models.User(workspace_id=999, email=SAME, name="Sam", password_hash="x", role="member")
+        with pytest.raises(IntegrityError):
+            auth.add_account(db, broken)
 
 
 def turn_on(server, olive):

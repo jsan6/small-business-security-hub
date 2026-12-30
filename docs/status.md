@@ -51,6 +51,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Retest two-step setup with Google Authenticator, with the Mac plugged in. The one failure seen was the Mac sleeping on low battery, not the app | Two-step sign-in | Found 2026-12-29 |
 | When a page's data couldn't be loaded, zeros and empty lists showed under the error, as if the data were gone. The worst: Account could say two-step sign-in was "Off" when it was on. **Fixed**: only the error and a **Try again** button show, on every page that loads data. If the data had loaded before and a refresh fails, it stays, marked as from the last time it loaded. The wording and checklist also wait until it's known whether the workspace is personal or business. 42 tests in a real browser | Every page | Found and fixed 2026-12-29 |
 | `%` and `_` in the asset and audit log searches meant "anything", so searching for either found everything, and `web_1` also found `web-1`. **Fixed**: searches look for exactly what was typed, on SQLite and PostgreSQL. Capitals still don't matter, including É and é | `contains` in `database.py` | Found and fixed 2026-12-29 |
+| Two people creating an account with the same email at the same instant: only one account was made, but the other person got a server error. **Fixed**: they get the usual "An account with that email already exists. Sign in instead.", and their sign-up link or invite isn't used up. The same for invites and for adding a person | `add_account` in `auth.py` | Found and fixed 2026-12-29 |
 | The `assets` table had leftover defaults on `criticality` ('medium') and `status` ('active') in databases from before Alembic. **Fixed** by migration `c41f7a9e2d63`; run `apply-migrations` once on such a database | `assets` table | Found and fixed 2026-12-29 |
 
 ## Fix before deploy
@@ -72,10 +73,6 @@ A hosted server runs in UTC, so in the evening in the Americas its date is alrea
 ### The Asset Inventory page stops at 50 assets
 
 The page loads only the first 50 assets, so with more, the rest don't show, can't be found with the page's search, and "Total Assets" says 50. Reports and the score use all of them. Wanted: load every asset (`getAssets()` in `frontend/src/App.tsx`; `getAllAssets()` already exists). Found by reading the code, not yet seen on screen.
-
-### Two sign-ups with the same email at the same instant
-
-Only one account is made, which is right, but the other person gets a server error. Wanted: "An account with that email already exists. Sign in instead.", as when the two aren't at the same instant.
 
 ### Invite and sign-up links look broken when the server can't be reached
 

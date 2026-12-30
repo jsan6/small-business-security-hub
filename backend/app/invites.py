@@ -24,11 +24,13 @@ from sqlalchemy.orm import Session
 from . import login_events, models, schemas
 from .audit import Audit, request_audit
 from .auth import (
+    EMAIL_TAKEN,
     _check_password,
     _clean_email,
     _client_id,
     _email_taken,
     _start_session,
+    add_account,
     get_audit,
     require_owner,
 )
@@ -213,7 +215,7 @@ def accept_invite(
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
     if _email_taken(db, email):
-        raise HTTPException(409, "An account with that email already exists. Sign in instead.")
+        raise HTTPException(409, EMAIL_TAKEN)
 
     # Claim the invite in one statement, so two people opening the same link
     # at the same moment can't both get in.
@@ -234,8 +236,7 @@ def accept_invite(
         password_hash=hash_password(payload.password),
         role=invite.role,
     )
-    db.add(user)
-    db.flush()
+    add_account(db, user)  # if the email was just taken, the invite can still be used
     db.execute(
         update(models.Invite)
         .where(models.Invite.id == invite.id)
