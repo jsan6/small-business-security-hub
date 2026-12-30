@@ -9,7 +9,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 - [ ] The server's data key is set and backed up (section 5). A database can't be created without it, and the site won't start without it. **Blocker: the command that makes a shared server's key isn't built yet.**
 - [ ] `SIGNUP_MODE=invite` is set, so only people with a sign-up link from the admin can create an account. If it's missing or misspelled, sign-up is closed, and the server warns at startup.
 - [ ] Your own account is the admin (`python -m app.manage make-admin you@example.com`), so you can create sign-up links on the Admin page.
-- [ ] The privacy page exists and matches what the server stores (**not built yet**).
+- [ ] The privacy page (`/privacy`) matches what the server stores, and `PRIVACY_CONTACT_EMAIL` is set.
 - [ ] The README's remaining items are understood: no independent security review yet, and audit entries other than sign-ins keep IP addresses indefinitely.
 
 ## 1. The server
@@ -95,6 +95,8 @@ The key that encrypts sensitive data (`SECURITY_HUB_DATA_KEY`) has to survive an
 - [ ] Turn on alerts for new errors, so you hear about problems before your testers do.
 
 ## 7. Email (optional)
+
+- [ ] Email is off on a shared server until it's set up. `EMAIL_MODE=catch` is refused there.
 
 - [ ] To send weekly summaries, set `EMAIL_MODE=smtp`, `SECURITY_HUB_URL` (the public `https://` address) and the `SMTP_*` settings, as described in the guide's [Weekly email summary](GUIDE.md#weekly-email-summary) section.
 - [ ] Use a sending service that supports SPF, DKIM and DMARC for your domain, and run the Domain check on that domain.

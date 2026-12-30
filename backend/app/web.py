@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, email_summaries, login_events, score, signup_links, two_step
+from . import backup, caught_emails, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -72,6 +72,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             logger.exception("Noting expired sign-up links failed")
 
         try:
+            # Caught emails are deleted after an hour (caught_emails.py).
+            await run_in_threadpool(caught_emails.clean_up)
+        except Exception:
+            logger.exception("Deleting old caught emails failed")
+
+        try:
             # Weekly summaries go out on Monday morning in each person's time zone.
             sent = await run_in_threadpool(email_summaries.send_due)
             if sent["sent"] or sent["failed"]:
@@ -97,6 +103,7 @@ def create_app(
             yield
         finally:
             backup.automatic_backups_enabled = False
+            outbox.outbox.stop()  # first, and it doesn't wait
             task.cancel()
 
     web = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)

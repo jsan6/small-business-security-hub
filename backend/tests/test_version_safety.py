@@ -106,7 +106,8 @@ def every_command():
 # test_the_keys_file_can_be_put_right, and the same with real commands in test_key_change.py.
 ALLOWED = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
            "key copy", "key check", "key found", "key lost",
-           "rehearse-encryption"}  # only reads the real one: test_rehearsal.py
+           "rehearse-encryption",  # only reads the real one: test_rehearsal.py
+           "show-emails", "set-email-login", "forget-email-login"}  # never open the database: test_sending_email.py
 
 
 def test_the_list_of_commands_is_real():

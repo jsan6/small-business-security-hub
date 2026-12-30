@@ -27,6 +27,12 @@ def at(day: date, hour: int, minute: int = 0, zone: str = "UTC") -> datetime:
     return datetime.combine(day, time(hour, minute), tzinfo=ZoneInfo(zone)).astimezone(timezone.utc)
 
 
+SMTP = {
+    "EMAIL_MODE": "smtp", "SECURITY_HUB_URL": "https://hub.example.com", "SMTP_HOST": "smtp.example.com",
+    "SMTP_FROM": "Security Hub <hub@example.com>", "SMTP_USERNAME": "hub", "SMTP_PASSWORD": "s3cret-pass",
+}
+
+
 class FakeSender:
     def __init__(self):
         self.sent = []
@@ -53,8 +59,9 @@ def token_of(message):
 
 @pytest.fixture
 def mail(monkeypatch):
-    """Email turned on (log mode), with sending replaced by a fake."""
-    monkeypatch.setenv("EMAIL_MODE", "log")
+    """Email set up, with sending replaced by a fake."""
+    for name, value in SMTP.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setenv("SECURITY_HUB_URL", "http://hub.test")
     fake = FakeSender()
     monkeypatch.setattr(email_sender, "current_sender", lambda: (email_sender.settings(), fake))
@@ -356,10 +363,11 @@ def test_deactivated_and_deleted_people_get_nothing(owner, member, mail):
 def test_nothing_is_marked_while_email_is_off(owner, mail, monkeypatch):
     overdue_task()
     turn_on(owner)
-    monkeypatch.setenv("EMAIL_MODE", "off")
-    assert email_summaries.send_due(at(MONDAY, 9)) == {"sent": 0, "quiet": 0, "failed": 0, "not_due": 0}
-    assert pref_of(TEST_OWNER["email"]).last_week is None
-    monkeypatch.setenv("EMAIL_MODE", "log")
+    for not_sent in ("off", "catch"):  # caught isn't sent
+        monkeypatch.setenv("EMAIL_MODE", not_sent)
+        assert email_summaries.send_due(at(MONDAY, 9)) == {"sent": 0, "quiet": 0, "failed": 0, "not_due": 0}
+        assert pref_of(TEST_OWNER["email"]).last_week is None
+    monkeypatch.setenv("EMAIL_MODE", "smtp")
     assert email_summaries.send_due(at(MONDAY, 10))["sent"] == 1
 
 
@@ -474,12 +482,6 @@ def test_guessing_tokens_is_rate_limited(owner, mail):
 # Mail settings
 # -----------------------------------------
 
-SMTP = {
-    "EMAIL_MODE": "smtp", "SECURITY_HUB_URL": "https://hub.example.com", "SMTP_HOST": "smtp.example.com",
-    "SMTP_FROM": "Security Hub <hub@example.com>", "SMTP_USERNAME": "hub", "SMTP_PASSWORD": "s3cret-pass",
-}
-
-
 @pytest.fixture
 def smtp_env(monkeypatch):
     for name in ("SMTP_PORT", "SMTP_SECURITY"):
@@ -521,20 +523,3 @@ def test_no_encryption_only_for_a_local_mail_server(smtp_env):
     smtp_env.setenv("SMTP_SECURITY", "none")
     smtp_env.setenv("SMTP_HOST", "localhost")
     assert email_sender.settings().security == "none"
-
-
-def test_log_mode_shows_the_email_without_verbose_logging(monkeypatch, caplog):
-    import logging
-
-    monkeypatch.setenv("EMAIL_MODE", "log")
-    # The tests' alembic.ini logging setup disables existing loggers; the app's own startup doesn't.
-    monkeypatch.setattr(logging.getLogger("security_hub.email"), "disabled", False)
-    from email.message import EmailMessage
-
-    _settings, sender = email_sender.current_sender()
-    message = EmailMessage()
-    message["To"], message["Subject"] = "a@example.com", "Hello"
-    message.set_content("Body text")
-    with caplog.at_level(logging.WARNING):
-        sender.send(message)
-    assert "Not sent (EMAIL_MODE=log)" in caplog.text and "Body text" in caplog.text

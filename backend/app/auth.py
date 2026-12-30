@@ -11,7 +11,6 @@ from . import login_events, models, pwned_passwords, schemas, signup_links, two_
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import FIRST_ACCOUNT, WORKSPACE_OWNERS, get_db, one_at_a_time
 from .security import (
-    EMAIL_PATTERN,
     LoginLimiter,
     SESSION_COOKIE,
     SESSION_LIFETIME,
@@ -25,6 +24,7 @@ from .security import (
     needs_rehash,
     normalize_email,
     password_problem,
+    plain_email,
     session_for_token,
     verify_password,
 )
@@ -104,7 +104,7 @@ def _clean_email(email: str) -> str:
     cleaned = normalize_email(email)
 
     # Lowercasing can make a few letters longer (İ), so check the length again.
-    if not EMAIL_PATTERN.match(cleaned) or len(cleaned) > 254:
+    if not plain_email(cleaned) or len(cleaned) > 254:
         raise HTTPException(422, "Enter a valid email address, like name@example.com.")
 
     return cleaned

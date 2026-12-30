@@ -14,7 +14,7 @@ import os
 
 from fastapi import APIRouter
 
-from . import backup, devices, login_events, mobile_api, pwned_passwords, signup_links, tenancy
+from . import backup, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
 from .security import SESSION_LIFETIME
 
@@ -24,7 +24,6 @@ router = APIRouter(tags=["privacy"])
 @router.get("/privacy")
 def privacy_facts() -> dict:
     contact = os.getenv("PRIVACY_CONTACT_EMAIL", "").strip()
-    email_mode = os.getenv("EMAIL_MODE", "off").strip().lower() or "off"
     return {
         "contact_email": contact or None,
         "hosted": tenancy.hosted(),
@@ -43,7 +42,7 @@ def privacy_facts() -> dict:
             "before_upgrade_kept": backup.KEEP["pre-upgrade"],
             "before_restore_kept": backup.KEEP["pre-restore"],
         },
-        "email_sending": email_mode == "smtp",
+        "email_sending": email_sender.mode() == "smtp",
         "sign_in_location": login_events._geoip_path().is_file(),
         "password_breach_check": pwned_passwords.enabled(),
     }

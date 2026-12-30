@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import NullCharacterError, contains, get_db
-from . import backup, db_lock, models, schemas, score, sealing, usage
+from . import backup, db_lock, models, outbox, schemas, score, sealing, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -58,7 +58,10 @@ async def lifespan(_app: FastAPI):
             with Session(backup.engine) as db:
                 if problem := sealing.why_not_ready(db):
                     raise backup.BackupError(problem)
-        yield
+        try:
+            yield
+        finally:
+            outbox.outbox.stop()
 
 
 app = FastAPI(

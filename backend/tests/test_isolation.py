@@ -480,6 +480,7 @@ def test_a_phone_cannot_be_given_to_someone_in_another_workspace(world):
 
 def test_weekly_emails_tell_each_workspace_only_its_own(world, monkeypatch):
     from app import email_sender, email_summaries
+    from tests.test_email_summaries import SMTP
 
     sent = []
 
@@ -487,7 +488,8 @@ def test_weekly_emails_tell_each_workspace_only_its_own(world, monkeypatch):
         def send(self, message):
             sent.append(message)
 
-    monkeypatch.setenv("EMAIL_MODE", "log")
+    for name, value in SMTP.items():
+        monkeypatch.setenv(name, value)
     monkeypatch.setattr(email_sender, "current_sender", lambda: (email_sender.settings(), Fake()))
     monkeypatch.setattr(email_summaries, "SessionLocal", world["Session"])
     for client in (world["a"], world["b"]):

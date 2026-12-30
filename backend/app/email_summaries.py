@@ -335,7 +335,6 @@ def compose(
     message = EmailMessage()
     message["Subject"] = ("Test: " if test else "") + subject_for(summary)
     message["From"] = settings.sender or Address("Security Hub", "security-hub", "localhost")
-    message["To"] = user.email
     message["Date"] = format_datetime(datetime.now(timezone.utc))
     message["Message-ID"] = make_msgid(domain=(settings.sender.domain if settings.sender else "localhost"))
     message["List-Unsubscribe"] = f"<{unsubscribe_url}>"
@@ -405,6 +404,7 @@ def send_one(db: Session, user: models.User, pref: models.EmailPreference, now: 
     settings, sender = email_sender.current_sender()
     message = compose(settings, user, summary, new_unsubscribe_token(pref), test=force)
     try:
+        email_sender.address_to(message, user.email)
         sender.send(message)
     except email_sender.SendFailed as error:
         # A test's error is shown to the person straight away, so only the weekly send keeps it.
@@ -464,9 +464,7 @@ def send_due(now: datetime | None = None) -> dict[str, int]:
     """For the app server's hourly job: every summary that's due, in every workspace."""
     now = now or datetime.now(timezone.utc)
     totals = {"sent": 0, "quiet": 0, "failed": 0, "not_due": 0}
-    try:
-        email_sender.settings()
-    except email_sender.EmailNotConfigured:
+    if not email_sender.status()["available"]:
         return totals  # nothing is marked as done, so summaries go out once email is set up
 
     with SessionLocal() as db:
