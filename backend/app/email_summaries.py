@@ -128,7 +128,7 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
     settings = db.scalar(select(models.WorkspaceSettings))
     summary = Summary(monday, (settings.name if settings and settings.name else "") or "Your workspace")
 
-    shown, _hidden = reminders.visible(db, user, today, now)
+    shown, _hidden = reminders.visible(db, user, today, now, local.utcoffset())
     counts: dict[tuple[str, str], int] = {}
     for item in shown:
         counts[(item["severity"], item["kind"])] = counts.get((item["severity"], item["kind"]), 0) + 1
