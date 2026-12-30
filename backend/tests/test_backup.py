@@ -315,3 +315,17 @@ def test_x_forwarded_for_is_ignored_without_a_proxy():
     args = serve._parse_args([])
     assert args.forwarded_allow_ips is None
     assert args.host == "127.0.0.1"
+
+
+@pytest.mark.parametrize("newer, older", [("manual", "pre-upgrade"), ("pre-upgrade", "manual")])
+def test_two_kinds_of_backup_made_in_the_same_second_are_listed_newest_first(backup_dir, newer, older):
+    paths = {kind: backup_dir / f"security-hub-{kind}-29990101-120000.db" for kind in (newer, older)}
+    backup_dir.mkdir(exist_ok=True)
+    try:
+        for number, kind in enumerate((older, newer)):
+            paths[kind].write_bytes(b"x")
+            os.utime(paths[kind], ns=(10 ** 18 + number, 10 ** 18 + number))
+        assert [info.kind for info in backup.list_backups()][:2] == [newer, older]
+    finally:
+        for path in paths.values():
+            path.unlink(missing_ok=True)
