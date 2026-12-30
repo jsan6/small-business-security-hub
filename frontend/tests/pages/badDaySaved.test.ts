@@ -79,6 +79,15 @@ test('if saving fails it says so, you can go on, and nothing is lost', () => wit
   assert.equal((puts(site).at(-1) as { marks: Record<string, string> }).marks['email-rules'], 'done')
 }))
 
+test('it doesn’t say “Saved” before the server has answered', () => withApp(saved(), async (site, page) => {
+  await page.shows('Saved. You can stop')
+  site.failing.set('/bad-day', 'silent')
+  await page.click('Done')
+  await page.shows('Step 4 of 6')
+  await page.shows('Saving…')
+  assert.ok(!(await page.text()).includes('Saved. You can stop'))
+}))
+
 test('if it can’t be read or loaded, it says so and doesn’t pretend you never started', async () => {
   await withApp(saved({ answers: null, unreadable: true }), async (_site, page) => {
     await page.shows('what you did can’t be read')
