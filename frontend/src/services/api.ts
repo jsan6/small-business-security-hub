@@ -273,6 +273,12 @@ export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
 }
 
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
