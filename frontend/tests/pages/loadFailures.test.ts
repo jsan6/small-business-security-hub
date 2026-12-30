@@ -160,7 +160,7 @@ const CASES: Case[] = [
   },
   {
     name: 'Reminders', menu: 'Overview', clicks: ['Reminders, couldn’t be loaded'], paths: ['/reminders'],
-    error: 'Unable to load reminders.', never: ['You\'re all caught up.'], then: ['Dismiss'],
+    error: 'Unable to load reminders.', never: ['No reminders right now.'], then: ['Dismiss'],
   },
   {
     name: 'Security Wrapped', menu: 'Overview', clicks: ['Your month in security'], paths: ['/wrapped'],

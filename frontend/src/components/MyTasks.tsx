@@ -108,7 +108,9 @@ export default function MyTasks({
         <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>
       )}
 
-      {tasks.length === 0 ? (
+      {report.actions.open.length + report.actions.done === 0 ? (
+        <p className="mt-4 text-sm text-slate-300">No tasks yet. They appear here when you plan a fix.</p>
+      ) : tasks.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
           <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
           {report.actions.open.length
