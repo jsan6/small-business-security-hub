@@ -86,6 +86,12 @@ def hold(database: Path, *, share_in_process: bool = True):
                 os.close(_held.pop(path)[0])  # closing the file releases the lock
 
 
+def held_only_here(database: Path) -> bool:
+    """This process holds the lock, once."""
+    with _guard:
+        return _held.get(lock_file(database), [None, 0])[1] == 1
+
+
 def refuse_if_open_elsewhere(database: Path) -> None:
     """A second check, for a server started from code older than the lock.
 

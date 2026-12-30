@@ -6,13 +6,13 @@ comes from an environment variable or falls back to a default.
 
 apply-migrations is the one way to upgrade an existing real database by hand
 (alembic/env.py refuses a bare `alembic upgrade`). It needs the site stopped,
-and makes a verified backup first.
+makes a verified backup, and upgrades a copy that then replaces the database
+in one step (swap.py), so stopping anywhere can't leave it half done.
 
 SQLite only. A hosted PostgreSQL database is upgraded with the steps in
 docs/deploy.md: a snapshot from the provider, and a rehearsal on a copy of it.
 """
 
-import hashlib
 import os
 import re
 import sqlite3
@@ -25,7 +25,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import make_url
 
-from . import backup, db_lock, migration_guard, postgresql
+from . import backup, migration_guard, postgresql, swap
 
 MISSING = "(none)"
 
@@ -42,9 +42,7 @@ def _database() -> Path:
     return path
 
 
-def checksum(path: Path) -> str:
-    with open(path, "rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
+checksum = backup.checksum
 
 
 # -----------------------------------------
@@ -271,11 +269,12 @@ def test_migration(say=print) -> Result:
 # -----------------------------------------
 
 def apply_migrations(ask=input, say=print) -> int:
-    """Back up the real database, then upgrade it. Pass ask=None to skip the question."""
+    """Back up the real database, then replace it with an upgraded copy. Pass ask=None to skip the question."""
     real = _database()
-    with db_lock.hold(real, share_in_process=False):
-        db_lock.refuse_if_open_elsewhere(real)
-
+    with swap.site_stopped(real):
+        for left in swap.remove_leftovers(real):
+            say(f"Removed an unfinished copy from a run that was stopped: {left.name}")
+        swap._settle(real)
         before_revision = backup.existing_revision(real)
         head = backup.head_revision()
         if before_revision == head:
@@ -294,17 +293,23 @@ def apply_migrations(ask=input, say=print) -> int:
             say("Nothing was changed. The backup was kept.")
             return 1
 
-        try:
-            backup.upgrade_file(real, backed_up=True)
-            after = picture(real)
-            if after.revision != head:
-                raise RuntimeError(f"it ended at version {after.revision}")
-        except Exception as error:
-            say(f"The upgrade failed: {error}")
-            say("Before starting Security Hub, put the backup back and return to the previous version of the code:")
-            say(f'  cp "{saved.path}" "{real}"')
-            return 1
+        def at_the_newest(copy: Path) -> None:
+            if (ended := backup.read_revision(copy)) != head:
+                raise RuntimeError(f"it ended at version {ended}")
 
+        try:
+            swap.change(real, backup.upgrade_file, at_the_newest)
+        except BaseException as error:  # Ctrl+C too: say where that leaves the database
+            if backup.read_revision(real) == head:
+                say(f"The database was upgraded, but then this went wrong: {error or 'stopped'}. The backup was kept.")
+                return 1
+            say(f"The upgrade failed: {error or 'stopped'}")
+            say("Your database wasn't changed: the upgrade was made on a copy, and that copy was thrown away. The backup was kept.")
+            return 1
+        finally:
+            backup.engine.dispose()  # it may still have the old file open
+
+        after = picture(real)
         say("Records (before -> after):")
         for table in sorted(before.counts.keys() | after.counts.keys()):
             old, new = before.counts.get(table, "-"), after.counts.get(table, "-")

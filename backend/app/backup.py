@@ -13,6 +13,7 @@ File names say what made them and when (UTC):
     security-hub-pre-restore-20261218-093000.db  before a restore replaces data
 """
 
+import hashlib
 import os
 import re
 import shutil
@@ -28,7 +29,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, delete
 
-from . import data_key, migration_guard, models, postgresql, sealing
+from . import data_key, models, postgresql, sealing
 from .database import BACKEND_DIR, SessionLocal, engine
 
 KINDS = ("auto", "manual", "pre-upgrade", "pre-restore")
@@ -211,10 +212,24 @@ def create_backup(kind: str) -> BackupInfo:
         return info
 
 
+def way_back() -> set[str]:
+    """The backup made for the last upgrade, and the newest one before it. Never pruned, whatever the limits.
+
+    They're how to undo the upgrade. Once there's a later upgrade, its own two take over.
+    """
+    names = [(info.kind, info.name) for info in list_backups()]  # newest first
+    for place, (kind, name) in enumerate(names):
+        if kind == "pre-upgrade":
+            return {name, *(other for _, other in names[place + 1:place + 2])}
+    return set()
+
+
 def prune(kind: str) -> None:
     keep = auto_keep() if kind == "auto" else KEEP[kind]
+    kept = way_back()
     for old in [info for info in list_backups() if info.kind == kind][keep:]:
-        old.path.unlink(missing_ok=True)
+        if old.name not in kept:
+            old.path.unlink(missing_ok=True)
 
 
 def ensure_recent_backup() -> BackupInfo | None:
@@ -260,6 +275,11 @@ def _read_revision(connection: sqlite3.Connection) -> str | None:
     return row[0] if row else None
 
 
+def checksum(path: Path) -> str:
+    with open(path, "rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
 def read_revision(path: Path) -> str | None:
     connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
     try:
@@ -273,18 +293,17 @@ def _tables(connection: sqlite3.Connection) -> set[str]:
     return {row[0] for row in rows}
 
 
-def upgrade_file(path: Path, *, backed_up: bool = False) -> None:
-    """Bring a SQLite database file up to the current schema.
+def upgrade_file(path: Path) -> None:
+    """Bring a new database, or a copy of one, up to the current schema.
 
-    Pass backed_up=True only right after a verified backup: without it, the
-    guard in alembic/env.py refuses to touch the real database.
+    Never the real one once it has data: alembic/env.py refuses. That's
+    upgraded on a copy, which then takes its place (swap.py).
     """
     file_engine = create_engine(f"sqlite:///{path}")
     try:
         with file_engine.begin() as connection:
             config = _alembic_config()
             config.attributes["connection"] = connection
-            config.attributes[migration_guard.BACKED_UP] = backed_up
             command.upgrade(config, "head")
     finally:
         file_engine.dispose()

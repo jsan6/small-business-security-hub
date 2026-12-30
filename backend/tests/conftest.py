@@ -74,6 +74,19 @@ def migrated_database():
     yield
 
 
+@pytest.fixture(scope="session", autouse=True)
+def nothing_on_the_sites_port():
+    """Tests of apply-migrations mustn't depend on whether someone's own site is running on port 8000."""
+    import socket
+
+    from app import swap
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        swap.SITE_PORT = probe.getsockname()[1]
+    yield
+
+
 def wipe_database():
     """Empty the shared test database, by undoing every migration and running them all again."""
     from alembic import command
