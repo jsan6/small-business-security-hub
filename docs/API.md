@@ -32,6 +32,9 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
 | POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
+| GET | `/auth/email` | Your own address: `{email, confirmed, delivery, waiting}`. `delivery` is `sent`, `caught` (email isn't set up, so it's kept on this computer) or `unavailable`. `waiting` is the code you can still type in: `{reference, expires_at, tries_left, not_sent}`, never the code |
+| POST | `/auth/email/send-code` | Email a new code to your own address; the one before it stops working. 4 an hour and 8 a day per account; 409 if it's confirmed already or email can't be sent |
+| POST | `/auth/email/confirm` | `{code}`: confirm your address. 5 tries per code, 15 minutes |
 | GET / PUT | `/email/settings` | Your own weekly email summary setting: `{available, problem, weekly_summary, time_zone, last_sent_at, last_error}`. PUT `{weekly_summary, time_zone}` (an IANA name such as `Europe/London`); 409 when turning it on while the server can't send email. There is no way to change anyone else's |
 | POST | `/email/preview` | This week's summary for you, as it would be sent: `{subject, text, html, would_send}`. Sends and saves nothing |
 | GET | `/email/preview.html` | The same email as a page, with its own strict Content-Security-Policy (no scripts, frameable only by Security Hub), for the Account page's preview |

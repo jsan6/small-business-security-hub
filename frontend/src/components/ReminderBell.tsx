@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   AlarmClock,
   AlertTriangle,
+  AtSign,
   ArrowRight,
   Bell,
   CalendarClock,
@@ -48,6 +49,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Domain check': 'Domain check',
   'Two-step sign-in': 'Two-step sign-in',
   'Change password': 'Change password',
+  'Your email address': 'Your email address',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -66,6 +68,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   phone_recheck: Smartphone,
   two_step_off: ShieldCheck,
   two_step_alert: KeyRound,
+  email_unconfirmed: AtSign,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

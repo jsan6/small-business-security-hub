@@ -41,7 +41,7 @@ from .security import LoginLimiter, cookie_settings, verify_password
 DEFAULT_NAMES = {"personal": "Personal", "business": "My Organization"}
 
 # Never included in a download: they'd let someone sign in or pose as a device.
-SECRET_COLUMNS = {"password_hash", "token_hash", "code_hash", "unsubscribe_hashes", "two_step_secret"}
+SECRET_COLUMNS = {"password_hash", "token_hash", "code_hash", "unsubscribe_hashes", "two_step_secret", "browser_hash"}
 
 EXPORT_FORMAT = "security-hub-export/1"
 

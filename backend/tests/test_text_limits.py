@@ -54,7 +54,7 @@ NOT_STORED = {
     ("DeleteWorkspaceRequest", "confirm_name"), ("DeleteWorkspaceRequest", "password"),
     ("DeleteWorkspaceRequest", "code"), ("LeaveRequest", "password"), ("LeaveRequest", "code"),
     ("TwoStepPassword", "password"), ("TwoStepConfirm", "password"), ("TwoStepConfirm", "code"),
-    ("OwnerCode", "code"),
+    ("OwnerCode", "code"), ("TypedCode", "code"),
 }
 
 # Kept inside a JSON column, which has no length.

@@ -20,6 +20,7 @@ from .invites import router as invites_router
 from .login_events_api import router as sign_ins_router
 from .domains_api import router as domains_router
 from .mobile_api import router as mobile_router
+from .email_address_api import router as email_address_router
 from .email_api import router as email_router
 from .admin_api import router as admin_router
 from .feedback import router as feedback_router
@@ -673,4 +674,5 @@ app.include_router(usage_router)
 app.include_router(deletion_router)
 app.include_router(privacy_router)
 app.include_router(two_step_router)
+app.include_router(email_address_router)
 app.include_router(api)

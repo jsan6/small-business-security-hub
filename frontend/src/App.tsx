@@ -598,6 +598,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 onNavigate={(page) =>
                   page === 'Account' ? openBackups()
                     : page === 'Two-step sign-in' ? openAccountSection('two-step-heading')
+                    : page === 'Your email address' ? openAccountSection('email-address-heading')
                     : page === 'Change password' ? openPasswordForm()
                     : page === 'Wrapped' ? setWrappedOpen(true)
                     : setActivePage(page)

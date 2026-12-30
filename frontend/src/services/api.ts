@@ -168,6 +168,34 @@ export async function disableMemberTwoStep(userId: number, code?: string): Promi
   return response.data
 }
 
+// -----------------------------------------
+// Your own email address (see backend/app/email_address_api.py)
+// -----------------------------------------
+
+export interface EmailAddressStatus {
+  email: string
+  confirmed: boolean
+  /** caught: kept on the computer that runs Security Hub, because email isn't set up. */
+  delivery: 'sent' | 'caught' | 'unavailable'
+  /** The code that can still be typed in. Never the code itself. */
+  waiting: { reference: string; expires_at: string; tries_left: number; not_sent: boolean } | null
+}
+
+export async function getEmailAddress(): Promise<EmailAddressStatus> {
+  const response = await api.get<EmailAddressStatus>('/auth/email')
+  return response.data
+}
+
+export async function sendEmailCode(): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/send-code')
+  return response.data
+}
+
+export async function confirmEmail(code: string): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/confirm', { code })
+  return response.data
+}
+
 export async function logout(): Promise<void> {
   await api.post('/auth/logout')
 }
@@ -822,14 +850,14 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address'
 
 export interface Reminder {
   key: string
   kind:
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
-    | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert'
+    | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string

@@ -70,6 +70,7 @@ def test_deleting_through_the_site_leaves_nothing_behind(client):
         db.add_all([
             models.UserSession(id="m" * 64, user_id=member, expires_at=now, created_at=now, last_seen_at=now),
             models.RecoveryCode(user_id=member, code_hash="h"),
+            models.EmailCode(user_id=member, purpose="confirm", expires_at=now, tries_left=5),
             models.LoginEvent(user_id=member, occurred_at=now, outcome="success"),
             models.EmailPreference(user_id=member, weekly_summary=False, time_zone="UTC", unsubscribe_hashes=[]),
             models.ReminderState(user_id=member, key="k"),
@@ -90,7 +91,7 @@ def test_deleting_through_the_site_leaves_nothing_behind(client):
     assert client.delete(f"/risks/{risk}").status_code == 204
     assert next(t for t in client.get("/remediation").json() if t["id"] == task)["risk_id"] is None
 
-    for model in (models.RecoveryCode, models.EmailPreference, models.ReminderState):
+    for model in (models.RecoveryCode, models.EmailCode, models.EmailPreference, models.ReminderState):
         assert rows(model, user_id=member) == 0
     assert rows(models.DeviceReport, device_id=computer) == rows(models.MobileCheck, mobile_device_id=phone) == 0
     with engine.connect() as connection:

@@ -582,6 +582,7 @@ def restore_backup(source: Path) -> BackupInfo:
 
             with SessionLocal() as db:
                 db.execute(delete(models.UserSession))
+                db.execute(delete(models.EmailCode))  # nobody is still waiting for these
                 db.commit()
             sealing.forget_keys()  # the restored data may need a key that was put back while the site ran
 

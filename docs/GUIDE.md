@@ -233,7 +233,7 @@ cd frontend && npm run build && cd ../backend
 python -m app.serve
 ```
 
-`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing.
+`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing. The one thing it takes away is who has confirmed their email address, because the older code doesn't know about that.
 
 **Option B: go back to the backup.** Switch the code first, then restore. It doesn't need your key, and **you lose everything saved since the update**. If you restore first, the newer code encrypts the backup again.
 
@@ -367,6 +367,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
+| Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
 
 Each reminder links to the page that deals with it. **Snooze a week** hides it for 7 days, **Dismiss** hides it for good, and **Undo** or **Show them again** bring reminders back. These choices are saved per person, so they follow you to other browsers and don't affect anyone else. A reminder comes back by itself when the situation changes, for example when a task gets a new due date or a risk is updated and later goes stale again.
@@ -550,6 +551,16 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - Every state-changing request must send `X-Requested-With: SecurityHub`, which blocks cross-site request forgery (CSRF).
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
+
+### Confirming your email address
+
+Whoever signs up, accepts an invite or makes the first account gets an email with an 8-digit code. Typing it on the Account page, under **Your email address**, confirms that the address is theirs. Nothing waits for it: everything works before it's confirmed.
+
+- A code works once, for 15 minutes, with 5 tries. A new one replaces it. An account gets at most 4 of these emails an hour and 8 a day.
+- The page and the email both show a short reference, such as `K7`, to tell a new email from an older one.
+- The database never holds the code, only a hash of it made with the [data key](#the-data-key).
+- **Before email is set up**, codes are [caught on this computer](#emails-that-were-caught) instead of sent. Confirming with one works, but stops counting once email is set up: it doesn't show that an email reaches you.
+- After a restore, waiting codes stop working.
 
 ### Two-step sign-in
 
