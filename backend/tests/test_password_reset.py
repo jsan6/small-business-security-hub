@@ -7,7 +7,6 @@ take over their account if they use two-step sign-in.
 import logging
 import re
 import threading
-import time
 from datetime import timedelta
 
 import pytest
@@ -499,7 +498,7 @@ def test_a_stranger_cant_use_up_the_emails_of_someone_on_their_own_browser(olive
     for _ in range(6):
         password_reset_api.asking_limiter.reset()
         ask(stranger)
-    idle()
+        idle()  # a newer request replaces one that hasn't been sent yet, and then that doesn't count
     post.sent.clear()
     password_reset_api.asking_limiter.reset()
     assert olive.post("/auth/logout").status_code == 204
@@ -521,9 +520,7 @@ def test_the_daily_limits(olive, stranger, post, monkeypatch):  # noqa: F811
             for _ in range(5):
                 password_reset_api.asking_limiter.reset()
                 ask(client)
-                time.sleep(0)
-        # The fake clock stands still for the outbox too, so wait for what's due.
-        idle()
+                idle()
         now[0] += 60 * 60 + 1
     assert len([message for message in post.sent if "password code" in message["Subject"]]) == 8 + 6
 
