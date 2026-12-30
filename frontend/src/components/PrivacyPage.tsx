@@ -90,7 +90,7 @@ function rows(facts: PrivacyFacts): Row[] {
     },
     {
       what: 'Codes we email you',
-      holds: 'When you asked for one, and a scrambled copy that can check a code but not show it. Never the code itself.',
+      holds: 'When you asked for one, the new address if you’re changing yours, and a scrambled copy that can check a code but not show it. Never the code itself.',
       why: 'To confirm that your email address is yours, and to let you back in if you forget your password.',
       kept: 'Each works for 15 minutes, and is removed within about an hour after that',
     },

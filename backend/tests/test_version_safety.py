@@ -123,8 +123,10 @@ def test_commands_that_use_the_data_refuse(other_version, command, monkeypatch, 
     monkeypatch.setattr(manage, "SessionLocal", used)
     monkeypatch.setattr(key_commands, "SessionLocal", used)
     monkeypatch.setattr(key_commands, "engine", None)
-    needs_email = {"reset-password", "make-admin", "remove-admin", "disable-two-step", "delete-workspace", "test-email"}
+    needs_email = {"reset-password", "make-admin", "remove-admin", "disable-two-step", "delete-workspace", "test-email",
+                   "set-email"}
     arguments = command.split() + (["sam@example.com"] if command in needs_email else [])
+    arguments += ["new@example.com"] if command == "set-email" else []
     assert manage.main(arguments) == 1
     assert matches(other_version, capsys.readouterr().err)
 

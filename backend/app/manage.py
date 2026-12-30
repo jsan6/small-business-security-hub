@@ -1,11 +1,12 @@
 """Local account recovery, for whoever runs this copy of the API.
 
-There is no email-based "forgot password", because many installs have no mail
-server. Anyone who can run commands in backend/ can already read the
+For when "Forgot your password?" can't help: email isn't set up, or the person
+can't read theirs. Anyone who can run commands in backend/ can already read the
 database, so this does not weaken security.
 
     python -m app.manage list-users
     python -m app.manage reset-password you@example.com
+    python -m app.manage set-email old@example.com new@example.com
 
 Backups (see app/backup.py):
 
@@ -63,6 +64,7 @@ from .security import (
     hash_password,
     normalize_email,
     password_problem,
+    plain_email,
 )
 
 
@@ -274,6 +276,43 @@ def disable_two_step(email: str) -> int:
         db.commit()
 
     print(f"Two-step sign-in is off for {email}. They can sign in with their password and turn it on again.")
+    return 0
+
+
+def set_email(email: str, new_email: str) -> int:
+    """For someone whose address was changed by somebody else, or who can't use the old one or their password."""
+    email, new_email = normalize_email(email), normalize_email(new_email)
+    if not plain_email(new_email):
+        print(f"{new_email} isn't an email address that can be used. Nothing changed.")
+        return 1
+    with SessionLocal() as db:
+        with unscoped(db):
+            user = db.scalar(select(models.User).where(models.User.email == email))
+            taken = db.scalar(select(models.User.id).where(models.User.email == new_email))
+        if user is None:
+            print(f"No account with email {email}. Run list-users to see accounts.")
+            return 1
+        if taken is not None:
+            print(f"{email} already uses that address. Nothing changed." if taken == user.id
+                  else f"Another account already uses {new_email}. Nothing changed.")
+            return 1
+
+        use_workspace(db, user.workspace_id)
+        user.email = new_email
+        user.email_confirmed_at = None  # nobody has shown that it's theirs yet
+        user.email_confirmed_locally = False
+        delete_user_sessions(db, user.id)
+        email_codes.forget(db, user.id, everything=True)
+        cli_audit(db).log(
+            "user.email_changed",
+            f"Changed the email address from {email} to {new_email} from the command line and ended their sessions",
+            entity_type="user", entity_id=user.id,
+        )
+        db.commit()
+
+    print(f"Changed. They sign in with {new_email} now, with the same password, and are signed out everywhere.\n"
+          "They should confirm the new address on their Account page.\n"
+          f"If someone else changed it before, that person knows the password. Run: reset-password {new_email}")
     return 0
 
 
@@ -522,6 +561,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     delete_parser.add_argument("email", help="Any account in the workspace")
 
+    new_address = commands.add_parser("set-email", help="Change the email address someone signs in with")
+    new_address.add_argument("email", help="the address the account has now")
+    new_address.add_argument("new_email", help="the address it should have")
     commands.add_parser("set-email-login", help="Set up real email on this computer: asks, and saves it in a private file")
     commands.add_parser("forget-email-login", help="Delete that file, so emails are caught on this computer again")
     commands.add_parser("show-emails", help="Show the emails that were caught on this computer instead of being sent")
@@ -568,6 +610,8 @@ def main(argv: list[str] | None = None) -> int:
         return delete_workspace(args.email)
     if args.command == "disable-two-step":
         return disable_two_step(args.email)
+    if args.command == "set-email":
+        return set_email(args.email, args.new_email)
     if args.command == "set-email-login":
         return set_email_login()
     if args.command == "forget-email-login":

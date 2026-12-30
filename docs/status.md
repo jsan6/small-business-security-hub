@@ -122,7 +122,7 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
 4. ~~PostgreSQL: run the app and the tests on it in CI, and make SQLite and PostgreSQL behave the same~~ Done (PRs #45 to #51)
 5. ~~Step 7: encrypt sensitive data~~ Built: the key (PR #52), encrypting and reading, changing a key and recovering from a lost one, and switching it on. After it's applied: [clear out the old copies](#clear-out-the-old-database-copies-and-backups), then [set up two-step again](#set-up-two-step-again-after-the-clean-up)
-6. Email sending, and "Forgot your password?" with an emailed code: being built. Left: changing your email address, and setting up the email provider
+6. Email sending, and "Forgot your password?" with an emailed code: being built. Left: setting up the email provider
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
 8. A short "Welcome to Security Hub!" walkthrough on first sign-in: secure your account, add your devices, see your first score
 9. Everything in [Fix before deploy](#fix-before-deploy), then deploy, following [deploy.md](deploy.md)

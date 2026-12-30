@@ -177,12 +177,21 @@ export async function disableMemberTwoStep(userId: number, code: string): Promis
 // Your own email address (see backend/app/email_address_api.py)
 // -----------------------------------------
 
+/** A code that can still be typed in. Never the code itself. */
+export interface WaitingCode {
+  reference: string
+  expires_at: string
+  tries_left: number
+  not_sent: boolean
+}
+
 export interface EmailAddressStatus {
   email: string
   confirmed: boolean
   delivery: EmailDelivery
-  /** The code that can still be typed in. Never the code itself. */
-  waiting: { reference: string; expires_at: string; tries_left: number; not_sent: boolean } | null
+  waiting: WaitingCode | null
+  /** A new address that's waiting for the code we sent there. */
+  changing: (WaitingCode & { new_email: string }) | null
 }
 
 export async function getEmailAddress(): Promise<EmailAddressStatus> {
@@ -197,6 +206,24 @@ export async function sendEmailCode(): Promise<EmailAddressStatus> {
 
 export async function confirmEmail(code: string): Promise<EmailAddressStatus> {
   const response = await api.post<EmailAddressStatus>('/auth/email/confirm', { code })
+  return response.data
+}
+
+/** Emails a code to the new address. Nothing changes until it's typed in. */
+export async function askToChangeEmail(newEmail: string, currentPassword: string, code?: string): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/change', {
+    new_email: newEmail, current_password: currentPassword, code,
+  })
+  return response.data
+}
+
+export async function finishChangingEmail(code: string): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/change/confirm', { code })
+  return response.data
+}
+
+export async function stopChangingEmail(): Promise<EmailAddressStatus> {
+  const response = await api.delete<EmailAddressStatus>('/auth/email/change')
   return response.data
 }
 

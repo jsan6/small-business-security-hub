@@ -540,6 +540,7 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
   ```bash
   python -m app.manage list-users
   python -m app.manage reset-password you@example.com
+  python -m app.manage set-email old@example.com new@example.com
   ```
 
 **How it is protected**
@@ -562,6 +563,16 @@ Whoever signs up, accepts an invite or makes the first account gets an email wit
 - **Before email is set up**, codes are [caught on this computer](#emails-that-were-caught) instead of sent. Confirming with one works, but stops counting once email is set up: it doesn't show that an email reaches you.
 - After a restore, waiting codes stop working.
 
+### Changing your email address
+
+On the Account page, under **Your email address**, choose **Change email address**. It asks for the new address, your password, and your two-step code if you use one. Then we email a code to the new address, and nothing changes until you type it in.
+
+- **Afterwards** you sign in with the new address, it counts as confirmed, and you're signed out everywhere else. Older codes stop working.
+- **The old address gets an email** saying that it was changed, but not to what.
+- **If the new address already has an account**, the page doesn't say so. Only that mailbox gets an email about it.
+- **If it wasn't you:** ask whoever runs the server to put your address back with `manage set-email`, and then to run `manage reset-password`, because the other person knew your password. `set-email` signs the account out everywhere, leaves two-step sign-in on, and sends no email. The new address then has to be confirmed.
+- **Before email is set up**, the code is [caught on this computer](#emails-that-were-caught) instead of sent.
+
 ### Forgot your password?
 
 On the sign-in page, choose **Forgot your password?**, type your email, then the 8-digit code from the email, then a new password. Then you sign in with it, with your two-step code if you use one.
@@ -582,7 +593,7 @@ On the sign-in page, choose **Forgot your password?**, type your email, then the
 | Your phone | Sign in with a recovery code, then set up two-step again |
 | Your password and your phone | Forgot your password?, then sign in with a recovery code |
 | Your phone and your recovery codes | An owner with two-step on can turn yours off. The only owner needs whoever runs the server: `manage disable-two-step` |
-| Your password and your email | An owner can reset your password. The only owner needs whoever runs the server: `manage reset-password` |
+| Your password and your email | An owner can reset your password. The only owner needs whoever runs the server: `manage reset-password`. Then change your address on the Account page, or `manage set-email` does it |
 | Everything | Whoever runs the server can do both. On a shared server, they must be sure it's really you first |
 
 ### Two-step sign-in

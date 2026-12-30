@@ -36,9 +36,12 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/auth/reset` | Where this browser is up to: `step` is `email`, `code` or `password` |
 | POST | `/auth/reset/code` | `{code}`: 5 tries per code, 30 an hour per network address. Another browser gets 400, "Finish in the browser where you asked for the code", right or wrong |
 | POST | `/auth/reset/password` | `{new_password}`, within 15 minutes of the right code. Ends every session, signs nobody in, and leaves two-step sign-in as it is |
-| GET | `/auth/email` | Your own address: `{email, confirmed, delivery, waiting}`. `delivery` is `sent`, `caught` (email isn't set up, so it's kept on this computer) or `unavailable`. `waiting` is the code you can still type in: `{reference, expires_at, tries_left, not_sent}`, never the code |
+| GET | `/auth/email` | Your own address: `{email, confirmed, delivery, waiting, changing}`. `delivery` is `sent`, `caught` (email isn't set up, so it's kept on this computer) or `unavailable`. `waiting` is the code you can still type in: `{reference, expires_at, tries_left, not_sent}`, never the code. `changing` is the same for a new address, with its `new_email` |
 | POST | `/auth/email/send-code` | Email a new code to your own address; the one before it stops working. 4 an hour and 8 a day per account; 409 if it's confirmed already or email can't be sent |
 | POST | `/auth/email/confirm` | `{code}`: confirm your address. 5 tries per code, 15 minutes |
+| POST | `/auth/email/change` | `{new_email, current_password, code}` (`code` when two-step is on): email a code to the new address. Counts towards the same 4 an hour and 8 a day. The same answer if that address has an account |
+| POST | `/auth/email/change/confirm` | `{code}`: use the new address from now on. Ends your other sessions and tells the old address; 409 if the address got an account in the meantime |
+| DELETE | `/auth/email/change` | Stop a change that's waiting for its code |
 | GET / PUT | `/email/settings` | Your own weekly email summary setting: `{available, problem, weekly_summary, time_zone, last_sent_at, last_error}`. PUT `{weekly_summary, time_zone}` (an IANA name such as `Europe/London`); 409 when turning it on while the server can't send email. There is no way to change anyone else's |
 | POST | `/email/preview` | This week's summary for you, as it would be sent: `{subject, text, html, would_send}`. Sends and saves nothing |
 | GET | `/email/preview.html` | The same email as a page, with its own strict Content-Security-Policy (no scripts, frameable only by Security Hub), for the Account page's preview |

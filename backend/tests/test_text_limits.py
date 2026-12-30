@@ -40,6 +40,7 @@ STORED_ELSEWHERE = {
     ("SetupRequest", "profile"): models.WorkspaceSettings.profile,
     ("SignupRequest", "profile"): models.WorkspaceSettings.profile,
     ("DeviceReportUpload", "platform"): models.Device.platform,
+    ("ChangeEmail", "new_email"): models.EmailCode.new_address,
 }
 
 # Never stored: compared with something, or only a hash is kept.
@@ -55,6 +56,7 @@ NOT_STORED = {
     ("DeleteWorkspaceRequest", "code"), ("LeaveRequest", "password"), ("LeaveRequest", "code"),
     ("TwoStepPassword", "password"), ("TwoStepConfirm", "password"), ("TwoStepConfirm", "code"),
     ("OwnerCode", "code"), ("TypedCode", "code"),
+    ("ChangeEmail", "current_password"), ("ChangeEmail", "code"),
     ("Ask", "email"), ("ResetCode", "code"), ("NewPassword", "new_password"),
 }
 

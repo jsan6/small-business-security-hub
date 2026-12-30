@@ -1,7 +1,7 @@
 """Codes sent by email: 8 digits that work once, for 15 minutes, with 5 tries.
 
-Used to confirm that an address is yours (email_address_api.py), and to reset a
-forgotten password (password_reset_api.py).
+Used to confirm that an address is yours, or a new one before it replaces it
+(email_address_api.py), and to reset a forgotten password (password_reset_api.py).
 
 The code itself is never stored, logged or shown by the site. The database holds
 an HMAC of it, made with the data key. There are only 100 million codes, so a
@@ -40,6 +40,7 @@ TRIES = 5
 
 CONFIRM = "confirm"
 RESET = "reset"
+CHANGE = "change"
 
 # Emails with a code, for one account: 4 an hour and 8 a day.
 hourly_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=4, max_per_client=10)
@@ -117,17 +118,23 @@ def count(user: models.User, client: str) -> None:
         limiter.record_failure(f"user:{user.id}", client)
 
 
-def start(db: Session, user: models.User, purpose: str) -> models.EmailCode:
+def start(db: Session, user: models.User, purpose: str, new_address: str | None = None) -> models.EmailCode:
     """A new row, and any earlier one for the same thing stops working. Commit, then call send()."""
     now = _now()
-    # Not deleted yet: SQLite would give the new row the same number, and emails on their way go by number.
-    db.execute(update(models.EmailCode).where(
-        models.EmailCode.user_id == user.id, models.EmailCode.purpose == purpose, models.EmailCode.used_at.is_(None),
-    ).values(used_at=now).execution_options(synchronize_session=False))
-    row = models.EmailCode(purpose=purpose, user_id=user.id, created_at=now, expires_at=now + LIFETIME, tries_left=TRIES)
+    stop(db, user, purpose)
+    row = models.EmailCode(purpose=purpose, user_id=user.id, new_address=new_address, created_at=now,
+                           expires_at=now + LIFETIME, tries_left=TRIES)
     db.add(row)
     db.flush()
     return row
+
+
+def stop(db: Session, user: models.User, purpose: str) -> None:
+    """Codes for this no longer work. The caller commits."""
+    # Not deleted yet: SQLite would give the new row the same number, and emails on their way go by number.
+    db.execute(update(models.EmailCode).where(
+        models.EmailCode.user_id == user.id, models.EmailCode.purpose == purpose, models.EmailCode.used_at.is_(None),
+    ).values(used_at=_now()).execution_options(synchronize_session=False))
 
 
 def start_confirming(db: Session, user: models.User, client: str) -> int | None:
@@ -153,9 +160,14 @@ def _make(number: int) -> EmailMessage | None:
         user = db.get(models.User, row.user_id) if row is not None and row.user_id is not None else None
         if user is None or not user.is_active:
             return None
+        to = row.new_address if row.purpose == CHANGE else user.email
+        if row.purpose == CHANGE and db.scalar(select(models.User.id).where(models.User.email == to)) is not None:
+            # Only whoever reads that mailbox is told. The page says the same as always.
+            return _message(to, "This email address already has a Security Hub account", _TAKEN_TEXT)
         code = new_code()
-        message = _message(user.email, "Confirm your email for Security Hub", _confirm_text(row, code))
-        row.code_hash = _hash(row, user.email, code)
+        text = _change_text(row, code) if row.purpose == CHANGE else _confirm_text(row, code)
+        message = _message(to, "Confirm your email for Security Hub", text)
+        row.code_hash = _hash(row, to, code)
         db.commit()
     return message
 
@@ -189,10 +201,26 @@ def _confirm_text(row: models.EmailCode, code: str) -> str:
             f"{DONT_SHARE}")
 
 
-def forget(db: Session, user_id: int) -> None:
-    """The password or address changed, so codes for changing them stop working. The caller commits."""
-    db.execute(delete(models.EmailCode).where(models.EmailCode.user_id == user_id, models.EmailCode.purpose != CONFIRM)
-               .execution_options(synchronize_session=False))
+def _change_text(row: models.EmailCode, code: str) -> str:
+    return (f"{_code_lines(row, code)}\n"
+            "Someone wants to use this address for their Security Hub account. If that's you, type the code on the "
+            "Account page.\n\n"
+            "Didn't ask for this? Ignore this email, and nothing will change.\n\n"
+            f"{DONT_SHARE}")
+
+
+_TAKEN_TEXT = ("Someone asked to use this address for another Security Hub account. It already has an account of its own, "
+               "so it can't be used for a second one. Nothing has changed.\n\n"
+               "If that was you, choose another address. If it wasn't, there's nothing to do.\n")
+
+
+def forget(db: Session, user_id: int, everything: bool = False) -> None:
+    """The password or address changed, so codes for changing them stop working. The caller commits.
+
+    everything: also one for confirming the address, because that's the old one now."""
+    db.execute(delete(models.EmailCode).where(
+        models.EmailCode.user_id == user_id, everything or models.EmailCode.purpose != CONFIRM,
+    ).execution_options(synchronize_session=False))
 
 
 def tell_password_changed(user: models.User) -> None:
@@ -206,6 +234,21 @@ def tell_password_changed(user: models.User) -> None:
         "If it wasn't: open Security Hub the way you always do, choose \"Forgot your password?\" and set a new one. "
         "Change the password of your email account too, because someone else may be reading it. "
         "Then tell whoever runs your Security Hub.\n")))
+
+
+def tell_address_changed(old: str) -> None:
+    """After it was saved, to the address that was replaced, confirmed or not: it's the only one that
+    can warn the person if this wasn't them. It says nothing about the account or the new address."""
+    if not plain_email(old):
+        return
+    when = _now()
+    outbox.outbox.put(lambda: _message(old, "Your Security Hub email address was changed", (
+        f"Your Security Hub account now uses a different email address. This was changed on {when.day} {when:%B %Y} "
+        f"at {when:%H:%M} UTC. This address no longer works for signing in.\n\n"
+        "If that was you, there's nothing to do.\n\n"
+        "If it wasn't, contact your workspace's owner or whoever runs your Security Hub right away. "
+        "They can put your address back.\n\n"
+        "We will never ask for your password.\n")))
 
 
 # -----------------------------------------

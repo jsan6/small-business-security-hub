@@ -35,7 +35,7 @@ from .tenancy import unscoped, use_workspace
 signup_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=50, max_per_client=5)
 _SIGNUP_KEY = "signup"
 
-# Wrong guesses of the current password when changing it: 5 per person, 20 per address, per 15 minutes.
+# Wrong guesses of the current password when changing it, or the email address: 5 per person, 20 per address, per 15 minutes.
 # Without it, someone at a computer that was left signed in could keep guessing.
 current_password_limiter = LoginLimiter()
 
@@ -505,7 +505,8 @@ def finish_two_step(
     with unscoped(db):
         user = db.get(models.User, pending.user_id)
     if (user is None or not user.is_active or not two_step.enabled(user)
-            or user.password_hash != pending.password_hash):  # changed since, however it was changed
+            # Changed since then, however it was changed.
+            or user.password_hash != pending.password_hash or user.email != pending.email):
         two_step.end_ticket(response, ticket_token)
         raise HTTPException(401, "Enter your email and password again.")
     use_workspace(db, user.workspace_id)
@@ -566,6 +567,16 @@ def me(user: models.User = Depends(_authenticated_user)):
     return user
 
 
+def check_current_password(user: models.User, password: str, request: Request) -> None:
+    """Before changing how someone signs in. Wrong guesses are limited."""
+    key, client = f"user:{user.id}", network_of(_client_id(request))
+    if wait := current_password_limiter.retry_after(key, client):
+        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
+    if not verify_password(user.password_hash, password):
+        current_password_limiter.record_failure(key, client)
+        raise HTTPException(400, "Your current password is incorrect.")
+
+
 @router.post("/change-password", response_model=schemas.MeRead)
 def change_password(
     payload: schemas.ChangePasswordRequest,
@@ -576,12 +587,7 @@ def change_password(
     audit: Audit = Depends(request_audit),
 ):
     """Works even when a password change is required. Signs out other sessions."""
-    key, client = f"user:{user.id}", network_of(_client_id(request))
-    if wait := current_password_limiter.retry_after(key, client):
-        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
-    if not verify_password(user.password_hash, payload.current_password):
-        current_password_limiter.record_failure(key, client)
-        raise HTTPException(400, "Your current password is incorrect.")
+    check_current_password(user, payload.current_password, request)
 
     if payload.new_password == payload.current_password:
         raise HTTPException(422, "Choose a password different from your current one.")
