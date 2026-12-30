@@ -1,14 +1,14 @@
 # Plan: Bad Day Mode
 
-**A plan only. Nothing here is built or decided.** Written 2026-12-30.
+**A plan only. Nothing here is built.** Written 2026-12-30. Josh agreed to all seven decisions below the same day. Ideas 1 and 2 in [docs/ideas.md](../ideas.md) come first.
 
 ## Summary
 
 A button that says **"I think I got hacked"**. It walks a stressed person through what to do, one step at a time, most urgent first. Inside Security Hub it can do a few things for them, each with one tap and a confirm. For everything else (email, bank, Apple, Google, phone company), it says what to do and links to the official page. It guides and checks. It never changes a device from afar, and never reads files or messages.
 
-## Decisions for Josh
+## Decisions (all agreed by Josh, 2026-12-30)
 
-| # | Question | I recommend | Why |
+| # | Question | Decided | Why |
 |---|---|---|---|
 | 1 | Should the steps also work **without signing in**? | **Yes**, as a public page with the guidance only | Someone whose password was changed can't sign in. That's when they need it most |
 | 2 | Is an owner told when someone starts? | **At work: yes,** and the person is told so first. **At home: the person chooses,** with nothing chosen in advance | A business needs to know. At home, the owner could be the person they're afraid of |
