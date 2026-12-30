@@ -193,7 +193,7 @@ export function SetupScreen({
           required
           maxLength={254}
           autoComplete="email"
-          hint="You'll use this to sign in. Nothing is emailed to it."
+          hint="You'll use this to sign in. You can confirm it later with a code we email you."
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -710,7 +710,7 @@ export function InviteScreen({
           required
           maxLength={254}
           autoComplete="email"
-          hint="You'll use this to sign in. Nothing is emailed to it."
+          hint="You'll use this to sign in. You can confirm it later with a code we email you."
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
