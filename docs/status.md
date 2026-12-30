@@ -78,6 +78,14 @@ The page loads only the first 50 assets, so with more, the rest don't show, can'
 
 If the link can't be checked because the connection failed, the screen says "This invite link doesn't work" (or "This sign-up link doesn't work") above the real reason, with no Try again button. The link is fine. Wanted: the reason only, and Try again (`frontend/src/components/auth/AuthScreens.tsx`).
 
+### Starting the site applies a pending migration without asking
+
+On SQLite, `app.serve` backs up the database and then applies any pending migration by itself, with no question and no before and after counts (`prepare_database()` in `backend/app/backup.py`). Wanted: refuse to start and point to `apply-migrations`, as it already refuses on PostgreSQL. Creating a brand-new database at the first start should keep working.
+
+### Clear out the old database copies and backups
+
+After encryption is switched on, the old database copies in `backend/` and the backups made before it still hold unencrypted data. Clear them out then, but **ask Josh first**.
+
 ### Is the GitHub repo meant to stay public?
 
 Decide whether the GitHub repo stays public. It's public now, and status.md lists known security gaps. If it goes private, check GitHub Actions minutes against the plan's limit.
