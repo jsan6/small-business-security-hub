@@ -12,6 +12,7 @@ import {
   type User,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
 
 const PAGE_SIZE = 50
 
@@ -314,7 +315,8 @@ export default function AuditLog() {
 
   const filtered = Boolean(category || person || from || to || q)
   const items = loaded && !loading ? loaded.items : []
-  const error = loaded && !loading ? loaded.error : ''
+  // Kept on screen while trying again.
+  const error = rangeError ? '' : loaded?.error ?? ''
 
   let statusText = ''
   if (rangeError) statusText = ''
@@ -476,7 +478,7 @@ export default function AuditLog() {
 
         {error && (
           <div className="p-4">
-            <FormError message={error} />
+            <LoadError loading={{ ready: false, busy: loading, error, reload: () => setReloads((value) => value + 1) }} />
           </div>
         )}
 

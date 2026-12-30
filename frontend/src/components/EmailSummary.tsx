@@ -14,6 +14,8 @@ import {
   type User,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 /** Every time zone this browser knows, with the ones in use always included. */
 function timeZones(...keep: string[]): string[] {
@@ -42,6 +44,8 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
   const zoneId = useId()
   const switchLabelId = useId()
   const switchHintId = useId()
+  const loading = useLoading('Unable to load your email settings.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let ignore = false
@@ -52,15 +56,16 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
         setSettings(data)
         // Once it's on, the saved zone is what counts. Until then, suggest this browser's.
         if (data.weekly_summary) setZone(data.time_zone)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load your email settings.'))
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   async function save(weeklySummary: boolean, timeZone: string, kind: 'toggle' | 'zone') {
     try {
@@ -134,13 +139,14 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
 
       <div className="mt-5 space-y-5">
         <FormError message={error} />
+        <LoadError loading={loading} />
         {notice && (
           <p role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
             {notice}
           </p>
         )}
 
-        {settings === null && !error && (
+        {settings === null && !loading.error && (
           <p role="status" className="text-sm text-slate-400">Loading…</p>
         )}
 

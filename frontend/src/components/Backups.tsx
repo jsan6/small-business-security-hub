@@ -13,6 +13,7 @@ import {
   type BackupStatus,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
 
 const KIND_LABELS: Record<BackupKind, string> = {
   auto: 'Automatic',
@@ -320,7 +321,10 @@ export default function Backups() {
       </div>
 
       <div className="mt-5 space-y-5">
-        <FormError message={error || loadError} />
+        <FormError message={error} />
+        <LoadError
+          loading={{ ready: status !== null, busy: loading, error: loadError, reload: () => setReload((value) => value + 1) }}
+        />
 
         <div role="status">
           {message && (
@@ -330,7 +334,7 @@ export default function Backups() {
           )}
         </div>
 
-        {loading && !status && <p className="text-sm text-slate-400">Loading backups…</p>}
+        {loading && !status && !loadError && <p className="text-sm text-slate-400">Loading backups…</p>}
 
         {status && !status.supported && (
           <p className="text-sm text-slate-300">

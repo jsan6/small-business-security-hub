@@ -131,3 +131,6 @@ jobs:
       - name: Frontend tests
         run: npm run test
       - run: npm run build
+      # Drives the Chrome already on GitHub's machines; nothing is installed.
+      - name: Page tests, in Chrome
+        run: npm run test:pages

@@ -4,6 +4,7 @@ from contextlib import nullcontext
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import login_events, models, pwned_passwords, schemas, signup_links, two_step
@@ -32,6 +33,8 @@ from .tenancy import unscoped, use_workspace
 # New workspaces per address, when sign-up is open: 5 an hour, 50 in total.
 signup_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=50, max_per_client=5)
 _SIGNUP_KEY = "signup"
+
+EMAIL_TAKEN = "An account with that email already exists. Sign in instead."
 
 # -----------------------------------------
 # Dependencies
@@ -137,6 +140,24 @@ def _email_taken(db: Session, email: str) -> bool:
         return db.scalar(select(models.User.id).where(models.User.email == email)) is not None
 
 
+def add_account(db: Session, user: models.User, taken: str = EMAIL_TAKEN) -> None:
+    """Save a new account. 409 if someone else just got the same email.
+
+    _email_taken looks first, but two people can both look before either
+    saves. The database lets only one in, and this gives the other the usual
+    message. Everything the other had begun is undone, so their link still works.
+    """
+    email = user.email
+    db.add(user)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        if _email_taken(db, email):
+            raise HTTPException(409, taken) from None
+        raise  # something else is wrong, so don't hide it
+
+
 def _new_workspace(db: Session, profile: str) -> models.Workspace:
     """A workspace with its settings, which this session then belongs to."""
     workspace = models.Workspace()
@@ -154,8 +175,7 @@ def _create_owner(db: Session, payload: schemas.SetupRequest, email: str) -> mod
         password_hash=hash_password(payload.password),
         role="owner",
     )
-    db.add(user)
-    db.flush()
+    add_account(db, user)
     return user
 
 
@@ -291,7 +311,7 @@ def signup(
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
     if _email_taken(db, email):
-        raise HTTPException(409, "An account with that email already exists. Sign in instead.")
+        raise HTTPException(409, EMAIL_TAKEN)
 
     if link is not None:
         signup_links.claim(db, link)
@@ -646,8 +666,9 @@ def create_user(
     """Add someone with a temporary password they must change at first sign-in."""
     email = _clean_email(payload.email)
 
+    taken = "An account with that email already exists."
     if _email_taken(db, email):
-        raise HTTPException(409, "An account with that email already exists.")
+        raise HTTPException(409, taken)
 
     _check_password(payload.temporary_password, email)
 
@@ -658,7 +679,7 @@ def create_user(
         role=payload.role,
         must_change_password=True,
     )
-    db.add(user)
+    add_account(db, user, taken)
     audit.created("user", user)
     db.commit()
     db.refresh(user)

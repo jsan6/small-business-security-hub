@@ -13,6 +13,8 @@ import {
 } from '../services/api'
 import CopyButton from './CopyButton'
 import { FormError, TextField } from './auth/fields'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const STATUS: Record<SignupLinkStatus, { label: string; className: string }> = {
   unused: { label: 'Unused', className: 'bg-cyan-500/10 text-cyan-200' },
@@ -70,22 +72,26 @@ export default function SignupLinks() {
   const [created, setCreated] = useState<(SignupLink & { token: string }) | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const loading = useLoading('Unable to load sign-up links.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let ignore = false
 
     getSignupLinks()
       .then((data) => {
-        if (!ignore) setPage(data)
+        if (ignore) return
+        setPage(data)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load sign-up links.'))
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -109,7 +115,7 @@ export default function SignupLinks() {
     try {
       setError('')
       await cancelSignupLink(link.id)
-      setPage(await getSignupLinks())
+      loading.reload()
       if (created?.id === link.id) setCreated(null)
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to cancel the link.'))
@@ -146,6 +152,7 @@ export default function SignupLinks() {
       )}
 
       <FormError message={error} />
+      <LoadError loading={loading} />
 
       {created && <NewLinkNotice link={created} onDismiss={() => setCreated(null)} />}
 

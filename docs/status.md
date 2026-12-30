@@ -49,6 +49,9 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | "Can't reach the server" shows developer wording to everyone ("Unable to reach the API. Check that the backend is running."). Wanted for users: "Couldn't reach Security Hub. Check your connection and try again."; keep the developer wording only in development | `apiErrorMessage` in `api.ts` | Found 2026-12-29. **Fixed** in PR #44. |
 | Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29. **Fixed** in PR #44. It was a real bug in the app, not only the tests |
 | Retest two-step setup with Google Authenticator, with the Mac plugged in. The one failure seen was the Mac sleeping on low battery, not the app | Two-step sign-in | Found 2026-12-29 |
+| When a page's data couldn't be loaded, zeros and empty lists showed under the error, as if the data were gone. The worst: Account could say two-step sign-in was "Off" when it was on. **Fixed**: only the error and a **Try again** button show, on every page that loads data. If the data had loaded before and a refresh fails, it stays, marked as from the last time it loaded. The wording and checklist also wait until it's known whether the workspace is personal or business. 42 tests in a real browser | Every page | Found and fixed 2026-12-29 |
+| `%` and `_` in the asset and audit log searches meant "anything", so searching for either found everything, and `web_1` also found `web-1`. **Fixed**: searches look for exactly what was typed, on SQLite and PostgreSQL. Capitals still don't matter, including É and é | `contains` in `database.py` | Found and fixed 2026-12-29 |
+| Two people creating an account with the same email at the same instant: only one account was made, but the other person got a server error. **Fixed**: they get the usual "An account with that email already exists. Sign in instead.", and their sign-up link or invite isn't used up. The same for invites and for adding a person | `add_account` in `auth.py` | Found and fixed 2026-12-29 |
 | The `assets` table had leftover defaults on `criticality` ('medium') and `status` ('active') in databases from before Alembic. **Fixed** by migration `c41f7a9e2d63`; run `apply-migrations` once on such a database | `assets` table | Found and fixed 2026-12-29 |
 
 ## Fix before deploy
@@ -67,30 +70,13 @@ A hosted server runs in UTC, so in the evening in the Americas its date is alrea
 | `backend/app/reminders.py:456` | Nothing: it allows 2 days either way. Listed so it isn't "found" again |
 | `frontend/src/services/api.ts:1406`, `backend/app/audit_api.py:167` | A file downloaded in the evening has tomorrow's date in its name |
 
-### Pages that look empty when they fail to load
+### The Asset Inventory page stops at 50 assets
 
-When a page's data can't be loaded, the error shows, but so do zeros and empty lists under it, as if the data were gone. Wanted: only the error, with a **Try again** button, on every page that loads data. Checked in the browser with every request failing:
+The page loads only the first 50 assets, so with more, the rest don't show, can't be found with the page's search, and "Total Assets" says 50. Reports and the score use all of them. Wanted: load every asset (`getAssets()` in `frontend/src/App.tsx`; `getAllAssets()` already exists). Found by reading the code, not yet seen on screen.
 
-| Page | Shown under the error |
-|---|---|
-| Risk Register | "Open Risks 0", "No risks found", "Create your first risk" |
-| Remediation | "Open Actions 0", "Overdue 0", "No remediation actions yet" |
-| Asset Inventory | "Total Assets 0", "No matching assets found" |
-| Security Assessments | "0 of 21 controls assessed", every control "Not assessed" |
-| Account, two-step sign-in | **"Off" and a "Turn on" button, even if it's on** |
-| Domain check | "Add your business's domain above to run the first check" |
-| Overview | Dashes for the counts (fine), but "No matching assets found" in the asset list |
-| Devices | "Loading devices…" that never ends |
+### Invite and sign-up links look broken when the server can't be reached
 
-Reports, Audit Log, Wrapped, Admin and Feedback, and the rest of the Account page, show no false data, but need the Try again button too.
-
-### Searches treat `%` and `_` as "anything"
-
-In the asset search and the audit log search (`backend/app/main.py`, `backend/app/audit_api.py`), `%` matches any text and `_` any one character. Searching for `_` or `%` finds everything, and `web_1` also finds `web-1`. Nobody can see another workspace's records this way. Wanted: search for exactly what was typed.
-
-### Two sign-ups with the same email at the same instant
-
-Only one account is made, which is right, but the other person gets a server error. Wanted: "An account with that email already exists. Sign in instead.", as when the two aren't at the same instant.
+If the link can't be checked because the connection failed, the screen says "This invite link doesn't work" (or "This sign-up link doesn't work") above the real reason, with no Try again button. The link is fine. Wanted: the reason only, and Try again (`frontend/src/components/auth/AuthScreens.tsx`).
 
 ### Is the GitHub repo meant to stay public?
 

@@ -30,6 +30,8 @@ import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const POLL_WHILE_PAIRING_MS = 4000
@@ -561,6 +563,8 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
   const canManage = user.role === 'owner'
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [error, setError] = useState('')
+  const loading = useLoading('Unable to load devices.')
+  const { attempt, loaded, failed } = loading
   const [message, setMessage] = useState('')
   const [pairing, setPairing] = useState<PairingCode | null>(null)
   const [paired, setPaired] = useState<Device | null>(null)
@@ -572,27 +576,29 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
     try {
       const list = await getDevices()
       setDevices(list)
-      setError('')
+      loaded()
       return list
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to load devices.'))
+      failed(err)
       return null
     }
-  }, [])
+  }, [loaded, failed])
 
   useEffect(() => {
     let ignore = false
     getDevices()
       .then((list) => {
-        if (!ignore) setDevices(list)
+        if (ignore) return
+        setDevices(list)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load devices.'))
+        if (!ignore) failed(err)
       })
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   // While a code is waiting, look for the new device every few seconds.
   useEffect(() => {
@@ -611,7 +617,7 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
     setError('')
     setMessage('')
     try {
-      knownIds.current = new Set((devices ?? []).map((device) => device.id))
+      knownIds.current = new Set(devices?.map((device) => device.id))
       setPaired(null)
       setPairing(await createPairingCode())
     } catch (err) {
@@ -629,6 +635,7 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
 
   async function changed(text: string) {
     setMessage(text)
+    setError('')
     await load()
   }
 
@@ -645,7 +652,7 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
             The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
           </p>
         </div>
-        {canManage && !pairing && (
+        {canManage && devices !== null && !pairing && (
           <button
             ref={addButtonRef}
             type="button"
@@ -659,12 +666,13 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
       </section>
 
       <FormError message={error} />
+      <LoadError loading={loading} />
       <p role="status" className="sr-only">{message}</p>
 
       {pairing && <PairingPanel pairing={pairing} paired={paired} onClose={closePairing} />}
 
       {devices === null ? (
-        <p role="status" className="text-sm text-slate-400">Loading devices…</p>
+        !loading.error && <p role="status" className="text-sm text-slate-400">Loading devices…</p>
       ) : devices.length === 0 ? (
         <section className={`${card} text-center`}>
           <ShieldCheck size={28} className="mx-auto text-slate-500" aria-hidden="true" />

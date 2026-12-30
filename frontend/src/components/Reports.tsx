@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import {
-  AlertTriangle,
   Download,
   Printer,
   RefreshCw,
@@ -16,7 +15,6 @@ import {
   type Assessment,
   type RemediationAction,
   type Risk,
-  requestErrorMessage,
 } from '../services/api'
 import { todayISO } from '../utils/dates'
 import { useWorkspace } from '../workspace'
@@ -31,6 +29,8 @@ import {
   formatDate,
   reportToMarkdown,
 } from '../utils/report'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
 // Helpers
@@ -186,8 +186,8 @@ function Muted({ children }: { children: ReactNode }) {
 export default function Reports() {
   const { profile, wording, displayName } = useWorkspace()
   const [data, setData] = useState<ReportData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const loading = useLoading('Unable to load report data.')
+  const { attempt, loaded, failed } = loading
   const [preparedFor, setPreparedFor] = useState(() =>
     readStored(STORAGE_KEYS.preparedFor),
   )
@@ -195,41 +195,25 @@ export default function Reports() {
     readStored(STORAGE_KEYS.preparedBy),
   )
 
-  async function loadData() {
-    try {
-      setError('')
-      setLoading(true)
-      setData(await fetchReportData())
-    } catch (err) {
-      console.error('Unable to load report data:', err)
-      setError(requestErrorMessage(err, 'Unable to load report data.'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Initial load. State is only set in promise callbacks (loading already
-  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
     let ignore = false
 
     fetchReportData()
-      .then((result) => {
-        if (!ignore) setData(result)
+      .then((data) => {
+        if (ignore) return
+        setData(data)
+        loaded()
       })
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load report data:', err)
-        setError(requestErrorMessage(err, 'Unable to load report data.'))
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
+        failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   const today = todayISO()
 
@@ -296,12 +280,12 @@ export default function Reports() {
 
           <div className="flex flex-wrap gap-3">
             <button
-              onClick={() => void loadData()}
-              disabled={loading}
+              onClick={loading.reload}
+              disabled={loading.busy}
               title="Refresh report"
               className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
             >
-              <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
+              <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>
 
             <button
@@ -351,15 +335,10 @@ export default function Reports() {
           </div>
         </div>
 
-        {error && (
-          <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
-            <AlertTriangle size={18} />
-            {error}
-          </div>
-        )}
+        <LoadError loading={loading} />
       </div>
 
-      {loading && !report && (
+      {!report && !loading.error && (
         <div className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
           Building report...
         </div>

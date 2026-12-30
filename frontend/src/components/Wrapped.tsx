@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type Re
 import { ChevronLeft, ChevronRight, Download, Printer, X } from 'lucide-react'
 
 import {
-  apiErrorMessage,
   getAllAssets,
   getAssessments,
   getRemediationActions,
@@ -18,6 +17,8 @@ import { SCORE_BAND_LABELS, scoreBand, type ScoreBand } from '../utils/score'
 import { downloadBlob, svgToPng } from '../utils/svgImage'
 import { useWorkspace } from '../workspace'
 import { FortressScene } from './Fortress'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 // Each card is one SVG, 1080 × 1350 (a portrait shape that shares well). It
 // carries its own font and colours, so it saves as an image exactly as shown.
@@ -388,8 +389,8 @@ function buildCards({ data, quest }: CardContext): Card[] {
     })
   }
 
-  // 7. Next month's quest
-  {
+  // 7. Next month's quest (undefined: not loaded, or it couldn't be)
+  if (quest !== undefined) {
     const title = quest?.title ?? 'Keep your fortress standing'
     const reason = quest ? `Why it's next: ${sentence(quest.reason)}` : "Look over one checklist answer you haven't reviewed in a while."
     const next = monthName(shiftMonth(data.month, 1))
@@ -456,8 +457,10 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
   const [month, setMonth] = useState(initialMonth ?? shiftMonth(currentMonth(), -1))
   const [chosen, setChosen] = useState(Boolean(initialMonth))
   const [data, setData] = useState<WrappedData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  // Kept while another month loads, so the list of months stays.
+  const [firstMonth, setFirstMonth] = useState<string | null>(null)
+  const loading = useLoading('Unable to load your month.')
+  const { attempt, loaded, failed, reload } = loading
   const [status, setStatus] = useState('')
   const [index, setIndex] = useState(0)
   const [quest, setQuest] = useState<NextAction | null | undefined>(undefined)
@@ -482,19 +485,20 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
           return
         }
         setData(result)
+        setFirstMonth(result.first_month)
         setIndex(0)
-        setError('')
-        setLoading(false)
+        loaded()
       })
       .catch((err) => {
         if (ignore) return
-        setError(apiErrorMessage(err, 'Unable to load your month.'))
-        setLoading(false)
+        // Not the month asked for, so don't leave the last one's cards up.
+        setData(null)
+        failed(err)
       })
     return () => {
       ignore = true
     }
-  }, [month, chosen])
+  }, [month, chosen, attempt, loaded, failed])
 
   // Next month's quest: the top item from "What to do next" on the Overview.
   useEffect(() => {
@@ -504,12 +508,13 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
         if (!ignore) setQuest(buildReport({ assets, assessments, risks, actions, today: todayISO(), profile }).nextActions[0] ?? null)
       })
       .catch(() => {
-        if (!ignore) setQuest(null)
+        // Leave the card out: "nothing to do" would be a guess.
+        if (!ignore) setQuest(undefined)
       })
     return () => {
       ignore = true
     }
-  }, [profile])
+  }, [profile, attempt])
 
   const cards = useMemo(() => (data ? buildCards({ data, quest }) : []), [data, quest])
   const card = cards[Math.min(index, cards.length - 1)]
@@ -522,7 +527,8 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
 
   function pickMonth(value: string) {
     setChosen(true)
-    setLoading(true)
+    setData(null)
+    reload()
     setStatus('')
     setMonth(value)
   }
@@ -579,7 +585,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
     window.print()
   }
 
-  const months = monthChoices(data?.first_month ?? null, month)
+  const months = monthChoices(firstMonth, month)
   const button =
     'inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40'
 
@@ -621,12 +627,14 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
           </div>
         </div>
 
-        {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
+        <LoadError loading={loading} showsOlderData={false} />
 
-        {loading ? (
+        {!data ? (
+          !loading.error && (
           <p role="status" className="py-16 text-center text-sm text-slate-400">Loading your month…</p>
+          )
         ) : (
-          data && card && (
+          card && (
             <>
               <div
                 ref={cardRef}
