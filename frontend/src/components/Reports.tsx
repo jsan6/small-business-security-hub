@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Children, cloneElement, isValidElement, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 
 import {
   Download,
@@ -145,9 +145,20 @@ function Table({
   /** Index of the first right-aligned (numeric) column. */
   numericFrom?: number
 }) {
+  // On a phone each row becomes a card, so every cell carries its column's name.
+  const rows = Children.map(children, (row) =>
+    isValidElement<{ children: ReactNode }>(row)
+      ? cloneElement(row, {}, Children.map(row.props.children, (cell, index) =>
+          isValidElement(cell) && index > 0
+            ? cloneElement(cell as ReactElement<{ 'data-label'?: string }>, { 'data-label': headers[index] })
+            : cell,
+        ))
+      : row,
+  )
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-left text-sm">
+    <div className="@container overflow-x-auto">
+      <table className="@max-lg:stacked-table @max-lg:[&_td]:pr-0 [--stacked-label:#475569] w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-slate-300 text-xs uppercase tracking-wide text-slate-500">
             {headers.map((header, index) => (
@@ -165,7 +176,7 @@ function Table({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200 text-slate-800">
-          {children}
+          {rows}
         </tbody>
       </table>
     </div>

@@ -1,4 +1,6 @@
 {
+ "POST /devices/pairing-codes": {"code": "MADE-UP1", "expires_at": "2026-12-30T04:15:00Z"},
+ "/devices/install-command": {"platform": "macos", "version": "1.6.0", "size": 52000, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "command": "curl -fsSL 'http://127.0.0.1:8000/api/devices/checker/macos' -o checker.py && echo 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  checker.py' | shasum -a 256 -c && python3 checker.py --pair MADE-UP1 --schedule"},
  "/auth/status": {
   "setup_required": false,
   "signup_open": false,
