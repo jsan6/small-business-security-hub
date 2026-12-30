@@ -4,10 +4,12 @@
     python -m app.serve --port 8080
     python -m app.serve --host 0.0.0.0 --certfile cert.pem --keyfile key.pem
 
-Before starting it creates or updates the database (backing it up first),
-and while it runs it makes a backup every day. On PostgreSQL it does neither:
-it refuses to start until the database is upgraded (docs/deploy.md). The frontend must already be
-built (frontend/dist); start.py in the project folder does that for you.
+The first start creates the database. After that it never changes its
+structure: it refuses to start on one that's older or newer than this code,
+and says what to do (`manage apply-migrations`, or docs/deploy.md for
+PostgreSQL). While it runs it backs up a SQLite database every day. The
+frontend must already be built (frontend/dist); start.py in the project folder
+does that for you.
 """
 
 import argparse

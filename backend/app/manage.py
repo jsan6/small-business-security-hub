@@ -47,7 +47,7 @@ import getpass
 import sys
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 
 from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, sealing, two_step
 from .audit import cli_audit
@@ -132,6 +132,12 @@ def make_backup() -> int:
     except backup.BackupError as error:
         print(error, file=sys.stderr)
         return 1
+
+    if backup.version_problem():
+        # Still worth having, but don't write to a database this code doesn't match.
+        print(f"Backup saved: {info.path}")
+        print("The database is older or newer than this code, so the backup isn't in its audit log.")
+        return 0
 
     with SessionLocal() as db, server_wide(db):
         cli_audit(db).log(
@@ -220,6 +226,8 @@ def restore(file: str, assume_yes: bool) -> int:
 
 
 def _encrypted() -> bool:
+    if not inspect(backup.engine).has_table("encryption_keys"):
+        return False  # from before there was such a thing
     with SessionLocal() as db:
         return sealing.in_use(db) is not None
 
@@ -364,7 +372,13 @@ def delete_workspace(email: str) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+# These work whatever version the database is at: they're how it's saved, put
+# back or upgraded, or they only use the key's file. Everything else is refused
+# on a database that's older or newer than this code, including any new command.
+ANY_VERSION = {"backup", "list-backups", "restore", "test-migration", "apply-migrations", "key copy", "key check"}
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.manage")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -419,10 +433,18 @@ def main(argv: list[str] | None = None) -> int:
     summaries.add_argument("--dry-run", action="store_true", help="Only show who would get one")
     test = commands.add_parser("test-email", help="Send a test summary to one account's own address")
     test.add_argument("email")
+    return parser
 
+
+def main(argv: list[str] | None = None) -> int:
     if key_commands.refuse_typed_key(sys.argv[1:] if argv is None else argv):
         return 2
-    args = parser.parse_args(argv)
+    args = _parser().parse_args(argv)
+
+    name = f"key {args.key_command}" if args.command == "key" else args.command
+    if name not in ANY_VERSION and (problem := backup.version_problem()):
+        print(problem, file=sys.stderr)
+        return 1
 
     if args.command == "list-users":
         return list_users()

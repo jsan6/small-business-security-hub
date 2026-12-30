@@ -211,7 +211,7 @@ uvicorn app.main:app --reload
 - Health check: http://127.0.0.1:8000/health
 - Interactive API docs: http://127.0.0.1:8000/docs
 
-In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) the first time. After that, use the commands in [Testing and applying migrations](#testing-and-applying-migrations) whenever you pull or write a migration.
+In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. It refuses to start until the database matches the code. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) the first time. After that, use the commands in [Testing and applying migrations](#testing-and-applying-migrations) whenever you pull or write a migration.
 
 Only one copy of the site can use a SQLite database at a time: a second `app.serve` or `uvicorn` on the same database says so and stops. The lock is on `security_hub.db.lock`. The system releases it when the site ends, even after a crash, so that file can stay where it is.
 
@@ -249,7 +249,9 @@ python -m app.manage apply-migrations   # stop the site first; backs up, asks, t
 
 - **`test-migration`** copies the database, then goes up, down one step and up again on the copy only. It compares record counts and table structure after each step and prints PASS or FAIL. The real file is only read, and its checksum is compared before and after. If someone uses the site during the test, the checksum changes and the test fails, so stop the site and run it again. It doesn't compare the contents of each record.
 - **`apply-migrations`** refuses while the site is running. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question. If the upgrade fails, it prints the command that puts the backup back.
-- **Starting the site also applies new migrations** (`start.py` and `app.serve`), after a checked backup and without asking. Run `apply-migrations` before starting the site on new code if you want to see it first.
+- **Starting the site never applies a migration.** If the database is older than the code, `start.py`, `app.serve` and `uvicorn` all refuse, change nothing, and say to run `apply-migrations`. Only a brand-new database is created on the first start.
+- **A database that's newer than the code is refused too**, for example after going back to an old branch. Old code could misread newer data. Go back to the newer code, or restore a backup made with the older one.
+- **`manage` commands check the same thing.** These work on any version, because they're how you save, put back or upgrade the data: `backup`, `list-backups`, `restore`, `test-migration`, `apply-migrations`, `key copy` and `key check`. A backup made while the versions differ isn't written to the audit log.
 - **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
 - Both commands work only with SQLite files. For PostgreSQL, follow [Upgrading the database](deploy.md#upgrading-the-database). There, `alembic upgrade` and `downgrade` are refused without `-x i-have-a-snapshot=yes`.
 
