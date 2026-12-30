@@ -626,9 +626,11 @@ class BackupRead(BaseModel):
     kind: str
     created_at: datetime
     size_bytes: int
+    before_encryption: bool
 
 
 class BackupStatus(BaseModel):
+    encryption_fingerprint: str | None  # identifies the key in use; never the key
     supported: bool
     automatic: bool
     keep_automatic: int

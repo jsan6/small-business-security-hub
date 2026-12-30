@@ -1,4 +1,4 @@
-"""Encrypting and reading back (app/sealing.py): off for now, and right when it's on."""
+"""Encrypting and reading back (app/sealing.py)."""
 
 import base64
 import json
@@ -36,6 +36,7 @@ def use(engine, made: data_key.DataKey) -> None:
 
 @pytest.fixture
 def off(key):
+    """Something is wrong: the database names no key."""
     engine = databases.new_database()
     with engine.begin() as connection:
         connection.execute(models.EncryptionKey.__table__.delete())
@@ -82,6 +83,33 @@ def add_everything(db: Session) -> dict:
     db.add_all(items.values())
     db.commit()
     return items
+
+
+def add_plain(engine) -> None:
+    """The same, stored readable, as the code from before encryption did. Written straight to the tables."""
+    now = models.utc_now()
+    rows = [
+        ("workspaces", dict(id=1)),
+        ("users", dict(id=1, email="a@example.com", name="A", password_hash="x", role="owner", two_step_secret=SECRET)),
+        ("devices", dict(id=1, name="Mac", platform="macos", model="M", os_name="macOS", os_version="26", token_hash="t")),
+        ("mobile_devices", dict(id=1, name="Phone", kind="iphone")),
+        ("domains", dict(id=1, name="example.com", verification_code="v")),
+        ("device_reports", dict(id=1, device_id=1, collected_at=now, checker_version="1", os_version="26",
+                                passed=0, failed=1, unknown=0, checks=CHECKS)),
+        ("mobile_checks", dict(id=1, mobile_device_id=1, done=0, not_done=1, answers={"SECRET-ANSWER": "not_yet"})),
+        ("domain_scans", dict(id=1, domain_id=1, kind="basic", results=[{"detail": "SECRET-RESULT"}])),
+        ("audit_events", dict(id=1, occurred_at=now, action=sealing.AUDIT_ACTION, summary="Self-checked",
+                              changes={"answers": [None, {"SECRET-AUDIT": "not_yet"}]})),
+    ]
+    with engine.begin() as connection:
+        for name, values in rows:
+            table = models.Base.metadata.tables[name]
+            if name == "workspaces":
+                if connection.scalar(select(table.c.id)) is not None:
+                    continue
+            elif "workspace_id" in table.c:
+                values["workspace_id"] = 1
+            connection.execute(insert(table).values(**values))
 
 
 READ = {
@@ -180,15 +208,26 @@ def test_problems_never_hold_the_value_or_the_key():
 
 
 # -----------------------------------------
-# Off: what the migration leaves
+# A database that names no key
 # -----------------------------------------
 
-def test_nothing_is_encrypted_while_its_off(off):
-    items = add_everything(off)
-    assert sealing.MARK not in everything_stored(off)
-    assert all(hidden in everything_stored(off) for hidden in HIDDEN)
-    for table, (field, value) in READ.items():
-        assert getattr(items[table], field) == value
+def test_nothing_is_saved_readable_if_no_key_is_named(off):
+    with pytest.raises(sealing.SealingError, match="Nothing was saved") as error:
+        add_everything(off)
+    assert SECRET not in str(error.value)
+    off.rollback()
+    assert not [hidden for hidden in HIDDEN if hidden in everything_stored(off)]
+    assert off.scalar(select(models.User.id)) is None
+
+
+def test_a_readable_value_is_refused_if_no_key_is_named(off):
+    add_plain(off.get_bind())
+    for table, (field, _) in READ.items():
+        if table != "audit_events":
+            model = {mapper.class_.__tablename__: mapper.class_ for mapper in models.Base.registry.mappers}[table]
+            with pytest.raises(sealing.Unreadable, match="should be"):
+                getattr(off.scalar(select(model)), field)
+    assert off.scalar(select(models.AuditEvent)).changes == {"answers": [None, "can't be read"]}
 
 
 def test_the_migration_adds_one_empty_table_and_changes_nothing_else(key):
@@ -211,8 +250,7 @@ def test_the_migration_adds_one_empty_table_and_changes_nothing_else(key):
                     for name in tables}
 
     go("c41f7a9e2d63")
-    with open_session_plain(engine) as db:
-        add_everything(db)
+    add_plain(engine)
     before = contents()
     assert SECRET in str(before["users"])
 
@@ -234,16 +272,6 @@ def test_the_migration_adds_one_empty_table_and_changes_nothing_else(key):
     with engine.connect() as connection:
         assert connection.execute(text("SELECT COUNT(*) FROM encryption_keys")).scalar() == 1
     engine.dispose()
-
-
-def open_session_plain(engine) -> Session:
-    """For a database from before encryption_keys: nothing can be on there."""
-    patch = pytest.MonkeyPatch()
-    patch.setattr(sealing, "in_use", lambda connection, **_hold: None)
-    db = open_session(engine)
-    close = db.close
-    db.close = lambda: (close(), patch.undo())
-    return db
 
 
 # -----------------------------------------
@@ -408,8 +436,8 @@ def test_an_unreadable_secret_leaves_two_step_on_and_recovery_codes_working(lost
     assert not two_step.enabled(user)
 
 
-def test_an_ordinary_wrong_code_says_what_it_always_did(off):
-    user = add_everything(off)["users"]
+def test_an_ordinary_wrong_code_says_what_it_always_did(on):
+    user = add_everything(on)["users"]
     assert two_step.wrong_code(user) == two_step.WRONG_CODE
 
 
@@ -417,10 +445,10 @@ def test_an_ordinary_wrong_code_says_what_it_always_did(off):
 # Starting the site
 # -----------------------------------------
 
-def test_the_site_starts_with_the_right_key_or_with_encryption_off(off, key, monkeypatch, tmp_path):
-    assert sealing.why_not_ready(off) is None
+def test_the_site_starts_only_with_a_key_named_and_the_right_one_here(off, key, monkeypatch, tmp_path):
+    assert "should be encrypted" in sealing.why_not_ready(off)
     monkeypatch.setenv(data_key.FILE_VARIABLE, str(tmp_path / "none.key"))
-    assert sealing.why_not_ready(off) is None
+    assert "should be encrypted" in sealing.why_not_ready(off)
     monkeypatch.setenv(data_key.FILE_VARIABLE, str(tmp_path / "data.key"))
     use(off.get_bind(), key)
     assert sealing.why_not_ready(off) is None

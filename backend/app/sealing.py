@@ -1,8 +1,9 @@
 """Encrypting the few values a stolen database mustn't give away (step 7).
 
-NOT SWITCHED ON YET. Values are encrypted only while the table encryption_keys
-names a key in use. The migration that adds it leaves it empty, so everything
-is still stored as before. Switching on is a later, separate step.
+Always on: the newest migration encrypts what was there and names the key in
+the table encryption_keys, and a new database gets its key before it's made.
+If that table ever names no key, something is wrong, so nothing is saved
+readable instead: the site won't start, and saving one of these values fails.
 
 What's covered: two-step secrets, device reports' checks, phone check answers
 (and their copies in the audit log), and domain check results.
@@ -25,8 +26,11 @@ by the events at the end of this file.
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import logging
+import re
 import secrets
 
 from cryptography.exceptions import InvalidTag
@@ -151,7 +155,7 @@ def listed(connection) -> list:
 
 
 def in_use(connection, *, hold: bool = False):
-    """The row in encryption_keys for the key new values are encrypted with, or None while it's off.
+    """The row in encryption_keys for the key new values are encrypted with. None should never happen.
 
     Takes a session or a connection. hold: don't let the key be changed until
     this transaction ends (PostgreSQL; on SQLite the site is stopped for that).
@@ -166,11 +170,11 @@ def in_use(connection, *, hold: bool = False):
     return connection.execute(query.with_for_update(read=True) if hold else query).first()
 
 
-def _key_for_saving(connection) -> data_key.DataKey | None:
-    """None while encryption is off. Never falls back to plain text once it's on."""
+def _key_for_saving(connection) -> data_key.DataKey:
+    """Never falls back to plain text."""
     row = in_use(connection, hold=True)
     if row is None:
-        return None
+        raise SealingError("Nothing was saved: this database should be encrypted, but it doesn't say with which key.")
     key = keys(connection).get(row.version)
     if key is None or key.fingerprint != row.fingerprint:
         raise SealingError(
@@ -179,11 +183,18 @@ def _key_for_saving(connection) -> data_key.DataKey | None:
     return key
 
 
+NOT_ON = (
+    "This database should be encrypted, but it doesn't say with which key, so something else may have changed it. "
+    "Security Hub won't start, because what you save next wouldn't be protected. Nothing was changed. "
+    "Restore your newest good backup: python -m app.manage restore <file>"
+)
+
+
 def why_not_ready(db: Session) -> str | None:
-    """Why the site mustn't start: encryption is on, and the right key isn't here."""
+    """Why the site mustn't start: encryption isn't on, or the right key isn't here."""
     row = in_use(db)
     if row is None:
-        return None
+        return NOT_ON
     found, _ = data_key.available()
     if any((key.version, key.fingerprint) == (row.version, row.fingerprint) for key in found):
         return None
@@ -228,11 +239,9 @@ def open_stored(connection, stored, table: str, column: str, record: int):
     """A stored value, opened. None stays None."""
     if stored is None:
         return None
-    if is_sealed(stored):
-        return unseal(stored, keys(connection), table, column, record)
-    if connection is not None and in_use(connection) is not None:
+    if not is_sealed(stored):
         raise Unreadable(f"{table}.{column}, record {record}: it isn't encrypted, and should be")
-    return stored
+    return unseal(stored, keys(connection), table, column, record)
 
 
 def log_unreadable(error: Unreadable) -> None:
@@ -277,6 +286,31 @@ def open_changes(connection, action: str, changes: dict | None, record: int) -> 
 
 
 # -----------------------------------------
+# Dismissed reminders
+# -----------------------------------------
+
+# Named after a hash of which checks failed. There are few enough checks that
+# someone with the database could try every combination, so the key is mixed in.
+_NAMES_CHECKS = re.compile(r"(device:\d+:failing|phone:\d+:fix):([0-9a-f]{16})")
+
+
+def hide_reminder(key: data_key.DataKey, name: str) -> str:
+    """A reminder's name as it's stored: the same name and key always give the same."""
+    if (match := _NAMES_CHECKS.fullmatch(name)) is None:
+        return name
+    mixed = hmac.new(key.material, b"security-hub reminder 1 " + match[2].encode(), hashlib.sha256)
+    return f"{match[1]}:{mixed.hexdigest()[:16]}"
+
+
+def reminder_name(connection, name: str) -> str:
+    row = in_use(connection)
+    key = keys(connection).get(row.version) if row else None
+    if key is None or key.fingerprint != row.fingerprint:
+        raise SealingError("The data key isn't here.")
+    return hide_reminder(key, name)
+
+
+# -----------------------------------------
 # Whole rows (the workspace download)
 # -----------------------------------------
 
@@ -308,7 +342,7 @@ def open_row(connection, table: str, row: dict) -> dict:
 # -----------------------------------------
 
 def _seal_when_saved(model, column: str, only_part: str | None = None, only_when=lambda item: True) -> None:
-    """Encrypt `column` whenever a `model` is saved, if encryption is on.
+    """Encrypt `column` whenever a `model` is saved.
 
     only_part: encrypt just this entry of a dictionary.
     """
@@ -331,8 +365,7 @@ def _seal_when_saved(model, column: str, only_part: str | None = None, only_when
         found = split(getattr(item, stored))
         if found is None:
             return None
-        key = _key_for_saving(connection)
-        return None if key is None else (key, *found)
+        return _key_for_saving(connection), *found
 
     @event.listens_for(model, "before_insert")
     def hold_back(_mapper, connection, item):

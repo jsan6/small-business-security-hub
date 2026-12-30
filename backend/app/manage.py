@@ -17,6 +17,7 @@ Migrations (see app/migration_tools.py):
 
     python -m app.manage test-migration      # up, down, up on a temporary copy
     python -m app.manage apply-migrations    # stop the site first; backs up, asks, upgrades
+    python -m app.manage undo-encryption     # only to go back to the code from before encryption
 
 The key that encrypts sensitive data (see app/data_key.py and app/key_change.py):
 
@@ -47,9 +48,9 @@ import getpass
 import sys
 from pathlib import Path
 
-from sqlalchemy import inspect, select
+from sqlalchemy import select
 
-from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, sealing, swap, two_step
+from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, swap, switch_on, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -183,7 +184,8 @@ def list_backups() -> int:
     print(f"Backups in {directory} (newest first):")
     for info in backups:
         size = f"{info.size_bytes / 1024:,.0f} KB"
-        print(f"  {info.name}  {info.kind:<11}  {size:>10}")
+        note = "  made before encryption" if backup.before_encryption(info.path) else ""
+        print(f"  {info.name}  {info.kind:<11}  {size:>10}{note}")
     return 0
 
 
@@ -202,14 +204,13 @@ def restore(file: str, assume_yes: bool) -> int:
             print("Nothing changed.")
             return 1
 
-    was_encrypted = _encrypted()
+    if backup.before_encryption(source):
+        print("This backup was made before encryption. Your restored data will be encrypted. The backup file itself won't be.")
     try:
         safety = backup.restore_backup(source)
     except backup.BackupError as error:
         print(error, file=sys.stderr)
         return 1
-    if was_encrypted and not _encrypted():
-        print("WARNING: this backup is from before encryption was switched on, so your data isn't encrypted now.")
 
     with SessionLocal() as db, server_wide(db):
         cli_audit(db).log(
@@ -225,11 +226,12 @@ def restore(file: str, assume_yes: bool) -> int:
     return 0
 
 
-def _encrypted() -> bool:
-    if not inspect(backup.engine).has_table("encryption_keys"):
-        return False  # from before there was such a thing
-    with SessionLocal() as db:
-        return sealing.in_use(db) is not None
+def undo_encryption() -> int:
+    try:
+        return switch_on.undo()
+    except (backup.BackupError, db_lock.DatabaseInUse, swap.SwapRefused) as error:
+        print(f"{error}\nEncryption wasn't undone.", file=sys.stderr)
+        return 1
 
 
 def disable_two_step(email: str) -> int:
@@ -375,7 +377,10 @@ def delete_workspace(email: str) -> int:
 # These work whatever version the database is at: they're how it's saved, put
 # back or upgraded, or they only use the key's file. Everything else is refused
 # on a database that's older or newer than this code, including any new command.
-ANY_VERSION = {"backup", "list-backups", "restore", "test-migration", "apply-migrations", "key copy", "key check"}
+# "key found" and "key lost" are how to have a key before the update that needs
+# one. On such a database they only touch the key's file, never the database.
+ANY_VERSION = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
+               "key copy", "key check", "key found", "key lost"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -405,6 +410,10 @@ def _parser() -> argparse.ArgumentParser:
         "apply-migrations", help="Back up the database, then upgrade it to the newest version (stop the site first)",
     )
     apply_parser.add_argument("--yes", action="store_true", help="Don't ask for confirmation")
+
+    commands.add_parser(
+        "undo-encryption", help="Store everything readable again, to go back to the code from before encryption",
+    )
 
     key = commands.add_parser("key", help="The data key: save, check, change, or put back a copy")
     key_actions = key.add_subparsers(dest="key_command", required=True)
@@ -458,6 +467,8 @@ def main(argv: list[str] | None = None) -> int:
         return test_migration()
     if args.command == "apply-migrations":
         return apply_migrations(args.yes)
+    if args.command == "undo-encryption":
+        return undo_encryption()
     if args.command == "key":
         if args.key_command in ("copy", "check"):
             return getattr(key_commands, args.key_command)(args.new)

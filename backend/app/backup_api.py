@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from . import backup, models, schemas, tenancy
+from . import backup, models, schemas, sealing, tenancy
 from .audit import Audit, request_details
 from .auth import get_audit, require_owner
 from .database import SessionLocal, get_db
@@ -42,6 +42,7 @@ def _read(info: backup.BackupInfo) -> dict:
         "kind": info.kind,
         "created_at": info.created_at,
         "size_bytes": info.size_bytes,
+        "before_encryption": backup.before_encryption(info.path),
     }
 
 
@@ -50,9 +51,12 @@ def _bad_request(error: backup.BackupError) -> HTTPException:
 
 
 @router.get("", response_model=schemas.BackupStatus)
-def get_backups():
+def get_backups(db: Session = Depends(get_db)):
+    in_use = sealing.in_use(db)
+    fingerprint = in_use.fingerprint if in_use else None
     if not backup.supported():
         return {
+            "encryption_fingerprint": fingerprint,
             "supported": False,
             "automatic": False,
             "keep_automatic": backup.auto_keep(),
@@ -63,6 +67,7 @@ def get_backups():
 
     backups = backup.list_backups()
     return {
+        "encryption_fingerprint": fingerprint,
         "supported": True,
         "automatic": backup.automatic_backups_enabled,
         "keep_automatic": backup.auto_keep(),

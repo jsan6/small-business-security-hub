@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import NullCharacterError, contains, get_db
-from . import backup, db_lock, models, schemas, score, usage
+from . import backup, db_lock, models, schemas, score, sealing, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -48,11 +48,16 @@ if _certificate_warning := pwned_passwords.startup_warning():
 async def lifespan(_app: FastAPI):
     """Hold the database's lock while `uvicorn app.main:app` runs. app.serve takes it itself.
 
-    Refuses to start on a database that's older or newer than this code.
+    Refuses to start on a database that's older or newer than this code, or
+    that isn't encrypted, or whose key isn't here.
     """
     with db_lock.hold(backup.database_path()) if backup.supported() else nullcontext():
         if problem := backup.version_problem():
             raise backup.BackupError(problem)
+        if backup.supported() or backup.engine.dialect.name == "postgresql":
+            with Session(backup.engine) as db:
+                if problem := sealing.why_not_ready(db):
+                    raise backup.BackupError(problem)
         yield
 
 

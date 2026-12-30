@@ -111,7 +111,7 @@ Next up:
 3. Downloadable releases with the web interface already built, so installing doesn't need Node.js.
 4. PostgreSQL deployment, configurable CORS origins, and a shared store for sign-in rate limits.
 
-Before any production use, it still needs encryption at rest, off-site copies of backups and the audit log, secret management, privacy terms and an independent security review. During development, use synthetic data only, and don't expose the development servers to the internet.
+Before any production use, it still needs off-site copies of backups and the audit log, secret management, privacy terms and an independent security review. During development, use synthetic data only, and don't expose the development servers to the internet.
 
 ## License
 

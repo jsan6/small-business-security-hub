@@ -212,7 +212,8 @@ function RestoreForm() {
         />
         <p id={fileHintId} className="mt-2 text-sm text-slate-400">
           A file downloaded from this page, such as security-hub-manual-20261218-093000.db.
-          Backups from older versions are updated automatically.
+          Backups from older versions are updated automatically. If it was made before encryption, your
+          restored data will be encrypted. The backup file itself won’t be.
         </p>
       </div>
 
@@ -336,6 +337,20 @@ export default function Backups() {
 
         {loading && !status && !loadError && <p className="text-sm text-slate-400">Loading backups…</p>}
 
+        {status && (
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+            <dt className="text-slate-400">Encryption</dt>
+            <dd className="text-white">
+              {status.encryption_fingerprint ? 'On' : 'Off'}
+              <span className="mt-0.5 block text-xs text-slate-400">
+                {status.encryption_fingerprint
+                  ? `Two-step sign-in secrets and check results are stored encrypted. Key fingerprint: ${status.encryption_fingerprint}. This is not your key. It’s safe to share.`
+                  : 'This shouldn’t happen. Stop Security Hub and start it again: it says what to do.'}
+              </span>
+            </dd>
+          </dl>
+        )}
+
         {status && !status.supported && (
           <p className="text-sm text-slate-300">
             Built-in backups work with the standard SQLite database file. This installation uses a
@@ -372,6 +387,9 @@ export default function Backups() {
                           {KIND_LABELS[item.kind]} · {formatSize(item.size_bytes)} ·{' '}
                           <span className="break-all">{item.name}</span>
                         </p>
+                        {item.before_encryption && (
+                          <p className="mt-1 text-xs font-medium text-amber-200">Made before encryption</p>
+                        )}
                       </div>
                       <button
                         type="button"

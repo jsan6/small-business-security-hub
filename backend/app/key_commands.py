@@ -277,6 +277,17 @@ def _in_environment() -> bool:
     return data_key.from_environment() or data_key.hosted()
 
 
+def _other_version() -> str | None:
+    """What to do about a database this code doesn't match, or None if it does.
+
+    With one that's encrypted, it raises: only code that matches may decide about its key.
+    """
+    problem = backup.version_problem()
+    if problem and backup.site_names_a_key():
+        raise backup.BackupError(problem)
+    return problem
+
+
 def rotate() -> int:
     return _command(_rotate)
 
@@ -284,8 +295,7 @@ def rotate() -> int:
 def _rotate() -> int:
     row, unfinished = _state()
     if row is None:
-        print("Nothing is encrypted yet, so there's no key to change.")
-        return 1
+        raise DataKeyError(sealing.NOT_ON)
     current = _the_key(row)
     if unfinished or (not _in_environment() and data_key.waiting() == current):
         print("Finishing the change of key that was started before.")
@@ -369,19 +379,11 @@ def lost() -> int:
 
 
 def _lost() -> int:
+    if problem := _other_version():
+        return _lost_before_encryption(problem)
     row, _ = _state()
     if row is None:
-        try:
-            key = data_key.load()
-        except data_key.DataKeyMissing:
-            if _in_environment():
-                raise
-            key = data_key.create()
-            print("Nothing is encrypted yet, so nothing is lost. Made a new data key.")
-            print(f"Save it: {data_key.COPY_COMMAND}")
-            return 0
-        print(f"The data key is here ({key.fingerprint}), and nothing is encrypted yet. Nothing was changed.")
-        return 1
+        raise DataKeyError(sealing.NOT_ON)
     with _site_stopped():
         with engine.connect() as connection:
             missing = [item for item in key_change.open_rows(connection) if not key_change.is_here(item)]
@@ -425,6 +427,23 @@ def _lost() -> int:
     return 0
 
 
+def _lost_before_encryption(problem: str) -> int:
+    """Nothing here is encrypted yet, so a new key is all that's needed. Never touches the database."""
+    try:
+        key = data_key.load()
+    except data_key.DataKeyMissing:
+        if _in_environment():
+            raise
+        data_key.create()
+        print("Nothing is encrypted yet, so nothing is lost. Made a new data key.")
+        print(f"Save it: {data_key.COPY_COMMAND}")
+        print(f"Then check your copy: {data_key.CHECK_COMMAND}")
+        print(problem)
+        return 0
+    print(f"The data key is here ({key.fingerprint}), and nothing is encrypted yet. Nothing was changed.")
+    return 1
+
+
 def _replacement() -> data_key.DataKey:
     """The new key for after a loss: one that was made but never used, or a new one."""
     with engine.connect() as connection:
@@ -443,6 +462,14 @@ def found() -> int:
 
 
 def _found() -> int:
+    if problem := backup.version_problem():
+        # Only the key's file: the database isn't this code's to change, or even to read.
+        if _in_environment():
+            print(ON_SERVER)
+        else:
+            _put_back_file(_pasted())
+        print(problem)
+        return 0
     with engine.connect() as connection:
         rows = sealing.listed(connection)
     was_lost = [row for row in rows if row.lost_at is not None]
@@ -466,10 +493,32 @@ def _found() -> int:
     return 0
 
 
-def _put_back(rows: list) -> None:
-    """Ask for a saved key and store it. Never replaces one that's here."""
+def _pasted() -> data_key.DataKey:
     with _hidden_typing():
         key = data_key.parse(_ask())
+    if _clipboard_supported() and _clear_clipboard(key):
+        print("Cleared the key from the clipboard.")
+    return key
+
+
+def _put_back_file(key: data_key.DataKey) -> None:
+    """Without knowing which key the data needs: use this one if there's none, and never replace one that works."""
+    try:
+        here = data_key.load()
+    except DataKeyError:
+        here = None  # none, or a damaged file, which put_in_use keeps
+    if here in (None, key):
+        data_key.put_in_use(key)
+        data_key.remember_checked(key)
+        print(f"{'Put back the' if here is None else 'Already here: the'} data key with fingerprint {key.fingerprint}.")
+    else:
+        data_key.keep(key)
+        print(f"Saved the data key with fingerprint {key.fingerprint} next to the one in use ({here.fingerprint}).")
+
+
+def _put_back(rows: list) -> None:
+    """Ask for a saved key and store it. Never replaces one that's here."""
+    key = _pasted()
     current = _state()[0]
     if current is not None and (key.version, key.fingerprint) == (current.version, current.fingerprint):
         data_key.put_in_use(key)
@@ -480,5 +529,3 @@ def _put_back(rows: list) -> None:
         print(f"Saved the data key with fingerprint {key.fingerprint} next to the one in use.")
         if (key.version, key.fingerprint) not in {(row.version, row.fingerprint) for row in rows}:
             print("Your data here doesn't use it, but a backup that does can now be restored.")
-    if _clipboard_supported() and _clear_clipboard(key):
-        print("Cleared the key from the clipboard.")

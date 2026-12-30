@@ -27,7 +27,7 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, delete
+from sqlalchemy import create_engine, delete, inspect
 
 from . import data_key, models, postgresql, sealing
 from .database import BACKEND_DIR, SessionLocal, engine
@@ -293,18 +293,28 @@ def _tables(connection: sqlite3.Connection) -> set[str]:
     return {row[0] for row in rows}
 
 
-def upgrade_file(path: Path) -> None:
-    """Bring a new database, or a copy of one, up to the current schema.
+def upgrade_file(path: Path, revision: str = "head") -> None:
+    """Bring a new database, or a copy of one, up to the current schema (or an earlier version).
 
     Never the real one once it has data: alembic/env.py refuses. That's
     upgraded on a copy, which then takes its place (swap.py).
     """
-    file_engine = create_engine(f"sqlite:///{path}")
+    _migrate(path, command.upgrade, revision)
+
+
+def downgrade_file(path: Path, revision: str) -> None:
+    """The other way, for a copy only."""
+    _migrate(path, command.downgrade, revision)
+
+
+def _migrate(path: Path, change, revision: str) -> None:
+    # hide_parameters: an error mustn't show the values it was working on.
+    file_engine = create_engine(f"sqlite:///{path}", hide_parameters=True)
     try:
         with file_engine.begin() as connection:
             config = _alembic_config()
             config.attributes["connection"] = connection
-            command.upgrade(config, "head")
+            change(config, revision)
     finally:
         file_engine.dispose()
 
@@ -332,6 +342,32 @@ def existing_revision(path: Path) -> str | None:
         )
 
     return revision
+
+
+def names_a_key(path: Path) -> bool:
+    """Whether a database or backup is encrypted. One from before encryption names no key."""
+    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+    try:
+        return "encryption_keys" in _tables(connection) and connection.execute(
+            "SELECT 1 FROM encryption_keys WHERE retired_at IS NULL AND lost_at IS NULL").fetchone() is not None
+    finally:
+        connection.close()
+
+
+def site_names_a_key() -> bool:
+    """The same for the site's own database, whatever its version, on SQLite or PostgreSQL."""
+    if supported():
+        return database_path().exists() and names_a_key(database_path())
+    with engine.connect() as connection:
+        return inspect(connection).has_table("encryption_keys") and sealing.in_use(connection) is not None
+
+
+def before_encryption(path: Path) -> bool:
+    """For telling people. False if the file can't be read: restoring it says what's wrong."""
+    try:
+        return not names_a_key(path)
+    except sqlite3.DatabaseError:
+        return False
 
 
 def _is_new(path: Path) -> bool:
@@ -380,6 +416,7 @@ def prepare_database() -> list[str]:
         return []
 
     if not supported():  # an in-memory SQLite database
+        _key_for_new_database()
         config = _alembic_config()
         with engine.begin() as connection:
             config.attributes["connection"] = connection
@@ -388,15 +425,30 @@ def prepare_database() -> list[str]:
 
     path = database_path()
     if _is_new(path):
+        notes = _key_for_new_database()
         path.parent.mkdir(parents=True, exist_ok=True)
         # Create it readable only by this account: it holds password hashes.
         path.touch(mode=0o600)
         upgrade_file(path)
-        return [f"Created a new database at {path}"]
+        return [f"Created a new database at {path}", *notes]
 
     if problem := version_problem():
         raise BackupError(problem)
     return []
+
+
+def _key_for_new_database() -> list[str]:
+    """A new database is encrypted from the start, so its key comes first. Returns notes to show."""
+    notes = data_key.prepare()
+    try:
+        data_key.load()
+    except data_key.DataKeyError as error:
+        advice = "" if data_key.hosted() or data_key.from_environment() else (
+            f" If you have a saved copy: {data_key.FOUND_COMMAND}. If not, make a new one: {data_key.LOST_COMMAND}")
+        raise BackupError(
+            f"{error} A new database is encrypted from the start, so it needs a key. Nothing was created.{advice}"
+        ) from None
+    return notes
 
 
 # -----------------------------------------
@@ -463,22 +515,50 @@ def _has_active_owner(path: Path) -> bool:
         connection.close()
 
 
+def _cant_encrypt_a_restore() -> str | None:
+    from . import switch_on
+
+    path = database_path()
+    if path.exists() and names_a_key(path):
+        try:
+            data_key.load()
+        except data_key.DataKeyError as error:
+            return f"{error} Nothing was changed. Put your saved copy back: {data_key.FOUND_COMMAND}"
+        return None
+    # This is what switches encryption on here, so the key's saved copy must have been checked.
+    problem = switch_on.key_problem()
+    return problem and f"Nothing was changed. {problem}"
+
+
 def restore_backup(source: Path) -> BackupInfo:
     """Replace all data with a backup. Returns the backup made of the data it replaced.
 
     The backup is checked and brought up to the current schema on a copy
-    first, so a bad file never touches the live database. Everyone is signed
-    out afterwards, because accounts may differ in the restored data.
+    first, so a bad file never touches the live database. One from before
+    encryption is encrypted there too, with the same checks as when encryption
+    was switched on. Everyone is signed out afterwards, because accounts may
+    differ in the restored data.
     """
+    from . import swap, switch_on  # not at the top: they need this file
+
     with _lock:
-        validate_backup(source)
+        revision = validate_backup(source)
         _check_keys(source)
+        if switch_on.is_ahead_of(revision) and (problem := _cant_encrypt_a_restore()):
+            raise BackupError(f"This backup is from before encryption, so it's encrypted as it's restored. {problem}")
 
         work_dir = Path(tempfile.mkdtemp(prefix=".restore-", dir=backup_dir()))
         try:
             work = work_dir / "restore.db"
             shutil.copyfile(source, work)
-            upgrade_file(work)
+            upgrade = switch_on.Upgrade()
+            try:
+                upgrade.work(work)
+                if upgrade.old is not None:
+                    swap._rebuild(work)  # or the readable values would come along in the file's unused space
+                upgrade.check(work)
+            except (switch_on.NotProven, RuntimeError) as error:
+                raise BackupError(f"This backup couldn't be brought up to date, so nothing was changed: {error}.") from None
 
             if not _has_active_owner(work):
                 raise BackupError(

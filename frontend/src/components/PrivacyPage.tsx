@@ -45,7 +45,7 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Two-step sign-in, if you turn it on',
       holds:
-        'The secret your authenticator app shares with us to make its codes, and your recovery codes as one-way hashes (we can’t read them). Never included in “Download my data”.',
+        'The secret your authenticator app shares with us to make its codes, stored encrypted, and your recovery codes as one-way hashes (we can’t read them). Never included in “Download my data”.',
       why: 'So a code from your phone is needed as well as your password.',
       kept: 'Until you turn it off, or your account is deleted',
     },
@@ -59,13 +59,13 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Computers you pair',
       holds:
-        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found. Its key is stored only as a hash.',
+        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found (the report’s details are stored encrypted). Its key is stored only as a hash.',
       why: 'To show each computer’s security and count it in your score.',
       kept: `The newest ${facts.reports_kept_per_computer} reports per computer; the computer until you remove it`,
     },
     {
       what: 'Phones you add',
-      holds: 'Each phone’s name and type, and your answers to its checklist, with the system version if you typed it.',
+      holds: 'Each phone’s name and type, and your answers to its checklist (stored encrypted), with the system version if you typed it.',
       why: 'To show each phone’s security.',
       kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
     },
@@ -197,6 +197,18 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           {facts.hosted && <li>The company that runs our server stores the database for us.</li>}
           <li>We plan to add error reporting (Sentry) later. This page will say so before it’s switched on.</li>
         </ul>
+      </Section>
+
+      <Section id="privacy-encryption" title="What’s encrypted">
+        <p>
+          Two-step sign-in secrets, computer reports, phone checklist answers and domain check results are encrypted in
+          our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
+          them. Someone who controlled the running server could still read them, because the server needs the key.
+        </p>
+        <p>
+          Everything else can be read by whoever holds the database: names, emails, device names and models, tasks,
+          risks, notes and the audit log. Backups made before encryption was switched on aren’t encrypted.
+        </p>
       </Section>
 
       <Section id="privacy-backups" title="Backups">
