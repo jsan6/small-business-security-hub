@@ -201,6 +201,8 @@ export default function BadDayInside({ user, onUserChange }: Props) {
               Save again
             </button>
           </p>
+        ) : saving.state === 'saving' ? (
+          <p>Saving…</p>
         ) : saved ? (
           <p>Saved. You can stop, and carry on later or on another device. It’s deleted 30 days after your last change.</p>
         ) : (
