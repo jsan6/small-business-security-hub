@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import guards, security, serve
 from tests.conftest import CSRF_HEADERS, make_client
+from tests.databases import sqlite_only
 
 DEVELOPMENT = {"Origin": "http://localhost:5173"}
 
@@ -37,7 +38,7 @@ def test_a_huge_request_is_refused_before_its_read(web):
     assert guards.MAX_BODY_BYTES >= 1024 * 1024
 
 
-def send(pieces, limit=10, headers=()):
+def send(pieces, limit=10, headers=(), path="/anything", root=""):
     """Run the limit on its own, with a body that really arrives in pieces (the test client joins them)."""
     waiting = [{"type": "http.request", "body": piece, "more_body": at < len(pieces) - 1} for at, piece in enumerate(pieces)]
     got, answers = [], []
@@ -55,7 +56,7 @@ def send(pieces, limit=10, headers=()):
             if not message["more_body"]:
                 return
 
-    scope = {"type": "http", "path": "/anything", "headers": list(headers)}
+    scope = {"type": "http", "path": path, "root_path": root, "headers": list(headers)}
     asyncio.run(guards.BodyLimit(app, limit)(scope, receive, answer))
     return b"".join(got), len(waiting), [message["status"] for message in answers if "status" in message]
 
@@ -69,6 +70,14 @@ def test_a_body_in_pieces_arrives_whole_or_not_at_all():
     assert send([b"abcdef", b"ghijkl"], headers=[(b"content-length", b"2")]) == (b"", 0, [413])
 
 
+def test_only_restoring_a_backup_may_be_larger():
+    assert send([b"abcdef", b"ghijkl"], path="/backups/restore") == (b"abcdefghijkl", 0, [])
+    assert send([b"abcdef", b"ghijkl"], path="/api/backups/restore", root="/api") == (b"abcdefghijkl", 0, [])
+    for path in ("/backups", "/backups/restore/more", "/other/backups/restore"):
+        assert send([b"abcdef", b"ghijkl"], path=path)[2] == [413], path
+
+
+@sqlite_only  # restoring only exists for SQLite files; the test above covers the limit on both
 def test_restoring_a_backup_keeps_its_own_larger_limit(client, web):
     big = b"not a database" * (guards.MAX_BODY_BYTES // 10)
     refused = client.post("/backups/restore", content=big)
