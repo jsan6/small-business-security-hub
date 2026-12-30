@@ -7,7 +7,7 @@
 The first start creates the database. After that it never changes its
 structure: it refuses to start on one that's older or newer than this code,
 and says what to do (`manage apply-migrations`, or docs/deploy.md for
-PostgreSQL). While it runs it backs up a SQLite database every day. The
+PostgreSQL). It also refuses if its data isn't encrypted, or the key isn't here. While it runs it backs up a SQLite database every day. The
 frontend must already be built (frontend/dist); start.py in the project folder
 does that for you.
 """
@@ -135,7 +135,7 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
 
     import uvicorn
 
-    from . import backup, data_key, models, sealing, signup_links, two_step
+    from . import backup, data_key, models, sealing, signup_links
     from .database import SessionLocal
     from .tenancy import unscoped
     from .web import create_app
@@ -152,9 +152,8 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
         if problem := sealing.why_not_ready(db):
             print(f"Can't start: {problem}", file=sys.stderr)
             return 1
-        encrypted = sealing.in_use(db) is not None
         notes += sealing.start_notes(db)
-    notes += data_key.prepare(encrypted)
+    notes += [note for note in data_key.prepare() if note not in notes]  # a new database has said some already
 
     with SessionLocal() as db, unscoped(db):
         user_count = db.scalar(select(func.count()).select_from(models.User)) or 0
@@ -172,9 +171,6 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
         print(f"  {note}")
     if warning := signup_links.startup_warning():
         print(f"  WARNING: {warning}")
-    with SessionLocal() as db:
-        if warning := two_step.startup_warning(db):
-            print(f"  WARNING: {warning}")
     if backup.supported():
         print(f"  Data:    {backup.database_path()}")
         if args.no_auto_backup:

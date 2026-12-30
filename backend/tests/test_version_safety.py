@@ -102,7 +102,10 @@ def every_command():
 
 
 # A command that isn't in this list must be refused. Think before adding one.
-ALLOWED = {"backup", "list-backups", "restore", "test-migration", "apply-migrations", "key copy", "key check"}
+# "key found" and "key lost" are for having the key before the update that needs it: see
+# test_the_keys_file_can_be_put_right, and the same with real commands in test_key_change.py.
+ALLOWED = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
+           "key copy", "key check", "key found", "key lost"}
 
 
 def test_the_list_of_commands_is_real():
@@ -122,6 +125,28 @@ def test_commands_that_use_the_data_refuse(other_version, command, monkeypatch, 
     arguments = command.split() + (["sam@example.com"] if command in needs_email else [])
     assert manage.main(arguments) == 1
     assert matches(other_version, capsys.readouterr().err)
+
+
+@pytest.mark.parametrize("command", ["key found", "key lost"])
+def test_the_keys_file_can_be_put_right(other_version, command, monkeypatch, capsys, tmp_path):
+    """Only the file. They never use the database (other_version checks that it hasn't changed)."""
+    from app import data_key, db_lock
+
+    monkeypatch.delenv(data_key.KEY_VARIABLE)
+    monkeypatch.setenv(data_key.FILE_VARIABLE, str(tmp_path / "data.key"))
+    monkeypatch.setattr(data_key, "_skip_in_time_machine", lambda path: None)
+    saved = data_key.new_key("mac")
+    monkeypatch.setattr(key_commands, "_pasted", lambda: saved)
+    monkeypatch.setattr(key_commands, "SessionLocal", lambda: pytest.fail("it used the database"))
+    monkeypatch.setattr(key_commands, "engine", None)
+    monkeypatch.setattr(db_lock, "hold", lambda *a, **k: pytest.fail("it held the database"))
+    code = manage.main(command.split())
+    said = "".join(capsys.readouterr())
+    assert matches(other_version, said)
+    if command == "key found":
+        assert code == 0 and data_key.load() == saved
+    else:  # the copy here is encrypted, so only code that matches it may give up its key
+        assert code == 1 and not data_key.key_path().exists()
 
 
 def test_the_old_assets_script_only_touches_databases_from_before_migrations(other_version, monkeypatch):

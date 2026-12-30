@@ -143,7 +143,13 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
         . A record that a workspace was deleted, and when, is kept, with no names, emails or device details.
       </p>
 
-      <DownloadButton label="Download my data (JSON)" download={downloadWorkspaceData} />
+      <div>
+        <DownloadButton label="Download my data (JSON)" download={downloadWorkspaceData} />
+        <p className="mt-2 text-xs text-slate-400">
+          Anyone who opens this file can read it, including check results that are stored encrypted here. Your two-step
+          secret is left out.
+        </p>
+      </div>
 
       <form onSubmit={submit} noValidate className="space-y-4 border-t border-slate-800 pt-5">
         <TextField
@@ -243,6 +249,10 @@ function MemberSection({ twoStep }: { twoStep: boolean }) {
       </p>
       <div className="mt-4">
         <DownloadButton label="Download my data (JSON)" download={downloadAccountData} />
+        <p className="mt-2 text-xs text-slate-400">
+          Anyone who opens this file can read it. Your two-step
+          secret is left out.
+        </p>
       </div>
       <form onSubmit={submit} noValidate className="mt-5 max-w-md space-y-4 border-t border-slate-800 pt-5">
         <PasswordField

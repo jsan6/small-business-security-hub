@@ -11,15 +11,15 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Data | What it holds | How long |
 |---|---|---|
 | Accounts | Name, email, role, password hash, admin flag | Until the account or workspace is deleted |
-| Two-step sign-in (if turned on) | The authenticator secret (`users.two_step_secret`, **plain text until step 7 encrypts it**), when it was turned on, the last code used; recovery codes as SHA-256 hashes (`recovery_codes`). Never in "Download my data" | Until it's turned off or the account is deleted |
+| Two-step sign-in (if turned on) | The authenticator secret (`users.two_step_secret`, **encrypted**), when it was turned on, the last code used; recovery codes as SHA-256 hashes (`recovery_codes`). Never in "Download my data" | Until it's turned off or the account is deleted |
 | Workspace data | Assets, assessments, risks, tasks, domains, settings, score history, reminder state | Until deleted |
-| Computers | Name, model, OS, token hash; reports with each check's result and evidence | Newest **90** reports per computer |
-| Phones | Name, type, owner; checklist answers | Newest **20** checks per phone |
+| Computers | Name, model, OS, token hash; reports with each check's result and evidence (**encrypted**) | Newest **90** reports per computer |
+| Phones | Name, type, owner; checklist answers (**encrypted**) | Newest **20** checks per phone |
 | Sign-in records | Time, outcome, IP address, browser, OS, device type; city and country only if a GeoLite2 file is installed | **90 days** (removed by the hourly job in `app.serve`, and now and then during sign-ins) |
 | Failed sign-ins with an email that has no account | Time, IP address, browser, in a sign-in record and an audit entry that belong to no workspace. **Never what was typed**: people sometimes type their password into the email box | **30 days** (`login_events.UNKNOWN_ACCOUNT_RETENTION`) |
 | Sessions | Hash of the sign-in cookie | **14 days**, or sign-out |
 | Audit log | Who changed what, when, the IP address and User-Agent. Sign-in entries lose the IP address and User-Agent after 90 days | **No limit yet** |
-| Domain scans | Results of each domain check | **No limit yet** |
+| Domain scans | Results of each domain check (**encrypted**) | **No limit yet** |
 | Score snapshots | Score and its parts at each change | **No limit yet** |
 | Usage events | Event name, workspace, time (no person) | **No limit yet** |
 | Invites, pairing codes, sign-up links | Hashes, invited email, who created them | Usable for 14 days (sign-up links), 7 days (invites) or 15 minutes (pairing codes); **the expired rows are kept with no limit yet** |
@@ -30,6 +30,8 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 **Expired sessions** are removed when someone tries to use them. There's no sweep yet, so an expired session nobody uses again stays in the table. It can't be used to sign in.
 
 **Gaps to decide on before a wider launch:** the rows marked "no limit yet" above. The privacy page says "until you delete it" for those, which is true today. Adding limits (for example the audit log after a year) is a small, separate change.
+
+**Encrypted** means encrypted in the database with a key kept apart from it ([decision 3](decisions.md)), so a stolen database file or backup doesn't show it. Phone checklist answers are also copied into the audit log, encrypted there too. Names, emails, device names and models, and everything people type stay readable. "Download my data" gives readable check results, and says so. It leaves out the two-step secret.
 
 ## Outside services
 
@@ -42,6 +44,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 
 ## Backups
 
+- **Backups made before encryption was switched on aren't encrypted.** The Account page marks them "Made before encryption". Restoring one encrypts what it restores, but the file itself stays as it is.
 - **Built-in (SQLite):** daily automatic backups, the newest 7 kept (`BACKUP_KEEP`). Up to 20 manual, 5 before-upgrade and 5 before-restore backups are also kept. Deleted data stays in backups until they're replaced: about a week for daily backups, longer for the others.
 - **Hosted (PostgreSQL):** the provider's backups, typically 7 to 35 days. Check yours, and update the privacy page if it's outside that range.
 

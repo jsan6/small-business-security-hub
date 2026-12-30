@@ -502,8 +502,7 @@ def set_up(copy: Copy) -> dict:
     """An encrypted copy with an account, two-step sign-in, a paired computer and a phone check."""
     copy.start()
     first = data_key.parse(copy.key.read_text())
-    copy.sql("INSERT INTO encryption_keys (version, label, fingerprint, created_at) VALUES (?, ?, ?, '2026-12-29 00:00:00')",
-             first.version, first.label, first.fingerprint)
+    assert copy.sql("SELECT version, fingerprint FROM encryption_keys") == [(1, first.fingerprint)]  # from the start
     assert copy.post("/auth/setup", {"name": "Olive", "email": "olive@example.com", "password": PASSWORD}).status_code == 201
     code = copy.post("/devices/pairing-codes").json()["code"]
     token = copy.post("/devices/pair", {"code": code, "report": REPORT}).json()["token"]
@@ -651,28 +650,93 @@ def test_changing_the_key_with_the_commands_and_restoring_backups_around_it(copy
     assert code == 0, said
 
 
+def downgrade(copy: Copy) -> None:
+    """As the code from before encryption left it."""
+    from app import backup, switch_on
+
+    patch = pytest.MonkeyPatch()
+    patch.setenv(data_key.FILE_VARIABLE, str(copy.key))
+    backup.downgrade_file(copy.folder / "hub.db", switch_on.BEFORE)
+    patch.undo()
+
+
 @sqlite_only
-def test_a_backup_from_before_encryption_can_still_be_restored(copy):
-    copy.start()
-    assert copy.post("/auth/setup", {"name": "Olive", "email": "olive@example.com", "password": PASSWORD}).status_code == 201
+def test_a_backup_from_before_encryption_is_encrypted_as_its_restored(copy):
+    made = set_up(copy)
     copy.stop()
+    downgrade(copy)
+    assert copy.sql("SELECT two_step_secret FROM users") == [(made["secret"],)]
     copy.run("backup")
     plain = next((copy.folder / "backups").glob("*manual*"))
-    first = data_key.parse(copy.key.read_text())
-    copy.sql("INSERT INTO encryption_keys (version, label, fingerprint, created_at) VALUES (1, 'mac', ?, '2026-12-29')", first.fingerprint)
+
+    # On the database it came from, this would be what switches encryption on, so the key must be saved first.
+    before = (copy.folder / "hub.db").read_bytes()
     code, said = copy.run("restore", str(plain), "--yes")
-    assert code == 0 and "isn't encrypted now" in said, said
+    assert code == 1 and "hasn't been checked" in said and "Nothing was changed" in said, said
+    assert (copy.folder / "hub.db").read_bytes() == before
+    assert copy.run("key", "check", answer=made["key"].text(), prompt="Paste")[0] == 0
+
+    code, said = copy.run("restore", str(plain), "--yes")
+    assert code == 0, said
+    assert "Your restored data will be encrypted. The backup file itself won't be." in said
+    assert copy.sql("SELECT substr(two_step_secret, 1, 7) FROM users") == [("shd1.1.",)]
+    assert made["secret"].encode() not in (copy.folder / "hub.db").read_bytes()
+    assert made["secret"].encode() in plain.read_bytes()
     copy.start()
-    assert copy.sign_in()["email"] == "olive@example.com"
+    assert copy.sign_in() == {"two_step_required": True}
+    assert copy.post("/auth/login/two-step", {"code": made["recovery"][0]}).status_code == 200
+    assert copy.web.get("/devices").json()[0]["latest_report"]["checks"]
+    listed = copy.web.get("/backups").json()
+    assert listed["encryption_fingerprint"] == made["key"].fingerprint
+    assert {item["kind"]: item["before_encryption"] for item in listed["backups"]} == {"manual": True, "pre-restore": True}
 
 
 @sqlite_only
-def test_with_encryption_off_the_commands_change_nothing(copy):
-    copy.start()
+def test_the_key_can_be_put_back_or_replaced_before_encryption(copy):
+    """While the update that encrypts is waiting. The database is never touched."""
+    first = set_up(copy)["key"]
     copy.stop()
-    before = copy.key.read_text()
-    for command, says in (("rotate", "Nothing is encrypted yet"), ("lost", "nothing is encrypted yet. Nothing was changed")):
-        code, said = copy.run("key", command)
-        assert code == 1 and says in said, said
-    assert copy.key.read_text() == before and copy.sql("SELECT * FROM encryption_keys") == []
-    assert [item.name for item in copy.key.parent.iterdir()] == ["data.key"]
+    downgrade(copy)
+    before = (copy.folder / "hub.db").read_bytes()
+
+    code, said = copy.run("key", "rotate")
+    assert code == 1 and "apply-migrations" in said
+    code, said = copy.run("key", "lost")
+    assert code == 1 and "The data key is here" in said and "Nothing was changed" in said
+
+    copy.key.unlink()
+    code, said = copy.run("key", "found", answer=first.text(), prompt="Paste")
+    assert code == 0 and f"Put back the data key with fingerprint {first.fingerprint}" in said and "apply-migrations" in said
+    assert data_key.parse(copy.key.read_text()) == first and copy.key.stat().st_mode & 0o077 == 0
+    assert copy.key.with_name("data.key.checked").exists()  # pasting it back showed that the saved copy is right
+
+    # A different one never replaces it.
+    other = data_key.new_key("mac")
+    code, said = copy.run("key", "found", answer=other.text(), prompt="Paste")
+    assert code == 0 and "next to the one in use" in said
+    assert data_key.parse(copy.key.read_text()) == first
+
+    copy.key.unlink()
+    code, said = copy.run("key", "lost")
+    assert code == 0 and "Made a new data key" in said and "key check" in said
+    assert data_key.parse(copy.key.read_text()) not in (first, other)
+    assert (copy.folder / "hub.db").read_bytes() == before
+
+
+@sqlite_only
+@pytest.mark.parametrize("command", ["lost", "found"])
+def test_an_encrypted_database_from_newer_code_is_left_alone(copy, command):
+    first = set_up(copy)["key"]
+    copy.stop()
+    copy.sql("UPDATE alembic_version SET version_num = 'ffffffffffff'")
+    copy.key.unlink()
+    before = (copy.folder / "hub.db").read_bytes()
+    if command == "lost":
+        code, said = copy.run("key", "lost")
+        assert code == 1 and "newer version of Security Hub" in said
+        assert not copy.key.exists()
+    else:
+        code, said = copy.run("key", "found", answer=first.text(), prompt="Paste")
+        assert code == 0 and "Put back" in said and "newer version of Security Hub" in said
+        assert data_key.parse(copy.key.read_text()) == first
+    assert (copy.folder / "hub.db").read_bytes() == before

@@ -23,7 +23,7 @@ from sqlalchemy import create_engine
 from app import backup, database, db_lock, manage, migration_tools
 from app import web  # noqa: F401  (imported before any test swaps the database it would keep)
 from tests.conftest import BACKEND_DIR
-from tests.databases import encryption_off_only, sqlite_only
+from tests.databases import answer, sqlite_only
 
 pytestmark = sqlite_only
 
@@ -220,13 +220,12 @@ def test_other_databases_are_refused(monkeypatch, capsys, command):
 # -----------------------------------------
 
 def test_apply_backs_up_asks_and_upgrades(older_real, monkeypatch, capsys):
-    def answer(question):
-        assert question == "Apply to the real database? (yes/no) "
+    def type_it(question):
         assert [revision(info.path) for info in backup.list_backups()] == [OLDER]  # backed up before asking
         assert revision(older_real) == OLDER
-        return "yes"
+        return answer(question)
 
-    monkeypatch.setattr("builtins.input", answer)
+    monkeypatch.setattr("builtins.input", type_it)
     assert manage.main(["apply-migrations"]) == 0
     out = capsys.readouterr().out
     assert revision(older_real) == backup.head_revision()
@@ -238,12 +237,24 @@ def test_apply_backs_up_asks_and_upgrades(older_real, monkeypatch, capsys):
     assert len(backup.list_backups()) == 1
 
 
-@pytest.mark.parametrize("answer", ["no", "", "y"])
-def test_anything_but_yes_changes_nothing(older_real, monkeypatch, answer):
-    monkeypatch.setattr("builtins.input", lambda question: answer)
+@pytest.mark.parametrize("typed", ["no", "", "y", "yes"])
+def test_encrypting_needs_the_end_of_the_fingerprint(older_real, monkeypatch, typed):
+    monkeypatch.setattr("builtins.input", lambda question: typed)
     before = older_real.read_bytes()
     assert manage.main(["apply-migrations"]) == 1
     assert older_real.read_bytes() == before
+
+
+@pytest.mark.parametrize("typed", ["no", "", "y", "yes"])
+def test_anything_but_yes_changes_nothing(real, add_migration, monkeypatch, typed):
+    """Any other update."""
+    add_migration(ADD_COLUMN, DROP_COLUMN)
+    before, asked = real.read_bytes(), []
+    monkeypatch.setattr("builtins.input", lambda question: asked.append(question) or typed)
+    assert manage.main(["apply-migrations"]) == (0 if typed == "yes" else 1)
+    assert asked == ["Apply to the real database? (yes/no) "]
+    assert (real.read_bytes() == before) is (typed != "yes")
+    assert (revision(real) == "extra") is (typed == "yes")
 
 
 def damage(monkeypatch):
@@ -259,15 +270,17 @@ def damage(monkeypatch):
 
 
 def test_apply_stops_if_the_backup_is_bad(older_real, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", answer)
     damage(monkeypatch)
     before = older_real.read_bytes()
-    assert manage.main(["apply-migrations", "--yes"]) == 1
+    assert manage.main(["apply-migrations"]) == 1
     assert "didn't pass its check" in capsys.readouterr().err
     assert older_real.read_bytes() == before
     assert backup.list_backups() == [] and list(backup.backup_dir().iterdir()) == []
 
 
 def test_apply_stops_if_the_backup_differs(older_real, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", answer)
     original = backup._copy_database
 
     def incomplete(source, destination):
@@ -277,7 +290,7 @@ def test_apply_stops_if_the_backup_differs(older_real, monkeypatch, capsys):
         connection.close()
 
     monkeypatch.setattr(backup, "_copy_database", incomplete)
-    assert manage.main(["apply-migrations", "--yes"]) == 1
+    assert manage.main(["apply-migrations"]) == 1
     assert "doesn't match" in capsys.readouterr().err
     assert revision(older_real) == OLDER
 
@@ -398,7 +411,6 @@ def test_a_brand_new_real_database_can_be_created(tmp_path, monkeypatch):
     engine.dispose()
 
 
-@encryption_off_only
 def test_the_test_suites_own_migrations_are_not_blocked():
     """conftest's way: alembic_config() on the suite's existing database."""
     from alembic import command
@@ -440,6 +452,7 @@ def free_port():
 
 def test_starting_the_site_never_upgrades_the_real_database(older_real, frontend, monkeypatch, capsys):
     """It refuses and says what to run. After that it starts, on the same data."""
+    monkeypatch.setattr("builtins.input", answer)
     import uvicorn
 
     from app import serve
@@ -457,7 +470,7 @@ def test_starting_the_site_never_upgrades_the_real_database(older_real, frontend
     assert started == [] and older_real.read_bytes() == before
     assert backup.list_backups() == []  # nothing was about to change, so there's nothing to back up
 
-    assert manage.main(["apply-migrations", "--yes"]) == 0
+    assert manage.main(["apply-migrations"]) == 0
     assert serve.main(start) == 0
     assert started == [backup.head_revision()]
     assert [info.kind for info in backup.list_backups()] == ["pre-upgrade"]

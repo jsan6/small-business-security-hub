@@ -209,10 +209,18 @@ def test_a_key_others_could_read_is_made_private():
     assert stat.S_IMODE(data_key.key_path().stat().st_mode) == 0o600
 
 
-def test_the_site_starts_even_if_no_key_can_be_saved(tmp_path, monkeypatch):
+def test_a_new_site_doesnt_start_if_no_key_can_be_saved(tmp_path, monkeypatch):
+    """A new database is encrypted from the start, so there's none without a key."""
+    from sqlalchemy import create_engine
+
+    from app import backup
+
     (tmp_path / "in the way").write_text("a file, not a folder")
     monkeypatch.setenv(data_key.FILE_VARIABLE, str(tmp_path / "in the way" / "data.key"))
-    assert "the site still works" in " ".join(data_key.prepare())
+    monkeypatch.setattr(backup, "engine", create_engine(f"sqlite:///{tmp_path / 'new' / 'site.db'}"))
+    with pytest.raises(backup.BackupError, match="Nothing was created"):
+        backup.prepare_database()
+    assert not (tmp_path / "new").exists()
 
 
 @PRIVATE

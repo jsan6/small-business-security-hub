@@ -692,9 +692,13 @@ export interface BackupFile {
   kind: BackupKind
   created_at: string
   size_bytes: number
+  /** The file itself holds readable values. Restoring it encrypts them. */
+  before_encryption: boolean
 }
 
 export interface BackupStatus {
+  /** Identifies the data key in use. Never the key itself. */
+  encryption_fingerprint: string | null
   /** False when the app uses a database server instead of a SQLite file. */
   supported: boolean
   /** True while the app server is making daily backups. */

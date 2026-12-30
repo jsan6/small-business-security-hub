@@ -160,7 +160,7 @@ A backup is a complete copy of the database: every record, account and audit ent
 
 ### The data key
 
-Some of what Security Hub stores will soon be encrypted: two-step sign-in secrets and check results. **Nothing is encrypted yet**, but the key is made the first time the site starts, so you can save a copy before it matters. Without the key, encrypted data can't be read again.
+Two-step sign-in secrets and check results are encrypted in the database: device reports, phone check answers (and their copies in the audit log) and domain check results. **Save a copy of the key. Without it, encrypted data can't be read again.** It's made the first time the site starts, before the database. The Account page shows that encryption is on, and the key's fingerprint.
 
 On a Mac it's in `~/Library/Application Support/Security Hub/data.key`, which only your account can read and Time Machine skips. Elsewhere it's `%LOCALAPPDATA%\Security Hub\data.key` (Windows) or `~/.local/share/security-hub/data.key` (Linux). From `backend/`, with its environment active:
 
@@ -171,13 +171,13 @@ python -m app.manage key check   # paste it back from the password manager to ch
 
 **The key is one long line starting with `SHKEY-`. The fingerprint, such as `7F3A-91C2-04DE-B815`, is not your key**: it only identifies it, and it's safe to share. Neither command shows the key. The key goes from the clipboard straight into your password manager, so don't copy anything from the terminal. Anything pasted into the terminal while they wait is hidden and thrown away.
 
-How it will be used is in `app/sealing.py`. It's switched off: values are encrypted only while the `encryption_keys` table names a key in use, and it's empty. Run the tests with it switched on: `TEST_ENCRYPTED=1 python -m pytest -q -n 4 --dist loadfile`.
+How it works is in `app/sealing.py`. The `encryption_keys` table names the key in use (never the key itself). If it names none, or the key isn't here, the site won't start. The tests run on encrypted databases. To run them on ones whose key has been changed: `TEST_ENCRYPTED=1 python -m pytest -q -n 4 --dist loadfile`.
 
 On Windows and Linux, `key copy` shows where the file is instead. Keep the key in your password manager, not in the same folder as your backups, and never paste it into a chat or an email.
 
 #### Changing the key, losing it, and finding it
 
-These do nothing until encryption is switched on. Stop Security Hub first (`Ctrl+C` in its window); they refuse to run beside it.
+Stop Security Hub first (`Ctrl+C` in its window); they refuse to run beside it.
 
 ```bash
 python -m app.manage key rotate   # change the key, for example if someone may have seen it
@@ -185,13 +185,53 @@ python -m app.manage key lost     # the key is gone for good: go on without it
 python -m app.manage key found    # paste a saved key to put it back
 ```
 
-- **Changing it** takes two runs. The first makes a new key and explains how to save and check it (`key copy --new`, `key check --new`). The second makes a backup, then encrypts everything again with the new key. If it's interrupted, nothing is lost and the site still starts: run it again. Older keys stay next to the new one, because backups from before the change need them. Keep them in your password manager too.
+- **Changing it** takes two runs. The first makes a new key and explains how to save and check it (`key copy --new`, `key check --new`). The second makes a backup, then encrypts everything again with the new key. If it's interrupted, nothing is lost and the site still starts: run it again. Older keys stay next to the new one, because backups from before the change need them. Keep them in your password manager too. Reminders about failing checks that you dismissed show once more after a change of key.
 - **A missing key** stops the site from starting, and nothing is changed. If you have a saved copy, `key found` puts it back. That's all it needs.
 - **`key lost`** is for when there's no copy anywhere. It says what can't be read any more, asks you to type `LOST`, makes a backup, and starts a new key. It deletes nothing. Two-step sign-in stays on: sign in with a recovery code and set it up again, or use `disable-two-step`. Computers stay paired, and their next check shows as usual. If the key turns up later, `key found` makes everything readable again.
-- **Restoring a backup** checks first that its key is here. If it isn't, nothing is changed, and it says which key it needs. Backups from before encryption can still be restored.
+- **Restoring a backup** checks first that its key is here. If it isn't, nothing is changed, and it says which key it needs. A backup from before encryption is encrypted as it's restored. The file itself stays as it was.
+- **Before the update that encrypts,** `key found` and `key lost` still work, so you can put a missing key back or make a new one first. They only touch the key's file then.
 - **On a shared server** the keys come from its settings. To change the key: put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
 
 For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
+
+#### Updating to the version that encrypts
+
+`apply-migrations` does it, like any update, but it asks for more. The site must be stopped. The key must be here, and your saved copy of it checked (`key check`). On battery power it asks first. Then you type the last 4 characters of the key's fingerprint, which `key check` shows. `--yes` can't skip any of that.
+
+It works on a copy. Before that copy replaces your database, it reads every value back and compares it, checks that nothing else changed, and searches the file's bytes for any of the old readable values. It first runs that search on the copy from before encryption, where it must find them. If anything is wrong, your database isn't changed.
+
+**What this can't do:** the backup made just before still holds readable values, and so do older ones. An SSD can also keep old blocks for a while after a file is replaced. FileVault protects those.
+
+#### Going back to before encryption
+
+Only if something goes badly wrong. Code from before encryption (`254ec08` or older) can't read an encrypted database, and refuses to open it. Both ways start from `backend/` with its environment active, and with Security Hub stopped. **The order matters.**
+
+**Option A: keep everything.** Undo first, then switch the code. It needs your key.
+
+```bash
+python -m app.manage undo-encryption
+cd ..
+git switch --detach 254ec08
+cd frontend && npm run build && cd ../backend
+python -m app.serve
+```
+
+`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing.
+
+**Option B: go back to the backup.** Switch the code first, then restore. It doesn't need your key, and **you lose everything saved since the update**. If you restore first, the newer code encrypts the backup again.
+
+```bash
+cd ..
+git switch --detach 254ec08
+cd frontend && npm run build && cd ../backend
+python -m app.manage list-backups
+python -m app.manage restore backups/security-hub-pre-upgrade-YYYYMMDD-HHMMSS.db
+python -m app.serve
+```
+
+Use the `pre-upgrade` name that `apply-migrations` printed. The backup limits never remove it, or the newest one before it.
+
+To come forward again later: `git switch main`, build the web interface, then `apply-migrations`.
 
 ### Development setup (two servers, live reload)
 
@@ -211,7 +251,7 @@ uvicorn app.main:app --reload
 - Health check: http://127.0.0.1:8000/health
 - Interactive API docs: http://127.0.0.1:8000/docs
 
-In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. It refuses to start until the database matches the code. `alembic upgrade head` creates `backend/security_hub.db` (SQLite) the first time. After that, use the commands in [Testing and applying migrations](#testing-and-applying-migrations) whenever you pull or write a migration.
+In this mode the API doesn't create or update tables on its own, and doesn't make automatic backups. It refuses to start until the database matches the code. The first time, start `python -m app.serve` once: it makes the data key and `backend/security_hub.db` (SQLite). (`alembic upgrade head` can also create the database, but needs the key to be there already.) After that, use the commands in [Testing and applying migrations](#testing-and-applying-migrations) whenever you pull or write a migration.
 
 Only one copy of the site can use a SQLite database at a time: a second `app.serve` or `uvicorn` on the same database says so and stops. The lock is on `security_hub.db.lock`. The system releases it when the site ends, even after a crash, so that file can stay where it is.
 
@@ -248,12 +288,12 @@ python -m app.manage apply-migrations   # stop the site first; backs up, asks, t
 ```
 
 - **`test-migration`** copies the database, then goes up, down one step and up again on the copy only. It compares record counts and table structure after each step and prints PASS or FAIL. The real file is only read, and its checksum is compared before and after. If someone uses the site during the test, the checksum changes and the test fails, so stop the site and run it again. It doesn't compare the contents of each record.
-- **`apply-migrations`** refuses while the site is running, or while anything is on port 8000. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question.
+- **`apply-migrations`** refuses while the site is running, or while anything is on port 8000. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question. The update that switches encryption on asks for more: see [Updating to the version that encrypts](#updating-to-the-version-that-encrypts).
 - **It upgrades a copy, not your database** ([app/swap.py](../backend/app/swap.py)). The finished copy is rebuilt (so nothing deleted is left in it), checked, and swapped in with one rename. If it fails or the computer stops at any point, the database is either exactly as it was or fully upgraded. Then run it again: it tidies up a half-made copy, which is called `.security_hub.db.changing-` and 8 letters and digits. It needs free space for about three times the database's size.
 - **The way back is never pruned.** The backup made for the last upgrade, and the newest one before it, are kept whatever the backup limits say.
 - **Starting the site never applies a migration.** If the database is older than the code, `start.py`, `app.serve` and `uvicorn` all refuse, change nothing, and say to run `apply-migrations`. Only a brand-new database is created on the first start.
 - **A database that's newer than the code is refused too**, for example after going back to an old branch. Old code could misread newer data. Go back to the newer code, or restore a backup made with the older one.
-- **`manage` commands check the same thing.** These work on any version, because they're how you save, put back or upgrade the data: `backup`, `list-backups`, `restore`, `test-migration`, `apply-migrations`, `key copy` and `key check`. A backup made while the versions differ isn't written to the audit log.
+- **`manage` commands check the same thing.** These work on any version, because they're how you save, put back or upgrade the data: `backup`, `list-backups`, `restore`, `test-migration`, `apply-migrations`, `key copy`, `key check`, `key found` and `key lost`. The last two then only touch the key's file. A backup made while the versions differ isn't written to the audit log.
 - **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). An upgrade is always refused. A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
 - Both commands work only with SQLite files. For PostgreSQL, follow [Upgrading the database](deploy.md#upgrading-the-database). There, `alembic upgrade` and `downgrade` are refused without `-x i-have-a-snapshot=yes`.
 

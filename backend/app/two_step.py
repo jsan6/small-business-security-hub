@@ -20,10 +20,8 @@ can only finish sign-in; every other route reads the session cookie, so it's
 signed out there. One process only (docs/deploy.md). Wrong codes also count
 per account, across tickets: 10 an hour.
 
-The secret is PLAIN TEXT in the database until encryption is switched on
-(sealing.py). Don't deploy before then; in hosted mode the server warns at
-startup. If it's encrypted and can't be opened (a lost key), two-step stays ON:
-app codes stop working, and recovery codes still do.
+The secret is encrypted in the database (sealing.py). If it can't be opened (a
+lost key), two-step stays ON: app codes stop working, and recovery codes still do.
 """
 
 import base64
@@ -387,23 +385,3 @@ def reset() -> None:
     with _lock:
         _tickets.clear()
     wrong_code_limiter.reset()
-
-
-# -----------------------------------------
-# Startup
-# -----------------------------------------
-
-def startup_warning(db: Session) -> str | None:
-    """Hosted mode, with secrets stored unencrypted (until encryption is switched on)."""
-    if not tenancy.hosted() or sealing.in_use(db) is not None:
-        return None
-    with tenancy.unscoped(db):
-        stored = db.scalar(
-            select(func.count()).select_from(models.User).where(models.User.two_step_secret_stored.is_not(None))
-        ) or 0
-    if not stored:
-        return None
-    return (
-        f"Two-step sign-in secrets are stored unencrypted ({stored} account"
-        f"{'' if stored == 1 else 's'}). Don't run this as a public service until step 7 encrypts them."
-    )

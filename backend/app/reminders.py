@@ -252,11 +252,12 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
         if len(failing) > REVIEW_TITLES_SHOWN:
             names += f" and {len(failing) - REVIEW_TITLES_SHOWN} more"
         collected = report.collected_at
-        # The key names the set of failing checks (hashed to keep it short),
-        # so a different set brings the reminder back after a dismiss.
+        # The key names the set of failing checks (hashed, with the data key mixed in),
+        # so a different set brings the reminder back after a dismiss. So does
+        # changing the data key, once.
         which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
         found.append(_reminder(
-            f"device:{device.id}:failing:{which}", "device_failing",
+            sealing.reminder_name(db, f"device:{device.id}:failing:{which}"), "device_failing",
             "urgent" if core else "warning",
             f"{device.name}: {_plural(len(failing), 'thing')} to fix ({names})",
             "Open Devices to see how to fix each one.",
@@ -358,7 +359,7 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
             names += f" and {len(missing) - REVIEW_TITLES_SHOWN} more"
         which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
         found.append(_reminder(
-            f"phone:{device.id}:fix:{which}", "phone_to_fix",
+            sealing.reminder_name(db, f"phone:{device.id}:fix:{which}"), "phone_to_fix",
             "urgent" if any(item.core for item in missing) else "warning",
             f"{device.name}: {_plural(len(missing), 'thing')} to fix ({names})",
             "Open Devices to see how to fix each one, then check it again.",

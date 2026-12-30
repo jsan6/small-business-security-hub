@@ -14,12 +14,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, invites, manage, models, reminders, signup_links, tenancy, two_step, two_step_api
+from app import auth, invites, manage, models, reminders, sealing, signup_links, tenancy, two_step, two_step_api
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
-from tests.databases import encryption_off_only, new_database
+from tests.databases import new_database
 
 PASSWORD = "a long and unusual passphrase"
 NEW_PASSWORD = "another long and unusual passphrase"
@@ -538,19 +538,17 @@ def test_the_secret_and_codes_appear_nowhere_after_setup(server, caplog, monkeyp
 
 
 # -----------------------------------------
-# The plain-text secret until step 7
+# On a shared server
 # -----------------------------------------
 
-@encryption_off_only
-def test_hosted_mode_warns_while_secrets_are_unencrypted(server, monkeypatch):
-    with server["Session"]() as db:
-        assert two_step.startup_warning(db) is None          # no secrets yet
+def test_secrets_are_encrypted_and_hosted_mode_wont_start_if_they_shouldnt_be_trusted(server):
     turn_on(server, server["owner"])
-    with server["Session"]() as db:
-        warning = two_step.startup_warning(db)
-        assert "stored unencrypted (1 account)" in warning and "step 7" in warning
-        monkeypatch.delenv("SECURITY_HUB_HOSTED")
-        assert two_step.startup_warning(db) is None          # a copy on your own computer
+    with server["Session"]() as db, tenancy.unscoped(db):
+        assert sealing.is_sealed(db.scalar(select(models.User.two_step_secret_stored).where(models.User.email == OLIVE)))
+        assert sealing.why_not_ready(db) is None
+        db.execute(models.EncryptionKey.__table__.delete())
+        assert "won't start" in sealing.why_not_ready(db)    # a warning wouldn't be enough
+        db.rollback()
 
 
 # -----------------------------------------

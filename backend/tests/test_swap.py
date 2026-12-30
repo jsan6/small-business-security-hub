@@ -14,7 +14,7 @@ from sqlalchemy import create_engine
 
 from app import backup, database, db_lock, manage, migration_tools, swap
 from tests.conftest import BACKEND_DIR
-from tests.databases import sqlite_only
+from tests.databases import answer, sqlite_only
 
 pytestmark = sqlite_only
 
@@ -55,7 +55,15 @@ def real(tmp_path, monkeypatch):
 
 def apply():
     said = []
-    return migration_tools.apply_migrations(ask=None, say=said.append), "\n".join(said)
+    return migration_tools.apply_migrations(ask=answer, say=said.append), "\n".join(said)
+
+
+# The start of every program below: this run's key, and no question about the battery.
+ANSWER = """
+from app import data_key, switch_on
+switch_on.on_battery = lambda: False
+answer = lambda question: data_key.load().fingerprint[-4:]
+"""
 
 
 def folder(real):
@@ -93,7 +101,7 @@ def wrapped(*args, **kwargs):
     result = original(*args, **kwargs)
     die()
 setattr(owner, step, wrapped)
-migration_tools.apply_migrations(ask=None)
+migration_tools.apply_migrations(ask=answer)
 print("NOT KILLED")
 """
 
@@ -103,7 +111,7 @@ STEPS = ["_settle", "_copy", "_copy_database", "upgrade_file", "_rebuild", "_che
 
 def run(code, real, *arguments, **options):
     return subprocess.run(
-        [sys.executable, "-c", code, *arguments], cwd=BACKEND_DIR, capture_output=True, text=True, timeout=100,
+        [sys.executable, "-c", ANSWER + code, *arguments], cwd=BACKEND_DIR, capture_output=True, text=True, timeout=100,
         env={**os.environ, "DATABASE_URL": f"sqlite:///{real}"}, **options,
     )
 
@@ -139,7 +147,7 @@ class Dying(sqlite3.Connection):
             self.set_progress_handler(lambda: os.kill(os.getpid(), signal.SIGKILL), 200)
         return super().execute(sql, *rest)
 swap.sqlite3 = type("fake", (), {"connect": staticmethod(lambda *a, **k: connect(*a, factory=Dying, **k)), "Row": None})
-migration_tools.apply_migrations(ask=None)
+migration_tools.apply_migrations(ask=answer)
 print("NOT KILLED")
 """
 
@@ -170,7 +178,7 @@ def full(*args, **kwargs):
     resource.setrlimit(resource.RLIMIT_FSIZE, (int(sys.argv[3]), resource.RLIM_INFINITY))
     return original(*args, **kwargs)
 setattr(owner, sys.argv[1], full)
-sys.exit(migration_tools.apply_migrations(ask=None))
+sys.exit(migration_tools.apply_migrations(ask=answer))
 """
 
 
@@ -262,8 +270,10 @@ def test_a_copy_that_isnt_right_is_refused(real, monkeypatch):
     upgrade = backup.upgrade_file
 
     def spoil(sql):
-        def work(copy):
-            upgrade(copy)
+        def work(copy, *revision):
+            upgrade(copy, *revision)
+            if revision:
+                return  # on the way there
             with sqlite3.connect(copy) as connection:
                 connection.execute(sql)
             connection.close()
@@ -371,6 +381,7 @@ def test_a_folder_that_cant_be_forced_to_disk_is_said_honestly(real, monkeypatch
 @pytest.mark.parametrize("when", ["at the start", "just before the swap"])
 def test_anything_on_the_sites_port_stops_it(real, monkeypatch, capsys, address, when):
     before = real.read_bytes()
+    monkeypatch.setattr("builtins.input", answer)
     server = socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET)
     try:
         server.bind((address, 0))
@@ -383,7 +394,7 @@ def test_anything_on_the_sites_port_stops_it(real, monkeypatch, capsys, address,
         original = swap._force_to_disk
         monkeypatch.setattr(swap, "_force_to_disk", lambda path: (original(path), server.listen()))
     try:
-        assert manage.main(["apply-migrations", "--yes"]) == 1
+        assert manage.main(["apply-migrations"]) == 1
         said = "".join(capsys.readouterr())
         assert f"Something is running on port {swap.SITE_PORT}" in said
         assert len(backup.list_backups()) == (0 if when == "at the start" else 1)

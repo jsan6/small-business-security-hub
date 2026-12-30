@@ -457,12 +457,16 @@
   "next_before_id": null
  },
  "/backups": {
+  "encryption_fingerprint": "7F3A-91C2-04DE-B815",
   "supported": true,
   "automatic": false,
   "keep_automatic": 7,
   "directory": "/made-up/backups",
-  "last_backup_at": null,
-  "backups": []
+  "last_backup_at": "2026-12-30T09:00:00Z",
+  "backups": [
+   {"name": "security-hub-manual-20261230-090000.db", "kind": "manual", "created_at": "2026-12-30T09:00:00Z", "size_bytes": 400000, "before_encryption": false},
+   {"name": "security-hub-pre-upgrade-20261229-090000.db", "kind": "pre-upgrade", "created_at": "2026-12-29T09:00:00Z", "size_bytes": 400000, "before_encryption": true}
+  ]
  },
  "/overview": {
   "score": {

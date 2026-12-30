@@ -1,4 +1,4 @@
-"""The key that will encrypt sensitive data (step 7; see sealing.py). Nothing is encrypted with it yet.
+"""The key that encrypts sensitive data (step 7; see sealing.py).
 
 At home it's a file that only this account can read, outside the project, so it
 doesn't travel with the database, the backups or the repository:
@@ -7,7 +7,7 @@ doesn't travel with the database, the backups or the repository:
     Windows  %LOCALAPPDATA%\\Security Hub\\data.key
     Linux    ~/.local/share/security-hub/data.key
 
-The first start makes it. On a shared server (SECURITY_HUB_HOSTED) it must come
+The first start makes it, before the database. On a shared server (SECURITY_HUB_HOSTED) it must come
 from the environment, in SECURITY_HUB_DATA_KEY, and is never made automatically.
 For a throwaway copy, set SECURITY_HUB_DATA_KEY_FILE to a file of its own.
 
@@ -382,25 +382,23 @@ def works(key: DataKey) -> bool:
 # When the site starts
 # -----------------------------------------
 
-def prepare(encrypted: bool = False) -> list[str]:
+def prepare() -> list[str]:
     """Make the key if there isn't one. Returns notes for the start-up messages.
 
-    Never stops the site. If encryption is on, sealing.why_not_ready() has
-    already made sure that the right key is here, so none is ever made then.
+    Never stops the site itself. A new database refuses to be made without a
+    key (backup.py). For an existing one, sealing.why_not_ready() has already
+    made sure that the right key is here, so none is ever made then.
     """
     notes = []
-    fine = "" if encrypted else " Nothing is encrypted yet, so the site still works."
     try:
         try:
             key = load()
         except DataKeyMissing as missing:
             if hosted():
-                return [f"NOTE: {missing}{fine}"]
-            if encrypted or _record_path().exists():
+                return [f"NOTE: {missing}"]
+            if _record_path().exists():
                 # There was a key here, and someone saved a copy. Don't quietly start another.
-                return [
-                    f"WARNING: {missing} There was one before. Put your saved copy back in that file.{fine}",
-                ]
+                return [f"WARNING: {missing} There was one before. Put your saved copy back: {FOUND_COMMAND}"]
             key = create()
             notes.append(f"Made a data key for this computer: {key_path()}")
         if not from_environment():
@@ -410,5 +408,5 @@ def prepare(encrypted: bool = False) -> list[str]:
                 notes.append("BACK UP YOUR DATA KEY. Without it, encrypted data can't be read again.")
                 notes.append(f"In another terminal, from backend/ with its venv active: {COPY_COMMAND}")
     except DataKeyError as error:
-        notes.append(f"WARNING: {error}{fine}")
+        notes.append(f"WARNING: {error}")
     return notes

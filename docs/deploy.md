@@ -6,8 +6,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 
 ## Before you start
 
-- [ ] Device data encryption is built and its key is set (decision 3 in [decisions.md](decisions.md), **not built yet**). Until it is, testers shouldn't add devices.
-- [ ] **Blocker: don't deploy until step 7 encrypts `two_step_secret`.** Two-step sign-in secrets are stored as plain text until then, so a copy of the database could make anyone's codes. In hosted mode the server warns at startup while any are stored.
+- [ ] The server's data key is set and backed up (section 5). A database can't be created without it, and the site won't start without it. **Blocker: the command that makes a shared server's key isn't built yet.**
 - [ ] `SIGNUP_MODE=invite` is set, so only people with a sign-up link from the admin can create an account. If it's missing or misspelled, sign-up is closed, and the server warns at startup.
 - [ ] Your own account is the admin (`python -m app.manage make-admin you@example.com`), so you can create sign-up links on the Admin page.
 - [ ] The privacy page exists and matches what the server stores (**not built yet**).
@@ -75,15 +74,16 @@ If step 5 goes wrong, stop the site, restore the snapshot, and go back to the pr
 - [ ] Give each secret only to the service that needs it, and keep a private list of where each one lives and how to rotate it.
 - [ ] Use separate secrets for development and production. Development data should be synthetic only.
 
-## 5. The encryption key **(partly built: nothing is encrypted yet)**
+## 5. The encryption key **(partly built)**
 
-The key that will encrypt sensitive data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
+The key that encrypts sensitive data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
 
-- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). The command for it isn't built yet; it comes before encryption is switched on.
+- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). The command for it isn't built yet, and is needed before the first deploy.
 - [ ] Store it in the platform's secret store for the app.
 - [ ] **Back it up separately from the database**, for example in a password manager, plus a printed copy kept somewhere safe. Database backups are useless without it.
 - [ ] Never put it in the database, its backups, logs, the repository or Sentry.
 - [ ] After changing the key, keep the old one in `SECURITY_HUB_OLD_DATA_KEYS` for as long as any backup needs it.
+- [ ] Set the key before the first `alembic upgrade head`: a new database is encrypted from the start. If you ever upgrade a hosted database from before encryption, old readable values stay in the table files until `VACUUM FULL`, and in earlier snapshots until those expire.
 - [ ] Before inviting anyone, test that a database backup restores and decrypts with the backed-up key.
 
 ## 6. Error reporting with Sentry **(not built yet)**

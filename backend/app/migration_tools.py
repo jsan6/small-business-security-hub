@@ -25,7 +25,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import make_url
 
-from . import backup, migration_guard, postgresql, swap
+from . import backup, data_key, migration_guard, postgresql, swap, switch_on
 
 MISSING = "(none)"
 
@@ -164,14 +164,15 @@ def _rehearse(real: Path, folder: Path, result: Result, say) -> None:
     copy_url = make_url(f"sqlite:///{copy}").render_as_string(hide_password=False)
 
     # Empty databases built by the migrations alone: what each version should look like.
-    expected = {}
+    expected, seeded = {}, {}
     for revision in (previous, head):
         reference = folder / f"reference-{revision}.db"
         if revision == "base":
             sqlite3.connect(reference).close()
         else:
             _step(f"sqlite:///{reference}", real, "up", revision)
-        expected[revision] = picture(reference).structure
+        empty = picture(reference)
+        expected[revision], seeded[revision] = empty.structure, empty.counts
 
     start = picture(copy)
 
@@ -210,8 +211,14 @@ def _rehearse(real: Path, folder: Path, result: Result, say) -> None:
 
     only_newest_was_pending = start.revision == (None if previous == "base" else previous)
     baseline = start if only_newest_was_pending else up
+    if baseline is up:  # the downgrade also takes back what the migration itself puts in an empty database
+        own = {table: count - seeded[previous].get(table, 0) for table, count in seeded[head].items()}
+        baseline = Picture(up.revision, {table: count - own.get(table, 0) for table, count in up.counts.items()}, up.structure)
     for table in sorted(baseline.counts.keys() & down.counts.keys()):
-        if baseline.counts[table] != down.counts[table]:
+        if table == "audit_events" and baseline.counts[table] < down.counts[table]:
+            # Entries are never taken back, including the ones a migration adds about itself.
+            result.notes.append(f"The audit log keeps {down.counts[table] - baseline.counts[table]} new entries after a downgrade.")
+        elif baseline.counts[table] != down.counts[table]:
             result.problems.append(
                 f"The downgrade changed the records in {table}: {baseline.counts[table]} before, "
                 f"{down.counts[table]} after."
@@ -224,6 +231,8 @@ def _rehearse(real: Path, folder: Path, result: Result, say) -> None:
         if up.counts[table] == again.counts[table]:
             continue
         change = f"{table}: {up.counts[table]} records before, {again.counts[table]} after."
+        if table == "audit_events" and up.counts[table] < again.counts[table]:
+            continue  # as above
         if table in down.counts:
             result.problems.append(f"Going down and up again changed {change}")
         else:
@@ -269,7 +278,10 @@ def test_migration(say=print) -> Result:
 # -----------------------------------------
 
 def apply_migrations(ask=input, say=print) -> int:
-    """Back up the real database, then replace it with an upgraded copy. Pass ask=None to skip the question."""
+    """Back up the real database, then replace it with an upgraded copy. Pass ask=None to skip the question.
+
+    An upgrade that switches encryption on asks more, and its question can't be skipped.
+    """
     real = _database()
     with swap.site_stopped(real):
         for left in swap.remove_leftovers(real):
@@ -281,6 +293,11 @@ def apply_migrations(ask=input, say=print) -> int:
             say(f"Nothing to apply: {real} is already at the newest version ({head}).")
             return 0
 
+        encrypts = switch_on.is_ahead_of(before_revision)
+        if encrypts and not switch_on.ready(ask, say):
+            say("Nothing was changed.")
+            return 1
+
         before = picture(real)
         saved = backup.create_backup("pre-upgrade")  # verified before it's kept
         if picture(saved.path) != before:
@@ -289,16 +306,17 @@ def apply_migrations(ask=input, say=print) -> int:
         say(f"Database: {real}")
         say(f"Backup:   {saved.path} (checked)")
         say(f"Version:  {before_revision or 'none'} -> {head}")
-        if ask is not None and ask("Apply to the real database? (yes/no) ").strip().lower() != "yes":
+        if encrypts:
+            agreed = switch_on.confirmed(ask, say)
+        else:
+            agreed = ask is None or ask("Apply to the real database? (yes/no) ").strip().lower() == "yes"
+        if not agreed:
             say("Nothing was changed. The backup was kept.")
             return 1
 
-        def at_the_newest(copy: Path) -> None:
-            if (ended := backup.read_revision(copy)) != head:
-                raise RuntimeError(f"it ended at version {ended}")
-
+        upgrade = switch_on.Upgrade()
         try:
-            swap.change(real, backup.upgrade_file, at_the_newest)
+            swap.change(real, upgrade.work, upgrade.check)
         except BaseException as error:  # Ctrl+C too: say where that leaves the database
             if backup.read_revision(real) == head:
                 say(f"The database was upgraded, but then this went wrong: {error or 'stopped'}. The backup was kept.")
@@ -308,6 +326,14 @@ def apply_migrations(ask=input, say=print) -> int:
             return 1
         finally:
             backup.engine.dispose()  # it may still have the old file open
+
+        if encrypts:
+            values = len(upgrade.old.values)
+            say(f"Checked before it was swapped in: {values:,} values encrypted, {values:,} read back, "
+                f"{upgrade.still_readable(real)} found in plain text.")
+            for count in upgrade.counts():
+                say(f"  {count}")
+            say(f"Encryption is on. Key fingerprint: {data_key.load().fingerprint}. {data_key.NOT_THE_KEY}")
 
         after = picture(real)
         say("Records (before -> after):")

@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import sqlite3
 import stat
@@ -10,7 +11,7 @@ from sqlalchemy import create_engine
 
 from app import backup, migration_tools
 from tests.conftest import TEST_OWNER, make_client, sign_in_owner
-from tests.databases import encryption_off_only, sqlite_only
+from tests.databases import answer, sqlite_only
 
 pytestmark = sqlite_only
 
@@ -45,7 +46,7 @@ def test_create_list_and_download(client, backup_dir):
     response = client.post("/backups")
     assert response.status_code == 201, response.text
     made = response.json()
-    assert made["kind"] == "manual"
+    assert made["kind"] == "manual" and made["before_encryption"] is False
     assert made["name"].startswith("security-hub-manual-")
 
     path = backup_dir / made["name"]
@@ -57,6 +58,8 @@ def test_create_list_and_download(client, backup_dir):
         assert copy.execute("SELECT COUNT(*) FROM users").fetchone()[0] >= 1
 
     status = client.get("/backups").json()
+    assert re.fullmatch(r"[0-9A-F]{4}(-[0-9A-F]{4}){3}", status["encryption_fingerprint"])
+    assert "SHKEY" not in str(status)
     assert status["supported"] is True
     assert status["directory"] == str(backup_dir.resolve())
     assert [item["name"] for item in status["backups"]] == [made["name"]]
@@ -139,7 +142,6 @@ def test_restore_replaces_data_and_signs_everyone_out(client, backup_dir):
     assert rows
 
 
-@encryption_off_only
 def test_restore_upgrades_an_older_backup(client, tmp_path):
     older = tmp_path / "older.db"
     make_file_at(older, OLDER_REVISION)
@@ -211,7 +213,6 @@ def test_backups_in_the_same_second_get_unique_names():
     assert len(names) == 3
 
 
-@encryption_off_only
 def test_prepare_database_refuses_an_older_database(tmp_path, monkeypatch):
     older = tmp_path / "data" / "security_hub.db"
     older.parent.mkdir()
@@ -227,7 +228,7 @@ def test_prepare_database_refuses_an_older_database(tmp_path, monkeypatch):
         assert older.read_bytes() == before and backup.list_backups() == []
 
         # Upgrading is this command's job. It backs up first, next to the database.
-        assert migration_tools.apply_migrations(ask=None) == 0
+        assert migration_tools.apply_migrations(ask=answer) == 0
         assert [info.kind for info in backup.list_backups()] == ["pre-upgrade"]
         assert backup.backup_dir() == (older.parent / "backups").resolve()
 

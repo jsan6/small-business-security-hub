@@ -17,16 +17,20 @@ os.environ.pop("SECURITY_HUB_DATA_KEY", None)
 _key_folder = tempfile.TemporaryDirectory(prefix="security-hub-test-key-")
 os.environ["SECURITY_HUB_DATA_KEY_FILE"] = str(Path(_key_folder.name) / "data.key")
 
-# TEST_ENCRYPTED=1 runs every test with encryption switched on (app/sealing.py),
-# to show that nothing else behaves differently. The key is new for each run.
-if databases.ENCRYPTED:
-    from app import data_key
+# Every database is encrypted (app/sealing.py), with a key that's new for each run.
+# It's in the environment, so the tests of a shared server find it too.
+from app import data_key  # noqa: E402
 
-    # In the environment, so the tests of a shared server find it too.
-    _key = data_key.new_key("test")
-    os.environ[data_key.ALLOW_TEST_KEYS] = "1"
-    os.environ[data_key.KEY_VARIABLE] = _key.text()
-    databases.KEY_IN_USE = (_key.version, _key.label, _key.fingerprint)
+_key = data_key.new_key("test")
+os.environ[data_key.ALLOW_TEST_KEYS] = "1"
+os.environ[data_key.KEY_VARIABLE] = _key.text()
+
+# TEST_ENCRYPTED=1 runs every test again on databases whose key has been changed
+# since, to show that nothing else behaves differently. The first key is still
+# the one the migrations use; the second is the one that new values are encrypted with.
+if databases.KEY_CHANGED:
+    databases.NEW_KEY = data_key.new_key("test", version=2)
+    os.environ[data_key.OLD_KEYS_VARIABLE] = databases.NEW_KEY.text()
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -70,8 +74,21 @@ def migrated_database():
     command.upgrade(alembic_config(), "head")
     from app.database import engine
 
-    databases.switch_on(engine)
+    databases.change_key(engine)
+    # Made now, with this run's own key: some tests put another key in its place.
+    databases.new_database().dispose()
     yield
+
+
+@pytest.fixture(autouse=True)
+def nothing_left_from_the_last_test(monkeypatch):
+    """Keys are read again for each test, and apply-migrations doesn't ask about this computer's battery."""
+    from app import sealing, switch_on
+
+    monkeypatch.setattr(switch_on, "on_battery", lambda: False)
+    sealing.forget_keys()
+    yield
+    sealing.forget_keys()
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -93,10 +110,9 @@ def wipe_database():
 
     from app.database import engine
 
-    databases.switch_off(engine)  # the newest migration refuses to be undone while encryption is on
     command.downgrade(alembic_config(), "base")
     command.upgrade(alembic_config(), "head")
-    databases.switch_on(engine)
+    databases.change_key(engine)
 
 
 CSRF_HEADERS = {"X-Requested-With": "SecurityHub"}

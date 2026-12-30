@@ -70,7 +70,8 @@ const CASES: Case[] = [
   },
   {
     name: 'Account, backups', menu: 'Account', paths: ['/backups'],
-    error: 'Unable to load backups.', never: ['None yet', 'Automatic backups'], then: ['Automatic backups', 'Last backup'],
+    error: 'Unable to load backups.', never: ['None yet', 'Automatic backups', 'Encryption'],
+    then: ['Automatic backups', 'Last backup', 'Encryption\nOn', '7F3A-91C2-04DE-B815', 'This is not your key', 'Made before encryption'],
   },
   {
     name: 'Risk Register', menu: 'Risk Register', paths: ['/risks'],
