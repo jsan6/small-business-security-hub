@@ -1,3 +1,4 @@
+import { sayFor, type Say } from '../workspace'
 import type {
   Asset,
   Assessment,
@@ -69,6 +70,8 @@ export interface NextAction {
 
 export interface Report {
   today: string
+  /** The words for whoever this workspace is for. */
+  say: Say
   controls: {
     total: number
     assessed: number
@@ -184,6 +187,7 @@ export function buildReport({
   profile,
 }: ReportInput): Report {
   const catalog = CATALOGS[profile]
+  const say = sayFor(profile)
   const latest = latestForProfile(assessments, profile)
   const openActions = actions
     .filter((action) => action.status !== 'done')
@@ -215,7 +219,7 @@ export function buildReport({
         inCategory.filter((control) => statusOf(control) === status).length
 
       return {
-        name,
+        name: name === CUSTOM_CATEGORY ? say(name, 'Your own items') : name,
         total: inCategory.length,
         inPlace: count('in_place'),
         needsImprovement: count('needs_improvement'),
@@ -308,7 +312,7 @@ export function buildReport({
       rank: UNPLANNED_RISK_RANK[entry.level],
       item: {
         title: entry.risk.action?.trim() || `Plan a fix for: ${entry.risk.title}`,
-        reason: `${capitalize(entry.level)} risk with no remediation action: ${entry.risk.title}`,
+        reason: `${capitalize(entry.level)} risk with ${say('no remediation action', 'nothing planned')}: ${entry.risk.title}`,
         owner: null,
         dueDate: null,
         overdue: false,
@@ -326,7 +330,10 @@ export function buildReport({
       rank: missing ? 2 : 4,
       item: {
         title: `${missing ? 'Put in place' : 'Improve'}: ${gap.title}`,
-        reason: `Control ${gap.key} ${missing ? 'is not in place' : 'needs improvement'} and has no remediation action`,
+        reason: say(
+          `Control ${gap.key} ${missing ? 'is not in place' : 'needs improvement'} and has no remediation action`,
+          `On your checklist this ${missing ? 'isn’t in place' : 'needs improvement'}, and nothing is planned yet`,
+        ),
         owner: null,
         dueDate: null,
         overdue: false,
@@ -354,6 +361,7 @@ export function buildReport({
 
   return {
     today,
+    say,
     controls: {
       total: controls.length,
       assessed: assessed.length,
@@ -392,6 +400,14 @@ export function buildReport({
   }
 }
 
+/** What the report is, and isn't. */
+export function aboutReport(say: Say) {
+  return (
+    'This report summarizes records entered in the Security Hub. It is not a vulnerability scan, an audit, or a compliance certification. ' +
+    say('Statuses are self-reported unless evidence is marked "Reviewed".', 'The answers are your own, unless marked "Reviewed".')
+  )
+}
+
 /** What the report says when it has no next action to show. */
 export function noNextActions({ total, unanswered }: Report['controls']) {
   return unanswered
@@ -400,10 +416,10 @@ export function noNextActions({ total, unanswered }: Report['controls']) {
 }
 
 /** What it says when no gap is recorded. */
-export function noGaps({ total, unanswered }: Report['controls']) {
+export function noGaps({ total, unanswered }: Report['controls'], say: Say) {
   return unanswered
-    ? `No gaps are recorded, but ${unanswered} of ${total} controls haven't been assessed.`
-    : 'No assessed control is marked as needing improvement or not in place.'
+    ? `No gaps are recorded, but ${unanswered} of ${total} ${say("controls haven't been assessed", 'questions haven’t been answered')}.`
+    : say('No assessed control is marked as needing improvement or not in place.', 'Nothing you answered needs improvement or isn’t in place.')
 }
 
 // -----------------------------------------
@@ -426,7 +442,7 @@ export function reportToMarkdown(
   report: Report,
   meta: { preparedFor: string; preparedBy: string },
 ) {
-  const { controls, risks, actions, assets } = report
+  const { controls, risks, actions, assets, say } = report
   const lines: string[] = []
 
   lines.push(`# Security Findings Summary${meta.preparedFor ? `: ${meta.preparedFor}` : ''}`)
@@ -441,17 +457,17 @@ export function reportToMarkdown(
   )
   lines.push('')
   lines.push(
-    '> This report summarizes records entered in the Security Hub. It is not a vulnerability scan, an audit, or a compliance certification. Statuses are self-reported unless evidence is marked "Reviewed".',
+    `> ${aboutReport(say)}`,
   )
   lines.push('')
 
   lines.push('## Summary')
   lines.push('')
-  lines.push(`- **Controls assessed:** ${controls.assessed} of ${controls.total} (${controls.inPlace} in place, ${controls.attention} need attention)`)
-  lines.push(`- **Evidence reviewed:** ${controls.reviewedEvidence} of ${controls.assessed} assessed controls`)
-  lines.push(`- **Open risks:** ${risks.open.length} (${risks.highOpen} high or critical; ${risks.unplanned} without a remediation action)`)
-  lines.push(`- **Open remediation actions:** ${actions.open.length} (${actions.overdue} overdue; ${actions.done} completed)`)
-  lines.push(`- **Assets tracked:** ${assets.total} (${assets.high.length} high criticality)`)
+  lines.push(`- **${say('Controls assessed', 'Checklist answered')}:** ${controls.assessed} of ${controls.total} (${controls.inPlace} in place, ${controls.attention} need attention)`)
+  lines.push(`- **${say('Evidence reviewed', 'Checked by someone')}:** ${controls.reviewedEvidence} of ${controls.assessed} ${say('assessed controls', 'answers')}`)
+  lines.push(`- **Open risks:** ${risks.open.length} (${risks.highOpen} high or critical; ${risks.unplanned} without a ${say('remediation action', 'plan')})`)
+  lines.push(`- **${say('Open remediation actions', 'Tasks to do')}:** ${actions.open.length} (${actions.overdue} overdue; ${actions.done} completed)`)
+  lines.push(`- **${say('Assets tracked', 'Things you own')}:** ${assets.total} (${assets.high.length} ${say('high criticality', 'that matter most')})`)
   lines.push('')
 
   lines.push('## Next three actions')
@@ -472,11 +488,11 @@ export function reportToMarkdown(
   }
   lines.push('')
 
-  lines.push('## Control assessment')
+  lines.push(`## ${say('Control assessment', 'Your checklist')}`)
   lines.push('')
   lines.push(
     table(
-      ['Category', 'In place', 'Needs improvement', 'Not in place', 'N/A', 'Not assessed'],
+      ['Category', 'In place', 'Needs improvement', 'Not in place', 'N/A', say('Not assessed', 'Not answered')],
       controls.categories.map((category) => [
         category.name,
         category.inPlace,
@@ -494,7 +510,7 @@ export function reportToMarkdown(
     lines.push('')
     lines.push(
       table(
-        ['Control', 'Status', 'Evidence', 'Notes', 'Planned action'],
+        [say('Control', 'Item'), 'Status', say('Evidence', 'How you know'), 'Notes', 'Planned action'],
         controls.gaps.map((gap) => [
           `${gap.key}: ${gap.title}`,
           ASSESSMENT_LABELS[gap.status],
@@ -506,7 +522,7 @@ export function reportToMarkdown(
     )
     lines.push('')
   } else {
-    lines.push(noGaps(controls))
+    lines.push(noGaps(controls, say))
     lines.push('')
   }
 
@@ -533,10 +549,10 @@ export function reportToMarkdown(
   lines.push(`${risks.closed} risk(s) mitigated or accepted.`)
   lines.push('')
 
-  lines.push('## Remediation plan')
+  lines.push(`## ${say('Remediation plan', 'To do')}`)
   lines.push('')
   if (actions.open.length === 0) {
-    lines.push('No open remediation actions.')
+    lines.push(say('No open remediation actions.', 'Nothing to do right now.'))
   } else {
     lines.push(
       table(
@@ -555,10 +571,10 @@ export function reportToMarkdown(
   }
   lines.push('')
 
-  lines.push('## Assets')
+  lines.push(`## ${say('Assets', 'Things you own')}`)
   lines.push('')
   lines.push(
-    `${assets.total} asset(s) tracked${
+    `${assets.total} ${say('asset(s) tracked', 'on your list')}${
       assets.byType.length
         ? `: ${assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`
         : ''
@@ -568,7 +584,7 @@ export function reportToMarkdown(
     lines.push('')
     lines.push(
       table(
-        ['High-criticality asset', 'Type', 'Owner', 'Status'],
+        [say('High-criticality asset', 'Matters most'), 'Type', 'Owner', 'Status'],
         assets.high.map((asset) => [asset.name, asset.asset_type, asset.owner, capitalize(asset.status)]),
       ),
     )
