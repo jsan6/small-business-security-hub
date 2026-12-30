@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bell,
   CalendarClock,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   DatabaseBackup,
@@ -13,6 +14,7 @@ import {
   Hourglass,
   KeyRound,
   Laptop,
+  LogIn,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -68,6 +70,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   phone_recheck: Smartphone,
   two_step_off: ShieldCheck,
   two_step_alert: KeyRound,
+  new_sign_in: LogIn,
   email_unconfirmed: AtSign,
 }
 
@@ -335,9 +338,10 @@ export default function ReminderBell({
                             onClick={() => go(item)}
                             className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
                           >
-                            Open {PAGE_LABELS[item.page]} <ArrowRight size={13} aria-hidden="true" />
+                            {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${PAGE_LABELS[item.page]}`}{' '}
+                            <ArrowRight size={13} aria-hidden="true" />
                           </button>
-                          <button
+                          {item.kind !== 'new_sign_in' && <button
                             type="button"
                             disabled={busy}
                             onClick={() =>
@@ -351,15 +355,21 @@ export default function ReminderBell({
                             className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
                           >
                             <AlarmClock size={13} aria-hidden="true" /> Snooze a week
-                          </button>
+                          </button>}
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => run(() => dismissReminder(item.key), `Dismissed: ${item.title}`, item.key)}
-                            aria-label={`Dismiss: ${item.title}`}
+                            onClick={() => run(
+                              () => dismissReminder(item.key),
+                              item.kind === 'new_sign_in' ? `Thanks. ${item.title} was you.` : `Dismissed: ${item.title}`,
+                              item.key,
+                            )}
+                            aria-label={item.kind === 'new_sign_in' ? `Yes, it was me: ${item.title}` : `Dismiss: ${item.title}`}
                             className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
                           >
-                            <X size={13} aria-hidden="true" /> Dismiss
+                            {item.kind === 'new_sign_in'
+                              ? <><Check size={13} aria-hidden="true" /> Yes, it was me</>
+                              : <><X size={13} aria-hidden="true" /> Dismiss</>}
                           </button>
                         </div>
                       </div>
