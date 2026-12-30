@@ -7,10 +7,10 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 
-from app import backup, migration_tools
-from tests.conftest import TEST_OWNER, make_client, sign_in_owner
+from app import backup, migration_tools, models
+from tests.conftest import TEST_OWNER, make_client, owner_db, sign_in_owner
 from tests.databases import answer, sqlite_only
 
 pytestmark = sqlite_only
@@ -105,6 +105,10 @@ def test_the_app_is_told_whether_backups_are_offered(client, monkeypatch, hosted
 
 
 def test_restore_replaces_data_and_signs_everyone_out(client, backup_dir):
+    with owner_db() as db:  # an emailed code that was waiting when the backup was made mustn't work again
+        db.add(models.EmailCode(purpose="confirm", user_id=db.scalar(select(models.User.id)), tries_left=5,
+                                expires_at=models.utc_now() + timedelta(days=1)))
+        db.commit()
     made = client.post("/backups").json()
     client.post("/risks", json={"title": "Added after the backup", "description": "d"})
 
@@ -127,6 +131,8 @@ def test_restore_replaces_data_and_signs_everyone_out(client, backup_dir):
     assert client.get("/risks").status_code == 401
 
     sign_in_owner(client)
+    with owner_db() as db:
+        assert db.scalar(select(models.EmailCode)) is None
     titles = [risk["title"] for risk in client.get("/risks").json()]
     assert "Added after the backup" not in titles
 
@@ -309,3 +315,17 @@ def test_x_forwarded_for_is_ignored_without_a_proxy():
     args = serve._parse_args([])
     assert args.forwarded_allow_ips is None
     assert args.host == "127.0.0.1"
+
+
+@pytest.mark.parametrize("newer, older", [("manual", "pre-upgrade"), ("pre-upgrade", "manual")])
+def test_two_kinds_of_backup_made_in_the_same_second_are_listed_newest_first(backup_dir, newer, older):
+    paths = {kind: backup_dir / f"security-hub-{kind}-29990101-120000.db" for kind in (newer, older)}
+    backup_dir.mkdir(exist_ok=True)
+    try:
+        for number, kind in enumerate((older, newer)):
+            paths[kind].write_bytes(b"x")
+            os.utime(paths[kind], ns=(10 ** 18 + number, 10 ** 18 + number))
+        assert [info.kind for info in backup.list_backups()][:2] == [newer, older]
+    finally:
+        for path in paths.values():
+            path.unlink(missing_ok=True)

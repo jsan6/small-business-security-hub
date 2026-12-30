@@ -5,7 +5,7 @@ import json
 import logging
 
 import pytest
-from sqlalchemy import insert, inspect, select, text, update
+from sqlalchemy import column as sa_column, insert, inspect, select, table as sa_table, text, update
 from sqlalchemy.orm import Session
 
 from app import data_key, deletion, models, sealing, serve, tenancy, two_step
@@ -109,7 +109,13 @@ def add_plain(engine) -> None:
                     continue
             elif "workspace_id" in table.c:
                 values["workspace_id"] = 1
-            connection.execute(insert(table).values(**values))
+            # Only the columns this version of the database has: later migrations add more.
+            there = {column["name"] for column in inspect(connection).get_columns(name)}
+            columns = [column for column in table.c if column.name in there]
+            for column in columns:
+                if column.name not in values and column.default is not None:
+                    values[column.name] = column.default.arg(None) if column.default.is_callable else column.default.arg
+            connection.execute(insert(sa_table(name, *(sa_column(c.name, c.type) for c in columns))).values(**values))
 
 
 READ = {
@@ -495,7 +501,7 @@ ENCRYPTED = {"users.two_step_secret", "device_reports.checks", "mobile_checks.an
              "audit_events.changes"}  # of changes, only phone answers
 HASHED = {"users.password_hash", "recovery_codes.code_hash", "user_sessions.id", "invites.token_hash",
           "signup_links.token_hash", "devices.token_hash", "device_pairing_codes.code_hash",
-          "email_preferences.unsubscribe_hashes"}
+          "email_preferences.unsubscribe_hashes", "email_codes.code_hash", "email_codes.browser_hash"}
 READABLE = {
     "assets": "name asset_type manufacturer model operating_system os_version owner criticality status notes",
     "control_assessments": "control_key title status evidence_status notes",
@@ -519,6 +525,7 @@ READABLE = {
     "usage_events": "event",
     "deleted_workspaces": "method",
     "encryption_keys": "label fingerprint",
+    "email_codes": "purpose new_address",
 }
 
 

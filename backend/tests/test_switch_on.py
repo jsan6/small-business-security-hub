@@ -11,7 +11,7 @@ import sys
 
 import pytest
 from alembic import command
-from sqlalchemy import create_engine, insert, select, text
+from sqlalchemy import create_engine, insert, inspect, select, text
 from sqlalchemy.orm import Session
 
 from app import backup, data_key, database, db_lock, manage, migration_tools, models, reminders, sealing, swap, switch_on, tenancy
@@ -35,8 +35,9 @@ def migrate(engine, revision, down=False):
 
 def contents(engine) -> dict:
     with engine.connect() as connection:
+        there = set(inspect(connection).get_table_names())  # not the ones that later migrations add
         return {name: [tuple(map(str, row)) for row in connection.execute(text(f'SELECT * FROM "{name}" ORDER BY id'))]
-                for name in T}
+                for name in T if name in there}
 
 
 def all_text(engine) -> str:
@@ -61,10 +62,10 @@ def test_it_encrypts_every_value_and_nothing_else_and_can_be_undone(plain, key, 
     before = contents(plain)
     assert all(hidden in str(before) for hidden in HIDDEN)
     with caplog.at_level(logging.DEBUG):
-        migrate(plain, "head")
+        migrate(plain, REVISION)
     after = contents(plain)
     assert not [hidden for hidden in HIDDEN if hidden in str(after)]
-    untouched = set(T) - set(READ) - {"encryption_keys"}
+    untouched = set(before) - set(READ) - {"encryption_keys"}
     assert {name: after[name] for name in untouched} == {name: before[name] for name in untouched}
 
     with plain.connect() as connection:
@@ -78,6 +79,7 @@ def test_it_encrypts_every_value_and_nothing_else_and_can_be_undone(plain, key, 
     for shown in (caplog.text, str(after)):
         assert key.text() not in shown and key.text().split("-")[3] not in shown
 
+    migrate(plain, "head")
     with Session(plain) as db:  # and the app reads them
         tenancy.use_workspace(db, 1)
         for model, (field, value) in zip(
@@ -86,7 +88,7 @@ def test_it_encrypts_every_value_and_nothing_else_and_can_be_undone(plain, key, 
             assert getattr(db.scalar(select(model)), field) == value
         assert db.get(models.AuditEvent, 1).changes == READ["audit_events"][1]
 
-    migrate(plain, "-1", down=True)
+    migrate(plain, BEFORE, down=True)
     undone = contents(plain)
     added = undone["audit_events"][1:]
     undone["audit_events"] = undone["audit_events"][:1]
@@ -99,10 +101,11 @@ def test_each_workspace_gets_its_own_counts(plain):
         connection.execute(insert(T["workspaces"]).values(id=2, created_at=models.utc_now()))
         connection.execute(insert(T["workspaces"]).values(id=3, created_at=models.utc_now()))
         for number in (8, 9):
-            connection.execute(insert(T["users"]).values(
-                id=number, workspace_id=2, email=f"{number}@example.com", name="N", password_hash="x", role="member",
-                two_step_secret=SECRET))
-    migrate(plain, "head")
+            connection.execute(text(
+                "INSERT INTO users (id, workspace_id, email, name, password_hash, role, is_active, must_change_password, "
+                "created_at, two_step_secret) VALUES (:id, 2, :email, 'N', 'x', 'member', true, false, '2026-12-01', :secret)"),
+                dict(id=number, email=f"{number}@example.com", secret=SECRET))
+    migrate(plain, REVISION)
     with plain.connect() as connection:
         found = dict(connection.execute(
             select(T["audit_events"].c.workspace_id, T["audit_events"].c.summary)
@@ -129,14 +132,14 @@ def test_anything_unexpected_stops_it_and_changes_nothing(plain, key, monkeypatc
             "something else" if table == "audit_events" else real(stored, keys, table, *rest)))
     before = contents(plain)
     with pytest.raises(RuntimeError, match=says) as error:
-        migrate(plain, "head")
+        migrate(plain, REVISION)
     assert contents(plain) == before
     assert not [hidden for hidden in HIDDEN if hidden in str(error.value)]
 
 
 @pytest.mark.parametrize("problem", ["the key is gone", "damaged", "not encrypted"])
 def test_undoing_refuses_if_anything_cant_be_read(plain, monkeypatch, tmp_path, problem):
-    migrate(plain, "head")
+    migrate(plain, REVISION)
     if problem == "the key is gone":
         monkeypatch.setenv(data_key.FILE_VARIABLE, str(tmp_path / "none"))
     else:
@@ -177,7 +180,7 @@ def test_dismissed_reminders_stay_dismissed_and_dont_name_the_checks(plain, key)
     # Another key gives another name.
     assert sealing.hide_reminder(data_key.new_key("mac"), names[0]) != sealing.hide_reminder(key, names[0])
 
-    migrate(plain, "-1", down=True)
+    migrate(plain, BEFORE, down=True)
     assert [stored()[0], stored()[2]] == [names[0], names[2]]
 
 
@@ -367,7 +370,7 @@ def spoil(monkeypatch, sql):
     ("INSERT INTO audit_events (occurred_at, action, summary) VALUES ('2026-12-30', 'x', 'x')", "one new entry"),
     ("UPDATE reminder_states SET key = 'device:1:failing:0123456789abcdef'", "something else changed in reminder_states"),
     ("CREATE TABLE extra (id INTEGER)", "the tables aren't the same"),
-    (f"CREATE INDEX leak ON users (name || '{SECRET}')", "can still be read in the file"),
+    (f"CREATE INDEX leak ON workspaces (id || '{SECRET}')", "can still be read in the file"),
 ])
 def test_a_copy_that_isnt_right_is_never_swapped_in(real, monkeypatch, sql, says):
     before = real.read_bytes()
@@ -460,7 +463,12 @@ def test_a_failure_never_shows_a_value(real, monkeypatch):
 
 
 @sqlite_only
-def test_trying_it_on_a_copy_first(real, capsys):
+def test_trying_it_on_a_copy_first(real, monkeypatch, capsys):
+    """As if it were still the newest."""
+    step = migration_tools._step
+    monkeypatch.setattr(backup, "head_revision", lambda: REVISION)
+    monkeypatch.setattr(migration_tools, "_step", lambda url, place, direction, to: step(
+        url, place, direction, REVISION if to == "head" else to))
     before = real.read_bytes()
     assert manage.main(["test-migration"]) == 0
     said = capsys.readouterr().out
@@ -531,26 +539,78 @@ def test_undoing_changes_nothing_if(real, monkeypatch, problem, says):
 
 
 @sqlite_only
-def test_undoing_checks_its_copy(real, monkeypatch):
+@pytest.mark.parametrize("when, sql, says", [
+    (BEFORE, "UPDATE users SET two_step_secret = 'OTHER'", "didn't read back the same"),
+    (REVISION, "UPDATE users SET name = 'Changed'", "added after encryption changed something else"),
+    (REVISION, "DELETE FROM mobile_devices", "added after encryption changed something else"),
+])
+def test_undoing_checks_its_copy(real, monkeypatch, when, sql, says):
+    """After each of its two steps."""
     assert apply()[0] == 0
     before = real.read_bytes()
     original = backup.downgrade_file
 
     def spoiled(copy, revision):
         original(copy, revision)
-        with sqlite3.connect(copy) as connection:
-            connection.execute("UPDATE users SET two_step_secret = 'OTHER'")
-        connection.close()
+        if revision == when:
+            with sqlite3.connect(copy) as connection:
+                connection.execute(sql)
+            connection.close()
 
     monkeypatch.setattr(backup, "downgrade_file", spoiled)
     code, said = undo()
-    assert code == 1 and "didn't read back the same" in said and real.read_bytes() == before
+    assert code == 1 and says in said and real.read_bytes() == before
+
+
+def test_what_came_after_encryption_is_all_listed(key):  # noqa: F811
+    """undo-encryption takes away what later migrations added, and checks the rest. A new one must be added to its lists."""
+    engine = databases.blank_database()
+
+    def structure():
+        with engine.connect() as connection:
+            look = inspect(connection)
+            return {name: {column["name"] for column in look.get_columns(name)} for name in look.get_table_names()}
+
+    migrate(engine, REVISION)
+    then = structure()
+    migrate(engine, "head")
+    now = structure()
+    assert now.keys() - then.keys() == switch_on.TABLES_SINCE and not then.keys() - now.keys()
+    assert {name: now[name] - then[name] for name in then if now[name] != then[name]} == switch_on.COLUMNS_SINCE
+    assert all(then[name] <= now[name] for name in then)
+    engine.dispose()
+
+
+@sqlite_only
+def test_undoing_takes_away_confirmed_addresses_and_codes_and_says_so(real):
+    assert apply()[0] == 0
+    with sqlite3.connect(real) as connection:
+        connection.execute("UPDATE users SET email_confirmed_at = '2026-12-31', email_confirmed_locally = 1")
+        connection.execute("INSERT INTO email_codes (purpose, user_id, created_at, expires_at, tries_left) "
+                           "VALUES ('confirm', 1, '2026-12-31', '2026-12-31', 5)")
+    connection.close()
+    code, said = undo()
+    assert code == 0 and "people would confirm again" in said and backup.read_revision(real) == BEFORE
+
+
+@sqlite_only
+def test_undoing_works_from_the_encryption_version_itself(real):
+    """Someone who updated the code, and not yet the database."""
+    assert apply()[0] == 0
+    copy = real.with_name("copy.db")
+    copy.write_bytes(real.read_bytes())
+    backup.downgrade_file(copy, REVISION)  # it refuses the real one
+    copy.replace(real)
+    code, said = undo()
+    assert code == 0 and "confirm again" not in said and backup.read_revision(real) == BEFORE
 
 
 @sqlite_only
 def test_undoing_needs_the_site_stopped_and_this_version(real, capsys):
     assert manage.main(["undo-encryption"]) == 1  # not switched on yet
     assert "apply-migrations" in capsys.readouterr().err
+    code, said = undo()
+    assert code == 1 and "only undoes a database at version" in said and "Nothing was changed" in said
     assert apply()[0] == 0
     before = real.read_bytes()
     with db_lock.hold(real):

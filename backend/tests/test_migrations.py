@@ -272,3 +272,41 @@ def test_leftover_asset_defaults_go_and_nothing_else_changes():
     finally:
         file_engine.dispose()
         new_engine.dispose()
+
+
+def test_adding_email_codes_leaves_every_account_as_it_was_and_not_confirmed():
+    from sqlalchemy import inspect, text
+
+    file_engine, migrate = _own_database()
+    try:
+        migrate("e8a4c2d97f16")
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01 00:00:00')"))
+            connection.execute(text(
+                "INSERT INTO users (id, workspace_id, email, name, password_hash, role, is_active, must_change_password, "
+                "is_admin, created_at, two_step_secret, two_step_enabled_at) VALUES (1, 1, 'sam@example.com', 'Sam', 'hash', "
+                "'owner', true, false, true, '2026-12-01 00:00:00', 'shd1.x', '2026-12-02 00:00:00')"
+            ))
+            connection.execute(text("INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (1, 'h', '2026-12-02 00:00:00')"))
+
+        def everything():
+            with file_engine.connect() as connection:
+                return [dict(connection.execute(text(f"SELECT * FROM {name}")).mappings().one())
+                        for name in ("users", "recovery_codes", "workspaces")]
+
+        before = everything()
+        migrate("f3b7a91d5c28")
+        after = everything()
+        assert (after[0].pop("email_confirmed_at"), bool(after[0].pop("email_confirmed_locally"))) == (None, False)
+        assert after == before
+        with file_engine.begin() as connection:
+            assert connection.execute(text("SELECT COUNT(*) FROM email_codes")).scalar() == 0
+            connection.execute(text("UPDATE users SET email_confirmed_at = '2026-12-31 00:00:00'"))
+            connection.execute(text("INSERT INTO email_codes (purpose, user_id, created_at, expires_at, tries_left) VALUES "
+                                    "('confirm', 1, '2026-12-31 00:00:00', '2026-12-31 00:15:00', 5)"))
+
+        migrate("e8a4c2d97f16", down=True)
+        assert everything() == before
+        assert "email_codes" not in inspect(file_engine).get_table_names()
+    finally:
+        file_engine.dispose()

@@ -16,6 +16,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Computers | Name, model, OS, token hash; reports with each check's result and evidence (**encrypted**) | Newest **90** reports per computer |
 | Phones | Name, type, owner; checklist answers (**encrypted**) | Newest **20** checks per phone |
 | Sign-in records | Time, outcome, IP address, browser, OS, device type; city and country only if a GeoLite2 file is installed | **90 days** (removed by the hourly job in `app.serve`, and now and then during sign-ins) |
+| Codes sent by email (`email_codes`) | Which account, when, tries left, and a hash of the code that can't be checked without the data key. **Never the code itself.** Never in "Download my data" | Each works for 15 minutes; the hourly job then deletes it |
 | Failed sign-ins with an email that has no account | Time, IP address, browser, in a sign-in record and an audit entry that belong to no workspace. **Never what was typed**: people sometimes type their password into the email box | **30 days** (`login_events.UNKNOWN_ACCOUNT_RETENTION`) |
 | Sessions | Hash of the sign-in cookie | **14 days**, or sign-out |
 | Audit log | Who changed what, when, the IP address and User-Agent. Sign-in entries lose the IP address and User-Agent after 90 days | **No limit yet** |

@@ -89,6 +89,12 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: `${facts.session_days} days, or until you sign out`,
     },
     {
+      what: 'Codes we email you',
+      holds: 'When you asked for one, and a scrambled copy that can check a code but not show it. Never the code itself.',
+      why: 'To confirm that your email address is yours.',
+      kept: 'Each works for 15 minutes, and is removed within about an hour after that',
+    },
+    {
       what: 'Audit log',
       holds:
         'A record of changes in the workspace: who changed what and when, with the IP address and browser it came from (removed from sign-in entries after ' +

@@ -23,6 +23,7 @@ import CopyButton from './CopyButton'
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
+import EmailAddress from './EmailAddress'
 import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
@@ -725,6 +726,8 @@ export default function Account({
       </div>
 
       <TwoStepSettings user={user} onUserChange={onUserChange} />
+
+      <EmailAddress user={user} />
 
       <RecentSignIns />
 

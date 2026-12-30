@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import login_events, models, pwned_passwords, schemas, signup_links, two_step
+from . import email_codes, login_events, models, pwned_passwords, schemas, signup_links, two_step
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import FIRST_ACCOUNT, WORKSPACE_OWNERS, get_db, one_at_a_time
 from .security import (
@@ -270,8 +270,10 @@ def setup(
     )
     login_events.record(db, request, "success", user)
 
+    code = email_codes.start_confirming(db, user, _client_id(request))
     _start_session(db, response, user)
     db.refresh(user)
+    email_codes.send(code)
 
     return user
 
@@ -338,8 +340,10 @@ def signup(
     )
     login_events.record(db, request, "success", user)
 
+    code = email_codes.start_confirming(db, user, client)
     _start_session(db, response, user)
     db.refresh(user)
+    email_codes.send(code)
 
     if link is not None:
         # In the admin's own log: which link, never who used it or the token.

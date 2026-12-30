@@ -28,6 +28,11 @@ UNDO_COMMAND = "python -m app.manage undo-encryption"
 # The code just before this migration, for going back to after an undo.
 CODE_BEFORE = "254ec08"
 
+# What the migrations after it have added: whole tables, and columns of older ones.
+# Undoing encryption takes these away first, and checks that nothing else went with them.
+TABLES_SINCE = {"email_codes"}
+COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}}
+
 
 class NotProven(RuntimeError):
     """A check failed, so the copy mustn't be used. Says where, never what."""
@@ -43,6 +48,11 @@ def is_ahead_of(revision: str | None) -> bool:
         return False
     script = ScriptDirectory.from_config(backup._alembic_config())
     return REVISION in {step.revision for step in script.iterate_revisions(backup.head_revision(), revision)}
+
+
+def is_encrypted_version(revision: str | None) -> bool:
+    """Whether this is the version that switches encryption on, or one that this code knows after it."""
+    return revision in backup.known_revisions() and not is_ahead_of(revision)
 
 
 # -----------------------------------------
@@ -127,6 +137,16 @@ def compare(old: Contents, new: Contents, action: str, same_reminder) -> None:
             ]
         if before != after:
             raise NotProven(f"something else changed in {table}")
+
+
+def without_later_additions(contents: Contents) -> Contents:
+    """The same contents, as they'd be if the migrations after encryption hadn't run."""
+    rest = {}
+    for table, rows in contents.rest.items():
+        if table not in TABLES_SINCE:
+            added = COLUMNS_SINCE.get(table, set())
+            rest[table] = [{name: value for name, value in row.items() if name not in added} for row in rows]
+    return Contents(contents.values, rest)
 
 
 # -----------------------------------------
@@ -287,6 +307,13 @@ def confirmed(ask, say) -> bool:
 def swap_in_undone(real: Path, old: Contents, **options) -> None:
     """old: what `real` holds now, read before."""
     keys = data_key.available()[0]
+    old = without_later_additions(old)
+
+    def work(copy: Path) -> None:
+        backup.downgrade_file(copy, REVISION)
+        if read(copy, encrypted=True) != old:
+            raise NotProven("taking away what was added after encryption changed something else")
+        backup.downgrade_file(copy, BEFORE)
 
     def check(copy: Path) -> None:
         if (ended := backup.read_revision(copy)) != BEFORE or backup.names_a_key(copy):
@@ -294,7 +321,7 @@ def swap_in_undone(real: Path, old: Contents, **options) -> None:
         compare(old, read(copy, encrypted=False), "admin.encryption_off",
                 lambda before, after: any(before == sealing.hide_reminder(key, after) for key in keys))
 
-    swap.change(real, lambda copy: backup.downgrade_file(copy, BEFORE), check, **options)
+    swap.change(real, work, check, **options)
 
 
 def undo(ask=input, say=print) -> int:
@@ -303,8 +330,8 @@ def undo(ask=input, say=print) -> int:
     with swap.site_stopped(real):
         swap.remove_leftovers(real)
         swap._settle(real)
-        if (revision := backup.existing_revision(real)) != REVISION:
-            say(f"This only undoes a database at version {REVISION}, and yours is at {revision}. Nothing was changed.")
+        if not is_encrypted_version(revision := backup.existing_revision(real)):
+            say(f"This only undoes a database at version {REVISION} or later, and yours is at {revision}. Nothing was changed.")
             return 1
         try:
             old = read(real, encrypted=True)
@@ -314,7 +341,9 @@ def undo(ask=input, say=print) -> int:
             return 1
 
         say(f"This stores {len(old.values):,} values readable again, for going back to the code from before encryption.")
-        say("Nothing you've added since is lost. Security Hub won't start again until you've switched to that code.")
+        if TABLES_SINCE & old.rest.keys():
+            say("Newer versions also remember who has confirmed their email address. That's lost: people would confirm again.")
+        say("Nothing else you've added since is lost. Security Hub won't start again until you've switched to that code.")
         if ask("Type UNDO to go on: ").strip() != "UNDO":
             say("Nothing was changed.")
             return 1

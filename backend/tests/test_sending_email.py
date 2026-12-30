@@ -38,9 +38,10 @@ class Conversation(socketserver.StreamRequestHandler):
         def reply(text):
             self.wfile.write(f"{text}\r\n".encode())
 
-        server, to = self.server, []
+        # Its trouble is settled before the try is counted, so a test that waits for a try can then change it.
+        server, to, trouble = self.server, [], self.server.trouble
         server.tries += 1
-        if server.trouble == "hang":
+        if trouble == "hang":
             time.sleep(60)
             return
         reply("220 test")
@@ -49,9 +50,9 @@ class Conversation(socketserver.StreamRequestHandler):
             if word == b"EHLO":
                 reply("250-test\r\n250 AUTH PLAIN LOGIN")
             elif word == b"AUTH":
-                reply("535 no" if server.trouble == "login" else "235 ok")
-            elif word == b"RCPT" and server.trouble in ("refuse", "busy"):
-                reply("550 never" if server.trouble == "refuse" else "450 not now")
+                reply("535 no" if trouble == "login" else "235 ok")
+            elif word == b"RCPT" and trouble in ("refuse", "busy"):
+                reply("550 never" if trouble == "refuse" else "450 not now")
             elif word == b"RCPT":
                 to.append(line.decode().partition("<")[2].partition(">")[0])
                 reply("250 ok")
@@ -354,6 +355,8 @@ def test_an_older_account_with_one_gets_nothing_and_still_works(server):
     wipe_database()
     with make_client() as client:
         owner = sign_in_owner(client)
+        assert outbox.outbox.wait_until_idle(10)
+        server.received, server.tries = [], 0  # the code for confirming their address, while it was still plain
         with owner_db() as db:
             db.query(models.User).update({"email": "x,victim@example.com"})
             db.commit()
@@ -493,9 +496,11 @@ def test_stopping_drops_whats_waiting_and_ends_the_thread(server, box, caplog):
 
 
 SITE = """
-import sys, threading
-from app import email_sender, outbox, serve, web
+import os, sys
+from app import outbox, serve, web
+kept = dict(os.environ)
 from tests.test_sending_email import an_email
+os.environ.update(kept)  # importing the tests turns email off
 create = web.create_app
 def with_an_email(*args, **options):
     for _ in range(3):

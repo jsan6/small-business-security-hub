@@ -158,6 +158,14 @@ def status() -> dict:
     return {"available": True, "mode": current.mode, "problem": None}
 
 
+def catching() -> bool:
+    """Whether emails are kept on this computer instead of being sent."""
+    try:
+        return settings().mode == "catch"
+    except EmailNotConfigured:
+        return False
+
+
 def address_to(message: EmailMessage, email: str) -> None:
     """Who it's for: one plain address, or SendFailed. An older account may have one that isn't."""
     if not plain_email(email):

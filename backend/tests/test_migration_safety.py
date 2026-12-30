@@ -20,14 +20,15 @@ from alembic.config import main as alembic_cli
 from alembic.util import CommandError
 from sqlalchemy import create_engine
 
-from app import backup, database, db_lock, manage, migration_tools
+from app import backup, database, db_lock, manage, migration_tools, switch_on
 from app import web  # noqa: F401  (imported before any test swaps the database it would keep)
 from tests.conftest import BACKEND_DIR
 from tests.databases import answer, sqlite_only
 
 pytestmark = sqlite_only
 
-OLDER = migration_tools._newest_and_previous()[1]  # one migration behind
+OLDER = switch_on.BEFORE  # so the update is the one that encrypts, and everything since
+PREVIOUS = migration_tools._newest_and_previous()[1]  # one migration behind
 INI = str(BACKEND_DIR / "alembic.ini")
 
 
@@ -354,7 +355,7 @@ def test_a_bare_downgrade_of_the_real_database_is_refused(real, capsys, target):
 
 def test_a_bare_downgrade_works_when_asked_for_explicitly(real):
     alembic_cli(["-c", INI, "-x", "i-have-a-backup=yes", "downgrade", "-1"])
-    assert revision(real) == OLDER
+    assert revision(real) == PREVIOUS
 
 
 @pytest.mark.parametrize("version", ["older", "current"])
