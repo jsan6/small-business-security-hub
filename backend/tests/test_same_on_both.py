@@ -164,6 +164,58 @@ def test_searches_ignore_capitals_in_every_alphabet(client, search):
     assert client.get("/assets", params={"search": "ecole"}).json()["items"] == []
 
 
+# Every character LIKE treats specially, and the ones used to mark them.
+ODD_NAMES = ["Kiosk 100% ready", "Kiosk web_1", "Kiosk web-1", "Kiosk web11", r"Kiosk C:\temp", "Kiosk and/or", "Kiosk É_5% new"]
+
+
+@pytest.mark.parametrize("search, found", [
+    ("%", ["Kiosk 100% ready", "Kiosk É_5% new"]),
+    ("_", ["Kiosk web_1", "Kiosk É_5% new"]),
+    ("100%", ["Kiosk 100% ready"]),
+    ("web_1", ["Kiosk web_1"]),
+    ("WEB_1", ["Kiosk web_1"]),
+    ("k%w", []),
+    ("%%", []),
+    ("__", []),
+    ("\\", [r"Kiosk C:\temp"]),
+    (r"\t", [r"Kiosk C:\temp"]),
+    (r"\%", []),
+    ("/", ["Kiosk and/or"]),
+    ("/%", []),
+    ("/_", []),
+    ("é_5%", ["Kiosk É_5% new"]),
+    ("kiosk", ODD_NAMES),
+    ("  web-1 ", ["Kiosk web-1"]),
+])
+def test_searches_look_for_exactly_what_was_typed(client, search, found):
+    for name in ODD_NAMES:
+        if not any(a["name"] == name for a in client.get("/assets", params={"limit": 100}).json()["items"]):
+            client.post("/assets", json={"name": name, "asset_type": "kiosk"})
+            client.post("/risks", json={**RISK, "title": name})
+
+    page = client.get("/assets", params={"search": search, "asset_type": "kiosk"}).json()
+    assert [a["name"] for a in page["items"]] == found
+    assert page["total"] == len(found)
+
+    logged = client.get("/audit", params={"q": search, "category": "risk", "limit": 100}).json()["items"]
+    assert [e["summary"] for e in reversed(logged) if "Kiosk" in e["summary"]] == [f'Created risk "{name}"' for name in found]
+
+
+@pytest.mark.parametrize("field", ["manufacturer", "model", "owner"])
+def test_every_searched_field_looks_for_exactly_what_was_typed(client, field):
+    for value in ("a_b", "axb"):
+        client.post("/assets", json={"name": f"{field} {value}", "asset_type": field, field: value})
+    found = client.get("/assets", params={"search": "a_b", "asset_type": field}).json()["items"]
+    assert [a[field] for a in found] == ["a_b"]
+
+
+def test_the_audit_log_searches_emails_for_exactly_what_was_typed(client):
+    # The owner's email has no "_", so only summaries that do may be found.
+    name, domain = TEST_OWNER["email"].split("@")
+    assert client.get("/audit", params={"q": TEST_OWNER["email"].upper()}).json()["items"]
+    assert client.get("/audit", params={"q": f"{name}_{domain}"}).json()["items"] == []
+
+
 # -----------------------------------------
 # Times
 # -----------------------------------------
