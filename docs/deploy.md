@@ -6,7 +6,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 
 ## Before you start
 
-- [ ] The server's data key is set and backed up (section 5). A database can't be created without it, and the site won't start without it. **Blocker: the command that makes a shared server's key isn't built yet.**
+- [ ] The server's data key is set and backed up (section 5). A database can't be created without it, and the site won't start without it. To make it, on your Mac: `python -m app.manage key for-server`.
 - [ ] `SIGNUP_MODE=invite` is set, so only people with a sign-up link from the admin can create an account. If it's missing or misspelled, sign-up is closed, and the server warns at startup.
 - [ ] Your own account is the admin (`python -m app.manage make-admin you@example.com`), so you can create sign-up links on the Admin page.
 - [ ] The privacy page (`/privacy`) matches what the server stores, and `PRIVACY_CONTACT_EMAIL` is set.
@@ -74,11 +74,11 @@ If step 5 goes wrong, stop the site, restore the snapshot, and go back to the pr
 - [ ] Give each secret only to the service that needs it, and keep a private list of where each one lives and how to rotate it.
 - [ ] Use separate secrets for development and production. Development data should be synthetic only.
 
-## 5. The encryption key **(partly built)**
+## 5. The encryption key
 
 The key that encrypts sensitive data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
 
-- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). The command for it isn't built yet, and is needed before the first deploy.
+- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). Run `python -m app.manage key for-server` on your Mac, from `backend/` with its environment active. It hands you a new key on the clipboard for your password manager, then checks the copy you saved. The key is never shown, and your Mac doesn't keep it. To replace a server's key later, add `--version 2` (one higher than the one in use).
 - [ ] Store it in the platform's secret store for the app.
 - [ ] **Back it up separately from the database**, for example in a password manager, plus a printed copy kept somewhere safe. Database backups are useless without it.
 - [ ] Never put it in the database, its backups, logs, the repository or Sentry.
