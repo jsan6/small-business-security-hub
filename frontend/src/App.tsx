@@ -934,7 +934,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Security Assessments */}
             {activePage === 'Security Assessments' && (
-              <SecurityAssessments />
+              <SecurityAssessments user={user} />
             )}
 
             {/* Remediation */}
