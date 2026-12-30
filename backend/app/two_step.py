@@ -321,6 +321,9 @@ class Ticket:
     # The password's hash halves for the leaked-password check after sign-in.
     # Never the password. Hidden from repr() (pwned_passwords.HashParts).
     parts: "pwned_passwords.HashParts | None"
+    # How the password was stored then. If that has changed, so has the password,
+    # and the ticket no longer counts. Hidden from repr() too.
+    password_hash: str
     expires: float = field(default_factory=lambda: time.monotonic() + TICKET_SECONDS)
     tries_left: int = TICKET_TRIES
 
@@ -342,7 +345,7 @@ def start_ticket(response: Response, user: models.User, parts) -> None:
     with _lock:
         for key in [k for k, t in _tickets.items() if t.expires <= now]:
             del _tickets[key]
-        _tickets[_ticket_id(token)] = Ticket(user.id, user.email, parts)
+        _tickets[_ticket_id(token)] = Ticket(user.id, user.email, parts, user.password_hash)
     response.set_cookie(
         TICKET_COOKIE, token, max_age=TICKET_SECONDS, httponly=True,
         secure=COOKIE_SECURE, samesite="strict", path="/",

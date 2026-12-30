@@ -73,7 +73,8 @@ export default function EmailAddress({ user }: { user: Pick<User, 'email'> }) {
         Your email address
       </h2>
       <p className="mt-1 break-words text-sm text-slate-400">
-        You sign in with {user.email}. Confirming it shows that our emails reach you.
+        You sign in with {user.email}. Once it’s confirmed, we can email you a code if you ever
+        forget your password.
       </p>
 
       <div className="mt-5 space-y-4">

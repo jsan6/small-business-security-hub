@@ -70,7 +70,8 @@ def test_state_changes_require_csrf_header(owner):
 def test_first_run_setup(empty_database):
     with make_client() as client:
         status = client.get("/auth/status").json()
-        assert status == {"setup_required": True, "signup_open": False, "signup_mode": "closed", "user": None}
+        assert status == {"setup_required": True, "signup_open": False, "signup_mode": "closed", "user": None,
+                          "reset_by_email": "unavailable"}  # email is off in the tests
 
         weak = client.post("/auth/setup", json={**TEST_OWNER, "password": "short"})
         assert weak.status_code == 422

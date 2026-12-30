@@ -12,7 +12,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user, with `is_admin` (only in your own account details, never in `/users`) |
-| POST | `/auth/change-password` | Change your password; ends your other sessions |
+| POST | `/auth/change-password` | Change your password; ends your other sessions. 5 wrong guesses of the current one per 15 minutes |
 | GET | `/devices` | Paired devices, each with its latest report |
 | POST | `/devices/pairing-codes` | A one-time pairing code, valid for 15 minutes (owners only) |
 | PATCH / DELETE | `/devices/{id}` | Rename, or remove a device and its reports, which stops its token (owners only) |
@@ -32,6 +32,10 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's) |
 | POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until}`, 1–90 days), or show it again. Saved per person |
+| POST | `/auth/reset` | "Forgot your password?" (public): `{email}` → `{step: "code", reference, expires_at}`, and a private cookie for this browser. The same for every email, whether or not there's an account. 10 an hour per network address; 409 if this server can't send email |
+| GET | `/auth/reset` | Where this browser is up to: `step` is `email`, `code` or `password` |
+| POST | `/auth/reset/code` | `{code}`: 5 tries per code, 30 an hour per network address. Another browser gets 400, "Finish in the browser where you asked for the code", right or wrong |
+| POST | `/auth/reset/password` | `{new_password}`, within 15 minutes of the right code. Ends every session, signs nobody in, and leaves two-step sign-in as it is |
 | GET | `/auth/email` | Your own address: `{email, confirmed, delivery, waiting}`. `delivery` is `sent`, `caught` (email isn't set up, so it's kept on this computer) or `unavailable`. `waiting` is the code you can still type in: `{reference, expires_at, tries_left, not_sent}`, never the code |
 | POST | `/auth/email/send-code` | Email a new code to your own address; the one before it stops working. 4 an hour and 8 a day per account; 409 if it's confirmed already or email can't be sent |
 | POST | `/auth/email/confirm` | `{code}`: confirm your address. 5 tries per code, 15 minutes |

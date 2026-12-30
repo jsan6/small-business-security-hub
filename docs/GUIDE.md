@@ -535,7 +535,7 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 
 - **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up unless the server is shared (see Workspaces below).
 - **Adding people (optional):** on the **Account** page, an owner chooses **Invite with a link**, picks Member or Owner, and sends the link however they like (nothing is emailed). The person opens it, chooses their own name, email and password, and is signed straight in to that workspace. See [Invite links](#invite-links). Or, with **Add with a temporary password**, the owner creates the account with a temporary password (one is generated for you) and shares it; that person must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
-- **Forgotten passwords:** there is no email reset, because many installs have no mail server. An owner can reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
+- **Forgotten passwords:** see [Forgot your password?](#forgot-your-password) below. An owner can also reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
   ```bash
   python -m app.manage list-users
@@ -547,7 +547,7 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - Passwords are hashed with Argon2id and must be at least 12 characters. They're never stored or logged in plain text.
 - **Leaked passwords are refused.** Wherever a password is set (setup, sign-up, accepting an invite, changing it, an owner's temporary password, and `manage reset-password`), it's checked against [Have I Been Pwned](https://haveibeenpwned.com/Passwords)'s list of leaked passwords. Only the first 5 characters of the password's SHA-1 hash are sent; the match is done on the server. If the service can't answer within 2 seconds, the password is allowed and a warning is logged, so an outage never blocks anyone. After each sign-in the same check runs in the background, and if an existing password is on the list, a banner asks the person to change it (never forced). Set `PASSWORD_BREACH_CHECK=off` to turn it off, for example when developing offline. The tests turn it off and use a fake service. If Python can't make secure connections, the server says so when it starts. On a Mac with Python from python.org, open **Install Certificates.command** in the Applications › Python folder once.
 - Sessions use a random token in an `HttpOnly`, `SameSite=Lax` cookie. Page JavaScript can't read it, and the database stores only its SHA-256 hash. Sessions last 14 days.
-- Signing out, changing your password, or an owner deactivating or resetting someone ends the relevant sessions. Changing your own password keeps your current session.
+- Signing out, changing your password, or an owner deactivating or resetting someone ends the relevant sessions. Changing your own password keeps your current session. After 5 wrong guesses of the current password, that form waits 15 minutes.
 - Every state-changing request must send `X-Requested-With: SecurityHub`, which blocks cross-site request forgery (CSRF).
 - After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
@@ -562,6 +562,29 @@ Whoever signs up, accepts an invite or makes the first account gets an email wit
 - **Before email is set up**, codes are [caught on this computer](#emails-that-were-caught) instead of sent. Confirming with one works, but stops counting once email is set up: it doesn't show that an email reaches you.
 - After a restore, waiting codes stop working.
 
+### Forgot your password?
+
+On the sign-in page, choose **Forgot your password?**, type your email, then the 8-digit code from the email, then a new password. Then you sign in with it, with your two-step code if you use one.
+
+**It changes the password and nothing else.** It never signs anyone in, and two-step sign-in stays on. So someone who can read your email still can't get into your account if you use two-step. If you don't, they could: turn it on.
+
+- **Only confirmed addresses get a code** (see [above](#confirming-your-email-address)). The page never says whether an account exists. It says and does the same for every email.
+- **A code works only in the browser that asked for it.** Anywhere else, it says to finish in the first one. It works once, for 15 minutes, with 5 tries. After the right code there are 15 minutes to choose a password.
+- **Afterwards** you're signed out everywhere, any other codes stop working, a sign-in lock from too many wrong passwords is cleared, and your address gets an email saying that the password changed. So does changing it on the Account page, or an owner resetting it.
+- **Limits:** 10 requests and 30 typed codes an hour from one network address; 4 emails an hour and 8 a day for one account. A browser that has signed in to that account before gets 3 more an hour and 6 a day, so a stranger can't use up your limit and shut you out. It's remembered in a signed cookie for 180 days, which allows nothing else. After the data key changes, it counts again once you've signed in.
+- **Before email is set up**, the code is [caught on this computer](#emails-that-were-caught) instead of sent.
+
+**What you can do when you've lost something**
+
+| You've lost | What to do |
+|---|---|
+| Your password | Forgot your password? |
+| Your phone | Sign in with a recovery code, then set up two-step again |
+| Your password and your phone | Forgot your password?, then sign in with a recovery code |
+| Your phone and your recovery codes | An owner with two-step on can turn yours off. The only owner needs whoever runs the server: `manage disable-two-step` |
+| Your password and your email | An owner can reset your password. The only owner needs whoever runs the server: `manage reset-password` |
+| Everything | Whoever runs the server can do both. On a shared server, they must be sure it's really you first |
+
 ### Two-step sign-in
 
 Optional for everyone; the bell reminds people who haven't turned it on.
@@ -572,7 +595,7 @@ Optional for everyone; the bell reminds people who haven't turned it on.
 - **Signing in:** password first, then a code from the app or a recovery code (`7kq4 m2xd 9wph` works as well as `7KQ4-M2XD-9WPH`). Each recovery code works once. You have 5 minutes and 5 tries per sign-in, and at most 10 wrong codes an hour per account.
 - **Also asked for** when changing your password, deleting the workspace, leaving, turning two-step off and making new recovery codes. Changing your password keeps two-step on.
 - **Someone knows your password:** a right password with a wrong code is recorded in sign-in history ("Right password, wrong two-step code") and the audit log, and the bell shows an urgent alert, at most once an hour.
-- **Lost your phone and your recovery codes:** an owner can choose **Turn off two-step** for you in People (with their own code, if they use two-step). For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
+- **Lost your phone and your recovery codes:** an owner who uses two-step can choose **Turn off two-step** for you in People, with their own code. An owner who doesn't use it has to turn it on first: otherwise, getting into that owner's email would lead to your account too. For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
 - **How it works:** standard time-based codes (TOTP, RFC 6238: 6 digits, 30 seconds, one step of clock drift allowed, no code used twice). The QR code is drawn on the server with [segno](https://pypi.org/project/segno/). The secret is stored encrypted (see [The data key](#the-data-key)); recovery codes are stored only as SHA-256 hashes.
 
 ### Invite links

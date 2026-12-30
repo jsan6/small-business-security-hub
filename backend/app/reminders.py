@@ -445,7 +445,7 @@ def _email_address(user: models.User) -> list[dict]:
         return []
     return [_reminder(
         "email:unconfirmed", "email_unconfirmed", "info", "Confirm your email address",
-        "So you know that our emails reach you. It takes a minute, with a code we send you.", "Your email address",
+        "Then you can get back in with an emailed code if you forget your password. It takes about a minute.", "Your email address",
     )]
 
 

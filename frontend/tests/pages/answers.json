@@ -3,6 +3,7 @@
   "setup_required": false,
   "signup_open": false,
   "signup_mode": "closed",
+  "reset_by_email": "sent",
   "user": {
    "id": 1,
    "email": "sam@example.com",

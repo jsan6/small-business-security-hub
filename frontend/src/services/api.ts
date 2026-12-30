@@ -71,8 +71,13 @@ export interface AuthStatus {
   signup_open: boolean
   // closed, invite (only with a sign-up link from the admin) or open.
   signup_mode: SignupMode
+  /** Whether "Forgot your password?" can email a code. */
+  reset_by_email: EmailDelivery
   user: User | null
 }
+
+/** caught: kept on the computer that runs Security Hub, because email isn't set up. */
+export type EmailDelivery = 'sent' | 'caught' | 'unavailable'
 
 export type SignupMode = 'closed' | 'invite' | 'open'
 
@@ -162,9 +167,9 @@ export async function newRecoveryCodes(password: string, code: string): Promise<
   return response.data.codes
 }
 
-/** Owners: for a member who lost their phone and recovery codes. Needs the owner's own code if they use two-step. */
-export async function disableMemberTwoStep(userId: number, code?: string): Promise<User> {
-  const response = await api.post<User>(`/users/${userId}/two-step/disable`, { code: code || null })
+/** Owners: for a member who lost their phone and recovery codes. Needs the owner's own code. */
+export async function disableMemberTwoStep(userId: number, code: string): Promise<User> {
+  const response = await api.post<User>(`/users/${userId}/two-step/disable`, { code })
   return response.data
 }
 
@@ -175,8 +180,7 @@ export async function disableMemberTwoStep(userId: number, code?: string): Promi
 export interface EmailAddressStatus {
   email: string
   confirmed: boolean
-  /** caught: kept on the computer that runs Security Hub, because email isn't set up. */
-  delivery: 'sent' | 'caught' | 'unavailable'
+  delivery: EmailDelivery
   /** The code that can still be typed in. Never the code itself. */
   waiting: { reference: string; expires_at: string; tries_left: number; not_sent: boolean } | null
 }
@@ -194,6 +198,36 @@ export async function sendEmailCode(): Promise<EmailAddressStatus> {
 export async function confirmEmail(code: string): Promise<EmailAddressStatus> {
   const response = await api.post<EmailAddressStatus>('/auth/email/confirm', { code })
   return response.data
+}
+
+// -----------------------------------------
+// "Forgot your password?" (see backend/app/password_reset_api.py)
+// -----------------------------------------
+
+/** Where this browser is up to. Never says whether the account exists. */
+export interface ResetProgress {
+  step: 'email' | 'code' | 'password'
+  reference: string | null
+  expires_at: string | null
+}
+
+export async function getReset(): Promise<ResetProgress> {
+  const response = await api.get<ResetProgress>('/auth/reset')
+  return response.data
+}
+
+export async function askForReset(email: string): Promise<ResetProgress> {
+  const response = await api.post<ResetProgress>('/auth/reset', { email })
+  return response.data
+}
+
+export async function sendResetCode(code: string): Promise<ResetProgress> {
+  const response = await api.post<ResetProgress>('/auth/reset/code', { code })
+  return response.data
+}
+
+export async function chooseNewPassword(newPassword: string): Promise<void> {
+  await api.post('/auth/reset/password', { new_password: newPassword })
 }
 
 export async function logout(): Promise<void> {

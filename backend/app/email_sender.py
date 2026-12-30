@@ -166,6 +166,11 @@ def catching() -> bool:
         return False
 
 
+def delivery() -> str:
+    """For pages: sent, caught (kept on this computer) or unavailable."""
+    return "caught" if catching() else "sent" if status()["available"] else "unavailable"
+
+
 def address_to(message: EmailMessage, email: str) -> None:
     """Who it's for: one plain address, or SendFailed. An older account may have one that isn't."""
     if not plain_email(email):
