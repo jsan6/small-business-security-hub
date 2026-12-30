@@ -27,7 +27,7 @@ export async function startSite() {
   const asked: string[] = []
 
   const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://site')
+    const { pathname, searchParams } = new URL(request.url ?? '/', 'http://site')
     if (pathname.startsWith('/api/')) {
       const path = pathname.slice(4)
       asked.push(path)
@@ -35,9 +35,13 @@ export async function startSite() {
       if (failure === 'silent') return
       if (failure === 'dropped') return void request.socket.destroy()
       if (failure === 'error') return void response.writeHead(500, { 'content-type': 'text/plain' }).end('Internal Server Error')
-      const known = request.method === 'GET' && path in answers
+      // An answer to anything but a GET is recorded with its method: "POST /devices/pairing-codes".
+      const key = request.method === 'GET' ? path : `${request.method} ${path}`
+      const known = key in answers
+      // A function can answer by what was asked for, such as a page of a list.
+      const answer = typeof answers[key] === 'function' ? answers[key](searchParams) : answers[key]
       response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
-      return void response.end(JSON.stringify(known ? answers[path] : { detail: 'Not recorded' }))
+      return void response.end(JSON.stringify(known ? answer : { detail: 'Not recorded' }))
     }
     const file = normalize(join(DIST, pathname === '/' ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
