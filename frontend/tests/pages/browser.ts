@@ -39,7 +39,7 @@ export async function startSite() {
       response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
       return void response.end(JSON.stringify(known ? answers[path] : { detail: 'Not recorded' }))
     }
-    const file = normalize(join(DIST, pathname === '/' ? 'index.html' : pathname))
+    const file = normalize(join(DIST, ['/', '/privacy', '/hacked'].includes(pathname) ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
     response.end(readFileSync(file))
@@ -156,6 +156,10 @@ export async function startBrowser() {
       run,
       until,
       open: (url: string) => send('Page.navigate', { url }, session),
+      /** No animations, as for someone who asked their computer for less motion. */
+      still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
+      /** A phone's screen, this many pixels wide. */
+      phone: (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }, session),
       /** Every text shown since the page opened. */
       seen: () => run<string[]>('[...window.seen]'),
       shows: (wanted: string, seconds?: number) => until(`“${wanted}”`, async () => (await text()).includes(wanted), seconds),

@@ -1558,3 +1558,4 @@ export async function getPrivacyFacts(): Promise<PrivacyFacts> {
 }
 
 export const PRIVACY_PATH = '/privacy'
+export const BAD_DAY_PATH = '/hacked'

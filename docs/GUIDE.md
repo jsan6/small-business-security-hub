@@ -25,6 +25,10 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Weekly email summary (opt-in, per person) | ✅ `/email`: settings, preview, test send, unsubscribe; sent by the server's hourly job | ✅ Account page: on/off, time zone, preview, send a test. See [Weekly email summary](#weekly-email-summary) |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
 
+## If you think you've been hacked
+
+On the sign-in page, choose **Start here**, or open `/hacked`. It asks what happened, then shows what to do, one step at a time, with links to official pages. It works without signing in, and keeps nothing.
+
 ## Project layout
 
 ```

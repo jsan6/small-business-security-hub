@@ -5,6 +5,7 @@ import axios from 'axios'
 import {
   acceptInvite,
   apiErrorMessage,
+  BAD_DAY_PATH,
   changePassword,
   checkInvite,
   checkSignupLink,
@@ -401,6 +402,13 @@ export function LoginScreen({
         >
           Forgot your password?
         </button>
+
+        <p className="border-t border-slate-700 pt-4 text-sm text-slate-300">
+          Think you’ve been hacked?{' '}
+          <a href={BAD_DAY_PATH} className="font-medium text-cyan-300 underline-offset-2 hover:underline">
+            Start here
+          </a>
+        </p>
       </form>
     </AuthLayout>
   )

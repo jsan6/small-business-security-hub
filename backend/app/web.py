@@ -148,9 +148,11 @@ def create_app(
     if frontend_dir is not None:
         index_page = frontend_dir / "index.html"
 
+        # The app shows these pages by their address, signed in or not:
+        # privacy, and "I think I got hacked".
         @web.get("/privacy", include_in_schema=False)
-        def privacy_page():
-            """The public privacy page: the app shows it for this address, signed in or not."""
+        @web.get("/hacked", include_in_schema=False)
+        def public_page():
             return FileResponse(index_page)
 
         web.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
