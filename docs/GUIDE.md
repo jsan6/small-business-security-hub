@@ -57,10 +57,14 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── domain_network.py  # DNS and HTTP for domain checks, with SSRF protection
 │   │   ├── login_events.py    # Sign-in history: recording, new devices, 90-day clean-up
 │   │   ├── login_events_api.py # Your recent sign-ins, and the owners' view
+│   │   ├── email_sender.py    # Email settings, and sending one email to one address
+│   │   ├── email_login.py     # The email login at home, in a private file
+│   │   ├── outbox.py          # Sends email in the background, and tries again
+│   │   ├── caught_emails.py   # Emails kept on this computer instead of being sent
 │   │   ├── security.py        # Password hashing, sessions, sign-in rate limit
 │   │   ├── audit.py           # Records audit events (who, what, when, before/after)
 │   │   ├── audit_api.py       # Owner-only audit log routes and CSV export
-│   │   ├── manage.py          # CLI: users, password reset, backups, migrations, email summaries
+│   │   ├── manage.py          # CLI: users, password reset, backups, migrations, email
 │   │   ├── models.py          # SQLAlchemy models (Asset, ControlAssessment, Risk, RemediationAction, User, AuditEvent)
 │   │   ├── schemas.py         # Pydantic request/response schemas
 │   │   ├── database.py        # Engine and session; reads DATABASE_URL
@@ -383,11 +387,21 @@ A short email on Monday mornings: your security score, how it moved since last w
 
 ### Setting up email (whoever runs the server)
 
-Security Hub doesn't send email until it's set up, and it never stores mail settings or passwords in its database. They come from environment variables, set where the server runs:
+Security Hub doesn't send email until it's set up. Until then, a copy at home [catches emails](#emails-that-were-caught) instead. It never stores mail settings or passwords in its database. On a shared server, they come from environment variables (the table below). At home, use this instead, from `backend/` with its environment active:
+
+```bash
+python -m app.manage set-email-login      # asks for each setting, then the password, which doesn't show
+python -m app.manage test-email you@example.com
+python -m app.manage forget-email-login   # delete it: emails are caught on this computer again
+```
+
+It saves them in `email.login`, next to your [data key](#the-data-key), with the same protections: only your account can read it, it's left out of Time Machine and Security Hub's backups, and the password is never shown. If `EMAIL_MODE` is set, only the environment variables are used. The two are never mixed.
+
+The environment variables:
 
 | Variable | What it is |
 |---|---|
-| `EMAIL_MODE` | `off` (the default), `log` (write each email to the server's output instead of sending it, for trying it out), or `smtp` |
+| `EMAIL_MODE` | `catch` (the default at home: emails are kept on this computer, see below), `off` (the default on a shared server), or `smtp` |
 | `SECURITY_HUB_URL` | The address people open Security Hub at, such as `https://hub.example.com`. Emails link back to it. Required for `smtp` |
 | `SMTP_HOST`, `SMTP_PORT` | Your mail provider's SMTP server. The port defaults to 587, or 465 with `ssl` |
 | `SMTP_SECURITY` | `starttls` (the default) or `ssl`. `none` is refused unless the mail server is on the same machine (`localhost`) |
@@ -419,7 +433,27 @@ python -m app.manage send-summaries --dry-run       # who would get one now, wit
 python -m app.manage send-summaries                 # send the ones that are due now
 ```
 
-Summaries are sent by the hourly job in `app.serve` (`start.py`). The development API server (`uvicorn --reload`) doesn't run that job; use `send-summaries` there. `EMAIL_MODE=log` prints each email, including its unsubscribe link, to the server's output, so use it only for trying things out.
+Summaries are sent by the hourly job in `app.serve` (`start.py`). The development API server (`uvicorn --reload`) doesn't run that job; use `send-summaries` there.
+
+#### Emails that were caught
+
+At home, until email is set up, nothing is sent. Each email is kept in a private folder on this computer instead, and nothing leaves it. To see the ones from the last hour, from `backend/` with its environment active:
+
+```bash
+python -m app.manage show-emails
+```
+
+- They're files in `caught-emails`, next to your [data key](#the-data-key), which only your account can read. They're left out of Time Machine and of Security Hub's backups.
+- After an hour, they're no longer shown. The files are deleted then, or at the site's next hourly clean-up.
+- There's no web page for them, because emails can hold codes and the site may be open to others on your Wi-Fi.
+- Weekly summaries aren't caught. They wait until email is set up, so none is marked as sent.
+- A shared server never catches emails. Email is off there until it's set up.
+
+#### How emails are sent
+
+- **In the background.** `app/outbox.py` sends one email at a time, so no page waits for a mail server. A code is tried again for up to 5 minutes, and a notice for up to a day. Waiting emails are only in memory, because they can hold codes, so stopping the site drops them. Stopping never waits for them. (The test email and the weekly summaries don't use this yet: their pages and hourly job wait for the answer.)
+- **To one plain address.** An address with a comma, bracket, quote, space or line break is refused, because a mail program could read it as a second address. An older account with such an address can still sign in, but gets no email.
+- **Nothing an email says is logged**, nor who it was for, nor the mail login.
 
 ## Phones and tablets
 

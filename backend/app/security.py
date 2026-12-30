@@ -37,7 +37,16 @@ CSRF_HEADER_VALUE = "SecurityHub"
 PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 256
 
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# One plain address and nothing else: no comma, bracket, quote or space that a
+# mail program would read as a name or as a second address, such as
+# "x,victim@example.com". Letters of any alphabet are fine.
+_EMAIL_LOCAL = r"[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*"
+_EMAIL_LABEL = r"[^\W_](?:[\w-]*[^\W_])?"
+EMAIL_PATTERN = re.compile(rf"{_EMAIL_LOCAL}@{_EMAIL_LABEL}(?:\.{_EMAIL_LABEL})+")
+
+
+def plain_email(email: str) -> bool:
+    return EMAIL_PATTERN.fullmatch(email) is not None
 
 
 # -----------------------------------------

@@ -80,6 +80,24 @@ The page loads only the first 50 assets, so with more, the rest don't show, can'
 
 If the link can't be checked because the connection failed, the screen says "This invite link doesn't work" (or "This sign-up link doesn't work") above the real reason, with no Try again button. The link is fine. Wanted: the reason only, and Try again (`frontend/src/components/auth/AuthScreens.tsx`).
 
+### Found while planning email and password reset
+
+Found 2026-12-30 by reading the code. "This step" is email and "Forgot your password?" (step 6 below).
+
+| Problem | Where | Fixed by |
+|---|---|---|
+| An address such as `x,victim@example.com` was accepted for an account, and email for it would also have been addressed to `victim@example.com` | `EMAIL_PATTERN` in `security.py` | **Fixed** in this step: only one plain address is accepted, and the sender checks again |
+| `EMAIL_MODE=log` wrote whole emails to the server's log, so codes would have ended up there | `email_sender.py` | **Fixed** in this step: they're caught in a private folder instead |
+| The mail password was in the text form of the mail settings, so a traceback or error report could have shown it. Nothing printed it | `Settings` in `email_sender.py` | **Fixed** in this step |
+| A sign-in that's waiting for its two-step code goes on working for up to 5 minutes after the password was changed. It still needs the code | `finish_two_step` in `auth.py` | This step |
+| **Change password** has no limit on wrong guesses of the current password, so a stolen session could keep guessing | `change_password` in `auth.py` | This step |
+| An owner without two-step sign-in can turn it off for someone else, so getting into that owner's email could lead to other accounts | `disable_for_member` in `two_step_api.py` | This step |
+| Anyone can keep a person from signing in, by typing 5 wrong passwords for their email every 15 minutes | `login_limiter` in `security.py` | **Not yet.** In this step, a password reset clears it once |
+| Limits count every IPv6 address separately, and one person can have billions of them. They should count each /64 as one | `_client_id` in `auth.py`, and its copies | **Not yet.** The limits added in this step will do it |
+| Rate limits never forget an email or address they've seen, so a flood of made-up ones slowly uses up memory until a restart | `LoginLimiter` in `security.py` | **Not yet** |
+| Creating an account says when an email is already taken. Fine with invites, but it should change before open sign-up | `EMAIL_TAKEN` in `auth.py` | **Not yet** |
+| `manage reset-password` also reactivates a deactivated account. Its help says so, but it doesn't when it runs | `reset_password` in `manage.py` | **Not yet** |
+
 ### Clear out the old database copies and backups
 
 After encryption is switched on, the old database copies in `backend/` and the backups made before it still hold unencrypted data. Clear them out then, but **ask Josh first**.

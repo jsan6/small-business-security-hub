@@ -39,6 +39,9 @@ Deleting a workspace, for example when someone asks by email (see app/deletion.p
 
 Weekly email summaries (see app/email_summaries.py; set up with EMAIL_MODE etc.):
 
+    python -m app.manage set-email-login           # asks for your provider's settings; keeps them in a private file
+    python -m app.manage forget-email-login        # delete that file: emails are caught here again
+    python -m app.manage show-emails               # the ones that were caught, not sent
     python -m app.manage send-summaries --dry-run
     python -m app.manage send-summaries
     python -m app.manage test-email you@example.com
@@ -325,14 +328,78 @@ def send_summaries(dry_run: bool) -> int:
     return 1 if totals["failed"] else 0
 
 
+def set_email_login() -> int:
+    """Asks for everything, checks it, and saves it. The password is never shown, and nothing is sent."""
+    from . import email_login, email_sender
+
+    if email_sender.tenancy.hosted():
+        print("A shared server's email login goes in its provider's secret settings, not in a file (see docs/deploy.md).", file=sys.stderr)
+        return 1
+    if not sys.stdin.isatty():  # otherwise getpass would show what's typed
+        print("Run this in a terminal, so that the password can be typed without showing it.", file=sys.stderr)
+        return 1
+
+    def ask(question: str, usual: str) -> str:
+        return input(f"{question} [{usual}]: ").strip() or usual
+
+    print("Press Return to accept what's in brackets.")
+    values = {
+        "SMTP_HOST": ask("Mail server", "smtp.resend.com"), "SMTP_PORT": ask("Port", "465"),
+        "SMTP_SECURITY": ask("Security (ssl or starttls)", "ssl"), "SMTP_USERNAME": ask("User name", "resend"),
+        "SMTP_FROM": ask("Sent from", "Security Hub <onboarding@resend.dev>"),
+        "SECURITY_HUB_URL": ask("Address you open Security Hub at", "http://localhost:8000"),
+    }
+    values["SMTP_PASSWORD"] = getpass.getpass("Password or API key (it doesn't show while you paste): ").strip()
+    if not values["SMTP_PASSWORD"]:
+        print("No password was entered. Nothing was saved.")
+        return 1
+    try:
+        email_sender.smtp_settings(values)
+        email_login.save(values)
+    except (email_sender.EmailNotConfigured, email_login.EmailLoginError) as error:
+        print(f"{error} Nothing was saved.", file=sys.stderr)
+        return 1
+    print(f"Saved in {email_login.path()}. Only your account can read it. Nothing was sent.")
+    if email_sender._env("EMAIL_MODE"):
+        print("NOTE: EMAIL_MODE is set here, so this file isn't used until you unset it.")
+    print("From now on, Security Hub really sends email. To go back to catching it: python -m app.manage forget-email-login")
+    return 0
+
+
+def forget_email_login() -> int:
+    from . import email_login
+
+    if email_login.forget():
+        print("Deleted the email login from this computer. Also delete its key at your email provider, if you won't use it again.")
+    else:
+        print("There's no email login on this computer. Nothing was changed.")
+    return 0
+
+
+def show_emails() -> int:
+    from . import caught_emails
+
+    found = caught_emails.caught()
+    if not found:
+        print("No emails were caught in the last hour.")
+        return 0
+    for message in found:
+        print("-" * 60)
+        print(caught_emails.as_text(message))
+    print("-" * 60)
+    print(f"{len(found)} caught in the last hour, newest last. None of them was sent. They're deleted after an hour.")
+    return 0
+
+
 def test_email(email: str) -> int:
     from datetime import datetime, timezone
 
     from . import email_sender, email_summaries
 
-    problem = email_sender.status()["problem"]
-    if problem:
-        print(problem, file=sys.stderr)
+    try:
+        caught = email_sender.settings().mode == "catch"
+    except email_sender.EmailNotConfigured as error:
+        print(error, file=sys.stderr)
         return 1
     email = normalize_email(email)
     with SessionLocal() as db:
@@ -347,7 +414,8 @@ def test_email(email: str) -> int:
         if result == "failed":
             print("The mail server didn't accept the email. Check the server log and your SMTP settings.", file=sys.stderr)
             return 1
-    print(f"Sent a test summary to {email}.")
+    print(f"Caught a test summary for {email}. It wasn't sent. See it: python -m app.manage show-emails" if caught
+          else f"Sent a test summary to {email}.")
     return 0
 
 
@@ -391,7 +459,8 @@ def delete_workspace(email: str) -> int:
 # "key found" and "key lost" are how to have a key before the update that needs
 # one. On such a database they only touch the key's file, never the database.
 ANY_VERSION = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
-               "key copy", "key check", "key found", "key lost", "rehearse-encryption"}
+               "key copy", "key check", "key found", "key lost", "rehearse-encryption", "show-emails",
+               "set-email-login", "forget-email-login"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -452,6 +521,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     delete_parser.add_argument("email", help="Any account in the workspace")
 
+    commands.add_parser("set-email-login", help="Set up real email on this computer: asks, and saves it in a private file")
+    commands.add_parser("forget-email-login", help="Delete that file, so emails are caught on this computer again")
+    commands.add_parser("show-emails", help="Show the emails that were caught on this computer instead of being sent")
     summaries = commands.add_parser("send-summaries", help="Send the weekly email summaries that are due now")
     summaries.add_argument("--dry-run", action="store_true", help="Only show who would get one")
     test = commands.add_parser("test-email", help="Send a test summary to one account's own address")
@@ -495,6 +567,12 @@ def main(argv: list[str] | None = None) -> int:
         return delete_workspace(args.email)
     if args.command == "disable-two-step":
         return disable_two_step(args.email)
+    if args.command == "set-email-login":
+        return set_email_login()
+    if args.command == "forget-email-login":
+        return forget_email_login()
+    if args.command == "show-emails":
+        return show_emails()
     if args.command == "send-summaries":
         return send_summaries(args.dry_run)
     if args.command == "test-email":
