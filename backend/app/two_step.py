@@ -20,8 +20,10 @@ can only finish sign-in; every other route reads the session cookie, so it's
 signed out there. One process only (docs/deploy.md). Wrong codes also count
 per account, across tickets: 10 an hour.
 
-The secret is PLAIN TEXT in the database until step 7 encrypts it. Don't
-deploy before then; in hosted mode the server warns at startup.
+The secret is PLAIN TEXT in the database until encryption is switched on
+(sealing.py). Don't deploy before then; in hosted mode the server warns at
+startup. If it's encrypted and can't be opened (a lost key), two-step stays ON:
+app codes stop working, and recovery codes still do.
 """
 
 import base64
@@ -42,7 +44,7 @@ from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import set_committed_value
 
-from . import models, pwned_passwords, tenancy
+from . import models, pwned_passwords, sealing, tenancy
 from .security import COOKIE_SECURE, LoginLimiter
 
 logger = logging.getLogger("security_hub")
@@ -64,12 +66,31 @@ wrong_code_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=10, max_
 
 WRONG_CODE = "That code isn't right. Check your authenticator app and try again."
 CODE_NEEDED = "Enter the 6-digit code from your authenticator app, or a recovery code."
+CANT_READ = (
+    "Codes from your authenticator app can't be checked, because this site can't read your two-step key. "
+    "Use a recovery code. If you have none, ask an owner, or whoever runs this site, to turn off two-step sign-in for you."
+)
 TOO_MANY = "Too many wrong codes. Try again later."
 NO_STORE = {"Cache-Control": "no-store"}
 
 
 def enabled(user: models.User) -> bool:
-    return user.two_step_enabled_at is not None and bool(user.two_step_secret)
+    # The stored value, not the opened one: a secret that can't be read must never turn two-step off.
+    return user.two_step_enabled_at is not None and bool(user.two_step_secret_stored)
+
+
+def readable_secret(user: models.User) -> str | None:
+    """The secret, or None if there isn't one or it can't be opened."""
+    try:
+        return user.two_step_secret
+    except sealing.Unreadable as error:
+        sealing.log_unreadable(error)
+        return None
+
+
+def wrong_code(user: models.User) -> str:
+    """What to say about a code that didn't work."""
+    return CANT_READ if user.two_step_secret_stored and readable_secret(user) is None else WRONG_CODE
 
 
 # -----------------------------------------
@@ -200,7 +221,8 @@ def check_code(db: Session, user: models.User, code: str) -> str | None:
     code = (code or "").strip()
     if not code or not enabled(user):
         return None
-    step = matching_step(user.two_step_secret, code, user.two_step_last_step)
+    secret = readable_secret(user)
+    step = matching_step(secret, code, user.two_step_last_step) if secret else None
     if step is not None and _use_step(db, user, step):
         return "app"
     if len(normalise_recovery_code(code)) == 12 and _spend_recovery_code(db, user, code):
@@ -220,7 +242,7 @@ def confirm(db: Session, user: models.User, code: str | None) -> str | None:
     used = check_code(db, user, code)
     if used is None:
         wrong_code_limiter.record_failure(key, "confirm")
-        raise HTTPException(400, WRONG_CODE)
+        raise HTTPException(400, wrong_code(user))
     return used
 
 
@@ -247,19 +269,20 @@ def _aware(value: datetime) -> datetime:
 
 def setup_pending(user: models.User, now: datetime | None = None) -> bool:
     """Off, with a setup started less than 15 minutes ago."""
-    if enabled(user) or not user.two_step_secret or user.two_step_started_at is None:
+    if enabled(user) or not user.two_step_secret_stored or user.two_step_started_at is None:
         return False
     return (now or models.utc_now()) - _aware(user.two_step_started_at) < PENDING_SETUP
 
 
 def start_setup(user: models.User, now: datetime | None = None) -> str:
     """The secret to show: the pending one if it's recent, otherwise a new one."""
-    if setup_pending(user, now):
-        return user.two_step_secret
-    user.two_step_secret = new_secret()
+    if setup_pending(user, now) and (pending := readable_secret(user)):
+        return pending
+    secret = new_secret()
+    user.two_step_secret = secret
     user.two_step_started_at = now or models.utc_now()
     user.two_step_last_step = None
-    return user.two_step_secret
+    return secret
 
 
 def clear_abandoned_setups(db: Session, now: datetime | None = None) -> int:
@@ -271,10 +294,10 @@ def clear_abandoned_setups(db: Session, now: datetime | None = None) -> int:
             update(models.User)
             .where(
                 models.User.two_step_enabled_at.is_(None),
-                models.User.two_step_secret.is_not(None),
+                models.User.two_step_secret_stored.is_not(None),
                 or_(models.User.two_step_started_at.is_(None), models.User.two_step_started_at < cutoff),
             )
-            .values(two_step_secret=None, two_step_started_at=None, two_step_last_step=None)
+            .values(two_step_secret_stored=None, two_step_started_at=None, two_step_last_step=None)
             .execution_options(synchronize_session=False)
         ).rowcount
 
@@ -371,12 +394,12 @@ def reset() -> None:
 # -----------------------------------------
 
 def startup_warning(db: Session) -> str | None:
-    """Hosted mode, with secrets stored unencrypted (until step 7)."""
-    if not tenancy.hosted():
+    """Hosted mode, with secrets stored unencrypted (until encryption is switched on)."""
+    if not tenancy.hosted() or sealing.in_use(db) is not None:
         return None
     with tenancy.unscoped(db):
         stored = db.scalar(
-            select(func.count()).select_from(models.User).where(models.User.two_step_secret.is_not(None))
+            select(func.count()).select_from(models.User).where(models.User.two_step_secret_stored.is_not(None))
         ) or 0
     if not stored:
         return None

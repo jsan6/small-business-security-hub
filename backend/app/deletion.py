@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from . import models, tenancy, two_step, workspace
+from . import models, sealing, tenancy, two_step, workspace
 from .audit import Audit
 from .auth import current_user, get_audit, remove_account
 from .database import get_db
@@ -131,7 +131,8 @@ def _plain(value):
 def _rows(db: Session, table, *where) -> list[dict]:
     columns = [column for column in table.columns if column.name not in SECRET_COLUMNS]
     rows = db.execute(select(*columns).where(*where).order_by(table.c.id)).mappings().all()
-    return [{key: _plain(value) for key, value in row.items()} for row in rows]
+    opened = (sealing.open_row(db, table.name, dict(row)) for row in rows)
+    return [{key: _plain(value) for key, value in row.items()} for row in opened]
 
 
 def export_workspace(db: Session, workspace_id: int) -> dict:

@@ -7,12 +7,11 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
-from alembic import command
 from sqlalchemy import select
 
 from app import email_api, email_sender, email_summaries, models, reminders
 from app.security import login_limiter
-from tests.conftest import TEST_OWNER, alembic_config, make_client, owner_db, sign_in_owner
+from tests.conftest import TEST_OWNER, make_client, owner_db, sign_in_owner, wipe_database
 
 MEMBER = {"name": "Sam Member", "email": "sam@example.com", "temporary_password": "temporary pass 123"}
 MEMBER_PASSWORD = "sam's own long passphrase"
@@ -70,9 +69,7 @@ def no_mail(monkeypatch):
 
 @pytest.fixture
 def owner(migrated_database):
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    wipe_database()
     for limiter in (login_limiter, email_api.test_limiter, email_api.unsubscribe_limiter):
         limiter.reset()
     with make_client() as client:

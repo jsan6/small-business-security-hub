@@ -17,6 +17,17 @@ os.environ.pop("SECURITY_HUB_DATA_KEY", None)
 _key_folder = tempfile.TemporaryDirectory(prefix="security-hub-test-key-")
 os.environ["SECURITY_HUB_DATA_KEY_FILE"] = str(Path(_key_folder.name) / "data.key")
 
+# TEST_ENCRYPTED=1 runs every test with encryption switched on (app/sealing.py),
+# to show that nothing else behaves differently. The key is new for each run.
+if databases.ENCRYPTED:
+    from app import data_key
+
+    # In the environment, so the tests of a shared server find it too.
+    _key = data_key.new_key("test")
+    os.environ[data_key.ALLOW_TEST_KEYS] = "1"
+    os.environ[data_key.KEY_VARIABLE] = _key.text()
+    databases.KEY_IN_USE = (_key.version, _key.label, _key.fingerprint)
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -57,7 +68,22 @@ def migrated_database():
     _hash_passwords_cheaply()
 
     command.upgrade(alembic_config(), "head")
+    from app.database import engine
+
+    databases.switch_on(engine)
     yield
+
+
+def wipe_database():
+    """Empty the shared test database, by undoing every migration and running them all again."""
+    from alembic import command
+
+    from app.database import engine
+
+    databases.switch_off(engine)  # the newest migration refuses to be undone while encryption is on
+    command.downgrade(alembic_config(), "base")
+    command.upgrade(alembic_config(), "head")
+    databases.switch_on(engine)
 
 
 CSRF_HEADERS = {"X-Requested-With": "SecurityHub"}

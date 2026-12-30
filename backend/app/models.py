@@ -1,11 +1,13 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false, inspect
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.types import TypeDecorator
-from sqlalchemy.orm import Mapped, declared_attr, mapped_column
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, object_session
 
 from .database import Base
+from .sealing import open_changes, register as _register_sealing, sealed_property
 
 
 def utc_now():
@@ -328,12 +330,13 @@ class User(WorkspaceScoped, Base):
 
     # Two-step sign-in (see two_step.py). Off while two_step_enabled_at is
     # empty. The secret is the base32 key the person's authenticator app
-    # holds. PLAIN TEXT until step 7 encrypts it: don't deploy before then
-    # (docs/deploy.md). Never sent anywhere after setup, never exported.
-    # 512 leaves room for step 7's encrypted value and key id.
-    two_step_secret: Mapped[str | None] = mapped_column(
-        String(512), nullable=True
+    # holds. PLAIN TEXT until encryption is switched on (sealing.py): don't
+    # deploy before then (docs/deploy.md). Never sent anywhere after setup,
+    # never exported. 512 leaves room for the encrypted value.
+    two_step_secret_stored: Mapped[str | None] = mapped_column(
+        "two_step_secret", String(512), nullable=True
     )
+    two_step_secret = sealed_property("two_step_secret")
 
     two_step_enabled_at: Mapped[datetime | None] = mapped_column(
         UTCDateTime(), nullable=True
@@ -464,9 +467,25 @@ class AuditEvent(WorkspaceScoped, Base):
     )
 
     # {"field": [old, new], ...}. Never contains passwords or their hashes.
-    changes: Mapped[dict | None] = mapped_column(
-        JSON(none_as_null=True), nullable=True
+    # Read it as .changes; phone answers inside it may be encrypted (sealing.py).
+    changes_stored: Mapped[dict | None] = mapped_column(
+        "changes", JSON(none_as_null=True), nullable=True
     )
+
+    @hybrid_property
+    def changes(self) -> dict | None:
+        if inspect(self).attrs.changes_stored.history.has_changes():
+            return self.changes_stored  # just set, not saved yet
+        return open_changes(object_session(self), self.action, self.changes_stored, self.id)
+
+    @changes.inplace.setter
+    def _set_changes(self, value: dict | None) -> None:
+        self.changes_stored = value
+
+    @changes.inplace.expression
+    @classmethod
+    def _changes_column(cls):
+        return cls.changes_stored
 
     ip_address: Mapped[str | None] = mapped_column(
         String(64), nullable=True
@@ -657,7 +676,9 @@ class DeviceReport(WorkspaceScoped, Base):
     unknown: Mapped[int] = mapped_column(Integer, nullable=False)
 
     # [{id, title, status, evidence, fix}], checked against schemas.DeviceCheck.
-    checks: Mapped[list] = mapped_column(JSON, nullable=False)
+    # Read it as .checks; the stored value may be encrypted (sealing.py).
+    checks_stored: Mapped[list | str] = mapped_column("checks", JSON, nullable=False)
+    checks = sealed_property("checks")
 
 
 class DevicePairingCode(WorkspaceScoped, Base):
@@ -762,7 +783,9 @@ class DomainScan(WorkspaceScoped, Base):
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # [{"key", "title", "severity", "status", "detail", "fix"}, ...]
-    results: Mapped[list] = mapped_column(JSON, nullable=False)
+    # Read it as .results; the stored value may be encrypted (sealing.py).
+    results_stored: Mapped[list | str] = mapped_column("results", JSON, nullable=False)
+    results = sealed_property("results")
 
     certificate_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
@@ -825,7 +848,9 @@ class MobileCheck(WorkspaceScoped, Base):
     not_done: Mapped[int] = mapped_column(Integer, nullable=False)
 
     # {check id: "done" | "not_yet" | "not_sure"}, checked against mobile_checks.CHECKS.
-    answers: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # Read it as .answers; the stored value may be encrypted (sealing.py).
+    answers_stored: Mapped[dict | str] = mapped_column("answers", JSON, nullable=False)
+    answers = sealed_property("answers")
 
 
 class EmailPreference(WorkspaceScoped, Base):
@@ -954,6 +979,31 @@ class DeletedWorkspace(Base):
     # "owner" (in the app) or "command line" (python -m app.manage delete-workspace).
     method: Mapped[str] = mapped_column(String(20), nullable=False)
 
+
+class EncryptionKey(Base):
+    """Which data key encrypted values were made with (see sealing.py). NEVER the key itself.
+
+    Empty while encryption is off. The key in use is the newest that's neither
+    retired (replaced by another) nor lost.
+    """
+
+    __tablename__ = "encryption_keys"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, unique=True, nullable=False)
+    # "mac", "windows", "linux", "hosted" or "test": where it was made.
+    label: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Identifies the key. The key can't be worked out from it.
+    fingerprint: Mapped[str] = mapped_column(String(19), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    retired_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    lost_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+# Encrypts values as they're saved, once encryption is on.
+from . import models as _this_module  # noqa: E402
+
+_register_sealing(_this_module)
 
 # Registers the hooks that keep each workspace's data separate. Keep this
 # last: tenancy lists the WorkspaceScoped models defined above it.

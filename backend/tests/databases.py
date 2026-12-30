@@ -10,10 +10,11 @@ import os
 import shutil
 import tempfile
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import DateTime, bindparam, create_engine, text
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.pool import NullPool
 
@@ -26,6 +27,10 @@ if ON_POSTGRESQL:
             "TEST_DATABASE_URL must be a PostgreSQL database with \"test\" in its name, "
             "for example postgresql+psycopg://security_hub_test@localhost/security_hub_test"
         )
+
+# Set by conftest.py: run the tests with encryption switched on.
+ENCRYPTED = os.environ.get("TEST_ENCRYPTED") == "1"
+KEY_IN_USE: tuple[int, str, str] | None = None  # version, label, fingerprint
 
 _folder = Path(tempfile.mkdtemp(prefix="security_hub_tests_"))
 _prefix = f"sh_test_{os.getpid()}_{uuid.uuid4().hex[:6]}"
@@ -79,6 +84,24 @@ def open_database(url: str) -> Engine:
     return create_engine(url, connect_args={} if ON_POSTGRESQL else {"check_same_thread": False})
 
 
+def switch_on(engine: Engine) -> None:
+    """With TEST_ENCRYPTED=1, say which key is in use, which is what turns encryption on."""
+    if KEY_IN_USE is None:
+        return
+    with engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO encryption_keys (version, label, fingerprint, created_at) VALUES (:v, :l, :f, :t)")
+            .bindparams(bindparam("t", type_=DateTime(timezone=True))),
+            dict(zip("vlf", KEY_IN_USE), t=datetime.now(timezone.utc)),
+        )
+
+
+def switch_off(engine: Engine) -> None:
+    if KEY_IN_USE is not None:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM encryption_keys"))
+
+
 def blank_database() -> Engine:
     """A new database with no tables, for tests that run the migrations themselves."""
     return open_database(blank_url())
@@ -101,10 +124,14 @@ def new_database() -> Engine:
             config = alembic_config()
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
+        switch_on(engine)
         engine.dispose()
         _template = url
     return open_database(blank_url(_template))
 
+
+# For tests about databases from before encryption, or without it. They always run in the ordinary run.
+encryption_off_only = pytest.mark.skipif(ENCRYPTED, reason="About encryption being off; the ordinary run covers this")
 
 # For files that test the SQLite-only tools (backups, restore, the lock file).
 sqlite_only = pytest.mark.skipif(ON_POSTGRESQL, reason="SQLite files only; the SQLite run covers this")

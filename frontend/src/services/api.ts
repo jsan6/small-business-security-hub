@@ -936,6 +936,8 @@ export interface DeviceReport {
   failed: number
   unknown: number
   checks: DeviceCheck[]
+  /** The details are encrypted and this site can’t open them, so `checks` is empty. */
+  unreadable: boolean
 }
 
 export interface Device {
@@ -1032,6 +1034,8 @@ export interface DomainScanSummary {
 
 export interface DomainScan extends DomainScanSummary {
   results: DomainCheckResult[]
+  /** The details are encrypted and this site can’t open them, so `results` is empty. */
+  unreadable: boolean
 }
 
 export interface Domain {
@@ -1103,6 +1107,8 @@ export interface MobileCheck {
   done: number
   not_done: number
   answers: Record<string, MobileAnswer>
+  /** The details are encrypted and this site can’t open them, so `answers` is empty. */
+  unreadable: boolean
 }
 
 export interface MobileDevice {

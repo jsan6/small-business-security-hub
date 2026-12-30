@@ -15,7 +15,6 @@ from datetime import datetime, timedelta, timezone
 import dns.exception
 import dns.resolver
 import pytest
-from alembic import command
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
@@ -34,7 +33,7 @@ from app.domain_network import (
 )
 from app.main import app
 from app.security import login_limiter
-from tests.conftest import alembic_config, make_client, owner_db, sign_in_owner
+from tests.conftest import make_client, owner_db, sign_in_owner, wipe_database
 from tests.databases import new_database
 
 DOMAIN = "acme-shop.com"
@@ -116,9 +115,7 @@ def _reset_limits():
 @pytest.fixture
 def owner(migrated_database, network):
     """An owner on a freshly wiped database, with no limits used up."""
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    wipe_database()
     _reset_limits()
     with make_client() as client:
         yield sign_in_owner(client)

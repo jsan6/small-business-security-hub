@@ -3,13 +3,12 @@
 from datetime import timedelta
 
 import pytest
-from alembic import command
 from sqlalchemy import select, update
 
 from app import login_events, models, tenancy
 from app.database import SessionLocal
 from app.security import login_limiter
-from tests.conftest import CSRF_HEADERS, TEST_OWNER, alembic_config, make_client, owner_db, sign_in_owner
+from tests.conftest import CSRF_HEADERS, TEST_OWNER, make_client, owner_db, sign_in_owner, wipe_database
 
 CHROME_WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 CHROME_WINDOWS_NEWER = CHROME_WINDOWS.replace("131.0.0.0", "132.0.0.0")
@@ -39,9 +38,7 @@ MEMBER_PASSWORD = "sam's own long passphrase"
 @pytest.fixture
 def owner(migrated_database, monkeypatch):
     """An owner on a freshly wiped database. No location file unless a test adds one."""
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    wipe_database()
     login_limiter.reset()
     monkeypatch.setattr(login_events, "_last_clean_up", None)
     monkeypatch.setenv("GEOIP_DATABASE", "/nonexistent/GeoLite2-City.mmdb")

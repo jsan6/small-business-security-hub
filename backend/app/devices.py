@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, schemas, usage
+from . import checker_download, models, schemas, sealing, usage
 from .audit import Audit, request_details, snapshot
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -111,13 +111,23 @@ def _latest(db: Session, device_id: int) -> models.DeviceReport | None:
     )
 
 
+def _read_report(report: models.DeviceReport) -> dict:
+    try:
+        checks, unreadable = report.checks, False
+    except sealing.Unreadable as error:
+        sealing.log_unreadable(error)
+        checks, unreadable = [], True
+    fields = ("id", "received_at", "collected_at", "checker_version", "os_version", "passed", "failed", "unknown")
+    return {**{field: getattr(report, field) for field in fields}, "checks": checks, "unreadable": unreadable}
+
+
 def _read(db: Session, device: models.Device) -> dict:
     latest = _latest(db, device.id)
     return {
         **{field: getattr(device, field) for field in (
             "id", "name", "platform", "model", "os_name", "os_version", "paired_at", "last_report_at",
         )},
-        "latest_report": latest,
+        "latest_report": _read_report(latest) if latest else None,
         "checker_update": checker_download.available_update(device.platform, latest.checker_version if latest else None),
     }
 

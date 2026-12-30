@@ -261,7 +261,7 @@ def test_copy_puts_it_on_the_clipboard_then_clears_it(clipboard, capsys):
     assert manage.main(["key", "copy"]) == 0
     assert clipboard["history"] == [key.text(), ""]
     shown = capsys.readouterr()
-    assert key.fingerprint in shown.out
+    assert f"{key.fingerprint}  (This is not your key. It's safe to share.)" in shown.out
     assert_no_key(shown.out + shown.err, key)
 
 
@@ -277,6 +277,85 @@ def test_copy_clears_it_after_ctrl_c_or_a_closed_window(clipboard, monkeypatch):
         monkeypatch.setattr(key_commands, "_wait", stopped)
     manage.main(["key", "copy"])
     assert clipboard["text"] == ""
+
+
+IN_A_TERMINAL = """
+import select, sys
+from app import key_commands, manage
+key_commands._clipboard_supported = lambda: True
+key_commands._set_clipboard = key_commands._get_clipboard = lambda *text: ""
+code = manage.main(["key", sys.argv[1]])
+# Anything still waiting would be typed at the shell's prompt next, and kept in its history.
+print("LEFT OVER" if select.select([sys.stdin], [], [], 0.3)[0] else "NOTHING LEFT")
+sys.exit(code)
+"""
+
+
+def in_a_terminal(command: str, pasted: str) -> str:
+    """Run a key command in a real terminal, paste into it as it waits, and return everything shown."""
+    import pty
+    import select
+    import time
+
+    process, terminal = pty.fork()
+    if process == 0:
+        os.execv(sys.executable, [sys.executable, "-c", IN_A_TERMINAL, command])
+    shown, waiting, ends = b"", "Fingerprint" if command == "copy" else "Paste your saved key", time.monotonic() + 60
+    sent = False
+    while time.monotonic() < ends:
+        if select.select([terminal], [], [], 0.5)[0]:
+            try:
+                piece = os.read(terminal, 4096)
+            except OSError:  # Linux says so when the other end closes
+                break
+            if not piece:
+                break
+            shown += piece
+        elif not sent and waiting.encode() in shown:
+            os.write(terminal, pasted.encode())
+            sent = True
+    os.close(terminal)
+    os.waitpid(process, 0)
+    assert sent, shown.decode()
+    return shown.decode()
+
+
+@PRIVATE
+@pytest.mark.parametrize("command", ["copy", "check"])
+def test_a_key_pasted_in_the_terminal_never_shows_or_reaches_the_shell(command):
+    """An easy mistake: pasting into the terminal while `key copy` was waiting."""
+    key = data_key.create()
+    shown = in_a_terminal(command, f"{key.text()}\n{key.text()}\n{key.text()}")
+    assert_no_key(shown, key)
+    assert "NOTHING LEFT" in shown
+
+
+@PRIVATE
+def test_typing_shows_again_afterwards():
+    import pty
+    import termios
+
+    controller, terminal = pty.openpty()
+    try:
+        before = termios.tcgetattr(terminal)
+        with open(terminal, closefd=False) as fake, pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sys, "stdin", fake)
+            with pytest.raises(KeyboardInterrupt), key_commands._hidden_typing():
+                assert not termios.tcgetattr(terminal)[3] & termios.ECHO
+                raise KeyboardInterrupt
+        assert termios.tcgetattr(terminal)[3] == before[3]
+    finally:
+        os.close(controller)
+        os.close(terminal)
+
+
+@pytest.mark.parametrize("words", [["key", "check"], ["key"], ["list-users"], []])
+def test_a_key_typed_into_the_command_isnt_repeated(words, capsys):
+    key = data_key.create()
+    assert manage.main([*words, key.text()]) == 2
+    shown = capsys.readouterr()
+    assert "history" in shown.err
+    assert_no_key(shown.out + shown.err, key)
 
 
 def test_copy_leaves_something_copied_since(clipboard, monkeypatch, capsys):
@@ -314,7 +393,7 @@ def test_check_accepts_the_right_copy_and_clears_the_clipboard(clipboard, monkey
     assert clipboard["text"] == ""
     assert data_key.was_checked(key)
     shown = capsys.readouterr()
-    assert key.fingerprint in shown.out
+    assert key.fingerprint in shown.out and "This is not your key. It's safe to share." in shown.out
     assert_no_key(shown.out + shown.err, key)
     assert_no_key(data_key._record_path().read_text(), key)
 
@@ -327,6 +406,7 @@ def test_check_refuses_another_key_and_a_bad_copy(monkeypatch, capsys):
     assert not data_key.was_checked(key)
     shown = capsys.readouterr()
     assert key.fingerprint in shown.err and other.fingerprint in shown.err
+    assert "Those are fingerprints, not keys" in shown.err
     assert_no_key(shown.out + shown.err, key)
     assert_no_key(shown.out + shown.err, other)
 

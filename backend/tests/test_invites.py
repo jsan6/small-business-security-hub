@@ -3,13 +3,12 @@
 from datetime import timedelta
 
 import pytest
-from alembic import command
 from sqlalchemy import select, update
 
 from app import invites, models, tenancy
 from app.database import SessionLocal
 from app.security import login_limiter
-from tests.conftest import TEST_OWNER, alembic_config, make_client, owner_db, sign_in_owner
+from tests.conftest import TEST_OWNER, make_client, owner_db, sign_in_owner, wipe_database
 
 NEWCOMER = {"name": "Sam Newcomer", "email": "Sam@Example.com", "password": "a long and unusual passphrase"}
 
@@ -17,9 +16,7 @@ NEWCOMER = {"name": "Sam Newcomer", "email": "Sam@Example.com", "password": "a l
 @pytest.fixture
 def owner(migrated_database):
     """An owner on a freshly wiped database, with no limits used up."""
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    wipe_database()
     login_limiter.reset()
     invites.invite_limiter.reset()
     with make_client() as client:

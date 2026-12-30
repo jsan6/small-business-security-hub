@@ -501,7 +501,7 @@ def finish_two_step(
         db.commit()
         if not left:
             raise HTTPException(401, "Too many wrong codes. Enter your email and password again.")
-        raise HTTPException(400, f"{two_step.WRONG_CODE} {left} {'try' if left == 1 else 'tries'} left.")
+        raise HTTPException(400, f"{two_step.wrong_code(user)} {left} {'try' if left == 1 else 'tries'} left.")
 
     two_step.end_ticket(response, ticket_token)
     _finish_sign_in(db, request, response, background_tasks, audit, user, pending.parts, how)

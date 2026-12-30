@@ -10,7 +10,7 @@ from sqlalchemy import create_engine
 
 from app import backup
 from tests.conftest import TEST_OWNER, make_client, sign_in_owner
-from tests.databases import sqlite_only
+from tests.databases import encryption_off_only, sqlite_only
 
 pytestmark = sqlite_only
 
@@ -139,6 +139,7 @@ def test_restore_replaces_data_and_signs_everyone_out(client, backup_dir):
     assert rows
 
 
+@encryption_off_only
 def test_restore_upgrades_an_older_backup(client, tmp_path):
     older = tmp_path / "older.db"
     make_file_at(older, OLDER_REVISION)
@@ -210,6 +211,7 @@ def test_backups_in_the_same_second_get_unique_names():
     assert len(names) == 3
 
 
+@encryption_off_only
 def test_prepare_database_backs_up_then_upgrades(tmp_path, monkeypatch):
     older = tmp_path / "data" / "security_hub.db"
     older.parent.mkdir()

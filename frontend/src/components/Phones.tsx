@@ -345,7 +345,13 @@ function PhoneCard({
         </p>
       ) : null}
 
-      {latest && (
+      {latest?.unreadable && (
+        <p className="mt-4 text-sm text-amber-200">
+          {latest.done} of {latest.done + latest.not_done} done, but the answers can’t be read. Check it again to replace them.
+        </p>
+      )}
+
+      {latest && !latest.unreadable && (
         <div className="mt-4">
           <p className="text-sm text-slate-300">
             {notDone.length === 0

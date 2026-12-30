@@ -1,0 +1,320 @@
+"""Encrypting the few values a stolen database mustn't give away (step 7).
+
+NOT SWITCHED ON YET. Values are encrypted only while the table encryption_keys
+names a key in use. The migration that adds it leaves it empty, so everything
+is still stored as before. Switching on is a later, separate step.
+
+What's covered: two-step secrets, device reports' checks, phone check answers
+(and their copies in the audit log), and domain check results.
+
+How: AES-256-GCM from the `cryptography` package, with a new random 96-bit nonce
+every time. A stored value looks like this:
+
+    shd1.<key version>.<nonce and encrypted value, base64>
+
+The version, table, column and record number are authenticated with it, so a
+value that's been changed, or copied to another place, is refused. So is a
+plain value once encryption is on: otherwise someone who can write to the
+database could swap in a two-step secret of their own.
+
+models.py keeps each value in a "..._stored" attribute, exactly as in the
+database. The normal attribute (report.checks) opens it, and raises Unreadable
+if it can't. Every place that reads one must handle that. Saving is done here,
+by the events at the end of this file.
+"""
+
+import base64
+import binascii
+import json
+import logging
+import secrets
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from sqlalchemy import event, inspect, select
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import Session, object_session
+
+from . import data_key
+
+logger = logging.getLogger("security_hub")
+
+MARK = "shd1."
+NONCE_BYTES = 12
+# What a new record holds until its number is known, moments later in the same transaction.
+_WAITING = "shd1.waiting"
+
+CANT_BE_READ = "can't be read"
+
+
+class SealingError(RuntimeError):
+    """A value couldn't be encrypted, so it wasn't saved. Never holds the value."""
+
+
+class Unreadable(Exception):
+    """A stored value can't be opened. Says where and why, never what."""
+
+
+# -----------------------------------------
+# One value
+# -----------------------------------------
+
+def is_sealed(stored) -> bool:
+    return isinstance(stored, str) and stored.startswith(MARK)
+
+
+def _place(version: int, table: str, column: str, record: int) -> bytes:
+    # A JSON list, so no two different places can look the same.
+    return json.dumps(["shd1", version, table, column, record]).encode()
+
+
+def seal(value, key: data_key.DataKey, table: str, column: str, record: int) -> str:
+    plain = json.dumps(value, ensure_ascii=False, allow_nan=False).encode()
+    nonce = secrets.token_bytes(NONCE_BYTES)
+    sealed = AESGCM(key.material).encrypt(nonce, plain, _place(key.version, table, column, record))
+    return f"{MARK}{key.version}.{base64.urlsafe_b64encode(nonce + sealed).decode()}"
+
+
+def unseal(stored: str, keys: dict[int, data_key.DataKey], table: str, column: str, record: int):
+    where = f"{table}.{column}, record {record}"
+    version_text, _, body = stored.removeprefix(MARK).partition(".")
+    if not (version_text.isascii() and version_text.isdigit() and body):
+        raise Unreadable(f"{where}: damaged")
+    version = int(version_text[:9])
+    key = keys.get(version)
+    if key is None:
+        raise Unreadable(f"{where}: needs version {version} of the data key, which isn't here")
+    try:
+        raw = base64.b64decode(body, altchars=b"-_", validate=True)
+        plain = AESGCM(key.material).decrypt(raw[:NONCE_BYTES], raw[NONCE_BYTES:], _place(version, table, column, record))
+        return json.loads(plain)
+    except (InvalidTag, ValueError, binascii.Error):
+        # ValueError: too short, or not the JSON we wrote. "from None" keeps the content out of tracebacks.
+        raise Unreadable(f"{where}: the key is wrong, or the value was changed or moved") from None
+
+
+# -----------------------------------------
+# The keys this copy has
+# -----------------------------------------
+
+_keys: dict[int, data_key.DataKey] | None = None
+
+
+def keys() -> dict[int, data_key.DataKey]:
+    """By version. Read once, so the site keeps working if the file goes away while it runs."""
+    global _keys
+    if _keys is None:
+        try:
+            key = data_key.load()
+        except data_key.DataKeyError as error:
+            logger.error("%s", error)  # its words never include the key
+            return {}
+        _keys = {key.version: key}
+    return _keys
+
+
+def forget_keys() -> None:
+    """Read the key again next time."""
+    global _keys
+    _keys = None
+
+
+# -----------------------------------------
+# Is it on?
+# -----------------------------------------
+
+def in_use(connection):
+    """The row in encryption_keys for the key new values are encrypted with, or None while it's off.
+
+    Takes a session or a connection.
+    """
+    from . import models
+
+    table = models.EncryptionKey.__table__
+    return connection.execute(
+        select(table).where(table.c.retired_at.is_(None), table.c.lost_at.is_(None))
+        .order_by(table.c.version.desc()).limit(1)
+    ).first()
+
+
+def _key_for_saving(connection) -> data_key.DataKey | None:
+    """None while encryption is off. Never falls back to plain text once it's on."""
+    row = in_use(connection)
+    if row is None:
+        return None
+    key = keys().get(row.version)
+    if key is None or key.fingerprint != row.fingerprint:
+        raise SealingError(
+            f"Nothing was saved: this needs the data key with fingerprint {row.fingerprint}, and it isn't here."
+        )
+    return key
+
+
+def why_not_ready(db: Session) -> str | None:
+    """Why the site mustn't start: encryption is on, and the right key isn't here."""
+    row = in_use(db)
+    if row is None:
+        return None
+    needed = f"This database is encrypted with the data key whose fingerprint is {row.fingerprint}."
+    where = data_key.KEY_VARIABLE if data_key.from_environment() or data_key.hosted() else str(data_key.key_path())
+    what_to_do = f"Put your saved copy of that key in {where}, then start again. Your data hasn't been changed."
+    try:
+        key = data_key.load()
+    except data_key.DataKeyError as error:
+        return f"{needed} {error} {what_to_do}"
+    if (key.version, key.fingerprint) != (row.version, row.fingerprint):
+        return f"{needed} The one here is a different key ({key.fingerprint}). {what_to_do}"
+    return None
+
+
+# -----------------------------------------
+# On the models
+# -----------------------------------------
+
+def _whole(value):
+    return value
+
+
+def open_stored(connection, stored, table: str, column: str, record: int):
+    """A stored value, opened. None stays None."""
+    if stored is None:
+        return None
+    if is_sealed(stored):
+        return unseal(stored, keys(), table, column, record)
+    if connection is not None and in_use(connection) is not None:
+        raise Unreadable(f"{table}.{column}, record {record}: it isn't encrypted, and should be")
+    return stored
+
+
+def log_unreadable(error: Unreadable) -> None:
+    logger.warning("A stored value can't be read. %s", error)
+
+
+def sealed_property(column: str) -> hybrid_property:
+    """The readable side of `<column>_stored`. In queries it's the stored column itself."""
+    stored = f"{column}_stored"
+
+    def read(self):
+        value = getattr(self, stored)
+        if inspect(self).attrs[stored].history.has_changes():
+            return value  # just set, not saved yet
+        return open_stored(object_session(self), value, self.__tablename__, column, self.id)
+
+    def write(self, value):
+        setattr(self, stored, value)
+
+    return hybrid_property(read, fset=write, expr=lambda cls: getattr(cls, stored))
+
+
+# -----------------------------------------
+# Phone answers in the audit log
+# -----------------------------------------
+
+# The one kind of audit entry with something to protect inside `changes`.
+AUDIT_ACTION = "device.phone_check"
+AUDIT_FIELD = "answers"
+
+
+def open_changes(connection, action: str, changes: dict | None, record: int) -> dict | None:
+    """An audit entry's changes. Never raises: the rest of the entry is still worth showing."""
+    if action != AUDIT_ACTION or not changes or AUDIT_FIELD not in changes:
+        return changes
+    try:
+        opened = open_stored(connection, changes[AUDIT_FIELD], "audit_events", "changes.answers", record)
+    except Unreadable as error:
+        log_unreadable(error)
+        opened = [None, CANT_BE_READ]
+    return {**changes, AUDIT_FIELD: opened}
+
+
+# -----------------------------------------
+# Whole rows (the workspace download)
+# -----------------------------------------
+
+SEALED_COLUMNS = {
+    "users": ("two_step_secret",),
+    "device_reports": ("checks",),
+    "mobile_checks": ("answers",),
+    "domain_scans": ("results",),
+}
+
+
+def open_row(connection, table: str, row: dict) -> dict:
+    """A row read straight from the table, with its encrypted values opened."""
+    opened = dict(row)
+    for column in SEALED_COLUMNS.get(table, ()):
+        if column in opened:
+            try:
+                opened[column] = open_stored(connection, opened[column], table, column, opened["id"])
+            except Unreadable as error:
+                log_unreadable(error)
+                opened[column] = CANT_BE_READ
+    if table == "audit_events" and "changes" in opened:
+        opened["changes"] = open_changes(connection, opened["action"], opened["changes"], opened["id"])
+    return opened
+
+
+# -----------------------------------------
+# Saving
+# -----------------------------------------
+
+def _seal_when_saved(model, column: str, only_part: str | None = None, only_when=lambda item: True) -> None:
+    """Encrypt `column` whenever a `model` is saved, if encryption is on.
+
+    only_part: encrypt just this entry of a dictionary.
+    """
+    stored = f"{column}_stored"
+    table = model.__table__
+    place = f"{column}.{only_part}" if only_part else column
+
+    def split(value):
+        """(what to encrypt, how to put the result back), or None if there's nothing to encrypt."""
+        if only_part is None:
+            return None if value is None or is_sealed(value) else (value, _whole)
+        part = (value or {}).get(only_part)
+        if part is None or is_sealed(part):
+            return None
+        return part, lambda sealed: {**value, only_part: sealed}
+
+    def ready(connection, item):
+        if not only_when(item):
+            return None
+        found = split(getattr(item, stored))
+        if found is None:
+            return None
+        key = _key_for_saving(connection)
+        return None if key is None else (key, *found)
+
+    @event.listens_for(model, "before_insert")
+    def hold_back(_mapper, connection, item):
+        if (found := ready(connection, item)) is None:
+            return
+        key, value, put_back = found
+        item.__dict__[f"_{column}_to_seal"] = (key, value, put_back)
+        setattr(item, stored, put_back(_WAITING))
+
+    @event.listens_for(model, "after_insert")
+    def seal_new(_mapper, connection, item):
+        if (held := item.__dict__.pop(f"_{column}_to_seal", None)) is None:
+            return
+        key, value, put_back = held
+        final = put_back(seal(value, key, table.name, place, item.id))
+        connection.execute(table.update().where(table.c.id == item.id).values({column: final}))
+        item.__dict__[stored] = final  # what's in the database now; nothing left to save
+
+    @event.listens_for(model, "before_update")
+    def seal_changed(_mapper, connection, item):
+        if not inspect(item).attrs[stored].history.has_changes():
+            return
+        if (found := ready(connection, item)) is not None:
+            key, value, put_back = found
+            setattr(item, stored, put_back(seal(value, key, table.name, place, item.id)))
+
+
+def register(models) -> None:
+    """Called at the end of models.py."""
+    _seal_when_saved(models.User, "two_step_secret")
+    _seal_when_saved(models.DeviceReport, "checks")
+    _seal_when_saved(models.MobileCheck, "answers")
+    _seal_when_saved(models.DomainScan, "results")
+    _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)

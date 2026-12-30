@@ -406,6 +406,8 @@ def main(argv: list[str] | None = None) -> int:
     test = commands.add_parser("test-email", help="Send a test summary to one account's own address")
     test.add_argument("email")
 
+    if key_commands.refuse_typed_key(sys.argv[1:] if argv is None else argv):
+        return 2
     args = parser.parse_args(argv)
 
     if args.command == "list-users":

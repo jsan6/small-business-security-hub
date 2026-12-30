@@ -23,7 +23,7 @@ from sqlalchemy import create_engine
 from app import backup, database, db_lock, manage, migration_tools
 from app import web  # noqa: F401  (imported before any test swaps the database it would keep)
 from tests.conftest import BACKEND_DIR
-from tests.databases import sqlite_only
+from tests.databases import encryption_off_only, sqlite_only
 
 pytestmark = sqlite_only
 
@@ -389,6 +389,7 @@ def test_a_brand_new_real_database_can_be_created(tmp_path, monkeypatch):
     engine.dispose()
 
 
+@encryption_off_only
 def test_the_test_suites_own_migrations_are_not_blocked():
     """conftest's way: alembic_config() on the suite's existing database."""
     from alembic import command

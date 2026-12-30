@@ -6,7 +6,7 @@ from alembic.migration import MigrationContext
 
 from app import models  # noqa: F401
 from app.database import Base, engine
-from tests.conftest import alembic_config
+from tests.conftest import alembic_config, wipe_database
 from tests.databases import blank_database, sqlite_only
 
 
@@ -27,9 +27,7 @@ def test_migrations_match_models():
 
 
 def test_downgrade_and_upgrade_round_trip():
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    wipe_database()
 
 
 def test_risk_updated_at_backfills_from_the_audit_log():

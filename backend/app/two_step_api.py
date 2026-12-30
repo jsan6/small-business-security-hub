@@ -88,13 +88,14 @@ def enable(
     """Switched on only once a code works, so a typo can't lock anyone out."""
     if two_step.enabled(user):
         raise HTTPException(409, "Two-step sign-in is already on.")
-    if not user.two_step_secret:
+    secret = two_step.readable_secret(user)
+    if not secret:
         raise HTTPException(409, "Start again: choose Turn on and enter your password.")
 
     key = f"user:{user.id}"
     if two_step.wrong_code_limiter.email_retry_after(key):
         raise HTTPException(429, two_step.TOO_MANY)
-    step = two_step.matching_step(user.two_step_secret, payload.code, None)
+    step = two_step.matching_step(secret, payload.code, None)
     if step is None:
         two_step.wrong_code_limiter.record_failure(key, "setup")
         raise HTTPException(400, two_step.WRONG_CODE)
