@@ -97,6 +97,10 @@ def reset_password(email: str) -> int:
 
         use_workspace(db, user.workspace_id)
 
+        deactivated = not user.is_active
+        if deactivated:
+            print("This account is deactivated. Setting a new password also makes it active again.")
+
         password = getpass.getpass("New password: ")
         problem = password_problem(password, user.email)
 
@@ -123,14 +127,16 @@ def reset_password(email: str) -> int:
 
         cli_audit(db).log(
             "user.password_reset",
-            f'Reset the password for "{user.email}" from the command line',
+            f'Reset the password for "{user.email}" from the command line'
+            + (" and reactivated the account" if deactivated else ""),
             entity_type="user",
             entity_id=user.id,
         )
 
         db.commit()
 
-    print(f"Password updated for {email}. Other sign-ins for this account were ended.")
+    print(f"Password updated for {email}. Other sign-ins for this account were ended."
+          + (" The account is active again." if deactivated else ""))
     return 0
 
 
