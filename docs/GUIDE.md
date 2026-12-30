@@ -151,7 +151,7 @@ If you'd rather not use `start.py`, build the frontend (`npm ci && npm run build
 
 A backup is a complete copy of the database: every record, account and audit entry.
 
-- **Automatic:** while Security Hub runs, it saves a backup once a day and keeps the last 7 (set `BACKUP_KEEP` to change that). It also saves one before updating the database to a new version, and before a restore replaces your data.
+- **Automatic:** while Security Hub runs, it saves a backup once a day and keeps the last 7 (set `BACKUP_KEEP` to change that). It also saves one before a restore replaces your data, and `apply-migrations` saves one before updating the database.
 - **By hand:** owners can use **Back up now and download** on the **Account** page. That page also lists saved backups for download. Or, from `backend/`, run `python -m app.manage backup`.
 - **Where:** `backend/backups/` (set `BACKUP_DIR` to change it). Backups stored on the same computer don't protect you if that computer fails or is lost, so **keep a downloaded copy somewhere else**, such as a USB drive or cloud storage. The Overview page warns owners when the last backup is more than two days old.
 - **Restoring:** on the Account page, choose a backup file under **Restore from a backup**, or run `python -m app.manage restore <file>`. Security Hub checks the file first, updates backups from older versions, and refuses files that are damaged, from a newer version, or have no active owner. Your current data is saved as a "before a restore" backup, so a restore can be undone. Everyone is signed out afterwards, because accounts may differ in the backup.
@@ -248,11 +248,13 @@ python -m app.manage apply-migrations   # stop the site first; backs up, asks, t
 ```
 
 - **`test-migration`** copies the database, then goes up, down one step and up again on the copy only. It compares record counts and table structure after each step and prints PASS or FAIL. The real file is only read, and its checksum is compared before and after. If someone uses the site during the test, the checksum changes and the test fails, so stop the site and run it again. It doesn't compare the contents of each record.
-- **`apply-migrations`** refuses while the site is running. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question. If the upgrade fails, it prints the command that puts the backup back.
+- **`apply-migrations`** refuses while the site is running, or while anything is on port 8000. It makes a backup, checks it, asks `Apply to the real database? (yes/no)`, upgrades, and shows the record counts before and after. `--yes` skips the question.
+- **It upgrades a copy, not your database** ([app/swap.py](../backend/app/swap.py)). The finished copy is rebuilt (so nothing deleted is left in it), checked, and swapped in with one rename. If it fails or the computer stops at any point, the database is either exactly as it was or fully upgraded. Then run it again: it tidies up a half-made copy, which is called `.security_hub.db.changing-` and 8 letters and digits. It needs free space for about three times the database's size.
+- **The way back is never pruned.** The backup made for the last upgrade, and the newest one before it, are kept whatever the backup limits say.
 - **Starting the site never applies a migration.** If the database is older than the code, `start.py`, `app.serve` and `uvicorn` all refuse, change nothing, and say to run `apply-migrations`. Only a brand-new database is created on the first start.
 - **A database that's newer than the code is refused too**, for example after going back to an old branch. Old code could misread newer data. Go back to the newer code, or restore a backup made with the older one.
 - **`manage` commands check the same thing.** These work on any version, because they're how you save, put back or upgrade the data: `backup`, `list-backups`, `restore`, `test-migration`, `apply-migrations`, `key copy` and `key check`. A backup made while the versions differ isn't written to the audit log.
-- **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
+- **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). An upgrade is always refused. A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
 - Both commands work only with SQLite files. For PostgreSQL, follow [Upgrading the database](deploy.md#upgrading-the-database). There, `alembic upgrade` and `downgrade` are refused without `-x i-have-a-snapshot=yes`.
 
 ### A throwaway test copy

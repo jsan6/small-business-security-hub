@@ -17,8 +17,6 @@ from sqlalchemy.engine import make_url
 from . import database, postgresql
 
 BACKUP_FLAG = "i-have-a-backup"
-# Set in Config.attributes by backup.upgrade_file, once a verified backup exists.
-BACKED_UP = "database_backed_up"
 
 
 def open_file(connection) -> str:
@@ -65,9 +63,9 @@ def check(connection, migration_context, config, x_arguments: dict) -> None:
                 "If you really mean it and have a backup, run: "
                 f"alembic -x {BACKUP_FLAG}=yes downgrade ..."
             )
-    elif _has_data_tables(connection) and not config.attributes.get(BACKED_UP):
+    elif _has_data_tables(connection):
         raise CommandError(
             "Refused: this would upgrade your real database "
             f"({open_file(connection)}) without a backup. Nothing was changed. "
-            "Run this instead, which backs it up first: python -m app.manage apply-migrations"
+            "Run this instead, which backs it up first and works on a copy: python -m app.manage apply-migrations"
         )

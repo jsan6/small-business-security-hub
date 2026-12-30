@@ -49,7 +49,7 @@ from pathlib import Path
 
 from sqlalchemy import inspect, select
 
-from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, sealing, two_step
+from . import backup, db_lock, key_commands, migration_tools, models, pwned_passwords, sealing, swap, two_step
 from .audit import cli_audit
 from .tenancy import server_wide, unscoped, use_workspace
 from .database import SessionLocal
@@ -163,7 +163,7 @@ def test_migration() -> int:
 def apply_migrations(skip_question: bool) -> int:
     try:
         return migration_tools.apply_migrations(ask=None if skip_question else input)
-    except (backup.BackupError, db_lock.DatabaseInUse) as error:
+    except (backup.BackupError, db_lock.DatabaseInUse, swap.SwapRefused) as error:
         print(f"{error}\nNo migration was applied.", file=sys.stderr)
         return 1
 

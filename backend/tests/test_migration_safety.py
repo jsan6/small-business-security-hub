@@ -140,7 +140,7 @@ def test_a_good_migration_passes_and_the_real_file_never_changes(real, tmp_path,
 def test_a_downgrade_that_doesnt_undo_its_upgrade_fails(real, add_migration, already_applied):
     add_migration(ADD_COLUMN, "pass")
     if already_applied:  # then only the reference database shows what "before" looked like
-        backup.upgrade_file(real, backed_up=True)
+        assert migration_tools.apply_migrations(ask=None) == 0
     before = migration_tools.checksum(real)
     result, said = rehearse()
     assert not result.passed and said[-1].startswith("FAIL")
@@ -282,11 +282,14 @@ def test_apply_stops_if_the_backup_differs(older_real, monkeypatch, capsys):
     assert revision(older_real) == OLDER
 
 
-def test_a_failed_upgrade_says_how_to_put_the_backup_back(real, add_migration, capsys):
-    add_migration("raise ValueError('broken')", "pass")
+def test_a_failed_upgrade_changes_nothing_and_says_so(real, add_migration, capsys):
+    add_migration("op.execute('DELETE FROM users'); raise ValueError('broken')", "pass")
+    before = real.read_bytes()
     assert manage.main(["apply-migrations", "--yes"]) == 1
     out = capsys.readouterr().out
-    assert "broken" in out and f'cp "{backup.latest().path}" "{real.resolve()}"' in out
+    assert "broken" in out and "Your database wasn't changed" in out
+    assert real.read_bytes() == before
+    assert backup.latest().kind == "pre-upgrade"  # still there
 
 
 def test_apply_refuses_while_a_server_without_the_lock_has_the_database_open(older_real, capsys):
