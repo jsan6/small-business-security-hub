@@ -19,7 +19,7 @@ from app.database import get_db
 from app.main import app
 from app.security import login_limiter
 from tests.conftest import CSRF_HEADERS
-from tests.databases import new_database
+from tests.databases import encryption_off_only, new_database
 
 PASSWORD = "a long and unusual passphrase"
 NEW_PASSWORD = "another long and unusual passphrase"
@@ -87,7 +87,7 @@ def client():
 
 def secret_of(server, email):
     with server["Session"]() as db, tenancy.unscoped(db):
-        return db.scalar(select(models.User.two_step_secret).where(models.User.email == email))
+        return db.scalar(select(models.User).where(models.User.email == email)).two_step_secret
 
 
 def turn_on(server, signed_in, email=OWNER["email"], password=PASSWORD):
@@ -541,6 +541,7 @@ def test_the_secret_and_codes_appear_nowhere_after_setup(server, caplog, monkeyp
 # The plain-text secret until step 7
 # -----------------------------------------
 
+@encryption_off_only
 def test_hosted_mode_warns_while_secrets_are_unencrypted(server, monkeypatch):
     with server["Session"]() as db:
         assert two_step.startup_warning(db) is None          # no secrets yet

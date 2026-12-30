@@ -169,7 +169,11 @@ python -m app.manage key copy    # puts it on the clipboard; save it in your pas
 python -m app.manage key check   # paste it back from the password manager to check your copy
 ```
 
-Neither shows the key, only a fingerprint that identifies it. On Windows and Linux, `key copy` shows where the file is instead. Keep the key in your password manager, not in the same folder as your backups, and never paste it into a chat or an email.
+**The key is one long line starting with `SHKEY-`. The fingerprint, such as `7F3A-91C2-04DE-B815`, is not your key**: it only identifies it, and it's safe to share. Neither command shows the key. The key goes from the clipboard straight into your password manager, so don't copy anything from the terminal. Anything pasted into the terminal while they wait is hidden and thrown away.
+
+How it will be used is in `app/sealing.py`. It's switched off: values are encrypted only while the `encryption_keys` table names a key in use, and it's empty. Run the tests with it switched on: `TEST_ENCRYPTED=1 python -m pytest -q -n 4 --dist loadfile`.
+
+On Windows and Linux, `key copy` shows where the file is instead. Keep the key in your password manager, not in the same folder as your backups, and never paste it into a chat or an email.
 
 For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
 

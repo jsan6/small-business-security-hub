@@ -1,4 +1,4 @@
-"""The key that will encrypt sensitive data (step 7). Nothing is encrypted with it yet.
+"""The key that will encrypt sensitive data (step 7; see sealing.py). Nothing is encrypted with it yet.
 
 At home it's a file that only this account can read, outside the project, so it
 doesn't travel with the database, the backups or the repository:
@@ -35,7 +35,6 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .tenancy import hosted
 
 KEY_BYTES = 32
 KEY_VARIABLE = "SECURITY_HUB_DATA_KEY"
@@ -47,6 +46,14 @@ _KEY_TEXT = re.compile(rf"SHKEY-({'|'.join(LABELS)})-([1-9][0-9]{{0,5}})-([A-Z2-
 
 COPY_COMMAND = "python -m app.manage key copy"
 CHECK_COMMAND = "python -m app.manage key check"
+# Said wherever a fingerprint is shown to someone handling their key.
+NOT_THE_KEY = "This is not your key. It's safe to share."
+
+
+def hosted() -> bool:
+    from . import tenancy  # not at the top: tenancy needs the models, which need this file
+
+    return tenancy.hosted()
 
 
 class DataKeyError(RuntimeError):
@@ -242,23 +249,24 @@ def works(key: DataKey) -> bool:
 # When the site starts
 # -----------------------------------------
 
-def prepare() -> list[str]:
+def prepare(encrypted: bool = False) -> list[str]:
     """Make the key if there isn't one. Returns notes for the start-up messages.
 
-    Never stops the site: nothing is encrypted yet, so nothing depends on the key.
+    Never stops the site. If encryption is on, sealing.why_not_ready() has
+    already made sure that the right key is here, so none is ever made then.
     """
     notes = []
+    fine = "" if encrypted else " Nothing is encrypted yet, so the site still works."
     try:
         try:
             key = load()
         except DataKeyMissing as missing:
             if hosted():
-                return [f"NOTE: {missing} Nothing is encrypted yet, so the site still works."]
-            if _record_path().exists():
+                return [f"NOTE: {missing}{fine}"]
+            if encrypted or _record_path().exists():
                 # There was a key here, and someone saved a copy. Don't quietly start another.
                 return [
-                    f"WARNING: {missing} There was one before. Put your saved copy back in that file.",
-                    "Nothing is encrypted yet, so the site still works.",
+                    f"WARNING: {missing} There was one before. Put your saved copy back in that file.{fine}",
                 ]
             key = create()
             notes.append(f"Made a data key for this computer: {key_path()}")
@@ -266,8 +274,8 @@ def prepare() -> list[str]:
             if make_private(key_path()):
                 notes.append("The data key could be read by other accounts on this computer. Now only yours can.")
             if not was_checked(key):
-                notes.append("BACK UP YOUR DATA KEY. Without it, data that gets encrypted later can't be read again.")
+                notes.append("BACK UP YOUR DATA KEY. Without it, encrypted data can't be read again.")
                 notes.append(f"In another terminal, from backend/ with its venv active: {COPY_COMMAND}")
     except DataKeyError as error:
-        notes.append(f"WARNING: {error} Nothing is encrypted yet, so the site still works.")
+        notes.append(f"WARNING: {error}{fine}")
     return notes

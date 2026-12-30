@@ -508,6 +508,8 @@ class DomainScanSummary(BaseModel):
 
 class DomainScanRead(DomainScanSummary):
     results: list[DomainCheckResult]
+    # The details are encrypted and can't be opened (sealing.py), so they're empty here.
+    unreadable: bool = False
 
 
 class DomainRead(BaseModel):
@@ -573,6 +575,8 @@ class MobileCheckRead(BaseModel):
     done: int
     not_done: int
     answers: dict[str, MobileAnswer]
+    # The details are encrypted and can't be opened (sealing.py), so they're empty here.
+    unreadable: bool = False
 
 
 class MobileDeviceRead(BaseModel):
@@ -817,6 +821,8 @@ class DeviceLatestReport(BaseModel):
     failed: int
     unknown: int
     checks: list[DeviceCheck]
+    # The details are encrypted and can't be opened (sealing.py), so they're empty here.
+    unreadable: bool = False
 
 
 class DeviceRead(BaseModel):

@@ -60,7 +60,7 @@ class Server:
 
     def secret(self, email):
         with self.read() as db:
-            return db.scalar(select(models.User.two_step_secret).where(models.User.email == email))
+            return db.scalar(select(models.User).where(models.User.email == email)).two_step_secret
 
     def code(self, email):
         return two_step.code_at(self.secret(email), self.step)

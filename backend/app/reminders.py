@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, mobile_checks, models, schemas, score, tenancy
+from . import ages, backup, checker_download, mobile_checks, models, schemas, score, sealing, tenancy
 from .auth import current_user
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
@@ -238,7 +238,12 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
             .order_by(models.DeviceReport.received_at.desc(), models.DeviceReport.id.desc())
             .limit(1)
         )
-        failing = [check for check in (report.checks if report else []) if check.get("status") == "fail"]
+        try:
+            checks = report.checks if report else []
+        except sealing.Unreadable as error:
+            sealing.log_unreadable(error)  # the Devices page says so; the next report replaces it
+            continue
+        failing = [check for check in checks if check.get("status") == "fail"]
         if not failing:
             continue
         ids = sorted(check["id"] for check in failing)
@@ -339,7 +344,12 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
                 "Devices", checked.date() + timedelta(days=mobile_checks.RECHECK_AFTER_DAYS),
             ))
 
-        missing = mobile_checks.not_done(device.kind, check.answers)
+        try:
+            answers = check.answers
+        except sealing.Unreadable as error:
+            sealing.log_unreadable(error)  # the Devices page says so; checking again replaces it
+            continue
+        missing = mobile_checks.not_done(device.kind, answers)
         if not missing:
             continue
         ids = sorted(item.id for item in missing)

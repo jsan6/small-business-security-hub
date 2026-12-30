@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import ages, mobile_checks, models, schemas, usage
+from . import ages, mobile_checks, models, schemas, sealing, usage
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -62,6 +62,13 @@ def _latest(db: Session, device_id: int) -> models.MobileCheck | None:
 
 def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
     latest = _latest(db, device.id)
+    answers, unreadable = {}, False
+    if latest is not None:
+        try:
+            answers = latest.answers
+        except sealing.Unreadable as error:
+            sealing.log_unreadable(error)
+            unreadable = True
     names = {}
     for user_id in {device.owner_user_id, latest.checked_by_user_id if latest else None} - {None}:
         person = db.get(models.User, user_id)
@@ -80,7 +87,8 @@ def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
             "os_version": latest.os_version,
             "done": latest.done,
             "not_done": latest.not_done,
-            "answers": latest.answers,
+            "answers": answers,
+            "unreadable": unreadable,
         },
         "recheck_due": latest is not None and ages.older_than(latest.checked_at, mobile_checks.RECHECK_AFTER_DAYS),
         "stale": latest is not None and ages.older_than(latest.checked_at, mobile_checks.STALE_AFTER_DAYS),

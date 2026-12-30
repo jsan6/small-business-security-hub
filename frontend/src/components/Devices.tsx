@@ -495,6 +495,12 @@ function DeviceCard({
             })}
           </ul>
 
+          {report.unreadable && (
+            <p className="mt-4 text-sm text-amber-200">
+              The details of this report can’t be read. Run the checker on this device again to replace them.
+            </p>
+          )}
+
           {failing.length > 0 && (
             <div className="mt-4">
               <h4 className="text-sm font-medium text-white">To fix</h4>
@@ -513,7 +519,7 @@ function DeviceCard({
             </div>
           )}
 
-          <details className="group mt-4 text-sm">
+          <details className="group mt-4 text-sm" hidden={report.unreadable}>
             <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-cyan-300 hover:underline">
               <ChevronDown size={15} className="transition group-open:rotate-180" aria-hidden="true" />
               All {report.checks.length} checks

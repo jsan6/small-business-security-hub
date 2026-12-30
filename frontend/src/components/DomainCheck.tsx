@@ -511,7 +511,11 @@ function DomainDetail({
       {scan && (
         <section aria-labelledby="domain-results" className={card}>
           <h2 id="domain-results" className="sr-only">Results</h2>
-          <Results results={scan.results} />
+          {scan.unreadable ? (
+            <p className="text-sm text-amber-200">The details of this check can’t be read. Run the check again to replace them.</p>
+          ) : (
+            <Results results={scan.results} />
+          )}
         </section>
       )}
 

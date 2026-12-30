@@ -1,13 +1,12 @@
 from datetime import timedelta
 
 import pytest
-from alembic import command
 from sqlalchemy import select
 
 from app import models
 from app.database import SessionLocal
 from app.security import login_limiter
-from tests.conftest import TEST_OWNER, alembic_config, make_client, owner_db, sign_in_owner
+from tests.conftest import TEST_OWNER, make_client, owner_db, sign_in_owner, wipe_database
 
 MEMBER = {
     "name": "Sam Member",
@@ -19,9 +18,7 @@ MEMBER = {
 @pytest.fixture
 def empty_database(migrated_database):
     """Wipe the test database so setup can be exercised from scratch."""
-    config = alembic_config()
-    command.downgrade(config, "base")
-    command.upgrade(config, "head")
+    wipe_database()
     login_limiter.reset()
     yield
     login_limiter.reset()

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import models, schemas, sealing
 from .audit import Audit
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -63,6 +63,16 @@ def _last_verified_scan(db: Session, domain: models.Domain):
     )
 
 
+def _read_scan(scan: models.DomainScan) -> dict:
+    try:
+        results, unreadable = scan.results, False
+    except sealing.Unreadable as error:
+        sealing.log_unreadable(error)
+        results, unreadable = [], True
+    fields = ("id", "run_at", "kind", "score", "certificate_expires_at")
+    return {**{field: getattr(scan, field) for field in fields}, "results": results, "unreadable": unreadable}
+
+
 def _read(db: Session, domain: models.Domain) -> dict:
     scans = db.scalars(
         select(models.DomainScan)
@@ -79,7 +89,7 @@ def _read(db: Session, domain: models.Domain) -> dict:
         "verified_at": domain.verified_at,
         "verification_record": _record(domain),
         "next_verified_scan_at": next_allowed if next_allowed and next_allowed > models.utc_now() else None,
-        "latest_scan": scans[0] if scans else None,
+        "latest_scan": _read_scan(scans[0]) if scans else None,
         "history": list(reversed(scans)),
     }
 
@@ -256,4 +266,4 @@ def run_check(
     )
     db.commit()
     db.refresh(scan)
-    return scan
+    return _read_scan(scan)
