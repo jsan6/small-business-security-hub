@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from . import models, schemas
 from .audit import Audit
 from .auth import get_audit, require_owner
-from .database import get_db
+from .database import contains, get_db
 
 router = APIRouter(
     prefix="/audit",
@@ -55,11 +55,11 @@ def _filtered(
     if entity_id:
         statement = statement.where(models.AuditEvent.entity_id == entity_id)
     if q and q.strip():
-        term = f"%{q.strip()}%"
+        term = q.strip()
         statement = statement.where(
             or_(
-                models.AuditEvent.summary.ilike(term),
-                models.AuditEvent.actor_email.ilike(term),
+                contains(models.AuditEvent.summary, term),
+                contains(models.AuditEvent.actor_email, term),
             )
         )
     if since:

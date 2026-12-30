@@ -50,6 +50,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Two tests fail when run in the evening here, when the local date and the UTC date differ: `test_checks_older_than_180_days_stop_counting` and `test_open_risks_not_updated_in_over_90_days`. They mix the local date with UTC times. They pass in CI (UTC) and under `TZ=UTC` | `tests/test_mobile_devices.py`, `tests/test_reminders.py` | Found 2026-12-29. **Fixed** in PR #44. It was a real bug in the app, not only the tests |
 | Retest two-step setup with Google Authenticator, with the Mac plugged in. The one failure seen was the Mac sleeping on low battery, not the app | Two-step sign-in | Found 2026-12-29 |
 | When a page's data couldn't be loaded, zeros and empty lists showed under the error, as if the data were gone. The worst: Account could say two-step sign-in was "Off" when it was on. **Fixed**: only the error and a **Try again** button show, on every page that loads data. If the data had loaded before and a refresh fails, it stays, marked as from the last time it loaded. The wording and checklist also wait until it's known whether the workspace is personal or business. 42 tests in a real browser | Every page | Found and fixed 2026-12-29 |
+| `%` and `_` in the asset and audit log searches meant "anything", so searching for either found everything, and `web_1` also found `web-1`. **Fixed**: searches look for exactly what was typed, on SQLite and PostgreSQL. Capitals still don't matter, including É and é | `contains` in `database.py` | Found and fixed 2026-12-29 |
 | The `assets` table had leftover defaults on `criticality` ('medium') and `status` ('active') in databases from before Alembic. **Fixed** by migration `c41f7a9e2d63`; run `apply-migrations` once on such a database | `assets` table | Found and fixed 2026-12-29 |
 
 ## Fix before deploy
@@ -68,9 +69,9 @@ A hosted server runs in UTC, so in the evening in the Americas its date is alrea
 | `backend/app/reminders.py:456` | Nothing: it allows 2 days either way. Listed so it isn't "found" again |
 | `frontend/src/services/api.ts:1406`, `backend/app/audit_api.py:167` | A file downloaded in the evening has tomorrow's date in its name |
 
-### Searches treat `%` and `_` as "anything"
+### The Asset Inventory page stops at 50 assets
 
-In the asset search and the audit log search (`backend/app/main.py`, `backend/app/audit_api.py`), `%` matches any text and `_` any one character. Searching for `_` or `%` finds everything, and `web_1` also finds `web-1`. Nobody can see another workspace's records this way. Wanted: search for exactly what was typed.
+The page loads only the first 50 assets, so with more, the rest don't show, can't be found with the page's search, and "Total Assets" says 50. Reports and the score use all of them. Wanted: load every asset (`getAssets()` in `frontend/src/App.tsx`; `getAllAssets()` already exists). Found by reading the code, not yet seen on screen.
 
 ### Two sign-ups with the same email at the same instant
 
