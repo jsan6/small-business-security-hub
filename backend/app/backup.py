@@ -114,8 +114,13 @@ def _info(path: Path) -> BackupInfo | None:
 
 
 def _sort_key(info: BackupInfo):
+    """Names only go down to the second. For two of different kinds in the same second, the file's own time decides."""
     match = NAME_PATTERN.match(info.name)
-    return info.created_at, int(match.group(3) or 1) if match else 0
+    try:
+        written = info.path.stat().st_mtime_ns
+    except OSError:  # deleted a moment ago
+        written = 0
+    return info.created_at, int(match.group(3) or 1) if match else 0, written
 
 
 def list_backups() -> list[BackupInfo]:
