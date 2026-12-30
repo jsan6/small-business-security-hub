@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -32,6 +32,8 @@ import {
   type User,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const inputClass =
@@ -529,19 +531,12 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
   const [adding, setAdding] = useState(false)
   const [checking, setChecking] = useState<MobileDevice | null>(null)
   const [error, setError] = useState('')
+  const loading = useLoading('Unable to load phones and tablets.')
+  const { attempt, loaded, failed } = loading
   const [message, setMessage] = useState('')
   const addButtonRef = useRef<HTMLButtonElement>(null)
   // The Add button is hidden while the form is open, so focus returns to it when it's back.
   const focusAddButton = useRef(false)
-
-  const load = useCallback(async () => {
-    try {
-      setDevices(await getMobileDevices())
-      setError('')
-    } catch (caught) {
-      setError(apiErrorMessage(caught, 'Unable to load phones and tablets.'))
-    }
-  }, [])
 
   useEffect(() => {
     let ignore = false
@@ -551,18 +546,20 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
         setDevices(list)
         setChecks(definitions)
         setPeople(users)
+        loaded()
       })
       .catch((caught) => {
-        if (!ignore) setError(apiErrorMessage(caught, 'Unable to load phones and tablets.'))
+        if (!ignore) failed(caught)
       })
     return () => {
       ignore = true
     }
-  }, [isOwner])
+  }, [isOwner, attempt, loaded, failed])
 
   async function changed(text: string) {
     setMessage(text)
-    await load()
+    setError('')
+    loading.reload()
   }
 
   return (
@@ -576,7 +573,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
             count half as much as checked results in the score, and stop counting after 180 days.
           </p>
         </div>
-        {!adding && (
+        {loading.ready && !adding && (
           <button
             ref={(button) => {
               addButtonRef.current = button
@@ -595,6 +592,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
       </div>
 
       <FormError message={error} />
+      <LoadError loading={loading} />
       <p role="status" className="sr-only">{message}</p>
 
       {adding && (
@@ -617,7 +615,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
       )}
 
       {devices === null || checks === null ? (
-        !error && <p role="status" className="text-sm text-slate-400">Loading phones and tablets…</p>
+        !loading.error && <p role="status" className="text-sm text-slate-400">Loading phones and tablets…</p>
       ) : devices.length === 0 ? (
         !adding && (
           <p className={`${card} text-sm text-slate-400`}>

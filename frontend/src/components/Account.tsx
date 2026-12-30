@@ -29,6 +29,8 @@ import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
 import { FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const ROLE_LABELS: Record<UserRole, string> = {
   owner: 'Owner',
@@ -338,7 +340,8 @@ function AddPersonForm({
 
 function People({ currentUser }: { currentUser: User }) {
   const [users, setUsers] = useState<User[]>([])
-  const [loading, setLoading] = useState(true)
+  const loading = useLoading('Unable to load people.')
+  const { attempt, loaded, failed } = loading
   const [error, setError] = useState('')
   const [adding, setAdding] = useState(false)
   const [shared, setShared] = useState<{ name: string; password: string } | null>(null)
@@ -349,18 +352,21 @@ function People({ currentUser }: { currentUser: User }) {
   useEffect(() => {
     let ignore = false
 
-    getInvites()
-      .then((data) => {
-        if (!ignore) setInvites(data)
+    Promise.all([getUsers(), getInvites()])
+      .then(([people, open]) => {
+        if (ignore) return
+        setUsers(people)
+        setInvites(open)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load open invites.'))
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   function startInvite() {
     setShared(null)
@@ -380,25 +386,6 @@ function People({ currentUser }: { currentUser: User }) {
       if (newInvite?.id === invite.id) setNewInvite(null)
     }, 'Unable to cancel the invite.')
   }
-
-  useEffect(() => {
-    let ignore = false
-
-    getUsers()
-      .then((data) => {
-        if (!ignore) setUsers(data)
-      })
-      .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load people.'))
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
-      })
-
-    return () => {
-      ignore = true
-    }
-  }, [])
 
   function replace(updated: User) {
     setUsers((current) => current.map((user) => (user.id === updated.id ? updated : user)))
@@ -486,7 +473,7 @@ function People({ currentUser }: { currentUser: User }) {
           </p>
         </div>
 
-        {!adding && !inviting && (
+        {loading.ready && !adding && !inviting && (
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -514,6 +501,7 @@ function People({ currentUser }: { currentUser: User }) {
 
       <div className="mt-5 space-y-5">
         <FormError message={error} />
+        <LoadError loading={loading} />
 
         {shared && (
           <TemporaryPasswordNotice
@@ -575,8 +563,8 @@ function People({ currentUser }: { currentUser: User }) {
           />
         )}
 
-        {loading ? (
-          <p role="status" className="text-sm text-slate-400">Loading people…</p>
+        {!loading.ready ? (
+          !loading.error && <p role="status" className="text-sm text-slate-400">Loading people…</p>
         ) : (
           <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
             {users.map((user) => {
