@@ -11,6 +11,8 @@ import {
   type FeedbackStatus,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const STATUS: Record<FeedbackStatus, { label: string; className: string }> = {
   new: { label: 'New', className: 'bg-cyan-500/10 text-cyan-200' },
@@ -45,37 +47,36 @@ function sender(item: FeedbackItem) {
  */
 export default function AdminFeedback() {
   const [filter, setFilter] = useState<FeedbackStatus | undefined>(undefined)
-  const [page, setPage] = useState<FeedbackPage | null>(null)
+  // Kept with the filter it answers, so one filter's list never shows under another.
+  const [found, setFound] = useState<{ filter: FeedbackStatus | undefined; page: FeedbackPage } | null>(null)
+  const page = found && found.filter === filter ? found.page : null
   const [error, setError] = useState('')
+  const loading = useLoading('Unable to load feedback.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let ignore = false
 
     getFeedback(filter)
       .then((data) => {
-        if (!ignore) {
-          setPage(data)
-          setError('')
-        }
+        if (ignore) return
+        setFound({ filter, page: data })
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load feedback.'))
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [filter])
-
-  async function load(status: FeedbackStatus | undefined) {
-    setError('')
-    setPage(await getFeedback(status))
-  }
+  }, [attempt, loaded, failed, filter])
 
   async function mark(item: FeedbackItem, status: FeedbackStatus) {
     try {
+      setError('')
       await markFeedback(item.id, status)
-      await load(filter)
+      loading.reload()
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to update this feedback.'))
     }
@@ -84,8 +85,9 @@ export default function AdminFeedback() {
   async function remove(item: FeedbackItem) {
     if (!window.confirm('Delete this feedback for good? It can’t be brought back.')) return
     try {
+      setError('')
       await deleteFeedback(item.id)
-      await load(filter)
+      loading.reload()
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to delete this feedback.'))
     }
@@ -138,8 +140,9 @@ export default function AdminFeedback() {
       </div>
 
       <FormError message={error} />
+      <LoadError loading={loading} showsOlderData={page !== null} />
 
-      {!page && !error && (
+      {!page && !loading.error && (
         <p role="status" className="text-sm text-slate-400">Loading…</p>
       )}
 

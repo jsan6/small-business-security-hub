@@ -22,6 +22,8 @@ import {
 import { ago } from '../utils/dates'
 import AuditLog from './AuditLog'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 /** Shown wherever sign-ins are listed. Kept in step with login_events.RETENTION. */
 export const SIGN_IN_PRIVACY_NOTE =
@@ -98,21 +100,26 @@ function SignInRow({ event, who }: { event: LoginEvent; who?: ReactNode }) {
 
 export function RecentSignIns() {
   const [events, setEvents] = useState<LoginEvent[] | null>(null)
-  const [error, setError] = useState('')
+  const loading = useLoading('Unable to load your sign-ins.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let ignore = false
+
     getMySignIns()
       .then((data) => {
-        if (!ignore) setEvents(data)
+        if (ignore) return
+        setEvents(data)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load your sign-ins.'))
+        if (!ignore) failed(err)
       })
+
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   const newDevices = events?.filter((event) => event.new_device).length ?? 0
 
@@ -128,8 +135,8 @@ export function RecentSignIns() {
       </p>
 
       <div className="mt-4 space-y-4">
-        <FormError message={error} />
-        {events === null && !error && <p role="status" className="text-sm text-slate-400">Loading sign-ins…</p>}
+        <LoadError loading={loading} />
+        {events === null && !loading.error && <p role="status" className="text-sm text-slate-400">Loading sign-ins…</p>}
         {events !== null && events.length === 0 && <p className="text-sm text-slate-400">No sign-ins recorded yet.</p>}
         {events !== null && events.length > 0 && (
           <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
@@ -158,37 +165,44 @@ function filterParams(choice: '' | 'failed' | LoginOutcome) {
 }
 
 function WorkspaceSignIns() {
-  const [data, setData] = useState<WorkspaceLoginEvents | null>(null)
   const [outcome, setOutcome] = useState<'' | 'failed' | LoginOutcome>('')
-  const [error, setError] = useState('')
+  // Kept with the filter it answers, so one filter's list never shows under another.
+  const [found, setFound] = useState<{ outcome: string; data: WorkspaceLoginEvents } | null>(null)
+  const data = found?.outcome === outcome ? found.data : null
+  const [moreError, setMoreError] = useState('')
+  const loading = useLoading('Unable to load sign-ins.')
+  const { attempt, loaded, failed } = loading
   const [loadingMore, setLoadingMore] = useState(false)
   const filterId = useId()
 
   useEffect(() => {
     let ignore = false
+
     getWorkspaceSignIns(filterParams(outcome))
-      .then((loaded) => {
-        if (!ignore) {
-          setError('')
-          setData(loaded)
-        }
+      .then((data) => {
+        if (ignore) return
+        setFound({ outcome, data })
+        setMoreError('')
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load sign-ins.'))
+        if (!ignore) failed(err)
       })
+
     return () => {
       ignore = true
     }
-  }, [outcome])
+  }, [attempt, loaded, failed, outcome])
 
   async function loadMore() {
     if (!data?.next_before_id) return
     try {
       setLoadingMore(true)
+      setMoreError('')
       const more = await getWorkspaceSignIns({ ...filterParams(outcome), before_id: data.next_before_id })
-      setData({ ...more, items: [...data.items, ...more.items] })
+      setFound({ outcome, data: { ...more, items: [...data.items, ...more.items] } })
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to load more sign-ins.'))
+      setMoreError(apiErrorMessage(err, 'Unable to load more sign-ins.'))
     } finally {
       setLoadingMore(false)
     }
@@ -208,7 +222,7 @@ function WorkspaceSignIns() {
         </p>
       </div>
 
-      <FormError message={error} />
+      <LoadError loading={loading} showsOlderData={data !== null} />
 
       {data && data.repeated_failures.length > 0 && (
         <div role="region" aria-labelledby="repeated-heading" className="rounded-xl border border-red-400/40 bg-red-500/10 p-5">
@@ -258,7 +272,7 @@ function WorkspaceSignIns() {
           </select>
         </div>
 
-        {data === null && !error && <p role="status" className="mt-4 text-sm text-slate-400">Loading sign-ins…</p>}
+        {data === null && !loading.error && <p role="status" className="mt-4 text-sm text-slate-400">Loading sign-ins…</p>}
         {data !== null && items.length === 0 && <p className="mt-4 text-sm text-slate-400">No sign-ins match.</p>}
         {items.length > 0 && (
           <ul className="mt-4 divide-y divide-slate-800 rounded-lg border border-slate-800">
@@ -276,6 +290,7 @@ function WorkspaceSignIns() {
             ))}
           </ul>
         )}
+        {moreError && <div className="mt-4"><FormError message={moreError} /></div>}
         {data?.next_before_id && (
           <button
             type="button"

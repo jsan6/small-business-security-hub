@@ -29,6 +29,8 @@ import {
 import { ago } from '../utils/dates'
 import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const inputClass =
@@ -563,16 +565,14 @@ export default function DomainCheck({ user }: { user: User }) {
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const inputId = useId()
+  const loading = useLoading('Domains could not be loaded.')
+  const { attempt, loaded, failed } = loading
 
   const show = useCallback((found: Domain[]) => {
     setDomains(found)
     setSelectedId((current) => (found.some((d) => d.id === current) ? current : found[0]?.id ?? null))
-  }, [])
-
-  const failed = useCallback((caught: unknown) => {
-    setError(apiErrorMessage(caught, 'Domains could not be loaded.'))
-    setDomains((current) => current ?? [])
-  }, [])
+    loaded()
+  }, [loaded])
 
   const load = useCallback(() => getDomains().then(show, failed), [show, failed])
 
@@ -585,7 +585,7 @@ export default function DomainCheck({ user }: { user: User }) {
     return () => {
       ignore = true
     }
-  }, [show, failed])
+  }, [show, failed, attempt])
 
   const selected = useMemo(() => domains?.find((d) => d.id === selectedId) ?? null, [domains, selectedId])
 
@@ -614,7 +614,7 @@ export default function DomainCheck({ user }: { user: User }) {
           files private, with a plain-English fix for anything that needs work.
         </p>
 
-        {canManage && (
+        {canManage && loading.ready && (
           <form onSubmit={submit} className="mt-4 flex max-w-xl flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
               <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-slate-200">Domain</label>
@@ -637,6 +637,7 @@ export default function DomainCheck({ user }: { user: User }) {
         )}
         <div className="mt-3">
           <FormError message={error} />
+          <LoadError loading={loading} />
         </div>
 
         {domains && domains.length > 1 && (
@@ -663,7 +664,7 @@ export default function DomainCheck({ user }: { user: User }) {
         )}
       </section>
 
-      {domains === null && <p className="text-sm text-slate-400">Loading domains…</p>}
+      {domains === null && !loading.error && <p className="text-sm text-slate-400">Loading domains…</p>}
       {domains?.length === 0 && (
         <p className={`${card} text-sm text-slate-400`}>
           {canManage ? 'Add your business’s domain above to run the first check.' : 'No domains have been added yet. An owner can add one.'}

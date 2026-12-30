@@ -39,6 +39,8 @@ import {
 
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Wording } from '../workspace'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
 // Labels and styles
@@ -552,7 +554,8 @@ function AssessmentModal({
 
 export default function SecurityAssessments() {
   const [assessments, setAssessments] = useState<Assessment[]>([])
-  const [loading, setLoading] = useState(true)
+  const loading = useLoading('Unable to load assessments.')
+  const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -560,43 +563,25 @@ export default function SecurityAssessments() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [editing, setEditing] = useState<Editing | null>(null)
 
-  async function loadAssessments() {
-    try {
-      setError('')
-      setLoading(true)
-
-      const data = await getAssessments()
-      setAssessments(data)
-    } catch (err) {
-      console.error('Unable to load assessments:', err)
-      setError(requestErrorMessage(err, 'Unable to load assessments.'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Initial load. State is only set in promise callbacks (loading already
-  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
     let ignore = false
 
     getAssessments()
       .then((data) => {
-        if (!ignore) setAssessments(data)
+        if (ignore) return
+        setAssessments(data)
+        loaded()
       })
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load assessments:', err)
-        setError(requestErrorMessage(err, 'Unable to load assessments.'))
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
+        failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   const { profile, catalog } = useWorkspace()
   const rows = useMemo(() => buildRows(assessments, profile), [assessments, profile])
@@ -737,7 +722,7 @@ export default function SecurityAssessments() {
     } catch (err) {
       console.error('Unable to clear assessment:', err)
       setError(requestErrorMessage(err, 'Unable to clear the assessment.'))
-      await loadAssessments()
+      loading.reload()
     } finally {
       setSaving(false)
     }
@@ -765,13 +750,15 @@ export default function SecurityAssessments() {
           </p>
         </div>
 
-        <button
-          onClick={() => setEditing({ mode: 'custom' })}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
-        >
-          <Plus size={17} />
-          Custom Control
-        </button>
+        {loading.ready && (
+          <button
+            onClick={() => setEditing({ mode: 'custom' })}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
+          >
+            <Plus size={17} />
+            Custom Control
+          </button>
+        )}
       </div>
 
       {/* Error message */}
@@ -782,6 +769,17 @@ export default function SecurityAssessments() {
         </div>
       )}
 
+      <LoadError loading={loading} />
+
+      {!loading.ready && !loading.error && (
+        <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
+          Loading assessments...
+        </p>
+      )}
+
+      {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
+      {loading.ready && (
+      <>
       {/* Progress */}
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -900,24 +898,20 @@ export default function SecurityAssessments() {
             </select>
 
             <button
-              onClick={() => void loadAssessments()}
-              disabled={loading}
+              onClick={loading.reload}
+              disabled={loading.busy}
               title="Refresh assessments"
               className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
             >
               <RefreshCw
                 size={17}
-                className={loading ? 'animate-spin' : ''}
+                className={loading.busy ? 'animate-spin' : ''}
               />
             </button>
           </div>
         </div>
 
-        {loading ? (
-          <div className="p-12 text-center text-sm text-slate-400">
-            Loading assessments...
-          </div>
-        ) : groups.length === 0 ? (
+        {groups.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
             <div className="rounded-full bg-slate-800 p-4">
               <ShieldCheck size={25} className="text-slate-400" />
@@ -1023,6 +1017,8 @@ export default function SecurityAssessments() {
           </p>
         </div>
       </section>
+      </>
+      )}
 
       {editing && (
         <AssessmentModal

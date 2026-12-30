@@ -32,6 +32,8 @@ import {
   type Reminders,
 } from '../services/api'
 import { localDateISO, todayISO } from '../utils/dates'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 const SNOOZE_DAYS = 7
 
@@ -80,16 +82,17 @@ function addDaysISO(days: number) {
 
 function useReminders(refreshKey: number) {
   const [data, setData] = useState<Reminders | null>(null)
-  const [error, setError] = useState('')
+  const loading = useLoading('Unable to load reminders.')
+  const { attempt, loaded, failed } = loading
 
   const load = useCallback(() => {
     return getReminders(todayISO())
       .then((result) => {
         setData(result)
-        setError('')
+        loaded()
       })
-      .catch((err) => setError(apiErrorMessage(err, 'Unable to load reminders.')))
-  }, [])
+      .catch(failed)
+  }, [loaded, failed])
 
   useEffect(() => {
     let ignore = false
@@ -97,16 +100,16 @@ function useReminders(refreshKey: number) {
       .then((result) => {
         if (!ignore) {
           setData(result)
-          setError('')
+          loaded()
         }
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load reminders.'))
+        if (!ignore) failed(err)
       })
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, attempt, loaded, failed])
 
   // Dates move on, so check again now and then, and when the tab comes back.
   useEffect(() => {
@@ -121,7 +124,7 @@ function useReminders(refreshKey: number) {
     }
   }, [load])
 
-  return { data, error, load }
+  return { data, loading, load }
 }
 
 interface Undo {
@@ -136,7 +139,7 @@ export default function ReminderBell({
   refreshKey: number
   onNavigate: (page: ReminderPage) => void
 }) {
-  const { data, error, load } = useReminders(refreshKey)
+  const { data, loading, load } = useReminders(refreshKey)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -219,7 +222,7 @@ export default function ReminderBell({
 
   const label = count
     ? `Reminders, ${count} ${urgent ? 'including urgent ones' : 'to look at'}`
-    : 'Reminders, none right now'
+    : data ? 'Reminders, none right now' : loading.error ? 'Reminders, couldn’t be loaded' : 'Reminders'
 
   return (
     <div ref={wrapperRef} className="relative">
@@ -289,16 +292,23 @@ export default function ReminderBell({
             </div>
           )}
 
-          {(error || actionError) && (
+          {actionError && (
             <p role="alert" className="border-b border-slate-800 px-4 py-2 text-sm text-red-300">
-              {actionError || error}
+              {actionError}
             </p>
           )}
+          {loading.error && (
+            <div className="border-b border-slate-800 p-3">
+              <LoadError loading={loading} />
+            </div>
+          )}
 
-          {count === 0 ? (
+          {!data ? (
+            !loading.error && <p role="status" className="px-4 py-6 text-sm text-slate-300">Loading…</p>
+          ) : count === 0 ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-300">
               <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
-              {data ? "You're all caught up." : 'Loading…'}
+              You're all caught up.
             </p>
           ) : (
             <ul className="max-h-[60vh] divide-y divide-slate-800 overflow-y-auto">

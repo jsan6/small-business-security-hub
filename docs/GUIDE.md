@@ -692,6 +692,7 @@ TEST_DATABASE_URL=postgresql+psycopg://security_hub_test@localhost/security_hub_
 # Frontend
 npm run lint      # ESLint
 npm run test      # Frontend tests (Node's built-in test runner, no extra packages)
+npm run build && npm run test:pages   # The built pages in a hidden Chrome, with made-up data (needs Google Chrome)
 npm run build     # Type-check and production build
 npm run preview   # Serve the production build locally
 ```

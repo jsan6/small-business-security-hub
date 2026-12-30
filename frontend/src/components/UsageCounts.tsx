@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { BarChart3 } from 'lucide-react'
 
-import { apiErrorMessage, getUsage, type UsageEventTotals, type UsageSummary } from '../services/api'
-import { FormError } from './auth/fields'
+import { getUsage, type UsageEventTotals, type UsageSummary } from '../services/api'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 /** In the order they're shown. Events the page doesn't know are left out. */
 const LABELS: [string, string][] = [
@@ -49,23 +50,26 @@ function Trend({ item, weekStarts }: { item: UsageEventTotals; weekStarts: strin
 /** Usage counts across every workspace, for the server's admin. Totals only. */
 export default function UsageCounts() {
   const [usage, setUsage] = useState<UsageSummary | null>(null)
-  const [error, setError] = useState('')
+  const loading = useLoading('Unable to load usage counts.')
+  const { attempt, loaded, failed } = loading
 
   useEffect(() => {
     let ignore = false
 
     getUsage()
       .then((data) => {
-        if (!ignore) setUsage(data)
+        if (ignore) return
+        setUsage(data)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) setError(apiErrorMessage(err, 'Unable to load usage counts.'))
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   const byEvent = new Map(usage?.events.map((item) => [item.event, item]))
   const rows = LABELS.flatMap(([event, label]) => {
@@ -86,9 +90,9 @@ export default function UsageCounts() {
         </p>
       </div>
 
-      <FormError message={error} />
+      <LoadError loading={loading} />
 
-      {!usage && !error && (
+      {!usage && !loading.error && (
         <p role="status" className="text-sm text-slate-400">Loading…</p>
       )}
 
