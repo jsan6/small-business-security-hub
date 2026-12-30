@@ -284,7 +284,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       ignore = true
     }
   }, [personal, activePage])
-  const showDomains = !personal || hasDomains || activePage === 'Domain check'
+  // Not before it's known which this is, or it would appear, vanish and come back.
+  const showDomains = activePage === 'Domain check' || Boolean(workspaceLoading.error) || (savedWorkspace !== null && (!personal || hasDomains))
 
   // Bumped by the refresh button so the Overview's score and next steps reload too.
   const [refreshKey, setRefreshKey] = useState(0)

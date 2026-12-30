@@ -58,6 +58,8 @@ describe('A calmer start', { concurrency: 4 }, () => {
     site.answers['/domains'] = []
   }, async (_, page) => {
     assert.equal(await inMenu(page), false)
+    // Not even for a moment, while the page finds out that this is a household.
+    assert.ok(!(await page.seen()).some((text) => text.split('\n').includes('Domain check')))
     await page.click('Open the Domain check')
     await page.until('Domain check to open', async () => /Workspace \/ Domain check/.test(await page.text()))
     assert.equal(await inMenu(page), true)
@@ -74,9 +76,15 @@ describe('A calmer start', { concurrency: 4 }, () => {
     await page.until('the menu', () => inMenu(page))
   }))
 
+  test('if it isn’t known whether this is a household, it shows', () => on('Overview', (site) => {
+    site.failing.set('/workspace', 'error')
+  }, async (_, page) => {
+    await page.until('the menu', () => inMenu(page))
+  }))
+
   test('a business always has it', () => on('Overview', (site) => {
     site.answers['/domains'] = []
-  }, async (_, page) => assert.equal(await inMenu(page), true)))
+  }, async (_, page) => page.until('the menu', () => inMenu(page))))
 
   test('adding something starts short, and the rest is one click away', () => on('Asset Inventory', () => {}, async (_, page) => {
     await page.click('Add New Asset', 'main')
