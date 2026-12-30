@@ -105,4 +105,7 @@ All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and r
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/sign-out-others` | End your other sessions; this one stays. No password needed, so at most 5 an hour. Audited, and emailed to a confirmed address. Returns `{signed_out}` |
+| GET | `/bad-day` | Where you were in "I think I got hacked", or `null`. Only ever your own |
+| PUT | `/bad-day` | Save it: choices only, no free text. The server adds the times. Kept 30 days after the last change |
+| DELETE | `/bad-day` | Forget it |
 | GET | `/bad-day/noticed` | For "I think I got hacked": your own last 30 days. New devices, wrong passwords and codes, changes to how you sign in, and your devices with what's left to fix. Never anyone else's, owners included |

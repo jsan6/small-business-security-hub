@@ -31,6 +31,8 @@ On the sign-in page, choose **Start here**, or open `/hacked`. It asks what happ
 
 Signed in, **I think I got hacked** is at the bottom of the menu, and at the top of the Overview on a phone. There it also shows what Security Hub noticed in your last 30 days, and some steps can be done right on the page, such as **Sign out everywhere else** (also on the Account page).
 
+Progress is saved as you go, encrypted, so you can carry on later or on another device. **What I did and when** can be printed for a bank or the police. Only you can see it in the app; it isn't in the audit log or in the workspace's download. It's deleted 30 days after your last change, or when you choose **Delete my progress**.
+
 ## Project layout
 
 ```

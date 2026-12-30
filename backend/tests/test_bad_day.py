@@ -1,11 +1,12 @@
-"""“I think I got hacked”: signing out everywhere else, and what Security Hub noticed (app/bad_day.py)."""
+"""“I think I got hacked”: signing out everywhere else, what Security Hub noticed, and saved progress (app/bad_day.py)."""
 
+import json
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text, update
 
-from app import bad_day, models, tenancy
+from app import bad_day, database, models, sealing, tenancy
 from tests.test_email_codes import PASSWORD, Session, browser, change, post  # noqa: F401
 from tests.test_password_reset import EMAIL, fresh_limits, idle, olive, sign_in, stranger, turn_on_two_step  # noqa: F401
 
@@ -167,3 +168,136 @@ def test_devices_say_when_they_were_last_checked(olive, Session):  # noqa: F811
     assert (desk["name"], desk["kind"], desk["to_fix"]) == ("Desk Mac", "computer", 2)  # the newest report
     assert desk["checked_at"] is not None
     assert (new["name"], new["to_fix"], new["checked_at"]) == ("New Mac", None, None)
+
+
+# -----------------------------------------
+# Saved progress
+# -----------------------------------------
+
+MONEY = {"happened": ["money", "email"], "accounts": ["google"], "can_sign_in": "no", "in_us": True,
+         "marks": {"bank-call": "done", "money-notes": "skipped"}}
+
+
+def save(client, **changes):
+    return client.put("/bad-day", json={**MONEY, **changes})
+
+
+def test_it_carries_on_where_you_stopped_on_another_device(olive, stranger):  # noqa: F811
+    assert olive.get("/bad-day").json() is None
+    saved = save(olive)
+    assert saved.status_code == 200
+    sign_in(stranger, PASSWORD)
+    there = stranger.get("/bad-day").json()
+    assert there == saved.json()
+    assert there["finished_at"] is None and there["unreadable"] is False
+    assert {step: mark["as"] for step, mark in there["answers"]["marks"].items()} == MONEY["marks"]
+    assert there["answers"]["happened"] == MONEY["happened"]
+
+
+def test_a_step_keeps_the_time_it_was_done(olive, monkeypatch):  # noqa: F811
+    first = save(olive).json()["answers"]["marks"]
+    later = models.utc_now() + timedelta(hours=2)
+    monkeypatch.setattr(models, "utc_now", lambda: later)
+    second = save(olive, marks={"bank-call": "done", "money-notes": "done"}, finished=True).json()
+    marks = second["answers"]["marks"]
+    assert marks["bank-call"] == first["bank-call"]
+    assert marks["money-notes"]["as"] == "done" and marks["money-notes"]["at"] > first["money-notes"]["at"]
+    assert second["finished_at"] is not None and second["started_at"] < second["changed_at"]
+    assert save(olive).json()["finished_at"] is None  # carrying on again
+
+
+def test_nobody_else_sees_it_owners_included(olive, sam):  # noqa: F811
+    assert save(sam).status_code == 200
+    assert olive.get("/bad-day").json() is None
+    assert olive.delete("/bad-day").status_code == 204  # only ever their own
+    assert sam.get("/bad-day").json()["answers"] is not None
+
+    everything = olive.get("/workspace/export").text
+    assert "bad_day" not in everything and "bank-call" not in everything
+    for path in ("/audit", "/audit/export.csv", "/reminders", "/account/export", "/overview", "/users"):
+        found = olive.get(path).text
+        assert "bank-call" not in found and "bad_day" not in found.replace('"bad_days": []', ""), path
+
+    assert "bank-call" in sam.get("/account/export").text  # it is in their own download
+
+
+def test_starting_isnt_in_the_audit_log(olive):  # noqa: F811
+    """At home, an owner could be the person someone is afraid of."""
+    before = olive.get("/audit").json()["items"]
+    save(olive)
+    olive.delete("/bad-day")
+    assert olive.get("/audit").json()["items"] == before
+
+
+def test_the_answers_are_encrypted(olive, Session):  # noqa: F811
+    save(olive)
+    with Session() as db:
+        [row] = db.execute(text("SELECT * FROM bad_days")).mappings()
+        assert sealing.is_sealed(json.loads(row["answers"]) if isinstance(row["answers"], str) and row["answers"][0] == '"' else row["answers"])
+        assert "bank-call" not in str(dict(row)) and "money" not in str(dict(row))
+
+
+def test_if_it_cant_be_read_it_says_so_and_can_be_started_again(olive, Session):  # noqa: F811
+    save(olive)
+    change(Session, models.BadDay, answers_stored="shd1.1.AAAA")
+    broken = olive.get("/bad-day").json()
+    assert broken["unreadable"] is True and broken["answers"] is None
+    assert olive.delete("/bad-day").status_code == 204
+    assert save(olive).json()["unreadable"] is False
+
+
+@pytest.mark.parametrize("wrong", [
+    {"note": "my password is hunter2"},
+    {"happened": ["my password is hunter2"]},
+    {"accounts": ["hunter2"]},
+    {"marks": {"My password is hunter2": "done"}},
+    {"marks": {"bank-call": "hunter2"}},
+    {"marks": {"bank-call-" + "x" * 40: "done"}},
+])
+def test_theres_nowhere_to_type_a_secret(olive, wrong):  # noqa: F811
+    assert save(olive, **wrong).status_code == 422
+    assert olive.get("/bad-day").json() is None
+
+
+def test_it_is_gone_after_30_days_and_not_before(olive, sam, Session, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(database, "SessionLocal", Session)
+    save(olive)
+    save(sam)
+
+    def left():
+        with Session() as db, tenancy.unscoped(db):
+            return len(db.scalars(select(models.BadDay.id)).all())
+
+    def age(email, **ago):
+        with Session() as db, tenancy.unscoped(db):
+            user_id = db.scalar(select(models.User.id).where(models.User.email == email))
+            db.execute(update(models.BadDay).where(models.BadDay.user_id == user_id).values(changed_at=models.utc_now() - timedelta(**ago)))
+            db.commit()
+
+    age(EMAIL, days=29, hours=23)
+    age(SAM["email"], days=30, minutes=1)
+    assert sam.get("/bad-day").json() is None  # even before the hourly job
+    assert (left(), bad_day.clean_up(), left()) == (2, 1, 1)
+    assert olive.get("/bad-day").json() is not None
+
+
+def test_starting_again_after_30_days_is_a_new_one(olive, Session):  # noqa: F811
+    old = save(olive).json()
+    change(Session, models.BadDay, started_at=models.utc_now() - timedelta(days=40), changed_at=models.utc_now() - timedelta(days=31))
+    new = save(olive, marks={}).json()
+    assert new["answers"]["marks"] == {} and new["started_at"] >= old["started_at"]
+
+
+def test_removing_someone_removes_it(olive, sam, Session):  # noqa: F811
+    save(sam)
+    [member] = [person for person in olive.get("/users").json() if person["email"] == SAM["email"]]
+    assert olive.delete(f"/users/{member['id']}").status_code == 204
+    with Session() as db, tenancy.unscoped(db):
+        assert db.scalars(select(models.BadDay.id)).all() == []
+
+
+def test_saving_needs_you_signed_in_and_from_the_app(olive, stranger):  # noqa: F811
+    assert save(stranger).status_code == 401
+    assert stranger.get("/bad-day").status_code == 401
+    olive.headers.pop("X-Requested-With")
+    assert save(olive).status_code == 403

@@ -1,8 +1,8 @@
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field, field_validator
 
 
 # -----------------------------------------
@@ -1107,3 +1107,44 @@ class Noticed(BaseModel):
     wrong_codes: int
     changes: list[SignInChange]
     devices: list[NoticedDevice]
+
+
+BadDayHappened = Literal["signin", "email", "money", "device", "clicked", "code", "files", "unsure"]
+BadDayAccount = Literal["email", "bank", "apple", "google", "microsoft", "hub", "phone", "other"]
+# A step's id in frontend/src/data/badDay.ts. Too short for anything private.
+BadDayStep = Annotated[str, StringConstraints(pattern=r"^[a-z]+(-[a-z]+){1,3}$", max_length=30)]
+
+
+class BadDaySave(BaseModel):
+    """Only choices, never free text, so nobody can type a password into it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    happened: list[BadDayHappened] = Field(max_length=8)
+    accounts: list[BadDayAccount] = Field(max_length=8)
+    can_sign_in: Literal["yes", "no", "unknown"] | None = None
+    in_us: bool = True
+    marks: dict[BadDayStep, Literal["done", "skipped"]] = Field(max_length=60)
+    finished: bool = False
+
+
+class BadDayMark(BaseModel):
+    how: Literal["done", "skipped"] = Field(alias="as")
+    at: datetime
+
+
+class BadDayAnswers(BaseModel):
+    happened: list[BadDayHappened]
+    accounts: list[BadDayAccount]
+    can_sign_in: Literal["yes", "no", "unknown"] | None
+    in_us: bool
+    marks: dict[str, BadDayMark]
+
+
+class BadDayRead(BaseModel):
+    started_at: datetime
+    changed_at: datetime
+    finished_at: datetime | None
+    # None with `unreadable` when the data key it needs isn't here.
+    answers: BadDayAnswers | None
+    unreadable: bool

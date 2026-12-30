@@ -1,5 +1,7 @@
 
 import axios from 'axios'
+
+import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
 
 export const api = axios.create({
@@ -381,6 +383,43 @@ export interface Noticed {
   wrong_codes: number
   changes: { action: string; occurred_at: string; by_you: boolean }[]
   devices: { name: string; kind: 'computer' | 'phone'; to_fix: number | null; checked_at: string | null }[]
+}
+
+/** Where you were in "I think I got hacked". Only you can see it. */
+export interface BadDayProgress {
+  started_at: string
+  changed_at: string
+  finished_at: string | null
+  /** null with `unreadable` when the data key it needs isn't here. */
+  answers: {
+    happened: Happened[]
+    accounts: Account[]
+    can_sign_in: CanSignIn | null
+    in_us: boolean
+    marks: Record<string, { as: 'done' | 'skipped'; at: string }>
+  } | null
+  unreadable: boolean
+}
+
+export async function getBadDay(): Promise<BadDayProgress | null> {
+  const response = await api.get<BadDayProgress | null>('/bad-day')
+  return response.data
+}
+
+export async function saveBadDay(progress: {
+  happened: Happened[]
+  accounts: Account[]
+  can_sign_in: CanSignIn | null
+  in_us: boolean
+  marks: Record<string, 'done' | 'skipped'>
+  finished: boolean
+}): Promise<BadDayProgress> {
+  const response = await api.put<BadDayProgress>('/bad-day', progress)
+  return response.data
+}
+
+export async function forgetBadDay(): Promise<void> {
+  await api.delete('/bad-day')
 }
 
 export async function getNoticed(): Promise<Noticed> {
@@ -1554,6 +1593,8 @@ export interface PrivacyFacts {
   contact_email: string | null
   hosted: boolean
   sign_in_records_days: number
+  /** Progress in "I think I got hacked", after the last change. */
+  bad_day_days: number
   /** Failed sign-ins with an email that has no account: kept this long, without what was typed. */
   unknown_sign_in_days: number
   session_days: number

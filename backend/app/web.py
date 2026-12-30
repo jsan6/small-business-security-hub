@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
+from . import backup, bad_day, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -82,6 +82,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             await run_in_threadpool(email_codes.clean_up)
         except Exception:
             logger.exception("Deleting old email codes failed")
+
+        try:
+            # "I think I got hacked": 30 days after the last change (bad_day.py).
+            await run_in_threadpool(bad_day.clean_up)
+        except Exception:
+            logger.exception("Deleting old hacked-account progress failed")
 
         try:
             # Weekly summaries go out on Monday morning in each person's time zone.
