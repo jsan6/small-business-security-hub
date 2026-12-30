@@ -52,6 +52,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "domain_certificate": ("website certificate expiring soon", "website certificates expiring soon"),
     "phone_to_fix": ("phone or tablet with settings to fix", "phones or tablets with settings to fix"),
     "phone_recheck": ("phone or tablet to check", "phones or tablets to check"),
+    "email_unconfirmed": ("email address to confirm", "email addresses to confirm"),
 }
 OTHER_LABEL = ("other reminder", "other reminders")
 

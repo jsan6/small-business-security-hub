@@ -12,6 +12,7 @@ import {
   PRIVACY_PATH,
   signupTokenFromLocation,
   unsubscribeTokenFromLocation,
+  type EmailDelivery,
   type User,
 } from '../../services/api'
 
@@ -23,6 +24,7 @@ import {
   SignupLinkScreen,
   UnsubscribeScreen,
 } from './AuthScreens'
+import ForgotPassword from './ForgotPassword'
 
 type State =
   | { phase: 'loading' }
@@ -30,6 +32,7 @@ type State =
   | { phase: 'setup' }
   | { phase: 'signup' }
   | { phase: 'login'; notice?: string }
+  | { phase: 'forgot'; email: string }
   | { phase: 'signed-in'; user: User }
 
 /** Shows first-run setup, sign-in, or the app, depending on the session. */
@@ -38,6 +41,7 @@ export default function AuthGate() {
   const [attempt, setAttempt] = useState(0)
   // A shared server lets anyone create their own workspace.
   const [signupOpen, setSignupOpen] = useState(false)
+  const [resetByEmail, setResetByEmail] = useState<EmailDelivery>('unavailable')
   // Opened from an invite link (…#invite=token).
   const [inviteToken, setInviteToken] = useState(() => inviteTokenFromLocation())
   // Opened from the admin's sign-up link (…#signup=token).
@@ -69,6 +73,7 @@ export default function AuthGate() {
       .then((status) => {
         if (ignore) return
         setSignupOpen(status.signup_open)
+        setResetByEmail(status.reset_by_email)
         if (status.setup_required) setState({ phase: 'setup' })
         else if (status.user) setState({ phase: 'signed-in', user: status.user })
         else setState({ phase: 'login' })
@@ -214,6 +219,20 @@ export default function AuthGate() {
           notice={state.notice}
           onDone={signedIn}
           onSignUp={signupOpen ? () => setState({ phase: 'signup' }) : undefined}
+          onForgot={(email) => setState({ phase: 'forgot', email })}
+        />
+      )
+
+    case 'forgot':
+      return (
+        <ForgotPassword
+          delivery={resetByEmail}
+          startWith={state.email}
+          onDone={() => setState({
+            phase: 'login',
+            notice: 'Your password is changed. Sign in with the new one. If you use two-step sign-in, you’ll need your code as usual.',
+          })}
+          onCancel={() => setState({ phase: 'login' })}
         />
       )
 

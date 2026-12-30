@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, caught_emails, email_summaries, login_events, outbox, score, signup_links, two_step
+from . import backup, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 
 logger = logging.getLogger("security_hub")
@@ -76,6 +76,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             await run_in_threadpool(caught_emails.clean_up)
         except Exception:
             logger.exception("Deleting old caught emails failed")
+
+        try:
+            # Emailed codes that have run out (email_codes.py).
+            await run_in_threadpool(email_codes.clean_up)
+        except Exception:
+            logger.exception("Deleting old email codes failed")
 
         try:
             # Weekly summaries go out on Monday morning in each person's time zone.

@@ -12,13 +12,13 @@ import sys
 import pytest
 from sqlalchemy import create_engine
 
-from app import backup, database, db_lock, manage, migration_tools, swap
+from app import backup, database, db_lock, manage, migration_tools, swap, switch_on
 from tests.conftest import BACKEND_DIR
 from tests.databases import answer, sqlite_only
 
 pytestmark = sqlite_only
 
-OLDER = migration_tools._newest_and_previous()[1]  # one migration behind
+OLDER = switch_on.BEFORE  # so the update is the one that encrypts, and everything since
 HEAD = backup.head_revision()
 
 

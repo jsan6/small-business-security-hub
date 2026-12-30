@@ -23,6 +23,7 @@ import CopyButton from './CopyButton'
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
+import EmailAddress from './EmailAddress'
 import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
@@ -432,17 +433,17 @@ function People({ currentUser }: { currentUser: User }) {
   }
 
   function turnOffTwoStep(user: User) {
+    if (!currentUser.two_step_enabled_at) {
+      setError('Turn on two-step sign-in for yourself first. Then you can turn it off for someone else, with your own code.')
+      return
+    }
     if (!window.confirm(
       `Turn off two-step sign-in for ${user.name}? Do this only if they've lost their phone and their recovery codes. They'll be signed out, and can sign in with their password and turn it on again.`,
     )) {
       return
     }
-    // When you use two-step sign-in yourself, your own code confirms it's you.
-    let code: string | undefined
-    if (currentUser.two_step_enabled_at) {
-      code = window.prompt('Enter the code from your authenticator app (or a recovery code) to confirm.')?.trim()
-      if (!code) return
-    }
+    const code = window.prompt('Enter the code from your authenticator app (or a recovery code) to confirm.')?.trim()
+    if (!code) return
 
     void run(async () => {
       replace(await disableMemberTwoStep(user.id, code))
@@ -725,6 +726,8 @@ export default function Account({
       </div>
 
       <TwoStepSettings user={user} onUserChange={onUserChange} />
+
+      <EmailAddress user={user} onUserChange={onUserChange} />
 
       <RecentSignIns />
 

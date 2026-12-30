@@ -55,6 +55,12 @@ const CASES: Case[] = [
     then: ['On since', '10 of 10 recovery codes left', 'Turn off'],
   },
   {
+    name: 'Account, email address', menu: 'Account', paths: ['/auth/email'],
+    error: 'Unable to load your email address.',
+    never: ['Not confirmed.', 'Confirmed.', 'Email me a code', 'Code from the email'],
+    then: ['Not confirmed.', 'Look for the email marked K7', 'Code from the email', 'Send a new code'],
+  },
+  {
     name: 'Account, recent sign-ins', menu: 'Account', paths: ['/auth/sign-ins'],
     error: 'Unable to load your sign-ins.', never: ['No sign-ins recorded yet.'], then: ['Signed in'],
   },

@@ -71,8 +71,13 @@ export interface AuthStatus {
   signup_open: boolean
   // closed, invite (only with a sign-up link from the admin) or open.
   signup_mode: SignupMode
+  /** Whether "Forgot your password?" can email a code. */
+  reset_by_email: EmailDelivery
   user: User | null
 }
+
+/** caught: kept on the computer that runs Security Hub, because email isn't set up. */
+export type EmailDelivery = 'sent' | 'caught' | 'unavailable'
 
 export type SignupMode = 'closed' | 'invite' | 'open'
 
@@ -162,10 +167,94 @@ export async function newRecoveryCodes(password: string, code: string): Promise<
   return response.data.codes
 }
 
-/** Owners: for a member who lost their phone and recovery codes. Needs the owner's own code if they use two-step. */
-export async function disableMemberTwoStep(userId: number, code?: string): Promise<User> {
-  const response = await api.post<User>(`/users/${userId}/two-step/disable`, { code: code || null })
+/** Owners: for a member who lost their phone and recovery codes. Needs the owner's own code. */
+export async function disableMemberTwoStep(userId: number, code: string): Promise<User> {
+  const response = await api.post<User>(`/users/${userId}/two-step/disable`, { code })
   return response.data
+}
+
+// -----------------------------------------
+// Your own email address (see backend/app/email_address_api.py)
+// -----------------------------------------
+
+/** A code that can still be typed in. Never the code itself. */
+export interface WaitingCode {
+  reference: string
+  expires_at: string
+  tries_left: number
+  not_sent: boolean
+}
+
+export interface EmailAddressStatus {
+  email: string
+  confirmed: boolean
+  delivery: EmailDelivery
+  waiting: WaitingCode | null
+  /** A new address that's waiting for the code we sent there. */
+  changing: (WaitingCode & { new_email: string }) | null
+}
+
+export async function getEmailAddress(): Promise<EmailAddressStatus> {
+  const response = await api.get<EmailAddressStatus>('/auth/email')
+  return response.data
+}
+
+export async function sendEmailCode(): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/send-code')
+  return response.data
+}
+
+export async function confirmEmail(code: string): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/confirm', { code })
+  return response.data
+}
+
+/** Emails a code to the new address. Nothing changes until it's typed in. */
+export async function askToChangeEmail(newEmail: string, currentPassword: string, code?: string): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/change', {
+    new_email: newEmail, current_password: currentPassword, code,
+  })
+  return response.data
+}
+
+export async function finishChangingEmail(code: string): Promise<EmailAddressStatus> {
+  const response = await api.post<EmailAddressStatus>('/auth/email/change/confirm', { code })
+  return response.data
+}
+
+export async function stopChangingEmail(): Promise<EmailAddressStatus> {
+  const response = await api.delete<EmailAddressStatus>('/auth/email/change')
+  return response.data
+}
+
+// -----------------------------------------
+// "Forgot your password?" (see backend/app/password_reset_api.py)
+// -----------------------------------------
+
+/** Where this browser is up to. Never says whether the account exists. */
+export interface ResetProgress {
+  step: 'email' | 'code' | 'password'
+  reference: string | null
+  expires_at: string | null
+}
+
+export async function getReset(): Promise<ResetProgress> {
+  const response = await api.get<ResetProgress>('/auth/reset')
+  return response.data
+}
+
+export async function askForReset(email: string): Promise<ResetProgress> {
+  const response = await api.post<ResetProgress>('/auth/reset', { email })
+  return response.data
+}
+
+export async function sendResetCode(code: string): Promise<ResetProgress> {
+  const response = await api.post<ResetProgress>('/auth/reset/code', { code })
+  return response.data
+}
+
+export async function chooseNewPassword(newPassword: string): Promise<void> {
+  await api.post('/auth/reset/password', { new_password: newPassword })
 }
 
 export async function logout(): Promise<void> {
@@ -822,14 +911,14 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address'
 
 export interface Reminder {
   key: string
   kind:
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
-    | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert'
+    | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string

@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import login_events, models, schemas
+from . import email_codes, login_events, models, schemas
 from .audit import Audit, request_audit
 from .auth import (
     EMAIL_TAKEN,
@@ -255,6 +255,8 @@ def accept_invite(
     )
     login_events.record(db, request, "success", user)
 
-    _start_session(db, response, user)  # commits the account, the claim and the audit entry together
+    code = email_codes.start_confirming(db, user, _client_id(request))
+    _start_session(db, request, response, user)  # commits the account, the claim and the audit entry together
     db.refresh(user)
+    email_codes.send(code)
     return user

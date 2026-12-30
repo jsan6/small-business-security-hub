@@ -38,10 +38,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, mobile_checks, models, schemas, score, sealing, tenancy
+from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, schemas, score, sealing, tenancy
 from .auth import current_user
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
+from .security import plain_email
 
 DUE_SOON_DAYS = 7
 STALE_RISK_DAYS = 90
@@ -438,6 +439,16 @@ def _two_step(db: Session, user: models.User, now: datetime) -> list[dict]:
     return found
 
 
+def _email_address(user: models.User) -> list[dict]:
+    """Only where a code can really be sent."""
+    if email_codes.confirmed(user) or not plain_email(user.email) or not email_sender.status()["available"]:
+        return []
+    return [_reminder(
+        "email:unconfirmed", "email_unconfirmed", "info", "Confirm your email address",
+        "Then you can get back in with an emailed code if you forget your password. It takes about a minute.", "Your email address",
+    )]
+
+
 def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first.
 
@@ -457,6 +468,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
         + _two_step(db, user, now)
+        + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
 

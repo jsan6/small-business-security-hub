@@ -355,6 +355,48 @@ class User(WorkspaceScoped, Base):
         UTCDateTime(), nullable=True
     )
 
+    # When this person typed in a code sent to `email`. Empty means not confirmed.
+    # Ask email_codes.confirmed(), not this.
+    email_confirmed_at: Mapped[datetime | None] = mapped_column(
+        UTCDateTime(), nullable=True
+    )
+
+    # That code was caught on this computer instead of sent, so it only counts
+    # while emails are still caught.
+    email_confirmed_locally: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+
+
+class EmailCode(Base):
+    """A code sent by email that was asked for (see email_codes.py). Deleted within about an hour of running out."""
+
+    __tablename__ = "email_codes"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # "confirm", and later "reset" and "change".
+    purpose: Mapped[str] = mapped_column(String(10), nullable=False)
+
+    # Empty if someone asked for a password reset for an email that has no account.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+
+    # An HMAC made with the data key. Empty until the code is made, moments before it's sent.
+    code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    # SHA-256 of a random value in the cookie of the browser that asked. Empty if it was signed in.
+    browser_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+
+    # Where the code goes when someone is changing their email. Readable, like users.email.
+    new_address: Mapped[str | None] = mapped_column(String(254), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    tries_left: Mapped[int] = mapped_column(Integer, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
 
 class RecoveryCode(Base):
     """One-time codes for signing in when the authenticator app is lost.

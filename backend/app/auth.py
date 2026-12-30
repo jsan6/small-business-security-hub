@@ -7,7 +7,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import login_events, models, pwned_passwords, schemas, signup_links, two_step
+from . import email_codes, email_sender, known_browsers, login_events, models, pwned_passwords, schemas, signup_links, two_step
 from .audit import Audit, request_audit, request_details, snapshot
 from .database import FIRST_ACCOUNT, WORKSPACE_OWNERS, get_db, one_at_a_time
 from .security import (
@@ -21,6 +21,7 @@ from .security import (
     delete_user_sessions,
     hash_password,
     login_limiter,
+    network_of,
     needs_rehash,
     normalize_email,
     password_problem,
@@ -33,6 +34,10 @@ from .tenancy import unscoped, use_workspace
 # New workspaces per address, when sign-up is open: 5 an hour, 50 in total.
 signup_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=50, max_per_client=5)
 _SIGNUP_KEY = "signup"
+
+# Wrong guesses of the current password when changing it, or the email address: 5 per person, 20 per address, per 15 minutes.
+# Without it, someone at a computer that was left signed in could keep guessing.
+current_password_limiter = LoginLimiter()
 
 EMAIL_TAKEN = "An account with that email already exists. Sign in instead."
 
@@ -121,7 +126,7 @@ def _check_password(password: str, email: str | None = None) -> None:
         raise HTTPException(422, pwned_passwords.BREACHED_MESSAGE)
 
 
-def _start_session(db: Session, response: Response, user: models.User) -> str:
+def _start_session(db: Session, request: Request, response: Response, user: models.User) -> str:
     token = create_session(db, user)
     user.last_login_at = models.utc_now()
     db.commit()
@@ -131,6 +136,7 @@ def _start_session(db: Session, response: Response, user: models.User) -> str:
         max_age=int(SESSION_LIFETIME.total_seconds()),
         **cookie_settings(),
     )
+    known_browsers.remember(request, response, user)
     return token
 
 
@@ -214,6 +220,7 @@ def auth_status(
         "setup_required": has_users == 0,
         "signup_open": signup_mode == "open",
         "signup_mode": signup_mode,
+        "reset_by_email": email_sender.delivery(),
         "user": user if user is not None and user.is_active else None,
     }
 
@@ -270,8 +277,10 @@ def setup(
     )
     login_events.record(db, request, "success", user)
 
-    _start_session(db, response, user)
+    code = email_codes.start_confirming(db, user, _client_id(request))
+    _start_session(db, request, response, user)
     db.refresh(user)
+    email_codes.send(code)
 
     return user
 
@@ -338,8 +347,10 @@ def signup(
     )
     login_events.record(db, request, "success", user)
 
-    _start_session(db, response, user)
+    code = email_codes.start_confirming(db, user, client)
+    _start_session(db, request, response, user)
     db.refresh(user)
+    email_codes.send(code)
 
     if link is not None:
         # In the admin's own log: which link, never who used it or the token.
@@ -462,7 +473,7 @@ def _finish_sign_in(db, request, response, background_tasks, audit, user, parts,
     )
     login_events.record(db, request, "success", user, audit)
 
-    token = _start_session(db, response, user)
+    token = _start_session(db, request, response, user)
     db.refresh(user)
 
     # Passwords set before the leaked-password check existed: checked after
@@ -493,7 +504,9 @@ def finish_two_step(
 
     with unscoped(db):
         user = db.get(models.User, pending.user_id)
-    if user is None or not user.is_active or not two_step.enabled(user):
+    if (user is None or not user.is_active or not two_step.enabled(user)
+            # Changed since then, however it was changed.
+            or user.password_hash != pending.password_hash or user.email != pending.email):
         two_step.end_ticket(response, ticket_token)
         raise HTTPException(401, "Enter your email and password again.")
     use_workspace(db, user.workspace_id)
@@ -554,17 +567,27 @@ def me(user: models.User = Depends(_authenticated_user)):
     return user
 
 
+def check_current_password(user: models.User, password: str, request: Request) -> None:
+    """Before changing how someone signs in. Wrong guesses are limited."""
+    key, client = f"user:{user.id}", network_of(_client_id(request))
+    if wait := current_password_limiter.retry_after(key, client):
+        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
+    if not verify_password(user.password_hash, password):
+        current_password_limiter.record_failure(key, client)
+        raise HTTPException(400, "Your current password is incorrect.")
+
+
 @router.post("/change-password", response_model=schemas.MeRead)
 def change_password(
     payload: schemas.ChangePasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(_authenticated_user),
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     audit: Audit = Depends(request_audit),
 ):
     """Works even when a password change is required. Signs out other sessions."""
-    if not verify_password(user.password_hash, payload.current_password):
-        raise HTTPException(400, "Your current password is incorrect.")
+    check_current_password(user, payload.current_password, request)
 
     if payload.new_password == payload.current_password:
         raise HTTPException(422, "Choose a password different from your current one.")
@@ -586,11 +609,13 @@ def change_password(
     user.password_hash = hash_password(payload.new_password)
     user.must_change_password = False
     delete_user_sessions(db, user.id, keep_token=token)
+    email_codes.forget(db, user.id)
     if token:
         pwned_passwords.forget_sign_in_check(_token_id(token))
 
     db.commit()
     db.refresh(user)
+    email_codes.tell_password_changed(user)
 
     return user
 
@@ -752,6 +777,7 @@ def reset_password(
     user.password_hash = hash_password(payload.temporary_password)
     user.must_change_password = True
     delete_user_sessions(db, user.id)
+    email_codes.forget(db, user.id)
 
     audit.log(
         "user.password_reset",
@@ -762,6 +788,7 @@ def reset_password(
 
     db.commit()
     db.refresh(user)
+    email_codes.tell_password_changed(user)
 
     return user
 
