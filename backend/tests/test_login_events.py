@@ -281,6 +281,117 @@ def test_new_devices_are_marked_and_audited(owner, monkeypatch):
 # Who sees what
 # -----------------------------------------
 
+# -----------------------------------------
+# "Was this you?" in the bell
+# -----------------------------------------
+
+def browser(user_agent, email=MEMBER["email"], password=MEMBER_PASSWORD):
+    """Signed in, and staying signed in, on a browser of this kind."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app, headers={**CSRF_HEADERS, "user-agent": user_agent})
+    assert client.post("/auth/login", json={"email": email, "password": password}).status_code == 200
+    return client
+
+
+def asked(client):
+    return [item for item in client.get("/reminders").json()["items"] if item["kind"] == "new_sign_in"]
+
+
+def confirmations():
+    with owner_db() as db:
+        return db.scalars(select(models.AuditEvent).where(models.AuditEvent.action == "auth.new_device_confirmed")).all()
+
+
+@pytest.fixture
+def laptop(owner):
+    """Sam's usual browser, with Sam's first sign-ins (before there was anything to compare with) forgotten."""
+    add_member(owner)
+    with owner_db() as db:
+        db.query(models.LoginEvent).delete()
+        db.commit()
+    return browser(CHROME_WINDOWS)
+
+
+def test_your_other_devices_ask_about_a_new_sign_in(owner, laptop):
+    assert asked(laptop) == []
+    phone = browser(SAFARI_IPHONE)
+
+    [question] = asked(laptop)
+    assert question["title"] == "New sign-in: Mobile Safari on iOS"
+    assert question["severity"] == "urgent" and question["page"] == "Change password"
+    assert question["detail"].startswith("Was this you?") and "change your password now" in question["detail"]
+    # Nobody else's bell, not even the owner's.
+    assert asked(owner) == []
+
+    # The new device can't see the question, or answer it.
+    assert asked(phone) == []
+    key = {"key": question["key"]}
+    assert phone.post("/reminders/dismiss", json=key).status_code == 403
+    until = (models.utc_now().date() + timedelta(days=7)).isoformat()
+    assert phone.post("/reminders/snooze", json={**key, "until": until}).status_code == 403
+    # Nor by signing in there again.
+    assert browser(SAFARI_IPHONE).post("/reminders/dismiss", json=key).status_code == 403
+    assert [item["key"] for item in asked(laptop)] == [question["key"]]
+    assert confirmations() == []
+
+    # "Yes, it was me."
+    assert laptop.post("/reminders/dismiss", json=key).status_code == 204
+    assert asked(laptop) == []
+    [entry] = confirmations()
+    assert entry.summary == "Said the sign-in from Mobile Safari on iOS was them"
+    assert entry.actor_email == MEMBER["email"]
+
+
+def test_someone_else_cant_answer_it(owner, laptop):
+    browser(SAFARI_IPHONE)
+    [question] = asked(laptop)
+    assert owner.post("/reminders/dismiss", json={"key": question["key"]}).status_code == 403
+    assert len(asked(laptop)) == 1 and confirmations() == []
+
+
+def test_it_asks_for_a_week_and_only_about_new_places(owner, laptop):
+    browser(SAFARI_IPHONE)
+    browser(SAFARI_IPHONE)          # again: not new
+    browser(CHROME_WINDOWS_NEWER)   # an update: not new
+    assert len(asked(laptop)) == 1
+    with owner_db() as db:
+        db.execute(update(models.LoginEvent).where(models.LoginEvent.new_device)
+                   .values(occurred_at=models.utc_now() - timedelta(days=7, minutes=1)))
+        db.commit()
+    assert asked(laptop) == []
+
+
+def test_the_same_kind_of_browser_in_a_new_country_is_asked_about(owner, laptop, monkeypatch):
+    with owner_db() as db:  # the laptop has always been in Canada
+        db.execute(update(models.LoginEvent).values(country="CA"))
+        db.commit()
+    monkeypatch.setattr(login_events, "locate", lambda ip: ("Lyon", "FR"))
+    abroad = browser(CHROME_WINDOWS)
+    [question] = asked(laptop)
+    assert "near Lyon, FR" in question["detail"]
+    assert asked(abroad) == []
+
+
+def test_a_burst_of_new_sign_ins_doesnt_fill_the_bell(owner, laptop):
+    for user_agent in (SAFARI_IPHONE, FIREFOX_LINUX, SAFARI_MAC, ANDROID_PHONE):
+        browser(user_agent)
+    assert [item["title"] for item in asked(laptop)] == [
+        "New sign-in: Chrome Mobile on Android", "New sign-in: Safari on macOS", "New sign-in: Firefox on Linux"]
+
+
+def test_the_weekly_email_counts_it_without_saying_what_it_is(owner, laptop):
+    from app import email_summaries
+
+    browser(SAFARI_IPHONE)
+    with owner_db() as db:
+        sam = db.scalar(select(models.User).where(models.User.email == MEMBER["email"]))
+        summary = email_summaries.build(db, sam, models.EmailPreference(user_id=sam.id, time_zone="UTC"), models.utc_now())
+    lines = [(line.count, line.label) for *_, found in summary.sections for line in found]
+    assert (1, "new sign-in to check") in lines
+
+
 def test_people_see_only_their_own_sign_ins(owner):
     add_member(owner)
     sign_in(MEMBER["email"], MEMBER_PASSWORD, SAFARI_IPHONE)

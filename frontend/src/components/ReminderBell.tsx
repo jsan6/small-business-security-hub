@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bell,
   CalendarClock,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   DatabaseBackup,
@@ -13,6 +14,8 @@ import {
   Hourglass,
   KeyRound,
   Laptop,
+  LifeBuoy,
+  LogIn,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -50,6 +53,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Two-step sign-in': 'Two-step sign-in',
   'Change password': 'Change password',
   'Your email address': 'Your email address',
+  Overview: 'Overview',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -69,7 +73,15 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   phone_recheck: Smartphone,
   two_step_off: ShieldCheck,
   two_step_alert: KeyRound,
+  new_sign_in: LogIn,
+  bad_day: LifeBuoy,
   email_unconfirmed: AtSign,
+}
+
+/** These ask a question, so putting them away is an answer: its button, and what's said after. */
+const ANSWERS: Partial<Record<Reminder['kind'], { label: string; done: (title: string) => string }>> = {
+  new_sign_in: { label: 'Yes, it was me', done: (title) => `Thanks. ${title} was you.` },
+  backup_copy: { label: 'Yes, I copied it', done: () => 'Thanks. We’ll ask again next month.' },
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {
@@ -139,9 +151,12 @@ interface Undo {
 export default function ReminderBell({
   refreshKey,
   onNavigate,
+  onHacked,
 }: {
   refreshKey: number
   onNavigate: (page: ReminderPage) => void
+  /** "I think I got hacked", for a sign-in that wasn't them. */
+  onHacked: () => void
 }) {
   const { data, loading, load } = useReminders(refreshKey)
   const [open, setOpen] = useState(false)
@@ -319,8 +334,7 @@ export default function ReminderBell({
               {items.map((item) => {
                 const Icon = KIND_ICONS[item.kind]
                 const severity = SEVERITY_STYLES[item.severity]
-                // A question, so putting it away is an answer.
-                const dismiss = item.kind === 'backup_copy' ? 'Yes, I copied it' : 'Dismiss'
+                const answer = ANSWERS[item.kind]
                 return (
                   <li key={item.key} className="relative px-4 py-3">
                     <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r ${severity.bar}`} />
@@ -333,14 +347,26 @@ export default function ReminderBell({
                         </p>
                         <p className="mt-0.5 break-words text-xs leading-5 text-slate-400">{item.detail}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                          <button
+                          {/* There's nothing to open about someone else's bad day: it's private. */}
+                          {item.kind !== 'bad_day' && <button
                             type="button"
                             onClick={() => go(item)}
                             className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
                           >
-                            Open {PAGE_LABELS[item.page]} <ArrowRight size={13} aria-hidden="true" />
-                          </button>
-                          <button
+                            {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${PAGE_LABELS[item.page]}`}{' '}
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </button>}
+                          {item.kind === 'new_sign_in' && <button
+                            type="button"
+                            onClick={() => {
+                              setOpen(false)
+                              onHacked()
+                            }}
+                            className="font-medium text-cyan-300 hover:underline"
+                          >
+                            No, show me what to do
+                          </button>}
+                          {item.kind !== 'new_sign_in' && <button
                             type="button"
                             disabled={busy}
                             onClick={() =>
@@ -354,15 +380,15 @@ export default function ReminderBell({
                             className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
                           >
                             <AlarmClock size={13} aria-hidden="true" /> Snooze a week
-                          </button>
+                          </button>}
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => run(() => dismissReminder(item.key), `${dismiss === 'Dismiss' ? 'Dismissed' : 'Done'}: ${item.title}`, item.key)}
-                            aria-label={`${dismiss}: ${item.title}`}
+                            onClick={() => run(() => dismissReminder(item.key), answer ? answer.done(item.title) : `Dismissed: ${item.title}`, item.key)}
+                            aria-label={`${answer?.label ?? 'Dismiss'}: ${item.title}`}
                             className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
                           >
-                            {dismiss === 'Dismiss' ? <X size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />} {dismiss}
+                            {answer ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />} {answer?.label ?? 'Dismiss'}
                           </button>
                         </div>
                       </div>

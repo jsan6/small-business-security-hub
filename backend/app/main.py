@@ -26,6 +26,7 @@ from .admin_api import router as admin_router
 from .feedback import router as feedback_router
 from .usage import router as usage_router
 from .deletion import router as deletion_router
+from .bad_day import router as bad_day_router
 from .privacy import router as privacy_router
 from .two_step_api import router as two_step_router
 from .password_reset_api import router as password_reset_router
@@ -674,6 +675,7 @@ app.include_router(feedback_router)
 app.include_router(usage_router)
 app.include_router(deletion_router)
 app.include_router(privacy_router)
+app.include_router(bad_day_router)
 app.include_router(two_step_router)
 app.include_router(email_address_router)
 app.include_router(password_reset_router)

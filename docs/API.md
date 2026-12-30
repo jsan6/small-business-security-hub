@@ -52,7 +52,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
-| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device |
+| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device. A new one also makes a `sign_in:` reminder on your other devices; hiding that reminder from the browser that signed in gets 403 |
 | GET | `/sign-ins` | Everyone's sign-ins in the workspace (owners only), newest first. Query: `user_id`, `outcome`, `failed_only`, `limit` (≤200), `before_id`. Returns `{items, next_before_id, repeated_failures}`: accounts with 3 or more failures in the last 24 hours, and whether each is locked now |
 | GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). The token is returned only when it's created. At most 20 open at once |
 | DELETE | `/invites/{id}` | Cancel an invite link; it stops working at once (owners only) |
@@ -99,3 +99,14 @@ All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and r
 - Risk `status`: `open`, `in_progress`, `mitigated`, `accepted`
 - Assessment `status` values counted as needing attention: `needs_improvement`, `not_in_place`
 - Remediation `status`: `todo`, `in_progress`, `blocked`, `done`; `priority`: `low`, `medium`, `high`; `due_date`: `YYYY-MM-DD`
+
+## I think I got hacked
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/sign-out-others` | End your other sessions; this one stays. No password needed, so at most 5 an hour. Audited, and emailed to a confirmed address. Returns `{signed_out}` |
+| GET | `/bad-day` | Where you were in "I think I got hacked", or `null`. Only ever your own |
+| PUT | `/bad-day` | Save it: choices only, no free text. The server adds the times. Kept 30 days after the last change. At home, the first save needs `tell_owner` |
+| DELETE | `/bad-day` | Forget it |
+| GET | `/bad-day/who-knows` | Which owners would be told that you started: `{names, choice}`. `choice` is `always` at work, `ask` at home, `nobody` if there's no other owner |
+| GET | `/bad-day/noticed` | For "I think I got hacked": your own last 30 days. New devices, wrong passwords and codes, changes to how you sign in, and your devices with what's left to fix. Never anyone else's, owners included |

@@ -12,6 +12,7 @@ import {
   History,
   Laptop,
   LayoutDashboard,
+  LifeBuoy,
   LockKeyhole,
   LogOut,
   Menu,
@@ -49,6 +50,8 @@ import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
+import type { Answers } from './data/badDay'
+import BadDayInside from './components/badDay/BadDayInside'
 import Admin from './components/Admin'
 import AdminFeedback from './components/AdminFeedback'
 import SendFeedback from './components/SendFeedback'
@@ -79,6 +82,11 @@ const navigation = [
   { label: 'Admin', icon: Gauge, adminOnly: true },
   { label: 'Feedback', icon: MessageSquare, adminOnly: true },
 ]
+
+/** Not in the menu's list: always at the bottom of it instead. */
+const BAD_DAY = 'I think I got hacked'
+/** Already filled in after "Was this you?" about a Security Hub sign-in. */
+const NOT_ME: Answers = { happened: ['signin'], accounts: ['hub'] }
 
 const LOAD_FAILED = 'Your data couldn’t be loaded. Try again.'
 
@@ -222,6 +230,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
+  // `opened` counts up, so choosing it again from an alert starts from that alert.
+  const [badDay, setBadDay] = useState<{ opened: number; startWith?: Answers }>({ opened: 0 })
   // Null until it has loaded: the wrong wording or checklist would be worse than waiting.
   const [savedWorkspace, setWorkspace] = useState<Workspace | null>(null)
   const workspace = savedWorkspace ?? DEFAULT_WORKSPACE
@@ -259,6 +269,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       heading?.scrollIntoView({ block: 'start' })
       heading?.focus({ preventScroll: true })
     }, 0)
+  }
+
+  function openBadDay(startWith?: Answers) {
+    setBadDay((current) => ({ opened: current.opened + 1, startWith }))
+    setActivePage(BAD_DAY)
   }
 
   function openPasswordForm() {
@@ -530,6 +545,18 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           </div>
 
           <div className="mt-auto border-t border-slate-800 p-4">
+            <button
+              type="button"
+              aria-current={activePage === BAD_DAY ? 'page' : undefined}
+              onClick={() => {
+                openBadDay()
+                setMobileMenuOpen(false)
+              }}
+              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-3 py-3 text-left text-sm font-medium text-slate-100 hover:bg-slate-800"
+            >
+              <LifeBuoy size={18} aria-hidden="true" />
+              {BAD_DAY}
+            </button>
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
               <div className="mb-3 flex items-center gap-2 text-cyan-400">
                 <LockKeyhole size={16} />
@@ -603,6 +630,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     : page === 'Wrapped' ? setWrappedOpen(true)
                     : setActivePage(page)
                 }
+                onHacked={() => openBadDay(NOT_ME)}
               />
               {savedWorkspace && <div className="hidden items-center gap-2 sm:flex">
                 {workspace.profile === 'personal' ? (
@@ -646,6 +674,15 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {/* Overview page */}
             {activePage === 'Overview' && (
               <>
+                {/* On a phone the menu is hidden, and this shouldn't take two taps. */}
+                <button
+                  type="button"
+                  onClick={() => openBadDay()}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-4 py-3 text-left text-sm font-medium text-slate-100 lg:hidden"
+                >
+                  <LifeBuoy size={18} aria-hidden="true" />
+                  {BAD_DAY}
+                </button>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
                     <div className="mb-2 flex items-center gap-2">
@@ -898,6 +935,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             {/* Account */}
+            {activePage === BAD_DAY && (
+              <BadDayInside key={badDay.opened} user={user} onUserChange={onUserChange} startWith={badDay.startWith} />
+            )}
+
             {activePage === 'Account' && (
               <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} />
             )}

@@ -61,7 +61,7 @@ NOT_STORED = {
 }
 
 # Kept inside a JSON column, which has no length.
-IN_JSON = {"DeviceCheck", "MobileCheckCreate.answers"}
+IN_JSON = {"DeviceCheck", "MobileCheckCreate.answers", "BadDaySave"}
 
 
 def _routes(routes):

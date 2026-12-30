@@ -14,7 +14,7 @@ import os
 
 from fastapi import APIRouter
 
-from . import backup, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
+from . import backup, bad_day, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
 from .security import SESSION_LIFETIME
 
@@ -29,6 +29,7 @@ def privacy_facts() -> dict:
         "hosted": tenancy.hosted(),
         "sign_in_records_days": login_events.RETENTION.days,
         "unknown_sign_in_days": login_events.UNKNOWN_ACCOUNT_RETENTION.days,
+        "bad_day_days": bad_day.KEPT.days,
         "session_days": SESSION_LIFETIME.days,
         "invite_days": INVITE_LIFETIME.days,
         "signup_link_days": signup_links.LIFETIME.days,
