@@ -1,6 +1,7 @@
 """Password hashing, sessions and sign-in rate limiting."""
 
 import hashlib
+import ipaddress
 import os
 import re
 import secrets
@@ -185,8 +186,20 @@ def cookie_settings() -> dict:
 # Sign-in rate limiting
 # -----------------------------------------
 
+def network_of(address: str) -> str:
+    """What a limit should count as one place. One person can have billions of IPv6 addresses,
+    all in the same /64, so those count together."""
+    try:
+        found = ipaddress.ip_address(address.partition("%")[0])
+    except ValueError:
+        return address
+    if found.version == 6:
+        found = found.ipv4_mapped or ipaddress.ip_network((found, 64), strict=False)
+    return str(found)
+
+
 class LoginLimiter:
-    """Counts failed sign-ins per email and per client address.
+    """Counts failed sign-ins per email and per client address (see network_of).
 
     Kept in memory, so it resets when the API restarts and is per process.
     That is enough to slow down password guessing against a single
@@ -203,13 +216,22 @@ class LoginLimiter:
         self.max_per_email = max_per_email
         self.max_per_client = max_per_client
         self._failures: dict[str, deque[float]] = defaultdict(deque)
+        self._forget_at = 0.0
         self._lock = threading.Lock()
 
     def _recent(self, key: str, now: float) -> deque[float]:
-        attempts = self._failures[key]
+        attempts = self._failures.get(key, deque())  # asking about someone doesn't remember them
         while attempts and attempts[0] <= now - self.window:
             attempts.popleft()
         return attempts
+
+    def _forget_old(self, now: float) -> None:
+        """Now and then, so a flood of made-up emails doesn't fill up the memory."""
+        if now < self._forget_at:
+            return
+        self._forget_at = now + min(self.window, 15 * 60)
+        for key in [key for key, attempts in self._failures.items() if not attempts or attempts[-1] <= now - self.window]:
+            del self._failures[key]
 
     def retry_after(self, email: str, client: str) -> int:
         """Seconds until another attempt is allowed; 0 if allowed now."""
@@ -218,7 +240,7 @@ class LoginLimiter:
             waits = []
             for key, limit in (
                 (f"email:{email}", self.max_per_email),
-                (f"client:{client}", self.max_per_client),
+                (f"client:{network_of(client)}", self.max_per_client),
             ):
                 attempts = self._recent(key, now)
                 if len(attempts) >= limit:
@@ -237,8 +259,9 @@ class LoginLimiter:
     def record_failure(self, email: str, client: str) -> None:
         now = time.monotonic()
         with self._lock:
+            self._forget_old(now)
             self._failures[f"email:{email}"].append(now)
-            self._failures[f"client:{client}"].append(now)
+            self._failures[f"client:{network_of(client)}"].append(now)
 
     def record_success(self, email: str) -> None:
         with self._lock:
@@ -247,6 +270,7 @@ class LoginLimiter:
     def reset(self) -> None:
         with self._lock:
             self._failures.clear()
+            self._forget_at = 0.0
 
 
 login_limiter = LoginLimiter()

@@ -548,7 +548,7 @@ Everything except `/`, `/health` and the sign-in routes requires a signed-in use
 - Sessions use a random token in an `HttpOnly`, `SameSite=Lax` cookie. Page JavaScript can't read it, and the database stores only its SHA-256 hash. Sessions last 14 days.
 - Signing out, changing your password, or an owner deactivating or resetting someone ends the relevant sessions. Changing your own password keeps your current session.
 - Every state-changing request must send `X-Requested-With: SecurityHub`, which blocks cross-site request forgery (CSRF).
-- After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. The counters are kept in memory and reset when the API restarts.
+- After 5 failed sign-ins for one email (or 20 from one address) within 15 minutes, further attempts get `429 Too Many Requests`. All of one person's IPv6 addresses (a /64) count as one address. The counters are kept in memory and reset when the API restarts.
 - Set `COOKIE_SECURE=true` whenever the app is served over HTTPS, so the cookie is only sent over encrypted connections.
 
 ### Two-step sign-in

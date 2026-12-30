@@ -276,6 +276,31 @@ def test_cli_reset_password(owner, monkeypatch, capsys):
     assert manage.main(["reset-password", TEST_OWNER["email"]]) == 0
 
 
+@pytest.mark.parametrize("deactivated", [True, False])
+def test_cli_reset_password_says_when_it_reactivates_the_account(owner, monkeypatch, capsys, deactivated):
+    from app import manage
+
+    person = owner.post("/users", json={"name": "Dee", "email": "dee@example.com", "role": "member",
+                                        "temporary_password": "temporary password 1"}).json()
+    if deactivated:
+        assert owner.patch(f"/users/{person['id']}", json={"is_active": False}).status_code == 200
+    asked = []
+
+    def answer(prompt=""):
+        asked.append(capsys.readouterr().out)  # what it had said by then
+        return "recovered password 2"
+
+    monkeypatch.setattr(manage.getpass, "getpass", answer)
+    assert manage.main(["reset-password", "dee@example.com"]) == 0
+    said = capsys.readouterr().out
+    entry = next(e for e in owner.get("/audit").json()["items"] if e["action"] == "user.password_reset")
+    owner.delete(f"/users/{person['id']}")
+
+    assert ("This account is deactivated" in asked[0]) is deactivated  # before the password is asked for
+    assert ("active again" in said) is deactivated
+    assert ("reactivated the account" in entry["summary"]) is deactivated
+
+
 def test_the_app_hashes_passwords_at_full_cost():
     """The tests use a cheap hash (conftest.py), so check the app's own code in a fresh copy."""
     import importlib.util
