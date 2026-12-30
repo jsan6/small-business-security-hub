@@ -99,6 +99,10 @@ export interface Step {
   links?: OfficialLink[]
   /** `bank` goes before everything else, and `last` after it. */
   when?: 'bank' | 'last'
+  /** What to say instead when you're signed in, where it can be done right here. */
+  howHere?: string[]
+  /** Only when you're signed in. */
+  onlyHere?: boolean
 }
 
 const CALL_BANK: Step = {
@@ -160,24 +164,37 @@ const ACCOUNT_TWO_STEP: Step = {
   ],
 }
 
+const HUB_SIGN_OUT: Step = {
+  id: 'hub-signout',
+  onlyHere: true,
+  title: 'Sign out of Security Hub everywhere else',
+  how: ['This ends every other session of your account. This browser stays signed in.'],
+}
+
+const HUB_SIGNINS: Step = {
+  id: 'hub-signins',
+  title: 'Look at your recent Security Hub sign-ins',
+  how: ['They’re on the Account page. Look for a device, place or time you don’t recognize.'],
+  howHere: ['Look for a device, place or time you don’t recognize.'],
+}
+
 const HUB_STEPS: Step[] = [
+  HUB_SIGN_OUT,
   {
     id: 'hub-password',
     title: 'Change your Security Hub password',
+    howHere: ['Choose one that you don’t use anywhere else.'],
     how: [
       'Sign in, open Account, and choose Change password. That also signs out every other device.',
       'Can’t sign in? Choose “Forgot your password?” on the sign-in page, or ask an owner of your workspace.',
     ],
   },
-  {
-    id: 'hub-signins',
-    title: 'Look at your recent Security Hub sign-ins',
-    how: ['They’re on the Account page. Look for a device, place or time you don’t recognize.'],
-  },
+  HUB_SIGNINS,
   {
     id: 'hub-two-step',
     title: 'Check two-step sign-in in Security Hub',
     how: ['On the Account page, it should say that it’s on.'],
+    howHere: ['With it on, a stolen password isn’t enough to get in.'],
   },
 ]
 
@@ -251,6 +268,7 @@ const PATHS: Record<Happened, Path> = {
       ],
     },
     ACCOUNT_TWO_STEP,
+    HUB_SIGN_OUT,
     {
       id: 'email-others',
       title: 'Then the accounts that use this email',
@@ -297,7 +315,8 @@ const PATHS: Record<Happened, Path> = {
     {
       id: 'device-hub',
       title: 'Sign it out of Security Hub',
-      how: ['Change your Security Hub password. That signs out every other device.', 'If the device won’t come back, remove it from the Devices page too.'],
+      how: ['Change your Security Hub password. That signs out every other device.', 'If the device won’t come back, remove it from Security Hub too.'],
+      howHere: ['This ends every other session of your account. This browser stays signed in.', 'If the device won’t come back, remove it from Security Hub too.'],
     },
     {
       id: 'device-erase',
@@ -365,7 +384,11 @@ const PATHS: Record<Happened, Path> = {
   ],
 
   unsure: () => [
-    { ...HUB_STEPS[1], title: 'Look at your recent sign-ins here', how: ['Sign in to Security Hub and open Account. Look for a device, place or time you don’t recognize.'] },
+    {
+      ...HUB_SIGNINS,
+      title: 'Look at your recent sign-ins here',
+      how: ['Sign in to Security Hub and open Account. Look for a device, place or time you don’t recognize.'],
+    },
     {
       id: 'unsure-email',
       title: 'Look at your email account’s sign-ins',
@@ -392,9 +415,11 @@ const PLACE = { bank: 0, normal: 1, last: 2 }
 /** Two paths can ask for the same thing in other words. These are left out if the other one is there. */
 const COVERED_BY: Record<string, string> = { 'clicked-card': 'bank-call', 'email-password': 'email-secure' }
 
-/** The steps for these answers, in the order to do them. */
-export function stepsFor(answers: Answers): Step[] {
+/** The steps for these answers, in the order to do them. `here`: signed in to Security Hub. */
+export function stepsFor(answers: Answers, here = false): Step[] {
   const all = URGENCY.filter((what) => answers.happened.includes(what)).flatMap((what) => PATHS[what](answers))
+    .filter((step) => here || !step.onlyHere)
+    .map((step) => (here && step.howHere ? { ...step, how: step.howHere } : step))
   const ids = new Set(all.map((step) => step.id))
   const once = all.filter((step, index) =>
     all.findIndex((other) => other.id === step.id) === index && !ids.has(COVERED_BY[step.id]))

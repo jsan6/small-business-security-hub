@@ -71,15 +71,20 @@ function toggled<T>(list: T[], item: T) {
   return list.includes(item) ? list.filter((other) => other !== item) : [...list, item]
 }
 
+interface Props {
+  /** Signed in: what can be done right here for a step, and what to show under Start. */
+  here?: { action: (stepId: string) => ReactNode; start: ReactNode }
+}
+
 /** "I think I got hacked": up to three questions, then one step at a time. */
-export default function BadDay() {
+export default function BadDay({ here }: Props) {
   const [screen, setScreen] = useState<Screen>('start')
   const [answers, setAnswers] = useState<Answers>(NOTHING)
   const [marks, setMarks] = useState<Record<string, Mark>>({})
   const [at, setAt] = useState(0)
   const [inUS, setInUS] = useState(true)
 
-  const steps = stepsFor(answers)
+  const steps = stepsFor(answers, Boolean(here))
   const step = steps[at]
 
   function showSteps() {
@@ -127,6 +132,7 @@ export default function BadDay() {
           <button type="button" onClick={() => setScreen('happened')} className={BIG_BUTTON}>
             Start
           </button>
+          {here?.start}
         </Page>
       )
 
@@ -209,6 +215,7 @@ export default function BadDay() {
           {step.how.map((line) => (
             <p key={line}>{line}</p>
           ))}
+          {here?.action(step.id)}
           {links.length > 0 && (
             <ul className="space-y-3">
               {links.map((link) => (

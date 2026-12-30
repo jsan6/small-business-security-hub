@@ -367,6 +367,27 @@ export async function getMySignIns(): Promise<LoginEvent[]> {
   return response.data
 }
 
+/** End your other sessions; this browser stays signed in. */
+export async function signOutOthers(): Promise<number> {
+  const response = await api.post<{ signed_out: number }>('/auth/sign-out-others')
+  return response.data.signed_out
+}
+
+/** What Security Hub knows about your last 30 days (see backend/app/bad_day.py). */
+export interface Noticed {
+  days: number
+  new_devices: LoginEvent[]
+  wrong_passwords: number
+  wrong_codes: number
+  changes: { action: string; occurred_at: string; by_you: boolean }[]
+  devices: { name: string; kind: 'computer' | 'phone'; to_fix: number | null; checked_at: string | null }[]
+}
+
+export async function getNoticed(): Promise<Noticed> {
+  const response = await api.get<Noticed>('/bad-day/noticed')
+  return response.data
+}
+
 /** Everyone's sign-ins in this workspace (owners only). */
 export async function getWorkspaceSignIns(params: {
   user_id?: number

@@ -1076,3 +1076,34 @@ class UsageEventTotals(BaseModel):
 class UsageSummary(BaseModel):
     week_starts: list[datetime]
     events: list[UsageEventTotals]
+
+
+# -----------------------------------------
+# "I think I got hacked" (see bad_day.py)
+# -----------------------------------------
+
+class SignedOutOthers(BaseModel):
+    signed_out: int
+
+
+class SignInChange(BaseModel):
+    action: str
+    occurred_at: datetime
+    by_you: bool
+
+
+class NoticedDevice(BaseModel):
+    name: str
+    kind: Literal["computer", "phone"]
+    # None when it was never checked.
+    to_fix: int | None
+    checked_at: datetime | None
+
+
+class Noticed(BaseModel):
+    days: int
+    new_devices: list[LoginEventRead]
+    wrong_passwords: int
+    wrong_codes: int
+    changes: list[SignInChange]
+    devices: list[NoticedDevice]

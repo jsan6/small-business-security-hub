@@ -29,6 +29,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 
 On the sign-in page, choose **Start here**, or open `/hacked`. It asks what happened, then shows what to do, one step at a time, with links to official pages. It works without signing in, and keeps nothing.
 
+Signed in, **I think I got hacked** is at the bottom of the menu, and at the top of the Overview on a phone. There it also shows what Security Hub noticed in your last 30 days, and some steps can be done right on the page, such as **Sign out everywhere else** (also on the Account page).
+
 ## Project layout
 
 ```

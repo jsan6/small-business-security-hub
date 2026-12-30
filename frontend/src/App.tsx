@@ -12,6 +12,7 @@ import {
   History,
   Laptop,
   LayoutDashboard,
+  LifeBuoy,
   LockKeyhole,
   LogOut,
   Menu,
@@ -49,6 +50,7 @@ import SecurityAssessments from './components/SecurityAssessments'
 import Remediation from './components/Remediation'
 import Reports from './components/Reports'
 import Account from './components/Account'
+import BadDayInside from './components/badDay/BadDayInside'
 import Admin from './components/Admin'
 import AdminFeedback from './components/AdminFeedback'
 import SendFeedback from './components/SendFeedback'
@@ -79,6 +81,9 @@ const navigation = [
   { label: 'Admin', icon: Gauge, adminOnly: true },
   { label: 'Feedback', icon: MessageSquare, adminOnly: true },
 ]
+
+/** Not in the menu's list: always at the bottom of it instead. */
+const BAD_DAY = 'I think I got hacked'
 
 const LOAD_FAILED = 'Your data couldn’t be loaded. Try again.'
 
@@ -530,6 +535,18 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           </div>
 
           <div className="mt-auto border-t border-slate-800 p-4">
+            <button
+              type="button"
+              aria-current={activePage === BAD_DAY ? 'page' : undefined}
+              onClick={() => {
+                setActivePage(BAD_DAY)
+                setMobileMenuOpen(false)
+              }}
+              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-3 py-3 text-left text-sm font-medium text-slate-100 hover:bg-slate-800"
+            >
+              <LifeBuoy size={18} aria-hidden="true" />
+              {BAD_DAY}
+            </button>
             <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
               <div className="mb-3 flex items-center gap-2 text-cyan-400">
                 <LockKeyhole size={16} />
@@ -646,6 +663,15 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {/* Overview page */}
             {activePage === 'Overview' && (
               <>
+                {/* On a phone the menu is hidden, and this shouldn't take two taps. */}
+                <button
+                  type="button"
+                  onClick={() => setActivePage(BAD_DAY)}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-4 py-3 text-left text-sm font-medium text-slate-100 lg:hidden"
+                >
+                  <LifeBuoy size={18} aria-hidden="true" />
+                  {BAD_DAY}
+                </button>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
                     <div className="mb-2 flex items-center gap-2">
@@ -898,6 +924,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             {/* Account */}
+            {activePage === BAD_DAY && <BadDayInside user={user} onUserChange={onUserChange} />}
+
             {activePage === 'Account' && (
               <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} />
             )}
