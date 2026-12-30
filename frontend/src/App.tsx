@@ -37,7 +37,6 @@ import {
   deleteAsset,
   getWorkspace,
   logout,
-  apiErrorMessage,
   type Asset,
   type AssetPayload,
   type DashboardData,
@@ -62,6 +61,8 @@ import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
 import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './workspace'
+import LoadError from './components/LoadError'
+import { useLoading } from './utils/useLoading'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -221,7 +222,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
-  const [workspace, setWorkspace] = useState<Workspace>(DEFAULT_WORKSPACE)
+  // Null until it has loaded: the wrong wording or checklist would be worse than waiting.
+  const [savedWorkspace, setWorkspace] = useState<Workspace | null>(null)
+  const workspace = savedWorkspace ?? DEFAULT_WORKSPACE
+  const workspaceLoading = useLoading('Your workspace couldn’t be loaded. Try again.')
+  const { attempt: workspaceAttempt, loaded: workspaceLoaded, failed: workspaceFailed } = workspaceLoading
   const wording = WORDING[workspace.profile]
   const workspaceName = workspace.name || wording.defaultName
 
@@ -230,15 +235,17 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     let ignore = false
     getWorkspace()
       .then((settings) => {
-        if (!ignore) setWorkspace(settings)
+        if (ignore) return
+        setWorkspace(settings)
+        workspaceLoaded()
       })
-      .catch(() => {
-        // Keep the defaults; the pages show their own errors if the API is down.
+      .catch((err) => {
+        if (!ignore) workspaceFailed(err)
       })
     return () => {
       ignore = true
     }
-  }, [])
+  }, [workspaceAttempt, workspaceLoaded, workspaceFailed])
   // Bumped by the refresh button so the Overview's score and next steps reload too.
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
@@ -267,7 +274,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       heading?.focus({ preventScroll: true })
     }, 0)
   }
-  const [loading, setLoading] = useState(true)
+  const loading = useLoading(LOAD_FAILED)
+  const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -281,26 +289,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null)
   const [formData, setFormData] = useState<AssetPayload>(emptyForm)
 
-  async function loadData() {
+  function loadData() {
     setRefreshKey((value) => value + 1)
-    try {
-      setError('')
-      const [dashboardData, assetData] = await Promise.all([
-        getDashboard(),
-        getAssets(),
-      ])
-
-      setDashboard(dashboardData)
-      setAssets(assetData.items)
-    } catch (err) {
-      setError(apiErrorMessage(err, LOAD_FAILED))
-    } finally {
-      setLoading(false)
-    }
+    loading.reload()
   }
 
-  // Initial load. State is only set in promise callbacks (loading already
-  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
     let ignore = false
 
@@ -309,20 +302,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         if (ignore) return
         setDashboard(dashboardData)
         setAssets(assetData.items)
+        loaded()
       })
       .catch((err) => {
-        if (!ignore) {
-          setError(apiErrorMessage(err, LOAD_FAILED))
-        }
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
+        if (!ignore) failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   async function handleSignOut() {
     try {
@@ -396,7 +385,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
       setModalOpen(false)
       setEditingAsset(null)
-      await loadData()
+      loadData()
     } catch (err) {
       setError(requestErrorMessage(err, 'Unable to save the asset. Check the information and try again.'))
     } finally {
@@ -416,7 +405,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       setSuccess('')
       await deleteAsset(asset.id)
       setSuccess(`${asset.name} was deleted.`)
-      await loadData()
+      loadData()
     } catch (err) {
       setError(requestErrorMessage(err, 'Unable to delete this asset. Please try again.'))
     }
@@ -486,7 +475,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-wide text-white">SECURITY HUB</h1>
-              <p className="text-xs text-slate-400">{wording.tagline}</p>
+              <p className="text-xs text-slate-400">{savedWorkspace && wording.tagline}</p>
             </div>
             <button
               type="button"
@@ -596,7 +585,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <div className="flex items-center gap-3">
               <SendFeedback page={activePage} />
               <button
-                onClick={() => void loadData()}
+                onClick={loadData}
                 className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
                 title="Refresh data"
               >
@@ -614,14 +603,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     : setActivePage(page)
                 }
               />
-              <div className="hidden items-center gap-2 sm:flex">
+              {savedWorkspace && <div className="hidden items-center gap-2 sm:flex">
                 {workspace.profile === 'personal' ? (
                   <Home size={17} className="text-slate-400" aria-hidden="true" />
                 ) : (
                   <Building2 size={17} className="text-slate-400" aria-hidden="true" />
                 )}
                 <span className="text-sm text-slate-300">{workspaceName}</span>
-              </div>
+              </div>}
             </div>
           </header>
 
@@ -643,16 +632,18 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </button>
               </div>
             )}
-            {activePage === 'Overview' && loading && (
-             <div className="flex min-h-[400px] flex-col items-center justify-center">
-              <RefreshCw size={30} className="animate-spin text-cyan-400" />
-              <p className="mt-4 text-sm text-slate-400">
-                Loading security dashboard...
-              </p>
-            </div>
+
+            {!savedWorkspace && (
+              workspaceLoading.error
+                ? <LoadError loading={workspaceLoading} />
+                : <p role="status" className="py-16 text-center text-sm text-slate-400">Loading…</p>
             )}
+
+            {/* The pages: only once we know who this is for, since that picks the checklist and wording. */}
+            {savedWorkspace && (
+              <>
             {/* Overview page */}
-            {activePage === 'Overview' && !loading && (
+            {activePage === 'Overview' && (
               <>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
@@ -669,17 +660,27 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       {wording.overviewIntro}
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      setActivePage('Asset Inventory')
-                      openNewAsset()
-                    }}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
-                  >
-                    <Plus size={17} /> Add Asset
-                  </button>
+                  {loading.ready && (
+                    <button
+                      onClick={() => {
+                        setActivePage('Asset Inventory')
+                        openNewAsset()
+                      }}
+                      className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                    >
+                      <Plus size={17} /> Add Asset
+                    </button>
+                  )}
                 </section>
 
+                <LoadError loading={loading} onRetry={loadData} />
+                {!loading.ready && !loading.error && (
+                  <p role="status" className="py-16 text-center text-sm text-slate-400">Loading security dashboard…</p>
+                )}
+
+                {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
+                {loading.ready && (
+                <>
                 {user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
 
                 <OverviewInsights
@@ -756,6 +757,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     </div>
                   </div>
                 </section>
+                </>
+                )}
               </>
             )}
 
@@ -769,14 +772,24 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       {wording.assetsIntro}
                     </p>
                   </div>
-                  <button
-                    onClick={openNewAsset}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
-                  >
-                    <Plus size={17} /> Add New Asset
-                  </button>
+                  {loading.ready && (
+                    <button
+                      onClick={openNewAsset}
+                      className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                    >
+                      <Plus size={17} /> Add New Asset
+                    </button>
+                  )}
                 </section>
 
+                <LoadError loading={loading} onRetry={loadData} />
+                {!loading.ready && !loading.error && (
+                  <p role="status" className="py-16 text-center text-sm text-slate-400">Loading assets…</p>
+                )}
+
+                {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
+                {loading.ready && (
+                <>
                 <section className="grid gap-4 sm:grid-cols-3">
                   <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
                     <p className="text-sm text-slate-400">Total Assets</p>
@@ -846,6 +859,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     onDelete={(asset) => void handleDelete(asset)}
                   />
                 </section>
+                </>
+                )}
               </>
             )}
 
@@ -889,6 +904,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {/* Admin (the server's admin only; the API refuses everyone else) */}
             {activePage === 'Admin' && user.is_admin && <Admin />}
             {activePage === 'Feedback' && user.is_admin && <AdminFeedback />}
+              </>
+            )}
 
 
             <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">

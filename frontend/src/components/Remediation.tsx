@@ -42,6 +42,8 @@ import { CATALOGS } from '../data/controls'
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
+import LoadError from './LoadError'
+import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
 // Labels, styles and date helpers
@@ -592,7 +594,8 @@ export default function Remediation() {
   const [actions, setActions] = useState<RemediationAction[]>([])
   const [risks, setRisks] = useState<Risk[]>([])
   const [assessments, setAssessments] = useState<Assessment[]>([])
-  const [loading, setLoading] = useState(true)
+  const loading = useLoading('Unable to load remediation actions.')
+  const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -602,59 +605,27 @@ export default function Remediation() {
 
   const today = todayISO()
 
-  function applyData([actionData, riskData, assessmentData]: [
-    RemediationAction[],
-    Risk[],
-    Assessment[],
-  ]) {
-    setActions(actionData)
-    setRisks(riskData)
-    setAssessments(assessmentData)
-  }
-
-  function fetchAll() {
-    return Promise.all([
-      getRemediationActions(),
-      getRisks(),
-      getAssessments(),
-    ])
-  }
-
-  async function loadData() {
-    try {
-      setError('')
-      setLoading(true)
-      applyData(await fetchAll())
-    } catch (err) {
-      console.error('Unable to load remediation data:', err)
-      setError(requestErrorMessage(err, 'Unable to load remediation actions.'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  // Initial load. State is only set in promise callbacks (loading already
-  // starts as true), and late responses are ignored after unmount.
   useEffect(() => {
     let ignore = false
 
-    fetchAll()
-      .then((data) => {
-        if (!ignore) applyData(data)
+    Promise.all([getRemediationActions(), getRisks(), getAssessments()])
+      .then(([actionData, riskData, assessmentData]) => {
+        if (ignore) return
+        setActions(actionData)
+        setRisks(riskData)
+        setAssessments(assessmentData)
+        loaded()
       })
       .catch((err) => {
         if (ignore) return
         console.error('Unable to load remediation data:', err)
-        setError(requestErrorMessage(err, 'Unable to load remediation actions.'))
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false)
+        failed(err)
       })
 
     return () => {
       ignore = true
     }
-  }, [])
+  }, [attempt, loaded, failed])
 
   const { profile, catalog: workspaceCatalog } = useWorkspace()
   const latest = useMemo(() => latestForProfile(assessments, profile), [assessments, profile])
@@ -887,13 +858,15 @@ export default function Remediation() {
           </p>
         </div>
 
-        <button
-          onClick={() => setEditing({ mode: 'new', initial: emptyForm })}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-        >
-          <Plus size={17} />
-          New Action
-        </button>
+        {loading.ready && (
+          <button
+            onClick={() => setEditing({ mode: 'new', initial: emptyForm })}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+          >
+            <Plus size={17} />
+            New Action
+          </button>
+        )}
       </div>
 
       {/* Error message */}
@@ -904,6 +877,17 @@ export default function Remediation() {
         </div>
       )}
 
+      <LoadError loading={loading} />
+
+      {!loading.ready && !loading.error && (
+        <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
+          Loading remediation actions...
+        </p>
+      )}
+
+      {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
+      {loading.ready && (
+      <>
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
@@ -937,7 +921,7 @@ export default function Remediation() {
       </div>
 
       {/* Suggestions */}
-      {!loading && suggestions.length > 0 && (
+      {suggestions.length > 0 && (
         <section className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/10 px-5 py-4">
             <div>
@@ -1007,9 +991,7 @@ export default function Remediation() {
           <div>
             <h2 className="font-semibold text-white">Actions</h2>
             <p className="mt-1 text-sm text-slate-400">
-              {loading
-                ? 'Loading...'
-                : `${visibleActions.length} of ${actions.length} actions displayed`}
+              {visibleActions.length} of {actions.length} actions displayed
             </p>
           </div>
 
@@ -1046,21 +1028,17 @@ export default function Remediation() {
             </select>
 
             <button
-              onClick={() => void loadData()}
-              disabled={loading}
+              onClick={loading.reload}
+              disabled={loading.busy}
               title="Refresh actions"
               className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
             >
-              <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
+              <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>
           </div>
         </div>
 
-        {loading ? (
-          <div className="p-12 text-center text-sm text-slate-400">
-            Loading remediation actions...
-          </div>
-        ) : visibleActions.length === 0 ? (
+        {visibleActions.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
             <div className="rounded-full bg-slate-800 p-4">
               <Wrench size={25} className="text-slate-400" />
@@ -1204,6 +1182,8 @@ export default function Remediation() {
           </>
         )}
       </section>
+      </>
+      )}
 
       {editing && (
         <ActionModal
