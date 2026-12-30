@@ -788,10 +788,12 @@ export default function Account({
   user,
   onUserChange,
   onWorkspaceChange,
+  onOpenDomains,
 }: {
   user: User
   onUserChange: (user: User) => void
   onWorkspaceChange: (settings: WorkspaceSettingsData) => void
+  onOpenDomains: () => void
 }) {
   const [passwordChanged, setPasswordChanged] = useState(false)
   const [naming, setNaming] = useState(false)
@@ -874,7 +876,7 @@ export default function Account({
 
       <EmailSummary user={user} />
 
-      <WorkspaceSettings user={user} onChange={onWorkspaceChange} />
+      <WorkspaceSettings user={user} onChange={onWorkspaceChange} onOpenDomains={onOpenDomains} />
 
       {user.role === 'owner' && <People currentUser={user} onUserChange={onUserChange} />}
 

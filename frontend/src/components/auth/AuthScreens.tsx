@@ -223,11 +223,8 @@ export function SetupScreen({
           <Info size={18} className="mt-1 shrink-0 text-cyan-300" aria-hidden="true" />
           <span>
             If you forget this password, we can email you a code, once your
-            address is confirmed. Whoever runs the app can also reset it with{' '}
-            <code className="rounded bg-slate-950 px-1 py-0.5 text-xs">
-              python -m app.manage reset-password
-            </code>
-            .
+            address is confirmed. Whoever runs this Security Hub can also
+            reset it for you.
           </span>
         </p>
 
