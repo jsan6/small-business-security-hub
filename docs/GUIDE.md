@@ -362,6 +362,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Stale risk | An open or in-progress risk hasn't changed in over 90 days. Critical and high risks are marked urgent | Everyone |
 | Checklist review | Answers on your checklist are more than a year old (one reminder for all of them) | Everyone |
 | Backup | No backup yet, or none in the last 2 days | Owners |
+| Backup copied somewhere else | Once a month from the 8th, once backups are a week old: is a copy somewhere other than this computer? **Yes, I copied it** puts it away until next month | Owners (not on a shared service) |
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
 | Phone to fix | A self-checked phone or tablet has items not done, e.g. "Sam's Pixel: 2 things to fix". Urgent when its screen lock or updates are missing | The phone's owner, and owners |
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |

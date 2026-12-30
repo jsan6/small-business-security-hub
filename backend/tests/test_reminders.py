@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from sqlalchemy.orm import Session
 
-from app import backup, models, reminders
+from app import backup, models, reminders, schemas
 from tests.conftest import in_new_workspace, make_client
 from tests.databases import new_database
 
@@ -135,6 +135,38 @@ def test_backup_reminders_are_for_owners(db, sam, monkeypatch):
     items = reminders.current(db, sam, TODAY)
     assert kinds(items) == [("backup", "Time for a backup")]
     assert items[0]["detail"] == "Your last backup was 5 days ago."
+
+
+def test_owners_are_asked_once_a_month_whether_a_backup_is_somewhere_else(db, sam, monkeypatch):
+    oldest = [20]
+
+    def backups():
+        return [backup.BackupInfo(name=f"{days}.db", kind="auto", created_at=NOW - timedelta(days=days), size_bytes=1, path=None)
+                for days in (0, oldest[0])]
+
+    def asked(today):
+        return [item for item in reminders.visible(db, sam, today, NOW)[0] if item["kind"] == "backup_copy"]
+
+    monkeypatch.setattr(backup, "supported", lambda: True)
+    monkeypatch.setattr(backup, "list_backups", backups)
+    assert asked(date(2026, 12, 9)) == []                     # members don't manage backups
+    sam.role = "owner"
+    db.commit()
+    [item] = asked(date(2026, 12, 9))
+    assert item["title"] == "Is there a copy of your backups somewhere else?" and item["severity"] == "info"
+
+    reminders.dismiss(schemas.ReminderKey(key=item["key"]), db, sam)
+    assert asked(date(2026, 12, 31)) == asked(date(2027, 1, 1)) == asked(date(2027, 1, 7)) == []
+    assert asked(date(2027, 1, 8))                            # and again the next month
+
+    oldest[0] = 6                                             # not in the first week of backups
+    assert asked(date(2027, 1, 8)) == []
+    monkeypatch.setattr(backup, "list_backups", lambda: [])   # "Make your first backup" says it already
+    assert asked(date(2027, 1, 8)) == []
+    oldest[0] = 20
+    monkeypatch.setattr(backup, "list_backups", backups)
+    monkeypatch.setattr(reminders, "backup_api_allowed", lambda db: False)  # a shared service's customers
+    assert asked(date(2027, 1, 8)) == []
 
 
 # -----------------------------------------

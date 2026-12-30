@@ -916,7 +916,7 @@ export type ReminderPage =
 export interface Reminder {
   key: string
   kind:
-    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
   severity: 'urgent' | 'warning' | 'info'

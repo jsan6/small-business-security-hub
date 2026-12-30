@@ -59,6 +59,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   risk_stale: Hourglass,
   checklist_review: ClipboardCheck,
   backup: DatabaseBackup,
+  backup_copy: DatabaseBackup,
   device_quiet: Laptop,
   device_failing: ShieldAlert,
   device_outdated: RefreshCw,
@@ -318,6 +319,8 @@ export default function ReminderBell({
               {items.map((item) => {
                 const Icon = KIND_ICONS[item.kind]
                 const severity = SEVERITY_STYLES[item.severity]
+                // A question, so putting it away is an answer.
+                const dismiss = item.kind === 'backup_copy' ? 'Yes, I copied it' : 'Dismiss'
                 return (
                   <li key={item.key} className="relative px-4 py-3">
                     <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r ${severity.bar}`} />
@@ -355,11 +358,11 @@ export default function ReminderBell({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => run(() => dismissReminder(item.key), `Dismissed: ${item.title}`, item.key)}
-                            aria-label={`Dismiss: ${item.title}`}
+                            onClick={() => run(() => dismissReminder(item.key), `${dismiss === 'Dismiss' ? 'Dismissed' : 'Done'}: ${item.title}`, item.key)}
+                            aria-label={`${dismiss}: ${item.title}`}
                             className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
                           >
-                            <X size={13} aria-hidden="true" /> Dismiss
+                            {dismiss === 'Dismiss' ? <X size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />} {dismiss}
                           </button>
                         </div>
                       </div>
