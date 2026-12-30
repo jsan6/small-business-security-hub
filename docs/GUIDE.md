@@ -200,6 +200,19 @@ For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file
 
 It works on a copy. Before that copy replaces your database, it reads every value back and compares it, checks that nothing else changed, and searches the file's bytes for any of the old readable values. It first runs that search on the copy from before encryption, where it must find them. If anything is wrong, your database isn't changed.
 
+**Rehearse it first.** From `backend/`, with its environment active:
+
+```bash
+python -m app.manage rehearse-encryption
+```
+
+It copies your database into a private temporary folder and does the whole update there: encrypt, check, undo, compare, encrypt again. Then it starts a temporary site on that copy, signs in with a temporary password and a real two-step code, opens the pages, and searches the copy's files for readable values. Only this computer can reach that site (`127.0.0.1`), email goes to a catcher inside the command, and nothing contacts the internet. At the end it deletes the copy and checks that your real database's checksum is the same.
+
+- **You can leave Security Hub running.** The copy is made with SQLite's own backup feature, which gives a complete copy of a database in use, and your real one is only read. If the site saves something during the rehearsal, the checksum differs, and it says so and ends with `FAIL`. Close Security Hub's pages and run it again.
+- **It uses your real key**, because that's the one that has to work. It only reads it, and shows only its fingerprint. The key's saved copy must have been checked first (`key check`).
+- **The last line is `PASS` or `FAIL`.** After `FAIL`, don't run `apply-migrations`. The line above says what went wrong. Your real database wasn't changed by it.
+- If it's killed halfway, the temporary site stops by itself, and the next run deletes the leftover copy.
+
 **What this can't do:** the backup made just before still holds readable values, and so do older ones. An SSD can also keep old blocks for a while after a file is replaced. FileVault protects those.
 
 #### Going back to before encryption
@@ -293,7 +306,7 @@ python -m app.manage apply-migrations   # stop the site first; backs up, asks, t
 - **The way back is never pruned.** The backup made for the last upgrade, and the newest one before it, are kept whatever the backup limits say.
 - **Starting the site never applies a migration.** If the database is older than the code, `start.py`, `app.serve` and `uvicorn` all refuse, change nothing, and say to run `apply-migrations`. Only a brand-new database is created on the first start.
 - **A database that's newer than the code is refused too**, for example after going back to an old branch. Old code could misread newer data. Go back to the newer code, or restore a backup made with the older one.
-- **`manage` commands check the same thing.** These work on any version, because they're how you save, put back or upgrade the data: `backup`, `list-backups`, `restore`, `test-migration`, `apply-migrations`, `key copy`, `key check`, `key found` and `key lost`. The last two then only touch the key's file. A backup made while the versions differ isn't written to the audit log.
+- **`manage` commands check the same thing.** These work on any version, because they're how you save, put back or upgrade the data: `backup`, `list-backups`, `restore`, `test-migration`, `apply-migrations`, `rehearse-encryption`, `key copy`, `key check`, `key found` and `key lost`. The last two then only touch the key's file. A backup made while the versions differ isn't written to the audit log.
 - **Bare Alembic commands are refused on the real database** (the default `security_hub.db`, once it has tables). An upgrade is always refused. A downgrade needs `alembic -x i-have-a-backup=yes downgrade ...`. Any other database, named with `DATABASE_URL`, isn't affected.
 - Both commands work only with SQLite files. For PostgreSQL, follow [Upgrading the database](deploy.md#upgrading-the-database). There, `alembic upgrade` and `downgrade` are refused without `-x i-have-a-snapshot=yes`.
 
