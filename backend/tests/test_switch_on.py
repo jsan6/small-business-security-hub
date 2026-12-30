@@ -379,13 +379,7 @@ def test_a_copy_that_isnt_right_is_never_swapped_in(real, monkeypatch, sql, says
 @sqlite_only
 def test_values_left_in_unused_space_are_found(real, monkeypatch):
     """What the rebuild is for. Without it, the search must notice."""
-    with sqlite3.connect(real) as connection:  # as when a table was dropped long ago
-        connection.execute("PRAGMA secure_delete = OFF")
-        connection.execute("CREATE TABLE old (value TEXT)")
-        connection.executemany("INSERT INTO old VALUES (?)", [(SECRET,)] * 500)
-        connection.commit()
-        connection.execute("DROP TABLE old")
-    connection.close()
+    leave_in_unused_space(real)
     before = real.read_bytes()
     with monkeypatch.context() as patch:
         patch.setattr(swap, "_rebuild", lambda copy: None)
@@ -565,6 +559,17 @@ def test_undoing_needs_the_site_stopped_and_this_version(real, capsys):
 # Restoring
 # -----------------------------------------
 
+def leave_in_unused_space(path):
+    """The secret, where a table was dropped: no query finds it, but it's in the file."""
+    with sqlite3.connect(path) as connection:
+        connection.execute("PRAGMA secure_delete = OFF")
+        connection.execute("CREATE TABLE gone (value TEXT)")
+        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 500)
+        connection.commit()
+        connection.execute("DROP TABLE gone")
+    connection.close()
+
+
 @pytest.fixture
 def restoring(real, monkeypatch):
     """Encryption on, and a backup from before it."""
@@ -577,6 +582,7 @@ def restoring(real, monkeypatch):
 @sqlite_only
 def test_an_older_backup_is_encrypted_as_its_restored(restoring):
     real, old = restoring
+    leave_in_unused_space(old)
     file = old.read_bytes()
     backup.restore_backup(old)
     assert backup.names_a_key(real) and len(switch_on.read(real, encrypted=True).values) == 5
@@ -594,13 +600,7 @@ def test_an_older_backup_that_cant_be_encrypted_is_refused(restoring, monkeypatc
     if problem == "the key is gone":
         data_key.key_path().unlink()
     elif problem == "not rebuilt":
-        with sqlite3.connect(old) as connection:
-            connection.execute("PRAGMA secure_delete = OFF")
-            connection.execute("CREATE TABLE gone (value TEXT)")
-            connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 500)
-            connection.commit()
-            connection.execute("DROP TABLE gone")
-        connection.close()
+        leave_in_unused_space(old)
         monkeypatch.setattr(swap, "_rebuild", lambda copy: None)
     else:
         spoil(monkeypatch, "UPDATE users SET name = 'x'")

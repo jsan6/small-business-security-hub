@@ -172,6 +172,20 @@ def test_lost_records_and_errors_fail(real, add_migration, tmp_path, monkeypatch
     assert list(folders.iterdir()) == []
 
 
+@pytest.mark.parametrize("upgrade, downgrade, passes", [
+    ("pass", "op.execute('DELETE FROM audit_events')", False),
+    ("op.execute(\"INSERT INTO audit_events (occurred_at, action, summary) VALUES ('2026-12-30', 'x', 'x')\")", "pass", True),
+])
+def test_audit_entries_may_be_added_but_never_lost(real, add_migration, upgrade, downgrade, passes):
+    with sqlite3.connect(real) as connection:
+        connection.execute("INSERT INTO audit_events (occurred_at, action, summary) VALUES ('2026-12-01', 'x', 'x')")
+    connection.close()
+    add_migration(upgrade, downgrade)
+    result, _ = rehearse()
+    assert result.passed is passes, result.problems
+    assert passes or any("downgrade changed the records in audit_events" in problem for problem in result.problems)
+
+
 def test_differences_the_database_already_had_are_only_notes(real):
     with sqlite3.connect(real) as connection:
         connection.execute("CREATE INDEX leftover ON risks (title)")

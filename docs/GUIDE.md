@@ -515,7 +515,7 @@ Optional for everyone; the bell reminds people who haven't turned it on.
 - **Also asked for** when changing your password, deleting the workspace, leaving, turning two-step off and making new recovery codes. Changing your password keeps two-step on.
 - **Someone knows your password:** a right password with a wrong code is recorded in sign-in history ("Right password, wrong two-step code") and the audit log, and the bell shows an urgent alert, at most once an hour.
 - **Lost your phone and your recovery codes:** an owner can choose **Turn off two-step** for you in People (with their own code, if they use two-step). For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
-- **How it works:** standard time-based codes (TOTP, RFC 6238: 6 digits, 30 seconds, one step of clock drift allowed, no code used twice). The QR code is drawn on the server with [segno](https://pypi.org/project/segno/). The secret is stored in plain text until step 7 encrypts it, so don't run a public server before then; recovery codes are stored only as SHA-256 hashes.
+- **How it works:** standard time-based codes (TOTP, RFC 6238: 6 digits, 30 seconds, one step of clock drift allowed, no code used twice). The QR code is drawn on the server with [segno](https://pypi.org/project/segno/). The secret is stored encrypted (see [The data key](#the-data-key)); recovery codes are stored only as SHA-256 hashes.
 
 ### Invite links
 
