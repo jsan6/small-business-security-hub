@@ -33,6 +33,7 @@ import { useWorkspace } from '../workspace'
 import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
 type StatusFilter = 'all' | 'open' | 'in_progress' | 'mitigated' | 'accepted'
@@ -389,6 +390,7 @@ export default function RiskRegister() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search risks..."
+                aria-label="Search risks"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-64"
               />
             </div>
@@ -567,9 +569,7 @@ export default function RiskRegister() {
 
       {/* Add or edit a risk */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-          <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-
+        <Modal onClose={() => setShowForm(false)}>
             <div className="flex items-center justify-between border-b border-slate-800 p-6">
               <div>
                 <h2 className="text-xl font-semibold text-white">
@@ -735,8 +735,7 @@ export default function RiskRegister() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

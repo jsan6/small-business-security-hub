@@ -164,7 +164,7 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
                         } ${isSelected ? 'outline outline-2 outline-offset-2 outline-white' : ''}`}
                       >
                         <span className="text-xl font-bold tabular-nums leading-none sm:text-2xl">{count}</span>
-                        <span className="mt-1 text-[11px] font-semibold uppercase tracking-wide">
+                        <span className="mt-1 text-xs font-semibold uppercase tracking-wide">
                           {RISK_LEVEL_LABELS[level]}
                         </span>
                       </button>
