@@ -9,10 +9,12 @@ import {
 import {
   getAllAssets,
   getAssessments,
+  getOverview,
   getRemediationActions,
   getRisks,
   type Asset,
   type Assessment,
+  type OverviewData,
   type RemediationAction,
   type Risk,
 } from '../services/api'
@@ -32,6 +34,7 @@ import {
   noNextActions,
   reportToMarkdown,
 } from '../utils/report'
+import { CHANGES_NOTE, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
@@ -73,6 +76,7 @@ interface ReportData {
   assessments: Assessment[]
   risks: Risk[]
   actions: RemediationAction[]
+  overview: OverviewData | null
 }
 
 function fetchReportData(): Promise<ReportData> {
@@ -81,11 +85,14 @@ function fetchReportData(): Promise<ReportData> {
     getAssessments(),
     getRisks(),
     getRemediationActions(),
-  ]).then(([assets, assessments, risks, actions]) => ({
+    // Only for "what changed": the report is still worth making without it.
+    getOverview().catch(() => null),
+  ]).then(([assets, assessments, risks, actions, overview]) => ({
     assets,
     assessments,
     risks,
     actions,
+    overview,
   }))
 }
 
@@ -231,6 +238,12 @@ export default function Reports() {
 
   const today = todayISO()
 
+  const [since, setSince] = useState(() => lastReportDay(today))
+  const changes = useMemo(
+    () => (data && since && since <= today ? changesSince(data, since, profile, say) : null),
+    [data, since, today, profile, say],
+  )
+
   const report = useMemo(
     () => (data ? buildReport({ ...data, today, profile }) : null),
     [data, today, profile],
@@ -252,7 +265,8 @@ export default function Reports() {
     const markdown = reportToMarkdown(report, {
       preparedFor: preparedFor.trim(),
       preparedBy: preparedBy.trim(),
-    })
+    }, changes)
+    rememberReport(today)
     const name = slugify(preparedFor) || 'security'
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -312,7 +326,10 @@ export default function Reports() {
             </button>
 
             <button
-              onClick={() => window.print()}
+              onClick={() => {
+                rememberReport(today)
+                window.print()
+              }}
               disabled={!report}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
             >
@@ -346,6 +363,22 @@ export default function Reports() {
               placeholder="Your name or firm"
               className={inputClass}
             />
+          </div>
+          <div>
+            <label htmlFor="report-since" className="mb-2 block text-sm font-medium text-slate-300">
+              Show what changed since (optional)
+            </label>
+            <input
+              id="report-since"
+              type="date"
+              value={since}
+              max={today}
+              onChange={(event) => setSince(event.target.value)}
+              className={`${inputClass} [color-scheme:dark]`}
+            />
+            <p className="mt-2 text-xs leading-5 text-slate-400">
+              Filled in with the day of your last report in this browser. Clear it to leave this out.
+            </p>
           </div>
         </div>
 
@@ -411,6 +444,22 @@ export default function Reports() {
               />
             </div>
           </Section>
+
+          {changes && (
+            <Section title={`What changed since ${formatDate(changes.since)}`}>
+              {scoreLine(changes) && <p className="text-sm font-medium text-slate-900">{scoreLine(changes)}</p>}
+              {changes.groups.length === 0 && <Muted>Nothing was added, answered or finished.</Muted>}
+              {changes.groups.map((group) => (
+                <div key={group.title} className="mt-4 text-sm break-inside-avoid">
+                  <h3 className="font-semibold text-slate-900">{group.title} ({group.items.length})</h3>
+                  <ul className="mt-1 list-disc pl-5">
+                    {group.items.map((item, index) => <li key={index}>{item}</li>)}
+                  </ul>
+                </div>
+              ))}
+              <p className="mt-4 text-xs text-slate-500">{CHANGES_NOTE}</p>
+            </Section>
+          )}
 
           {/* Next three actions */}
           <Section title="Next three actions">
