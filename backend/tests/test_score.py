@@ -227,6 +227,9 @@ def latest_snapshot():
 
 
 def test_changes_through_the_api_are_recorded_automatically(client):
+    # The risk points stop at 0, and test files that ran earlier may have left enough open risks for that.
+    for risk in client.get("/risks").json():
+        client.patch(f"/risks/{risk['id']}", json={"status": "mitigated"})
     client.post("/assessments", json={"control_key": "DV-01", "title": "Updates", "status": "in_place"})
     before = latest_snapshot()
     assert before is not None
