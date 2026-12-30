@@ -40,6 +40,9 @@ const LINKS = {
   ransomware: { label: 'CISA: I’ve been hit by ransomware', url: 'https://www.cisa.gov/stopransomware/ive-been-hit-ransomware', us: true },
 } satisfies Record<string, OfficialLink>
 
+/** For the sheet to print (EmergencySheet.tsx). */
+export const RECOVERY_PAGES: OfficialLink[] = [LINKS.appleForgot, LINKS.googleHacked, LINKS.microsoftHacked]
+
 // ----------------------------------------- the questions
 
 export const HAPPENED = {
