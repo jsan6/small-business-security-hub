@@ -133,8 +133,8 @@ interface AssetTableProps {
 
 function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+    <div className="@container relative overflow-x-auto">
+      <table className="@max-2xl:stacked-table w-full text-left text-sm">
         <thead className="bg-slate-900/60 text-xs text-slate-400">
           <tr>
             <th className="px-5 py-4 font-medium">Asset</th>
@@ -161,15 +161,15 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   </div>
                 </div>
               </td>
-              <td className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
-              <td className="px-5 py-4 text-slate-400">
+              <td data-label="Type" className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
+              <td data-label="Manufacturer / Model" className="px-5 py-4 text-slate-400">
                 {asset.manufacturer || '—'}
                 {asset.model ? ` / ${asset.model}` : ''}
               </td>
-              <td className="px-5 py-4">
+              <td data-label="Criticality" className="px-5 py-4">
                 <CriticalityBadge value={asset.criticality} />
               </td>
-              <td className="px-5 py-4">
+              <td data-label="Status" className="px-5 py-4">
                 <StatusBadge value={asset.status} />
               </td>
               <td className="px-5 py-4">
@@ -177,6 +177,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   <button
                     onClick={() => onEdit(asset)}
                     title="Edit asset"
+                    aria-label={`Edit ${asset.name}`}
                     className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-cyan-500/50 hover:text-cyan-400"
                   >
                     <Pencil size={15} />
@@ -184,6 +185,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   <button
                     onClick={() => onDelete(asset)}
                     title="Delete asset"
+                    aria-label={`Delete ${asset.name}`}
                     className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-red-500/50 hover:text-red-400"
                   >
                     <Trash2 size={15} />
@@ -573,7 +575,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
-                className="text-slate-400 lg:hidden"
+                className="-m-2 p-2 text-slate-400 lg:hidden"
               >
                 <Menu size={22} aria-hidden="true" />
               </button>
