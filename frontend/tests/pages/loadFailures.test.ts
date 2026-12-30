@@ -94,7 +94,7 @@ const CASES: Case[] = [
   {
     name: 'Asset Inventory', menu: 'Asset Inventory', paths: ['/assets', '/dashboard'],
     error: 'Your data couldn’t be loaded. Try again.',
-    never: ['Total Assets', 'No matching assets found', 'assets displayed'],
+    never: ['Total Assets', 'Nothing here yet', 'Nothing matches', 'assets displayed'],
     then: ['Total Assets\n\n2', '2 of 2 assets displayed', 'Front desk laptop'],
   },
   {
@@ -111,7 +111,7 @@ const CASES: Case[] = [
   {
     name: 'Overview, assets and counts', menu: 'Overview', paths: ['/dashboard', '/assets'],
     error: 'Your data couldn’t be loaded. Try again.',
-    never: ['Assets Tracked', 'No matching assets found', 'Open security risks', '—'],
+    never: ['Assets Tracked', 'Nothing here yet', 'Nothing matches', 'Open security risks', '—'],
     then: ['Assets Tracked\n\n2', 'Front desk laptop', 'Getting started'],
   },
   {
