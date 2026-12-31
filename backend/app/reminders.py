@@ -293,12 +293,12 @@ def _outdated_checkers(db: Session, user: models.User) -> list[dict]:
     return found
 
 
-def _wrapped(db: Session, today: date) -> list[dict]:
+def _wrapped(db: Session, today: date, offset: timedelta = timedelta()) -> list[dict]:
     if today.day > WRAPPED_DAYS:
         return []
     last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=1)
     # Only once there's something to look back on: a score or activity before this month.
-    began = datetime.combine(today.replace(day=1), datetime.min.time(), tzinfo=timezone.utc)
+    began = datetime.combine(today.replace(day=1), datetime.min.time(), tzinfo=timezone.utc) - offset
     has_history = db.scalar(
         select(models.ScoreSnapshot.id).where(models.ScoreSnapshot.recorded_at < began).limit(1)
     ) or db.scalar(
@@ -449,10 +449,12 @@ def _email_address(user: models.User) -> list[dict]:
     )]
 
 
-def current(db: Session, user: models.User, today: date, now: datetime | None = None) -> list[dict]:
+def current(
+    db: Session, user: models.User, today: date, now: datetime | None = None, offset: timedelta = timedelta(),
+) -> list[dict]:
     """Every reminder that applies to this person today, most urgent first.
 
-    Ties keep the order below, and each part reads its rows in id order, so the
+    `offset` is how far the person's clock is ahead of UTC. Ties keep the order below, and each part reads its rows in id order, so the
     list is the same every time.
     """
     now = now or datetime.now(timezone.utc)
@@ -464,7 +466,7 @@ def current(db: Session, user: models.User, today: date, now: datetime | None = 
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
-        + _wrapped(db, today)
+        + _wrapped(db, today, offset)
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
         + _two_step(db, user, now)
@@ -495,14 +497,16 @@ def _states(db: Session, user: models.User) -> dict[str, models.ReminderState]:
     return {row.key: row for row in rows}
 
 
-def visible(db: Session, user: models.User, today: date, now: datetime | None = None) -> tuple[list[dict], int]:
+def visible(
+    db: Session, user: models.User, today: date, now: datetime | None = None, offset: timedelta = timedelta(),
+) -> tuple[list[dict], int]:
     """(reminders this person sees today, how many they've dismissed or snoozed).
 
     The bell and the weekly email (email_summaries.py) both use this, so they always agree.
     """
     states = _states(db, user)
     shown, hidden = [], 0
-    for item in current(db, user, today, now):
+    for item in current(db, user, today, now, offset):
         state = states.get(item["key"])
         if state and (state.dismissed or (state.snoozed_until and state.snoozed_until > today)):
             hidden += 1
@@ -514,10 +518,12 @@ def visible(db: Session, user: models.User, today: date, now: datetime | None = 
 @router.get("", response_model=schemas.RemindersRead)
 def list_reminders(
     today: date | None = Query(default=None, description="The person's own date, YYYY-MM-DD"),
+    utc_offset_minutes: int = Query(default=0, ge=-14 * 60, le=14 * 60,
+                                    description="How far ahead of UTC the person's clock is"),
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
 ):
-    shown, hidden = visible(db, user, _today(today))
+    shown, hidden = visible(db, user, _today(today), offset=timedelta(minutes=utc_offset_minutes))
     return {"items": shown, "hidden": hidden}
 
 
@@ -552,7 +558,7 @@ def snooze(
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
 ):
-    if not 0 < (payload.until - date.today()).days <= MAX_SNOOZE_DAYS + 1:
+    if not 0 < (payload.until - _today(payload.today)).days <= MAX_SNOOZE_DAYS + 1:
         raise HTTPException(422, f"Snooze for between 1 and {MAX_SNOOZE_DAYS} days")
     state = _state_for(db, user, payload.key)
     state.dismissed = False

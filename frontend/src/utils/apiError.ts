@@ -15,6 +15,12 @@ function gotNoAnswer(error: unknown, dev: boolean): boolean {
   return dev && error.response.status >= 500 && !error.response.data
 }
 
+/** Did Security Hub look at the request and say no? Trying again won't help. "Slow down" (429) isn't a no. */
+export function wasRefused(error: unknown): boolean {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined
+  return status !== undefined && status >= 400 && status < 500 && status !== 429
+}
+
 /** `message`, unless the request got no answer. For pages with their own wording for every other error. */
 export function messageUnlessUnreachable(error: unknown, message: string, dev: boolean): string {
   return gotNoAnswer(error, dev) ? unreachableMessage(dev) : message
