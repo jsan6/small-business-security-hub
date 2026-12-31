@@ -171,7 +171,7 @@ def test_a_scan_goes_first(home):
     assert home.check_in()["doors"]["hardware"] == CAMERA_HW
 
 
-@pytest.mark.parametrize("word,again", [("not_home", True), ("gone", True), ("doors_too_soon", True), ("moved", False), ("no_permission", False)])
+@pytest.mark.parametrize("word,again", [("not_home", True), ("gone", True), ("doors_too_soon", True), ("moved", False), ("no_permission", False), ("failed", False)])
 def test_when_the_mac_couldnt_check(home, word, again):
     """If the device was never touched, trying again needn't wait."""
     home.ask()

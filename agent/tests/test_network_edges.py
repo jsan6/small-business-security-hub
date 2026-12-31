@@ -270,7 +270,10 @@ def test_a_device_that_changed_during_the_last_door_reports_nothing(at_home):  #
 
 @pytest.mark.parametrize("number, result", [
     (errno.EHOSTUNREACH, "refused"), (errno.EPERM, "refused"), (errno.ECONNREFUSED, doors.CLOSED),
-    (errno.EHOSTDOWN, doors.SILENT), (errno.ECONNRESET, doors.SILENT),
+    (errno.EHOSTDOWN, doors.SILENT), (errno.ETIMEDOUT, doors.SILENT), (errno.ECONNRESET, doors.CLOSED),
+    # Something wrong on this Mac says nothing about the device.
+    (errno.ENETDOWN, "failed"), (errno.ENETUNREACH, "failed"), (errno.EADDRNOTAVAIL, "failed"), (errno.EMFILE, "failed"),
+    (errno.EINVAL, "failed"),
 ])
 def test_what_a_failed_connection_means(monkeypatch, number, result):
     monkeypatch.undo()
@@ -290,7 +293,17 @@ def test_what_a_failed_connection_means(monkeypatch, number, result):
         found = doors.knock(network(), CAMERA, 80)
     except find.Blocked:
         found = "refused"
+    except doors.CouldntConnect:
+        found = "failed"
     assert found == result
+
+
+@pytest.mark.parametrize("before", [doors.SILENT, doors.CLOSED, doors.OPEN])
+def test_an_error_of_this_mac_is_never_shown_as_no_answer(at_home, before):
+    """Whatever was found until then, the check as a whole says nothing."""
+    result, *_ = run_check(at_home, answers={**dict.fromkeys(doors.DOORS, before), doors.DOORS[-1]: doors.CouldntConnect()})
+    assert result == doors.FAILED
+    assert run_check(at_home)[0] == doors.DOORS_TOO_SOON  # the device was touched, so its hour counts
 
 
 def test_waking_a_device_is_one_empty_packet(monkeypatch):

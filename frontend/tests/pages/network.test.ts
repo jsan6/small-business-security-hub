@@ -557,6 +557,24 @@ describe('Network, people and cameras', { concurrency: 4 }, () => {
   }))
 })
 
+describe('Network, what a real network showed', { concurrency: 4 }, () => {
+  test('an extender doesn’t borrow the address of a device behind it', () => onNetwork((network) => {
+    Object.assign(device(network, 'Kitchen speaker'), { answer: 'mine', ask: false, kind: 'extender', called: 'Wi-Fi extender', name: null, sure: true, addresses: [], stands_for: 3 })
+  }, async (page) => {
+    await page.until('its row', () => page.run(`Boolean(${row('Wi-Fi extender')})`))
+    assert.doesNotMatch(await page.run<string>(`${row('Wi-Fi extender')}.innerText`), /\d+\.\d+|undefined/)
+    await page.click('Details of Wi-Fi extender')
+    await page.shows('Not known. It answers for the devices behind it')
+  }))
+
+  test('a guess about storage is a sentence', () => onNetwork((network) => {
+    Object.assign(device(network, 'Kitchen speaker'), { kind: 'storage', sure: false })
+  }, async (page) => {
+    await page.shows('Probably a storage device')
+    assert.doesNotMatch(await page.text(), /Probably a storage(?! device)/)
+  }))
+})
+
 describe('Network, one next step for each device', { concurrency: 4 }, () => {
   const mine = (network: Network, name: string, more: object = {}) => Object.assign(device(network, name), { answer: 'mine', ask: false, ...more })
   const buttons = (page: Page, name: string) => page.run<string[]>(`[...${row(name)}.querySelectorAll('button')].map((item) => item.innerText.trim())`)
@@ -923,6 +941,14 @@ describe('Network, open doors', { concurrency: 4 }, () => {
     await page.click('Details of Den printer')
     await page.until('its details', () => page.run(`${row('Den printer')}.innerText.includes('It didn’t answer at all')`))
     assert.doesNotMatch(await page.run<string>(`${row('Den printer')}.innerText`), /None of the doors/)
+  }))
+
+  test('an error of the Mac’s own is never “it didn’t answer”', () => onNetwork((network) => {
+    camera(network, { ...NONE, state: 'problem', problem: 'failed', again_in: 3600 })
+  }, async (page) => {
+    await page.click('Details of Garage camera')
+    await page.shows('Something went wrong with your Mac’s own connection, so this says nothing about the device.')
+    assert.doesNotMatch(await section(page), /didn’t answer/)
   }))
 
   test('why it didn’t work, with the last results still there', () => onNetwork((network) => {

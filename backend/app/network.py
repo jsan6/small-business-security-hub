@@ -155,7 +155,10 @@ def read(device: models.NetworkDevice) -> dict | None:
 def _entries(found: list[dict]):
     """Every device, one by one: those behind an extender after the extender itself."""
     for item in found:
-        yield {**item, "through": None, "stands_for": len(item["behind"])}
+        # An extender answers for every address behind it. Its own isn't among them, or can't be told apart.
+        others = {hidden["address"] for hidden in item["behind"]}
+        own = [address for address in item["addresses"] if address not in others]
+        yield {**item, "addresses": own, "through": None, "stands_for": len(others)}
         for hidden in item["behind"]:
             yield {
                 **hidden, "addresses": [hidden["address"]], "hardware": None, "through": item["hardware"],

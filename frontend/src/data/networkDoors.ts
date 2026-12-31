@@ -105,6 +105,7 @@ export const DOOR_PROBLEMS: Record<string, string> = {
   no_permission: 'macOS didn’t let the checker reach it. On your Mac: System Settings, Privacy & Security, Local Network, then allow Python.',
   moved: 'Your Mac changed networks during the check, so the result was thrown away.',
   doors_too_soon: 'Your Mac checked this device less than an hour ago. Try again later.',
+  failed: 'Something went wrong with your Mac’s own connection, so this says nothing about the device. Try again in an hour.',
   not_by_itself: 'Several devices share its address, so a check couldn’t say which one answered.',
 }
 

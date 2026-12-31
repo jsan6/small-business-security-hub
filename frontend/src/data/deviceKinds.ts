@@ -30,7 +30,7 @@ export const KINDS: Record<string, DeviceKind> = {
   lock: { label: 'Smart lock', Icon: Lock },
   thermostat: { label: 'Thermostat', Icon: Thermometer },
   appliance: { label: 'Appliance', Icon: WashingMachine },
-  storage: { label: 'Storage', Icon: HardDrive },
+  storage: { label: 'Storage device', Icon: HardDrive },
   other: { label: 'Something else', Icon: Puzzle },
   unknown: { label: 'Unknown', Icon: CircleHelp },
 }

@@ -32,7 +32,7 @@ KINDS = {
     "lock": "Smart lock",
     "thermostat": "Thermostat",
     "appliance": "Appliance",
-    "storage": "Storage",
+    "storage": "Storage device",
     "other": "Something else",
     "unknown": "Unknown",
 }
@@ -125,7 +125,9 @@ _DESCRIBES = {
 # Words in a name or model. Order matters: "Doorbell camera" is a doorbell.
 _WORDS = (
     ("doorbell", r"door ?bell"),
-    ("extender", r"extender|repeater|\bmesh\b|range ?extender|access ?point"),
+    # The rest are model numbers: Linksys and TP-Link (RE), Netgear (EX, EAX, WN...RP), D-Link (DAP), Asus (RP-AC).
+    ("extender", r"extender|repeater|\bmesh\b|range ?extender|access ?point|\bre\d{3,4}x?\b|(?<!epson )\bex\d{4}\b|\beax\d{2}\b"
+                 r"|\bwn\d{4}rp|\bdap \d{4}\b|\brp (ac|ax|n)\d{2}"),
     ("camera", r"camera|\bcam\b|webcam|ip ?cam|babycam|baby ?monitor|\bnvr\b"),
     ("printer", r"printer|laserjet|officejet|deskjet|envy \d|pixma|ecotank|workforce|\bnpi[0-9a-f]{6}\b|\bepson[0-9a-f]{6}\b"),
     ("watch", r"\bwatch\b"),
