@@ -2,10 +2,11 @@ import { memo, useId, useState, type FormEvent } from 'react'
 import { ChevronDown, ChevronUp, Link2 } from 'lucide-react'
 
 import {
-  changeDevice, joinDevices, type Answer, type DeviceChange, type NetworkDevice, type NetworkPage, type Place,
+  changeDevice, joinDevices, type Answer, type DeviceChange, type NetworkDevice, type NetworkPage, type NetworkPerson, type Place,
 } from '../../services/network'
 import { KINDS, kindOf, kindText } from '../../data/deviceKinds'
 import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type Actions } from './ui'
+import Whose from './Whose'
 
 const PAGES: Record<Place, string> = { asset: 'in Asset Inventory', computer: 'on your Devices page', phone: 'on your Devices page' }
 
@@ -18,7 +19,13 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-function Details({ device, devices, actions }: { device: NetworkDevice; devices: NetworkDevice[]; actions: Actions }) {
+function Details({ device, devices, people, actions, giving }: {
+  device: NetworkDevice
+  devices: NetworkDevice[]
+  people: NetworkPerson[]
+  actions: Actions
+  giving?: boolean
+}) {
   const [name, setName] = useState(device.named_by_you ? device.name ?? '' : '')
   const nameId = useId()
   const kindId = useId()
@@ -69,7 +76,7 @@ function Details({ device, devices, actions }: { device: NetworkDevice; devices:
         <Fact label="Last seen">{device.here ? 'In the latest scan' : day(device.last_seen_at)}</Fact>
       </dl>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <form onSubmit={rename}>
           <label htmlFor={nameId} className="mb-1 block font-medium text-slate-200">Your name for it</label>
           <div className="flex gap-2">
@@ -98,6 +105,7 @@ function Details({ device, devices, actions }: { device: NetworkDevice; devices:
             {Object.entries(KINDS).map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}
           </select>
         </div>
+        {!giving && device.answer !== 'not_mine' && <Whose device={device} people={people} actions={actions} />}
         {devices.length > 1 && !device.is_router && (
           <div>
             <label htmlFor={sameId} className="mb-1 block font-medium text-slate-200">Same device as…</label>
@@ -117,23 +125,31 @@ function Details({ device, devices, actions }: { device: NetworkDevice; devices:
 interface RowProps {
   device: NetworkDevice
   devices: NetworkDevice[]
+  people: NetworkPerson[]
   actions: Actions
   onAnswer: (devices: NetworkDevice[], answer: Answer | null) => void
   /** Choosing several at once: is this one chosen? */
   chosen?: boolean
   onChoose?: (id: number) => void
+  /** The list by person: "Whose is it?" on every row. */
+  giving?: boolean
+  /** Say it if it isn't here now. */
+  sayAway?: boolean
 }
 
-function DeviceRow({ device, devices, actions, onAnswer, chosen, onChoose }: RowProps) {
+function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoose, giving, sayAway }: RowProps) {
   const [open, setOpen] = useState(false)
   const { Icon } = kindOf(device.kind)
   const panelId = useId()
   const link = linked(device)
+  const owner = people.find((person) => person.kind === device.whose?.kind && person.id === device.whose.id)
   const page = device.asset ? PAGES.asset : PAGES.computer
   const detail = [
     kindText(device.kind, device.sure),
     device.maker && !device.called.includes(device.maker) ? device.maker : null,
     device.name ? null : device.addresses[0],
+    giving ? null : owner?.name,
+    sayAway && !device.here ? 'Not here now' : null,
   ].filter(Boolean).join(' · ')
 
   const joinChange = (work: () => Promise<NetworkPage>, said: string, focus: number) =>
@@ -181,7 +197,8 @@ function DeviceRow({ device, devices, actions, onAnswer, chosen, onChoose }: Row
               <button type="button" onClick={() => onAnswer([device], 'not_sure')} className={secondaryButton}>Not sure</button>
             </div>
           )}
-          {device.answer === 'mine' && !link && !device.maybe && !device.unreadable && (
+          {giving && !device.unreadable && <Whose device={device} people={people} actions={actions} inRow />}
+          {!giving && device.answer === 'mine' && !link && !device.maybe && !device.unreadable && (
             <button type="button" onClick={() => actions.addAsset(device)} aria-label={`Add ${device.called} to my devices`} className={secondaryButton}>
               Add to my devices
             </button>
@@ -237,7 +254,7 @@ function DeviceRow({ device, devices, actions, onAnswer, chosen, onChoose }: Row
       <div id={panelId} className="md:ml-[3.25rem]">
         {open && (
           <>
-            <Details device={device} devices={devices} actions={actions} />
+            <Details device={device} devices={devices} people={people} actions={actions} giving={giving} />
             {device.answer && !device.is_router && (
               <p className="mt-4 text-sm text-slate-400">
                 You said: {{ mine: 'mine', not_mine: 'not mine', not_sure: 'not sure' }[device.answer]}.{' '}

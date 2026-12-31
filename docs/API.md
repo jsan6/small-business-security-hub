@@ -37,6 +37,9 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/network/devices/answers` | "Do you recognize this device?": `{ids, answer: "mine" \| "not_mine" \| "not_sure" \| null}` |
 | POST | `/network/devices/assets` | `{ids}`: mark several as yours and add them to Asset Inventory. Leaves out any with the same name as something on another page, and any we know nothing about |
 | PATCH | `/network/devices/{id}` | `{name?, kind?, asset_id?, computer_id?, phone_id?, steps?}` |
+| POST | `/network/devices/people` | "Whose is it?": `{ids, whose: {kind: "member" \| "name", id} \| null}` |
+| POST | `/network/people` | A simple name to give devices to: `{name, ids?}`. At most 30, all different (409) |
+| PATCH / DELETE | `/network/people/{id}` | Rename it, or take it away; its devices stay |
 | POST | `/network/devices/{id}/join` | `{into}`: two entries are the same device. `into` stays |
 | POST | `/network/check-in` | For the checker, with its device token: `{checker_version, state}` → `{scan: {id, this_is_home} \| null}` or `{stop: true}` |
 | POST | `/network/scans/{id}` | For the checker: what the scan found, `{stage, devices?, problem?}`. Only for a scan this Mac was given that's still running (409). Fields outside the format are rejected |

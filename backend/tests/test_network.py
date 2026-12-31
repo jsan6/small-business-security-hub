@@ -423,6 +423,80 @@ def test_simple_names_for_people_are_encrypted_too(home):
         assert "shd1." in stored and "SECRET" not in stored
 
 
+def person(page, name):
+    return next(({"kind": item["kind"], "id": item["id"]} for item in page["people"] if item["name"] == name), None)
+
+
+def test_whose_is_it(home):
+    page = home.scan(ROUTER, thing(30, names=["Kim's phone"]), thing(31, names=["Den TV"]))
+    phone, tv = by_name(page, "Kim's phone")["id"], by_name(page, "Den TV")["id"]
+    assert [(item["kind"], item["name"]) for item in page["people"]] == [("member", "Owner a")]
+    assert by_name(page, "Den TV")["whose"] is None
+
+    # A new name, with devices for it straight away.
+    page = home.owner.post("/network/people", json={"name": "  The   Kids ", "ids": [phone, tv]}).json()
+    kids = person(page, "The Kids")
+    assert kids["kind"] == "name" and by_name(page, "Den TV")["whose"] == by_name(page, "Kim's phone")["whose"] == kids
+
+    # A member instead: one or the other, never both.
+    me = person(page, "Owner a")
+    page = home.owner.post("/network/devices/people", json={"ids": [phone], "whose": me}).json()
+    assert by_name(page, "Kim's phone")["whose"] == me and by_name(page, "Den TV")["whose"] == kids
+    with home.db() as db:
+        row = db.get(models.NetworkDevice, phone)
+        assert row.user_id == me["id"] and row.person_id is None
+    page = home.owner.post("/network/devices/people", json={"ids": [phone], "whose": kids}).json()
+    assert by_name(page, "Kim's phone")["whose"] == kids
+    page = home.owner.post("/network/devices/people", json={"ids": [phone], "whose": None}).json()
+    assert by_name(page, "Kim's phone")["whose"] is None
+
+    # Another name for them; and taking it away leaves the devices.
+    page = home.owner.patch(f"/network/people/{kids['id']}", json={"name": "the kids"}).json()
+    assert person(page, "the kids") == kids
+    page = home.owner.delete(f"/network/people/{kids['id']}").json()
+    assert person(page, "the kids") is None and by_name(page, "Den TV")["whose"] is None and len(page["devices"]) == 3
+
+
+def test_names_on_the_list_are_different_and_not_endless(home, monkeypatch):
+    home.scan(ROUTER)
+    kids = person(home.owner.post("/network/people", json={"name": "Kids"}).json(), "Kids")["id"]
+    guests = person(home.owner.post("/network/people", json={"name": "Guests"}).json(), "Guests")["id"]
+    for name in ("KIDS", "owner A"):
+        assert home.owner.post("/network/people", json={"name": name}).status_code == 409
+        assert home.owner.patch(f"/network/people/{guests}", json={"name": name}).status_code == 409
+    for name in ("", "   ", "x" * 81, "a\nb"):
+        assert home.owner.post("/network/people", json={"name": name}).status_code == 422, name
+    assert home.owner.post("/network/people", json={"name": "Den", "ids": [999]}).status_code == 404
+    assert home.owner.delete("/network/people/999").status_code == 404
+    assert home.owner.post("/network/devices/people", json={"ids": [1], "whose": {"kind": "name", "id": 999}}).status_code == 404
+    assert len(home.page()["people"]) == 3
+    monkeypatch.setattr(network, "MOST_NAMES", 2)
+    assert home.owner.post("/network/people", json={"name": "Den"}).status_code == 409
+    assert home.owner.delete(f"/network/people/{kids}").status_code == 200
+    assert home.owner.post("/network/people", json={"name": "Den"}).status_code == 200
+
+
+def test_when_a_member_leaves_their_devices_are_nobodys(home):
+    page = home.scan(ROUTER, thing(30, names=["Den TV"]))
+    home.member()
+    member = person(home.page(), "M")
+    number = by_name(page, "Den TV")["id"]
+    page = home.owner.post("/network/devices/people", json={"ids": [number], "whose": member}).json()
+    assert by_name(page, "Den TV")["whose"] == member
+    assert home.owner.delete(f"/users/{member['id']}").status_code == 204
+    page = home.page()
+    assert by_name(page, "Den TV")["whose"] is None and person(page, "M") is None
+
+
+def test_turning_it_off_forgets_the_names_too(home):
+    page = home.scan(ROUTER)
+    home.owner.post("/network/people", json={"name": "Kids", "ids": [page["devices"][0]["id"]]})
+    assert home.owner.delete("/network").status_code == 204
+    assert home.page()["people"] == []
+    with home.db() as db:
+        assert db.scalars(select(models.NetworkPerson)).all() == []
+
+
 def test_changing_the_data_key_knows_what_to_call_them():
     assert {*sealing.SEALED_COLUMNS, "audit_events"} == set(key_change.NAMES)
 
@@ -436,7 +510,14 @@ def test_another_workspace_sees_and_changes_nothing(places):
     mine = by_name(a.page(), "A printer")["id"]
     assert "secret-B" not in a.owner.get("/network").text
 
+    kid = person(b.owner.post("/network/people", json={"name": "secret-B kid", "ids": [theirs]}).json(), "secret-B kid")
+    them = person(b.page(), "Owner b")
+    assert [item["name"] for item in a.page()["people"]] == ["Owner a"]
     for method, path, body in (
+        ("POST", "/network/devices/people", {"ids": [mine, theirs], "whose": None}),
+        ("POST", "/network/devices/people", {"ids": [mine], "whose": kid}), ("POST", "/network/devices/people", {"ids": [mine], "whose": them}),
+        ("POST", "/network/people", {"name": "Taken", "ids": [theirs]}), ("PATCH", f"/network/people/{kid['id']}", {"name": "Taken"}),
+        ("DELETE", f"/network/people/{kid['id']}", None),
         ("PATCH", f"/network/devices/{theirs}", {"name": "taken"}), ("PATCH", f"/network/devices/{mine}", {"computer_id": b.device_id}),
         ("POST", "/network/devices/answers", {"ids": [mine, theirs], "answer": "not_mine"}),
         ("POST", f"/network/devices/{theirs}/join", {"into": mine}), ("POST", f"/network/devices/{mine}/join", {"into": theirs}),
@@ -444,6 +525,8 @@ def test_another_workspace_sees_and_changes_nothing(places):
     ):
         assert a.owner.request(method, path, json=body).status_code == 404, (method, path)
     assert by_name(b.page(), "secret-B printer")["answer"] is None
+    assert by_name(b.page(), "secret-B printer")["whose"] == kid == person(b.page(), "secret-B kid")
+    assert by_name(a.page(), "A printer")["whose"] is None and len(a.page()["people"]) == 1
     assert by_name(a.page(), "A printer")["answer"] is None  # all or nothing
     assert a.owner.get("/assets").json()["total"] == 0
 
@@ -466,6 +549,7 @@ def test_it_can_all_be_read_in_the_download_and_goes_with_the_workspace(home):
 
 def test_a_missing_key_is_said_and_nothing_breaks(home, monkeypatch):
     home.scan(ROUTER, thing(30, names=["Den printer"]))
+    home.owner.post("/network/people", json={"name": "Kids"})
 
     def unreadable(*_args, **_kwargs):
         raise sealing.Unreadable("no key")
@@ -474,6 +558,8 @@ def test_a_missing_key_is_said_and_nothing_breaks(home, monkeypatch):
     assert [item["unreadable"] for item in page["devices"]] == [True, True]
     number = page["devices"][1]["id"]
     assert home.owner.patch(f"/network/devices/{number}", json={"name": "x"}).status_code == 409
+    assert [item["name"] for item in page["people"]] == ["Owner a", None]
+    assert home.owner.post("/network/people", json={"name": "Den"}).status_code == 200
     assert home.owner.post("/network/devices/answers", json={"ids": [number], "answer": "mine"}).status_code == 200
 
 

@@ -1,26 +1,54 @@
 import { useState } from 'react'
 
-import { addDevices, type Answer, type NetworkDevice } from '../../services/network'
+import { addDevices, type Answer, type NetworkDevice, type NetworkPerson } from '../../services/network'
 import DeviceRow from './DeviceRow'
-import { focusSoon, heading, linkButton, linked, plural, primaryButton, secondaryButton, type Actions } from './ui'
+import { card, focusSoon, heading, linkButton, linked, listClass, plural, primaryButton, secondaryButton, type Actions } from './ui'
 
 type OnAnswer = (devices: NetworkDevice[], answer: Answer | null) => void
 
-const list = 'divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-800 bg-[#0d1524]'
-
-/** Cameras first, then what we know something about, then the rest. */
+/** What we know something about first. */
 function byInterest(a: NetworkDevice, b: NetworkDevice) {
-  const rank = (device: NetworkDevice) =>
-    ['camera', 'doorbell'].includes(device.kind) ? 0 : device.name ? 1 : device.kind !== 'unknown' ? 2 : 3
+  const rank = (device: NetworkDevice) => (device.name ? 0 : device.kind !== 'unknown' ? 1 : 2)
   return rank(a) - rank(b) || a.id - b.id
 }
 
-/** "Do you recognize these devices?" One by one, or several at once. */
-export function ToLookAt({ waiting, devices, actions, onAnswer }: {
+interface Lists {
   waiting: NetworkDevice[]
   devices: NetworkDevice[]
+  people: NetworkPerson[]
   actions: Actions
   onAnswer: OnAnswer
+}
+
+/** Cameras and doorbells get a question of their own: one that isn't yours matters most. */
+export function Cameras({ waiting, devices, people, actions, onAnswer }: Lists) {
+  return (
+    <section aria-labelledby="network-cameras" className={`${card} border-cyan-800`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="network-cameras" tabIndex={-1} className={heading}>
+            Do you recognize {waiting.length === 1 ? 'this camera' : `all of these ${waiting.length} cameras`}?
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+            Check these first, because a camera sees into your home or office. This list can miss some: a camera that doesn’t say what it
+            is shows up as an unknown device, and one with its own mobile connection doesn’t show up at all.
+          </p>
+        </div>
+        {waiting.length > 1 && (
+          <button type="button" onClick={() => onAnswer(waiting, 'mine')} className={secondaryButton}>Yes, all {waiting.length} are mine</button>
+        )}
+      </div>
+      <ul className={`mt-4 ${listClass}`}>
+        {waiting.map((device) => <DeviceRow key={device.id} device={device} devices={devices} people={people} actions={actions} onAnswer={onAnswer} />)}
+      </ul>
+    </section>
+  )
+}
+
+/** "Do you recognize these devices?" One by one, or several at once. */
+export function ToLookAt({ waiting, devices, people, actions, onAnswer, others }: Lists & {
+  /** There's a question about cameras above this one. */
+  others: boolean
 }) {
   const [several, setSeveral] = useState(false)
   const [picked, setPicked] = useState<Set<number>>(new Set())
@@ -60,7 +88,7 @@ export function ToLookAt({ waiting, devices, actions, onAnswer }: {
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="network-questions" tabIndex={-1} className={heading}>
-            Do you recognize {waiting.length === 1 ? 'this device' : `these ${waiting.length} devices`}?
+            Do you recognize {waiting.length === 1 ? `this ${others ? 'other ' : ''}device` : `these ${waiting.length} ${others ? 'other ' : ''}devices`}?
           </h2>
           <p className="mt-1 text-sm text-slate-400">Strange names are normal. A TV or a plug often calls itself something odd.</p>
         </div>
@@ -97,12 +125,13 @@ export function ToLookAt({ waiting, devices, actions, onAnswer }: {
           </div>
         </div>
       )}
-      <ul className={list}>
+      <ul className={listClass}>
         {sorted.map((device) => (
           <DeviceRow
             key={device.id}
             device={device}
             devices={devices}
+            people={people}
             actions={actions}
             onAnswer={onAnswer}
             chosen={picked.has(device.id)}
@@ -115,36 +144,27 @@ export function ToLookAt({ waiting, devices, actions, onAnswer }: {
 }
 
 /** One part of the list, with its own heading. Nothing if it's empty. */
-export function Group({ id, title, note, devices, all, actions, onAnswer, folded = false }: {
+export function Group({ id, title, note, devices, all, people, actions, onAnswer }: {
   id: string
   title: string
   note?: string
   devices: NetworkDevice[]
   all: NetworkDevice[]
+  people: NetworkPerson[]
   actions: Actions
   onAnswer: OnAnswer
-  folded?: boolean
 }) {
-  const [open, setOpen] = useState(!folded)
   if (!devices.length) return null
   return (
     <section aria-labelledby={id}>
       <div className="mb-3">
-        <h2 id={id} tabIndex={-1} className={heading}>
-          {folded ? (
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-left hover:underline">
-              {title} ({devices.length})
-            </button>
-          ) : `${title} (${devices.length})`}
-        </h2>
+        <h2 id={id} tabIndex={-1} className={heading}>{title} ({devices.length})</h2>
         {note && <p className="mt-1 max-w-2xl text-sm text-slate-400">{note}</p>}
       </div>
-      {open && (
-        <ul className={list}>
-          {[...devices].sort((a, b) => Number(b.is_router) - Number(a.is_router) || a.called.localeCompare(b.called) || a.id - b.id)
-            .map((device) => <DeviceRow key={device.id} device={device} devices={all} actions={actions} onAnswer={onAnswer} />)}
-        </ul>
-      )}
+      <ul className={listClass}>
+        {[...devices].sort((a, b) => a.called.localeCompare(b.called) || a.id - b.id)
+          .map((device) => <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} />)}
+      </ul>
     </section>
   )
 }

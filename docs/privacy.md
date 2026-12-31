@@ -25,7 +25,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Usage events | Event name, workspace, time (no person) | **No limit yet** |
 | Invites, pairing codes, sign-up links | Hashes, invited email, who created them | Usable for 14 days (sign-up links), 7 days (invites) or 15 minutes (pairing codes); **the expired rows are kept with no limit yet** |
 | Feedback | Message, page, account type, sender | Until the admin deletes it, or the sender's account is deleted |
-| Network page: devices found | Each one's hardware address, addresses on the network, names, maker, model, and what it announced (**encrypted**). Its type, your answer and when it was seen stay readable | Removed after **90 days** without being seen, or when you turn scanning off |
+| Network page: devices found | Each one's hardware address, addresses on the network, names, maker, model, and what it announced (**encrypted**). Its type, your answer, which member it belongs to and when it was seen stay readable | Removed after **90 days** without being seen, or when you turn scanning off |
 | Network page: the rest | Who agreed to scanning and when, the answers about the network, which Macs scan and the one word each last said (such as "home"), the newest **50** scans (when, how many devices). Names you make up for people (**encrypted**) | Until you turn scanning off. The audit log keeps that it was turned on and off |
 | Email preferences | On/off, frequency, unsubscribe link hashes | Until deleted |
 | Deleted-workspace records | Workspace number, time, and how (`owner` or `command line`) | **No limit**: kept on purpose, see below |
