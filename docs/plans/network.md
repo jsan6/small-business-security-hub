@@ -73,6 +73,7 @@ Every packet is tied to the home connection and is marked so that no router pass
 |---|---|
 | Every 2 minutes while awake | The checker's version, and one word: `home`, `not_home`, `no_home_yet`, `vpn`, `offline`, `router_unknown` |
 | When a scan finds devices, and when it ends | For each device: hardware address, addresses on your network, uses IPv6 or not, router or not, this Mac or not, and what it announced (names, kinds of announcements, maker, model, software) |
+| After a door check you agreed to | Which doors on the short list were open, and whether the device answered at all |
 | If macOS asks for permission | One word: `asking` |
 | When a scan can't run | One word for why |
 
@@ -80,9 +81,9 @@ Not sent: the Wi-Fi's name or password, your public address, serial numbers, IPv
 
 ### What Security Hub can ask the Mac
 
-Only three things: nothing, "scan" (with "this is home", if you just clicked it), or "stop". Not where to scan, not how, not more often than every 5 minutes: those limits are on the Mac. Turning it on takes a command you paste on the Mac, so Security Hub can't start this on its own.
+Only four things: nothing, "scan" (with "this is home", if you just clicked it), "check the doors of this one device", or "stop". Not where to scan, not how, not which doors, not a scan more often than every 5 minutes, and not one device's doors more than once an hour: those limits are on the Mac. Turning it on takes a command you paste on the Mac, so Security Hub can't start this on its own.
 
-**What that leaves:** someone who took over your Security Hub could pretend you clicked "This is my home network" while the Mac is in a café. The Mac would then list that café's devices once. That's the worst they could do with it. It can't open, change or read anything.
+**What that leaves:** someone who took over your Security Hub could pretend you clicked "This is my home network" while the Mac is in a café. The Mac would then list that café's devices once. They could also ask for door checks of devices at home that you didn't agree to, one at a time and once an hour each: the Mac can't tell your click from theirs. That's the worst they could do with it. It can't sign in to, change or read anything.
 
 ### What a check-in costs (measured)
 
