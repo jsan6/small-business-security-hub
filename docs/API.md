@@ -86,8 +86,9 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/account/export` | Anyone signed in: their own account as JSON (account, sign-in records, feedback, email settings, phones they own) |
 | POST | `/account/leave` | Members (not owners, 403): `{password}`. Deletes their account, sign-in records, feedback and sessions; the workspace stays. Returns 204 and clears the cookie |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
-| GET | `/backups/{name}` | Download a saved backup (owners only) |
-| POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Signs everyone out |
+| POST | `/backups/{name}/download` | Download a saved backup (owners only). Needs `password`, and `code` when two-step sign-in is on |
+| POST | `/backups/restore/permission` | Before restoring (owners only): `password`, and `code` when two-step sign-in is on. Returns `{permission}`, good for one restore within 10 minutes |
+| POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Needs the permission above in an `X-Restore-Permission` header. Signs everyone out |
 | GET | `/audit/export.csv` | The filtered audit log as CSV, up to 50,000 rows (owners only; the export is itself logged) |
 
 All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
