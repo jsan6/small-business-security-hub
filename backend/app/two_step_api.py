@@ -31,12 +31,12 @@ password_limiter = LoginLimiter(max_per_email=5, max_per_client=20)
 def _confirm_password(user: models.User, password: str, request: Request) -> None:
     key = f"user:{user.id}"
     client = request.client.host if request.client else "unknown"
-    wait = password_limiter.retry_after(key, client)
-    if wait:
-        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
-    if not verify_password(user.password_hash, password):
-        password_limiter.record_failure(key, client)
-        raise HTTPException(400, "That password isn't right.")
+    with password_limiter.trying(key, client) as attempt:
+        if attempt.wait:
+            raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(attempt.wait)})
+        if not verify_password(user.password_hash, password):
+            attempt.wrong()
+            raise HTTPException(400, "That password isn't right.")
 
 
 def _private(model) -> JSONResponse:
@@ -92,13 +92,13 @@ def enable(
     if not secret:
         raise HTTPException(409, "Start again: choose Turn on and enter your password.")
 
-    key = f"user:{user.id}"
-    if two_step.wrong_code_limiter.email_retry_after(key):
-        raise HTTPException(429, two_step.TOO_MANY)
-    step = two_step.matching_step(secret, payload.code, None)
-    if step is None:
-        two_step.wrong_code_limiter.record_failure(key, "setup")
-        raise HTTPException(400, two_step.WRONG_CODE)
+    with two_step.wrong_code_limiter.trying(f"user:{user.id}") as attempt:
+        if attempt.wait:
+            raise HTTPException(429, two_step.TOO_MANY)
+        step = two_step.matching_step(secret, payload.code, None)
+        if step is None:
+            attempt.wrong()
+            raise HTTPException(400, two_step.WRONG_CODE)
 
     # In one statement, so of two requests at the same moment only one gets
     # recovery codes (the other's would already have been replaced).

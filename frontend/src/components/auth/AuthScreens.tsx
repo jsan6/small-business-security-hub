@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Info, Shield } from 'lucide-react'
+import { Shield } from 'lucide-react'
 
 import axios from 'axios'
 import {
@@ -219,14 +219,13 @@ export function SetupScreen({
           onChange={(event) => setConfirm(event.target.value)}
         />
 
-        <p className="flex gap-2 rounded-lg bg-slate-800/60 p-3 text-sm leading-6 text-slate-300">
-          <Info size={18} className="mt-1 shrink-0 text-cyan-300" aria-hidden="true" />
-          <span>
-            If you forget this password, we can email you a code, once your
-            address is confirmed. Whoever runs this Security Hub can also
-            reset it for you.
-          </span>
-        </p>
+        <details className="text-sm leading-6 text-slate-300">
+          <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">What if I forget this password?</summary>
+          <p className="mt-2">
+            We can email you a code to choose a new one, once you've confirmed your email address. If that doesn't
+            work, ask whoever runs this Security Hub for help.
+          </p>
+        </details>
 
         <SubmitButton busy={busy} label="Create account" busyLabel="Creating account…" />
 
