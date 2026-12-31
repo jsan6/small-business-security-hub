@@ -14,10 +14,9 @@ import os
 
 from fastapi import APIRouter
 
-from . import (
-    backup, devices, email_sender, login_events, makers, mobile_api, network_score, pwned_passwords, signup_links, tenancy, weaknesses,
-)
+from . import backup, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
+from . import makers, network_score, weaknesses
 from .network import FORGET_AFTER, SCANS_KEPT
 from .security import SESSION_LIFETIME
 

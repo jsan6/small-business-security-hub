@@ -49,7 +49,7 @@ export async function startSite() {
       response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
       return void response.end(JSON.stringify(known ? answer : { detail: 'Not recorded' }))
     }
-    const file = normalize(join(DIST, ['/', '/privacy'].includes(pathname) ? 'index.html' : pathname))
+    const file = normalize(join(DIST, ['/', '/privacy', '/hacked'].includes(pathname) ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
     response.end(readFileSync(file))
