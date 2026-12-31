@@ -33,6 +33,12 @@ What makes it different from a list of gadgets: every device leads to one clear 
 | 8 | Network score | The score and its top 3 fixes (#113), bell, weekly email and overall score (#114), known weaknesses (#115) | Built. The two public lists are off |
 | 9 | Port checks | On the Mac (#116), for a device that's yours (#117), for a server you proved is yours (#118) | Built. Never tried on a real device |
 | 10 | Docs | Ideas, privacy page, guide, README | Built, #119 |
+| 11 | Many devices | "Find a device", from 15 devices on | Built, #120 |
+| 12 | More hints | More names and makers recognized. Changes nothing on the network it was tried on | Built, #121. Optional |
+| 13 | Fixes from the review | Turning scanning off twice forgot the Mac's own time limits. Clearer texts, more tests | Built, #122 |
+| 14 | What is it? | How to find out what an unknown device is, and "Not here now" in every list | Built, #123 |
+
+**Update the checker on a real Mac only after #122 is merged,** so it has the fix. Checker 0.5.0 without it is otherwise the same.
 
 [Later ideas](#later-only-ideas) aren't started.
 
@@ -310,6 +316,8 @@ You can also say what should be open ("this server: only 443"). Anything else op
 | 26 | Whose a device is: names you make up are encrypted, a link to a member isn't | The link is only a number | Encrypt both |
 | 27 | Adding many at once skips unknown devices without a name, and names already there | They'd fill the inventory with "Unknown device" | Add all |
 | 28 | The Fortress doesn't show the network | It's drawn from the four older parts | A new tower |
+| 29 | The search box shows from 15 devices on | With fewer, looking is quicker | Always |
+| 30 | A short explanation of how to find out what a device is, not a guided "Which one is this?" yet | Small, and useful today | Build the guided one now |
 
 ## Later: only ideas
 
@@ -333,9 +341,9 @@ You can also say what should be open ("this server: only 443"). Anything else op
 
 **Finding out what something is**
 
-In the first real test, 10 of 16 devices stayed "Unknown". 9 of those 10 announce nothing at all and have no name, so better guessing can't help them. The IEEE list would name the maker of about 3. Five are behind an extender that hides even that. So these two matter more than any other improvement: checking the IEEE list's terms, and this:
+In the first real tests, 10 of 16 devices stayed "Unknown" (11 of 17 in a later one). 9 of those 10 announce nothing at all and have no name, so better guessing can't help them. The IEEE list would name the maker of about 3. Five are behind an extender that hides even that. So these two matter more than any other improvement: checking the IEEE list's terms, and this:
 
-- *"Which one is this?"* Turn a device off, scan again, and the page says which one went away. The surest way to put a name to a mystery device, and it needs nothing new on the network. **The best next idea here.**
+- *"Which one is this?"* Turn a device off, scan again, and the page says which one went away. #123 explains how to do this by hand. Guided, the page would remember who was there before and ask "Was it this one?". **The best next idea here.**
 - *Ask at home:* send "Is this yours?" about one device to someone in your workspace, who answers yes or no. Goes well with "Ask someone" (#87).
 - *New phone, or the same one?* When a private address disappears and a similar device appears the same day, offer "Same device as...". You confirm.
 
