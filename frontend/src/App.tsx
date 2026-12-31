@@ -246,13 +246,29 @@ function initials(name: string) {
   return letters.join('').toUpperCase()
 }
 
-/** Goes to a heading and focuses it. Put it after the page, inside the same <Later>, so both appear together. */
-function Arrive({ at, onArrived }: { at: string; onArrived: () => void }) {
+/**
+ * Goes to a heading and focuses it. Put it after the page, inside the same <Later>, so both appear together.
+ * The sections above it are still loading and growing, so it stays at the heading until they've
+ * had time to, or until the person does something.
+ */
+function Arrive({ at, onArrived }: { at: string; onArrived: (next: '') => void }) {
   useEffect(() => {
     const heading = document.getElementById(at)
-    heading?.scrollIntoView({ block: 'start' })
+    const go = () => heading?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    go()
     heading?.focus({ preventScroll: true })
-    onArrived()
+
+    const arrived = () => onArrived('')
+    const growing = new ResizeObserver(go)
+    growing.observe(document.body)
+    const timer = window.setTimeout(arrived, 3000)
+    const actions = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    for (const action of actions) window.addEventListener(action, arrived)
+    return () => {
+      growing.disconnect()
+      window.clearTimeout(timer)
+      for (const action of actions) window.removeEventListener(action, arrived)
+    }
   }, [at, onArrived])
   return null
 }
@@ -1047,7 +1063,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {activePage === 'Account' && (
               <>
                 <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} onOpenDomains={() => setActivePage('Domain check')} />
-                {accountSection && <Arrive at={accountSection} onArrived={() => setAccountSection('')} />}
+                {accountSection && <Arrive at={accountSection} onArrived={setAccountSection} />}
               </>
             )}
 
