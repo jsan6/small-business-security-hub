@@ -488,7 +488,7 @@ From 0 to 100, on the Network page. A tenth of it counts in the [security score]
 | Part | Points | What counts |
 |---|---|---|
 | Network setup | 30 | Your answers about the router: admin password changed (10), updates (8), WPA2 or WPA3 (7), a guest network (5) |
-| Check results | 30 | Not there yet: checking your devices for open doors |
+| Check results | 30 | The share of the devices you had checked that have no [risky door open](#open-doors). One that didn't answer isn't counted |
 | What you've done here | 20 | Devices you looked at (8), steps finished for what isn't yours (5), checklists of your devices (7) |
 | Known weaknesses | 20 | The share of your devices that aren't on a public list of [known weaknesses](#known-weaknesses), or that you updated since. A model that *may* be affected costs half its share, because yours may be fixed already |
 
@@ -506,6 +506,20 @@ Security Hub can compare the models of your devices with CISA's public list of w
 - **I've updated it** settles a device until something newer is listed for it.
 - **Nothing about your devices is sent out.** The server downloads the whole list and compares here. Opening a weakness in the public database is an ordinary link, and only asks for that weakness's number.
 - **It's off** unless whoever runs the server sets `SECURITY_HUB_WEAKNESS_LIST=on`. Then the list is downloaded at most once a day, into `backend/lists/`.
+
+### Open doors
+
+A "door" (a port) is where a device waits for others to connect. Under **Details** of a device that's yours, **Check which doors are open** lets your Mac try a short list of 21 doors on that one device.
+
+- **It asks every time,** because some cheap devices can freeze or restart when checked. The audit log keeps who agreed and when, without the device's name.
+- **Only a device you said is yours,** only while your Mac is on your home network, one device at a time, and at most once an hour for each. It can't check a device behind an extender, the extender itself, or the Mac that does the checking.
+- **It never signs in and sends nothing through a door.** It starts a connection and closes it again.
+- **Better closed:** old remote sign-in (Telnet), FTP, file sharing, databases, remote control of the screen, and a video stream on something that isn't a camera. These count in the score, and show up once in the bell, until they're closed or you say **It's open on purpose**.
+- **Often normal:** settings pages, SSH and UPnP. Shown with what to look at, never counted. File sharing on storage and video on a camera are normal for that type of device.
+- **"It didn't answer at all"** isn't the same as closed: many phones and computers stay silent on purpose. It counts as not checked.
+- **What it can't tell you:** doors that aren't on the list, and whether a door can be reached from the internet. It looks from inside your network.
+
+It needs checker 0.5.0 on the Mac that scans.
 
 To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
 

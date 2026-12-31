@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import sessionmaker
 
-from app import auth, checker_download, devices, key_change, makers, models, network, network_api, sealing, tenancy
+from app import auth, checker_download, devices, key_change, makers, models, network, network_api, network_doors, sealing, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
@@ -215,7 +215,7 @@ def test_every_route_is_for_owners_or_a_paired_mac():
         for item in dependant.dependencies:
             yield from needs(item)
 
-    for_a_mac = {"/network/check-in", "/network/scans/{scan_id}"}
+    for_a_mac = {"/network/check-in", "/network/scans/{scan_id}", "/network/doors/{check_id}"}
     routes = {(next(iter(route.methods)), route.path): set(needs(route.dependant)) for route in network_api.router.routes}
     assert len(routes) >= 11 and for_a_mac <= {path for _, path in routes}
     for (method, path), calls in routes.items():
@@ -227,7 +227,8 @@ def test_a_macs_routes_need_its_token(home):
     scan = home.agree()["scan"]["id"]
     for token in ("shd_wrong", "", "x"):
         for path, body in (("/network/check-in", {"checker_version": "0.4.0", "state": "home"}),
-                           (f"/network/scans/{scan}", {"stage": "done", "devices": []})):
+                           (f"/network/scans/{scan}", {"stage": "done", "devices": []}),
+                           ("/network/doors/1", {"stage": "done", "answered": True})):
             assert home.mac(path, body, token or "none").status_code == 401
     # Being signed in isn't the same as being the Mac.
     assert home.owner.post("/network/check-in", json={"checker_version": "0.4.0", "state": "home"}).status_code == 401
@@ -838,7 +839,7 @@ def test_the_command_that_turns_it_on(home):
 
 
 def test_this_checker_can_scan():
-    assert checker_download.parse_version(checker_download.checker_version("macos")) >= network_api.NEEDS_CHECKER
+    assert checker_download.parse_version(checker_download.checker_version("macos")) >= network_doors.NEEDS_CHECKER
 
 
 def test_what_the_checker_can_say_is_what_the_server_accepts():

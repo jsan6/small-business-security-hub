@@ -59,6 +59,8 @@ export interface NetworkDevice {
   checklist: string[]
   /** What its model MAY be affected by, newest first. Null: it couldn't be compared, which isn't "fine". */
   weaknesses: { found: { id: string; name: string; added: string }[]; count: number; settled: boolean } | null
+  /** Which doors are open. Null: only for what's yours. */
+  doors: DeviceDoors | null
   whose: Whose | null
   asset: Link | null
   computer: Link | null
@@ -68,6 +70,26 @@ export interface NetworkDevice {
   /** Perhaps the same one, with a new address. */
   maybe_same: Link | null
   add_as: { name: string; asset_type: string; manufacturer: string | null; model: string | null }
+}
+
+/** A kind of door that's open (data/networkDoors.ts), and its port numbers. */
+export interface OpenDoor {
+  door: string
+  numbers: number[]
+  level: 'risky' | 'look' | 'expected'
+  /** You said it's open on purpose. */
+  allowed: boolean
+}
+
+export interface DeviceDoors {
+  /** Why it can't be checked, in one word. */
+  cannot: string | null
+  state: 'waiting' | 'running' | 'done' | 'problem' | null
+  problem: string | null
+  /** Seconds until it may be checked again. */
+  again_in: number
+  /** The last results. `answered` false: silence, which isn't "all closed". */
+  found: { at: string; answered: boolean; open: OpenDoor[]; to_close: string[] } | null
 }
 
 export interface NetworkMac {
@@ -195,6 +217,14 @@ export const addDevices = (ids: number[]) => api.post<NetworkPage>('/network/dev
 
 export const changeDevice = (id: number, change: DeviceChange) =>
   api.patch<NetworkPage>(`/network/devices/${id}`, change).then(page)
+
+/** "Some cheap devices can freeze or restart when checked. Check this device?" Yes. */
+export const checkDoors = (id: number) =>
+  api.post<NetworkPage>(`/network/devices/${id}/doors`, { check_this_device: true }).then(page)
+
+/** Which kinds of door are open on purpose on this device; the others aren't. */
+export const allowDoors = (id: number, onPurpose: string[]) =>
+  api.patch<NetworkPage>(`/network/devices/${id}/doors`, { on_purpose: onPurpose }).then(page)
 
 /** "Whose is it?" null: nobody in particular. */
 export const giveDevices = (ids: number[], whose: Whose | null) =>

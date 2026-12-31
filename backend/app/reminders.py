@@ -45,7 +45,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, network, schemas, score, sealing, tenancy, weaknesses
+from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, network, network_doors, schemas, score, sealing, tenancy, weaknesses
 from .auth import current_user
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
@@ -344,6 +344,33 @@ def _weaknesses(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+# What each kind of open door is called here; the page explains them (frontend/src/data/networkDoors.ts).
+_DOORS = {
+    "ftp": "file transfer without encryption (FTP)", "telnet": "remote sign-in without encryption (Telnet)",
+    "files": "file sharing", "video": "a video stream", "database": "a database", "screen": "remote control of its screen",
+}
+
+
+def _open_doors(db: Session, user: models.User) -> list[dict]:
+    """Risky doors a check found: once for each kind of door on each device."""
+    if user.role != "owner" or network.agreed(db) is None:
+        return []
+    D, C = models.NetworkDevice, models.NetworkDoorCheck
+    found = []
+    checked = select(D, C).join(C, C.device_id == D.id).where(D.answer == "mine", C.results_at.is_not(None))
+    for row, check in db.execute(checked.order_by(D.id)):
+        device = network.describe(row)
+        results = network_doors.found(check, device["kind"])
+        for door in results["to_close"] if results else ():
+            found.append(_reminder(
+                f"network:device:{row.id}:door:{door}", "network_door", "warning",
+                f"{device['called']} has a door open: {_DOORS[door]}",
+                "Open Network to see what it is and how to close it, or to say it's open on purpose.",
+                "Network", check.results_at.date(),
+            ))
+    return found
+
+
 def _wrapped(db: Session, today: date, offset: timedelta = timedelta()) -> list[dict]:
     if today.day > WRAPPED_DAYS:
         return []
@@ -519,6 +546,7 @@ def current(
         + _outdated_checkers(db, user)
         + _new_on_the_network(db, user, offset)
         + _weaknesses(db, user)
+        + _open_doors(db, user)
         + _wrapped(db, today, offset)
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
