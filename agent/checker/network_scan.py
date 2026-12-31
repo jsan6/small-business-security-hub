@@ -2,8 +2,8 @@
 
     look where we are → home? → sweep → Bonjour → SSDP → still home? → report
 
-The network is checked again before every report. If the Mac moved to another
-network during the scan, everything found is thrown away.
+The network is checked again before every step and every report. If the Mac moved
+to another network during the scan, it stops and everything found is thrown away.
 """
 
 from __future__ import annotations
@@ -145,6 +145,10 @@ def scan(
         still_home()
         return only_what_we_promise(found)
 
+    def read_at_home(*page) -> bytes:
+        still_home()
+        return read(*page)
+
     try:
         with open_socket(network) as sock:
             timing = pace()
@@ -155,8 +159,10 @@ def scan(
                 find.sweep(network, sock, timing)
                 if turn == 0:
                     report("found", everyone({}))
+            still_home()
             said = find.ask_bonjour(network, sock, list(neighbours(network.interface, run)), timing)
-            for address, more in find.ask_ssdp(network, sock, read=read).items():
+            still_home()
+            for address, more in find.ask_ssdp(network, sock, read=read and read_at_home).items():
                 said[address] = _merge([said.get(address), more])
     except find.Blocked:
         raise NotAllowed(NO_PERMISSION) from None
