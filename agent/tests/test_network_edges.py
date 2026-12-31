@@ -7,11 +7,13 @@ ones no test noticed. Everything here is made up; nothing real is touched.
 import errno
 import random
 import struct
+import subprocess
 
 import pytest
 
 from checker import network_dns as dns, network_doors as doors, network_find as find, network_here as here
-from checker import network_home, network_run, network_scan
+import check
+from checker import client, network_home, network_run, network_scan
 from checker.macos import CommandResult
 from checker.network_here import NotAllowed
 from checker.network_home import Memory
@@ -293,3 +295,42 @@ def test_waking_a_device_is_one_empty_packet(monkeypatch):
     monkeypatch.setattr(doors.time, "sleep", naps.append)
     doors._wake(network(), CAMERA)
     assert sock.sent == [(b"", (CAMERA, find.DISCARD_PORT))] and sock.closed and naps == [1]
+
+
+# -----------------------------------------
+# A Keychain that can't be read just now
+# -----------------------------------------
+
+def _keychain(monkeypatch, find, token=0):
+    """`security`, with these exit codes for finding the item and for reading its token."""
+    def security(args, _run, stdin=None):
+        if find == "busy":
+            raise subprocess.TimeoutExpired(args, 15)
+        code = token if "-w" in args else find
+        return subprocess.CompletedProcess(args, code, '    "acct"<blob>="http://localhost:5173"\n' if code == 0 else "", "")
+    monkeypatch.setattr(client, "_security", security)
+    did = []
+    monkeypatch.setattr(check.sys, "platform", "darwin")
+    monkeypatch.setattr(network_run, "turn_off", lambda *a: did.append("off") or True)
+    monkeypatch.setattr(network_run, "check_in", lambda *a, **k: did.append("check-in") or "nothing to do")
+    monkeypatch.setattr(check.schedule, "install_network", lambda *a: did.append("on"))
+    return did
+
+
+@pytest.mark.parametrize("find, token", [(0, 36), (0, 51), (36, 36), (1, 1), ("busy", 0)])
+def test_a_locked_or_busy_keychain_doesnt_turn_scanning_off(monkeypatch, capsys, find, token):
+    did = _keychain(monkeypatch, find, token)
+    assert check.main(["--network-check-in", "--quiet"]) == 1
+    assert did == [] and capsys.readouterr() == ("", "")  # nothing in the log either: the next try is in 2 minutes
+
+
+def test_really_unpaired_does(monkeypatch):
+    did = _keychain(monkeypatch, 44)
+    assert check.main(["--network-check-in", "--quiet"]) == 1 and did == ["off"]
+
+
+@pytest.mark.parametrize("find, says", [(44, "pair this Mac first"), (36, "Keychain couldn't be read"), ("busy", "Keychain couldn't be read")])
+def test_turning_it_on_says_which_it_is(monkeypatch, capsys, find, says):
+    did = _keychain(monkeypatch, find, find)
+    assert check.main(["--network-on"]) == 1 and did == []
+    assert says in capsys.readouterr().err

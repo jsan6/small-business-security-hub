@@ -31,6 +31,7 @@ sys.dont_write_bytecode = True
 import argparse  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
+import subprocess  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,8 +68,15 @@ def _network(args) -> int:
             return 1
         return 0
 
-    pairing = client.load_pairing()
+    try:
+        pairing = client.load_pairing()
+        unpaired = pairing is None and client.is_unpaired()
+    except subprocess.TimeoutExpired:  # the Keychain is busy, or waiting for someone to unlock it
+        pairing, unpaired = None, False
     if args.network_on:
+        if pairing is None and not unpaired:
+            print("Not turned on: your Keychain couldn't be read just now. Unlock this Mac and try again.", file=sys.stderr)
+            return 1
         if pairing is None:
             print("Not turned on: pair this Mac first. On the Devices page, click Add a device and run the command it "
                   "shows.", file=sys.stderr)
@@ -85,8 +93,9 @@ def _network(args) -> int:
 
     # --network-check-in, every 2 minutes
     if pairing is None:
-        network_run.turn_off()  # unpaired: nothing to ask, so stop asking
-        return 1
+        if unpaired:
+            network_run.turn_off()  # nothing to ask, so stop asking
+        return 1  # otherwise the Keychain couldn't be read just now: the next try is in 2 minutes
     try:
         done = network_run.check_in(pairing, Memory(), stop=network_run.turn_off)
     except client.ClientError as error:
