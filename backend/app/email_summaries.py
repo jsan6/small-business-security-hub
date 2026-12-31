@@ -45,6 +45,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "risk_stale": ("risk to review", "risks to review"),
     "checklist_review": ("checklist area to review", "checklist areas to review"),
     "backup": ("backup to make", "backups to make"),
+    "backup_copy": ("question about where your backups are kept", "questions about where your backups are kept"),
     "device_quiet": ("computer that hasn't reported in", "computers that haven't reported in"),
     "device_failing": ("computer with settings to fix", "computers with settings to fix"),
     "device_outdated": ("device checker to update", "device checkers to update"),
@@ -52,6 +53,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "domain_certificate": ("website certificate expiring soon", "website certificates expiring soon"),
     "phone_to_fix": ("phone or tablet with settings to fix", "phones or tablets with settings to fix"),
     "phone_recheck": ("phone or tablet to check", "phones or tablets to check"),
+    "bad_day": ("person who may need your help", "people who may need your help"),
     "new_sign_in": ("new sign-in to check", "new sign-ins to check"),
     "email_unconfirmed": ("email address to confirm", "email addresses to confirm"),
 }

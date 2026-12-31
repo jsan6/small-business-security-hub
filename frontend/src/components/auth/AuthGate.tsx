@@ -47,7 +47,7 @@ function Starting() {
 }
 
 /** For what fills the window, so the wait and any problem do too. */
-function WholePage({ children }: { children: ReactNode }) {
+export function WholePage({ children }: { children: ReactNode }) {
   const problem = (
     <main className="flex min-h-screen items-center justify-center bg-[#080d18] px-4">
       <PageProblem />

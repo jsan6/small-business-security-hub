@@ -25,6 +25,7 @@ import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
 import EmailAddress from './EmailAddress'
+import SignOutOthers from './SignOutOthers'
 import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
@@ -872,7 +873,10 @@ export default function Account({
 
       <EmailAddress user={user} onUserChange={onUserChange} />
 
-      <RecentSignIns />
+      <div className="space-y-4">
+        <RecentSignIns />
+        <SignOutOthers />
+      </div>
 
       <EmailSummary user={user} />
 

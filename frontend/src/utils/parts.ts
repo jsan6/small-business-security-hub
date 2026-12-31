@@ -23,11 +23,13 @@ function part<Props extends object>(load: () => Promise<{ default: ComponentType
 
 export const App = part(() => import('../App'))
 export const PrivacyPage = part(() => import('../components/PrivacyPage'))
+export const BadDayPage = part(() => import('../components/badDay/BadDayPage'))
 
 export const Account = part(() => import('../components/Account'))
 export const ActivityPage = part<object>(() => import('../components/SignIns').then((file) => ({ default: file.ActivityPage })))
 export const Admin = part(() => import('../components/Admin'))
 export const AdminFeedback = part(() => import('../components/AdminFeedback'))
+export const BadDayInside = part(() => import('../components/badDay/BadDayInside'))
 export const Devices = part(() => import('../components/Devices'))
 export const DomainCheck = part(() => import('../components/DomainCheck'))
 export const Remediation = part(() => import('../components/Remediation'))
@@ -41,14 +43,15 @@ export const ScoreChart = part(() => import('../components/charts/ScoreChart'))
 export const AgingChart = part(() => import('../components/charts/AgingChart'))
 
 /**
- * Fetch the other pages ahead of time, one by one, once the Overview is up. Opening one
+ * Fetch the other pages ahead of time, one by one, once the Overview is up. The one for
+ * a bad day comes first: it matters most when the connection doesn't work. Opening one
  * is then instant, and still works if the site is updated while this tab is open.
  * A failure is left for when the page is opened: <Later> says so then.
  */
 export async function fetchPagesAhead() {
   const pages = [
-    Account, ActivityPage, Admin, AdminFeedback, Devices, DomainCheck, Remediation, Reports, RiskRegister,
-    SecurityAssessments, Wrapped, ScoreChart,
+    BadDayInside, Account, ActivityPage, Admin, AdminFeedback, Devices, DomainCheck, Remediation, Reports,
+    RiskRegister, SecurityAssessments, Wrapped, ScoreChart,
   ]
   for (const page of pages) await page.fetch().catch(() => {})
 }

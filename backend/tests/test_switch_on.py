@@ -627,7 +627,9 @@ def leave_in_unused_space(path):
     with sqlite3.connect(path) as connection:
         connection.execute("PRAGMA secure_delete = OFF")
         connection.execute("CREATE TABLE gone (value TEXT)")
-        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 500)
+        # Enough pages that later migrations' new tables can't reuse them all: some
+        # SQLite builds (Ubuntu's) wipe a page as it's reused, and nothing would be left to find.
+        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 5000)
         connection.commit()
         connection.execute("DROP TABLE gone")
     connection.close()
