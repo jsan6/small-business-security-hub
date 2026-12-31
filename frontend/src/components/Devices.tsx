@@ -102,7 +102,7 @@ function CommandBox({ command }: { command: string }) {
   )
 }
 
-function PairingPanel({
+export function PairingPanel({
   pairing,
   paired,
   onClose,
@@ -153,7 +153,7 @@ function PairingPanel({
         <div role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-200">
           <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <p>
-            <strong className="font-semibold">{paired.name}</strong> is paired and its first report is below.
+            <strong className="font-semibold">{paired.name}</strong> is paired and has sent its first report.
             {daily
               ? ' If you used the command above, it also set it to send a report every day at 12:30.'
               : ' To have it send results every day, run this on it: '}

@@ -274,6 +274,7 @@ def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dic
             first_seen_at=row.first_seen_at, last_seen_at=row.last_seen_at,
             here=since is None or row.last_seen_at >= since,
             starting=row.starting, steps=sorted(row.steps or {}),
+            checklist=network_steps.checklist(item["kind"], row.is_router),
             whose={"kind": "member", "id": row.user_id} if row.user_id
             else {"kind": "name", "id": row.person_id} if row.person_id else None,
             **linked,

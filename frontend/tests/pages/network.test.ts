@@ -547,3 +547,103 @@ describe('Network, people and cameras', { concurrency: 4 }, () => {
     await page.shows('Some extenders and mesh systems don’t show what’s behind them.')
   }))
 })
+
+describe('Network, one next step for each device', { concurrency: 4 }, () => {
+  const mine = (network: Network, name: string, more: object = {}) => Object.assign(device(network, name), { answer: 'mine', ask: false, ...more })
+  const buttons = (page: Page, name: string) => page.run<string[]>(`[...${row(name)}.querySelectorAll('button')].map((item) => item.innerText.trim())`)
+
+  test('a camera gets its own checklist, one step at a time', () => onNetwork((network) => {
+    mine(network, 'Garage camera')
+  }, async (page, site, network) => {
+    await page.shows('Yours (3)')
+    assert.ok(!(await buttons(page, 'Kitchen speaker')).includes('Protect it'), 'offered before it’s yours')
+    await inRow(page, 'Garage camera', 'Protect it')
+    await page.until('focus on it', async () => (await focused(page)) === 'protect-4')
+    await page.shows('Install what’s there, and turn on automatic updates')
+    for (const title of ['Give its account a password of its own', 'Turn on two-step sign-in for its account', 'Move it to your guest network']) await page.shows(title)
+    assert.doesNotMatch(await page.text(), /Whoever can sign in to the account can watch/)
+    device(network, 'Garage camera').steps = ['update']
+    await page.click('I’ve done this')
+    await page.shows('1 of 4 steps done')
+    await page.shows('Whoever can sign in to the account can watch, from anywhere.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { update: true } }])
+    device(network, 'Garage camera').steps = ['guest', 'password', 'two_step', 'update']
+    await page.click('I’ve done this')
+    await page.shows('All 4 steps done')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4')[1], { steps: { password: true } })
+    assert.doesNotMatch(await page.text(), /protected|secure now/i)
+  }))
+
+  test('a phone: the check opens right here, and the two are linked', () => onNetwork((network) => {
+    mine(network, 'Kitchen speaker', { kind: 'phone', checklist: [], called: 'Sam’s iPhone', name: 'Sam’s iPhone', whose: { kind: 'member', id: 1 } })
+  }, async (page, site) => {
+    const phone = { ...site.answers['/mobile-devices'][0], id: 88, name: 'Sam’s iPhone', kind: 'iphone' }
+    site.answers['POST /mobile-devices'] = phone
+    await page.shows('Yours (3)')
+    await inRow(page, 'Sam’s iPhone', 'Run the phone check')
+    await page.shows('with the phone in your hand')
+    assert.deepEqual(sentTo(site, 'POST /mobile-devices'), [])
+    await page.click('Start the check')
+    await page.shows('Question 1 of')
+    assert.deepEqual(sentTo(site, 'POST /mobile-devices'), [{ name: 'Sam’s iPhone', kind: 'iphone', owner_user_id: 1 }])
+    await page.run(`document.querySelector('dialog button[aria-label="Close without saving"]').click()`)
+    await page.shows('Linked to Sam’s iPhone on your Devices page.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ phone_id: 88 }])
+  }))
+
+  test('a phone we can’t tell the kind of: it asks, and never makes a second one', () => onNetwork((network) => {
+    mine(network, 'Kitchen speaker', { kind: 'phone', checklist: [] })
+  }, async (page, site) => {
+    site.answers['POST /mobile-devices'] = { ...site.answers['/mobile-devices'][0], id: 88, kind: 'android' }
+    await page.shows('Yours (3)')
+    await inRow(page, 'Kitchen speaker', 'Run the phone check')
+    await page.click('Start the check')
+    await page.shows('Choose what it is first.')
+    assert.deepEqual(sentTo(site, 'POST /mobile-devices'), [])
+    await page.run(`{ const list = ${row('Kitchen speaker')}.querySelector('select')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'android')
+      list.dispatchEvent(new Event('change', { bubbles: true })) }`)
+    await page.click('Start the check')
+    await page.shows('Question 1 of')
+    // Linking fails: trying again uses the one that was added.
+    delete site.answers['PATCH /network/devices/3']
+    await page.run(`document.querySelector('dialog button[aria-label="Close without saving"]').click()`)
+    await page.until('the reason', async () => page.run<boolean>(`Boolean(document.querySelector('main [role=alert]')?.innerText)`))
+    await page.click('Start the check')
+    await page.shows('Question 1 of')
+    assert.deepEqual(sentTo(site, 'POST /mobile-devices'), [{ name: 'Kitchen speaker', kind: 'android', owner_user_id: null }])
+  }))
+
+  test('a computer: the command, and it’s linked only after a yes', () => onNetwork((network) => {
+    mine(network, 'Kitchen speaker', { kind: 'computer', checklist: [], called: 'Den laptop', name: 'Den laptop' })
+  }, async (page, site) => {
+    await page.shows('Yours (3)')
+    await inRow(page, 'Den laptop', 'Install the checker on it')
+    await page.shows('It works on a Mac or a Windows PC.')
+    assert.ok(!site.asked.includes('/devices/pairing-codes'), 'a code was made before anyone asked')
+    await page.click('Show me the command')
+    await page.shows('Paste this command')
+    site.answers['/devices'] = [...site.answers['/devices'], { ...site.answers['/devices'][0], id: 77, name: 'New laptop' }]
+    await page.shows('Is New laptop this device?')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [])
+    await page.click('Yes, link them')
+    await page.shows('Linked to New laptop on your Devices page.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ computer_id: 77 }])
+  }))
+
+  test('a computer that has the checker already can be chosen, but not one that’s taken', () => onNetwork((network, site) => {
+    mine(network, 'Kitchen speaker', { kind: 'computer', checklist: [], called: 'Den laptop', name: 'Den laptop' })
+    const [first] = site.answers['/devices']
+    site.answers['/devices'] = [{ ...first, id: 1, name: 'Study Mac' }, { ...first, id: 5, name: 'Attic PC' }]
+  }, async (page, site) => {
+    await page.shows('Yours (3)')
+    await inRow(page, 'Den laptop', 'Install the checker on it')
+    await page.shows('Does it have the checker already?')
+    const list = `${row('Den laptop')}.querySelector('select')`
+    assert.deepEqual(await page.run(`[...${list}.options].map((item) => item.text)`), ['Choose which one', 'Attic PC'])
+    await page.run(`{ Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(${list}, '5');
+      ${list}.dispatchEvent(new Event('change', { bubbles: true })) }`)
+    await page.shows('Linked to Attic PC on your Devices page.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ computer_id: 5 }])
+  }))
+})
