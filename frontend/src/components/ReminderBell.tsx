@@ -14,6 +14,7 @@ import {
   Hourglass,
   KeyRound,
   Laptop,
+  LifeBuoy,
   LogIn,
   RefreshCw,
   ShieldAlert,
@@ -53,6 +54,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Two-step sign-in': 'Two-step sign-in',
   'Change password': 'Change password',
   'Your email address': 'Your email address',
+  Overview: 'Overview',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -72,6 +74,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   two_step_off: ShieldCheck,
   two_step_alert: KeyRound,
   new_sign_in: LogIn,
+  bad_day: LifeBuoy,
   email_unconfirmed: AtSign,
 }
 
@@ -142,9 +145,12 @@ interface Undo {
 export default function ReminderBell({
   refreshKey,
   onNavigate,
+  onHacked,
 }: {
   refreshKey: number
   onNavigate: (page: ReminderPage) => void
+  /** "I think I got hacked", for a sign-in that wasn't them. */
+  onHacked: () => void
 }) {
   const { data, loading, load } = useReminders(refreshKey)
   const { profile } = useWorkspace()
@@ -335,14 +341,25 @@ export default function ReminderBell({
                         </p>
                         <p className="mt-0.5 break-words text-xs leading-5 text-slate-400">{item.detail}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                          <button
+                          {/* There's nothing to open about someone else's bad day: it's private. */}
+                          {item.kind !== 'bad_day' && <button
                             type="button"
                             onClick={() => go(item)}
                             className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
                           >
                             {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${pageName(PAGE_LABELS[item.page], profile)}`}{' '}
                             <ArrowRight size={13} aria-hidden="true" />
-                          </button>
+                          </button>}
+                          {item.kind === 'new_sign_in' && <button
+                            type="button"
+                            onClick={() => {
+                              setOpen(false)
+                              onHacked()
+                            }}
+                            className="font-medium text-cyan-300 hover:underline"
+                          >
+                            No, show me what to do
+                          </button>}
                           {item.kind !== 'new_sign_in' && <button
                             type="button"
                             disabled={busy}

@@ -717,12 +717,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "bad_day"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address", "Overview"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 
@@ -1088,3 +1088,85 @@ class UsageEventTotals(BaseModel):
 class UsageSummary(BaseModel):
     week_starts: list[datetime]
     events: list[UsageEventTotals]
+
+
+# -----------------------------------------
+# "I think I got hacked" (see bad_day.py)
+# -----------------------------------------
+
+class SignedOutOthers(BaseModel):
+    signed_out: int
+
+
+class SignInChange(BaseModel):
+    action: str
+    occurred_at: datetime
+    by_you: bool
+
+
+class NoticedDevice(BaseModel):
+    name: str
+    kind: Literal["computer", "phone"]
+    # None when it was never checked.
+    to_fix: int | None
+    checked_at: datetime | None
+
+
+class Noticed(BaseModel):
+    days: int
+    new_devices: list[LoginEventRead]
+    wrong_passwords: int
+    wrong_codes: int
+    changes: list[SignInChange]
+    devices: list[NoticedDevice]
+
+
+BadDayHappened = Literal["signin", "email", "money", "device", "clicked", "code", "files", "unsure"]
+BadDayAccount = Literal["email", "bank", "apple", "google", "microsoft", "hub", "phone", "other"]
+# A step's id in frontend/src/data/badDay.ts. Too short for anything private.
+BadDayStep = Annotated[str, StringConstraints(pattern=r"^[a-z]+(-[a-z]+){1,3}$", max_length=30)]
+
+
+class BadDaySave(BaseModel):
+    """Only choices, never free text, so nobody can type a password into it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    happened: list[BadDayHappened] = Field(max_length=8)
+    accounts: list[BadDayAccount] = Field(max_length=8)
+    can_sign_in: Literal["yes", "no", "unknown"] | None = None
+    in_us: bool = True
+    marks: dict[BadDayStep, Literal["done", "skipped"]] = Field(max_length=60)
+    finished: bool = False
+    # At home, whether the other owners may know. Only counts the first time.
+    tell_owner: bool | None = None
+
+
+class BadDayMark(BaseModel):
+    how: Literal["done", "skipped"] = Field(alias="as")
+    at: datetime
+
+
+class BadDayAnswers(BaseModel):
+    happened: list[BadDayHappened]
+    accounts: list[BadDayAccount]
+    can_sign_in: Literal["yes", "no", "unknown"] | None
+    in_us: bool
+    marks: dict[str, BadDayMark]
+
+
+class BadDayRead(BaseModel):
+    started_at: datetime
+    changed_at: datetime
+    finished_at: datetime | None
+    owner_told: bool
+    # None with `unreadable` when the data key it needs isn't here.
+    answers: BadDayAnswers | None
+    unreadable: bool
+
+
+class BadDayWhoKnows(BaseModel):
+    """Which owners would see that this person started, and whether that's up to them."""
+
+    names: list[str]
+    choice: Literal["always", "ask", "nobody"]

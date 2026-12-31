@@ -5,7 +5,10 @@ import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
 import { startBrowser, startSite, type Page, type Site } from './browser.ts'
 
-const PAGES = ['Account', 'Admin', 'AdminFeedback', 'Devices', 'DomainCheck', 'Remediation', 'Reports', 'RiskRegister', 'SecurityAssessments', 'SignIns', 'Wrapped']
+const PAGES = [
+  'Account', 'Admin', 'AdminFeedback', 'BadDayInside', 'Devices', 'DomainCheck', 'Remediation', 'Reports', 'RiskRegister',
+  'SecurityAssessments', 'SignIns', 'Wrapped',
+]
 /** A name in the menu, its file, and something only that page says. */
 const OPENS = [
   ['Devices', 'Devices-', 'Phones and tablets can’t run the checker'], ['Risk Register', 'RiskRegister-', 'Add Risk'], ['Remediation', 'Remediation-', 'New Action'],
@@ -101,6 +104,25 @@ describe('The app comes in parts', { concurrency: 4 }, () => {
     await page.click('Reports', 'aside')
     await page.shows('Print / Save PDF')
   }))
+
+  test('the page for a bad day is fetched before the others, so it’s there if the connection goes', () => visit((site) => {
+    site.files.set('Account-', 'missing')
+  }, async (site, page) => {
+    await page.until('the last page', async () => has(site, 'Wrapped'))
+    const order = [...site.served.keys()].filter((name) => PAGES.some((start) => name.startsWith(`${start}-`)))
+    assert.match(order[0], /^BadDayInside-/)
+  }))
+
+  test('the public page for a bad day needs neither the app nor the server', () => visit((site) => {
+    Object.keys(site.answers).forEach((path) => site.failing.set(path, 'dropped'))
+  }, async (site, page) => {
+    await page.shows('You’re not in trouble')
+    assert.ok(!has(site, 'App'))
+  }, 'hacked'))
+
+  test('it says so when its file is gone', () => visit((site) => site.files.set('BadDayPage-', 'missing'), async (_site, page) => {
+    await page.shows('This page couldn’t be opened')
+  }, 'hacked'))
 
   test('even the first page says so when its file is gone', () => visit((site) => site.files.set('App-', 'missing'), async (site, page) => {
     await page.shows('This page couldn’t be opened.')
