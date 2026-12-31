@@ -15,6 +15,8 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Workspace data | Assets, assessments, risks, tasks, domains, settings, score history, reminder state | Until deleted |
 | Computers | Name, model, OS, token hash; reports with each check's result and evidence (**encrypted**) | Newest **90** reports per computer |
 | Phones | Name, type, owner; checklist answers (**encrypted**) | Newest **20** checks per phone |
+| Network page: devices found | Each one's hardware address, addresses on the network, names, maker, model, and what it announced (**encrypted**). Its type, your answer and when it was seen stay readable | Removed after **90 days** without being seen, or when you turn scanning off |
+| Network page: the rest | Who agreed to scanning and when, the answers about the network, which Macs scan and the one word each last said (such as "home"), the newest **50** scans (when, how many devices). Names you make up for people (**encrypted**) | Until you turn scanning off. The audit log keeps that it was turned on and off |
 | Sign-in records | Time, outcome, IP address, browser, OS, device type; city and country only if a GeoLite2 file is installed | **90 days** (removed by the hourly job in `app.serve`, and now and then during sign-ins) |
 | Codes sent by email (`email_codes`) | Which account (empty if someone asked to reset an email that has none; what was typed is never kept), the new address if you're changing yours, when, tries left, a hash of the asking browser's cookie, and a hash of the code that can't be checked without the data key. **Never the code itself.** Never in "Download my data" | Each works for 15 minutes; the hourly job then deletes it |
 | Failed sign-ins with an email that has no account | Time, IP address, browser, in a sign-in record and an audit entry that belong to no workspace. **Never what was typed**: people sometimes type their password into the email box | **30 days** (`login_events.UNKNOWN_ACCOUNT_RETENTION`) |
@@ -32,7 +34,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 
 **Gaps to decide on before a wider launch:** the rows marked "no limit yet" above. The privacy page says "until you delete it" for those, which is true today. Adding limits (for example the audit log after a year) is a small, separate change.
 
-**Encrypted** means encrypted in the database with a key kept apart from it ([decision 3](decisions.md)), so a stolen database file or backup doesn't show it. Phone checklist answers are also copied into the audit log, encrypted there too. Names, emails, device names and models, and everything people type stay readable. "Download my data" gives readable check results, and says so. It leaves out the two-step secret.
+**Encrypted** means encrypted in the database with a key kept apart from it ([decision 3](decisions.md)), so a stolen database file or backup doesn't show it. Phone checklist answers are also copied into the audit log, encrypted there too. Names, emails, the names and models of computers and phones you add, and everything people type stay readable. Names on the Network page are encrypted, but adding one of those devices to your assets makes a readable copy of its name there. "Download my data" gives readable check results, and says so. It leaves out the two-step secret.
 
 ## Outside services
 
@@ -40,6 +42,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 - **Email**, only when `EMAIL_MODE=smtp`: the summaries go through the configured SMTP provider. The privacy page mentions it only when it's on.
 - **Domain check:** looks up the domain the person types (DNS) and connects to it.
 - **Have I Been Pwned (leaked-password check)**, on unless `PASSWORD_BREACH_CHECK=off`: when a password is set, and after each sign-in, the server sends the first 5 characters of the password's SHA-1 hash to `api.pwnedpasswords.com` and gets back 800 to 1,000 hash endings (with `Add-Padding: true`, so the reply's size gives nothing away). The match is done on our server, so the service never learns the password, its full hash or whether it matched. Nothing about the check is stored or logged; after sign-in only a yes/no is kept in memory for that session. Their terms ask for no key and no attribution for this API; the privacy page names them anyway.
+- **Network scans:** nothing about your devices is sent to any outside service. Makers are looked up in a list kept on this server. If `SECURITY_HUB_MAKER_LIST=on` (it's off unless someone sets it), the server downloads that public list from the IEEE once a month, and sends nothing about you.
 - **Hosting:** on a hosted copy, the hosting and database provider stores the data.
 - **Sentry** (planned): add it to the privacy page *before* switching it on.
 

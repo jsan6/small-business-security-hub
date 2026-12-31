@@ -26,13 +26,13 @@ from .admin_api import router as admin_router
 from .feedback import router as feedback_router
 from .usage import router as usage_router
 from .deletion import router as deletion_router
-from .network_api import router as network_router
 from .privacy import router as privacy_router
 from .two_step_api import router as two_step_router
 from .password_reset_api import router as password_reset_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 from . import pwned_passwords
+from .network_api import router as network_router
 
 #browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
 from fastapi.middleware.cors import CORSMiddleware
@@ -661,6 +661,7 @@ app.include_router(users_router)
 app.include_router(audit_router)
 app.include_router(backup_router)
 app.include_router(workspace_router)
+app.include_router(network_router)
 app.include_router(reminders_router)
 app.include_router(devices_router)
 app.include_router(wrapped_router)
@@ -674,7 +675,6 @@ app.include_router(admin_router)
 app.include_router(feedback_router)
 app.include_router(usage_router)
 app.include_router(deletion_router)
-app.include_router(network_router)
 app.include_router(privacy_router)
 app.include_router(two_step_router)
 app.include_router(email_address_router)

@@ -235,7 +235,7 @@ cd frontend && npm run build && cd ../backend
 python -m app.serve
 ```
 
-`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing. The one thing it takes away is who has confirmed their email address, because the older code doesn't know about that.
+`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing. It takes away two things the older code doesn't know about: who has confirmed their email address, and everything on the Network page.
 
 **Option B: go back to the backup.** Switch the code first, then restore. It doesn't need your key, and **you lose everything saved since the update**. If you restore first, the newer code encrypts the backup again.
 

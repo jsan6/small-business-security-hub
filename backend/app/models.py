@@ -895,6 +895,41 @@ class MobileCheck(WorkspaceScoped, Base):
     answers = sealed_property("answers")
 
 
+class EmailPreference(WorkspaceScoped, Base):
+    """One person's weekly email summary setting (see email_summaries.py). Off until they turn it on."""
+
+    __tablename__ = "email_preferences"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+
+    weekly_summary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # IANA name from their browser, e.g. "America/New_York". Summaries go out
+    # on Monday after 8:00 there.
+    time_zone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
+
+    # The ISO week last dealt with ("2026-W52"), sent or quiet, so a week is
+    # never sent twice, even after a restart.
+    last_week: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # The most recent failure, shown to the person; cleared by the next success.
+    last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # SHA-256 of the unsubscribe secret in each of the most recent emails,
+    # newest first, so links in recent emails keep working. Never the secrets.
+    unsubscribe_hashes: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
 class NetworkHome(WorkspaceScoped, Base):
     """That someone agreed to scan their home (or office) network, and their answers about it.
 
@@ -1046,41 +1081,6 @@ class NetworkDevice(WorkspaceScoped, Base):
     )
     person_id: Mapped[int | None] = mapped_column(
         ForeignKey("network_people.id", ondelete="SET NULL"), index=True, nullable=True
-    )
-
-
-class EmailPreference(WorkspaceScoped, Base):
-    """One person's weekly email summary setting (see email_summaries.py). Off until they turn it on."""
-
-    __tablename__ = "email_preferences"
-
-    id: Mapped[int] = mapped_column(Id, primary_key=True)
-
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
-    )
-
-    weekly_summary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-
-    # IANA name from their browser, e.g. "America/New_York". Summaries go out
-    # on Monday after 8:00 there.
-    time_zone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)
-
-    # The ISO week last dealt with ("2026-W52"), sent or quiet, so a week is
-    # never sent twice, even after a restart.
-    last_week: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-
-    # The most recent failure, shown to the person; cleared by the next success.
-    last_error: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    last_error_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-
-    # SHA-256 of the unsubscribe secret in each of the most recent emails,
-    # newest first, so links in recent emails keep working. Never the secrets.
-    unsubscribe_hashes: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
-
-    updated_at: Mapped[datetime] = mapped_column(
-        UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
     )
 
 

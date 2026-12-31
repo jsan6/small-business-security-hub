@@ -6,8 +6,7 @@ If that table ever names no key, something is wrong, so nothing is saved
 readable instead: the site won't start, and saving one of these values fails.
 
 What's covered: two-step secrets, device reports' checks, phone check answers
-(and their copies in the audit log), domain check results, and what a scan of
-the home network found (hardware addresses, names, announcements).
+(and their copies in the audit log), and domain check results.
 
 How: AES-256-GCM from the `cryptography` package, with a new random 96-bit nonce
 every time. A stored value looks like this:
@@ -317,11 +316,11 @@ def reminder_name(connection, name: str) -> str:
 
 SEALED_COLUMNS = {
     "users": ("two_step_secret",),
+    "network_devices": ("seen",),  # what a scan found: hardware addresses, names, announcements
+    "network_people": ("name",),
     "device_reports": ("checks",),
     "mobile_checks": ("answers",),
     "domain_scans": ("results",),
-    "network_devices": ("seen",),
-    "network_people": ("name",),
 }
 
 

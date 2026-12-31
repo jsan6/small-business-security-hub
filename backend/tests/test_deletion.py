@@ -6,6 +6,7 @@ of its members leaves); B must be exactly as it was.
 """
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,6 +36,7 @@ def new_client():
 
 def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, phone_id: int) -> None:
     """Rows for the tables the API can't fill without a network or a clock."""
+    now = datetime.now(timezone.utc)
     with Session() as db:
         tenancy.use_workspace(db, workspace_id)
         db.add_all([
@@ -43,6 +45,11 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
             models.EmailPreference(user_id=user_id, weekly_summary=True, time_zone="UTC", unsubscribe_hashes=["x"]),
             models.DomainScan(domain_id=domain_id, kind="verified", results={"checks": []}),
             models.MobileCheck(mobile_device_id=phone_id, done=1, not_done=0, answers={"find_my": "done"}),
+            models.NetworkHome(agreed_at=now, agreed_by_user_id=user_id),
+            models.NetworkMac(device_id=db.scalar(select(models.Device.id)), checked_in_at=now, state="home", checker_version="0.4.0", stop=False),
+            models.NetworkScan(asked_at=now, asked_by_user_id=user_id, this_is_home=True, state="done"),
+            models.NetworkPerson(name="Kids"),
+            models.NetworkDevice(seen={"names": ["Kitchen TV"]}, is_router=False, starting=True, first_seen_at=now, last_seen_at=now),
         ])
         db.commit()
 

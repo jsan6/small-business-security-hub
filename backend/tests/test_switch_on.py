@@ -594,6 +594,32 @@ def test_undoing_takes_away_confirmed_addresses_and_codes_and_says_so(real):
 
 
 @sqlite_only
+def test_undoing_takes_away_the_network_page_and_says_so(real, key):  # noqa: F811
+    """What it found is encrypted too, so those values must go without counting as lost ones."""
+    assert apply()[0] == 0
+    code, said = undo("no")
+    assert code == 1 and "Network page" not in said and "This stores 5 values" in said
+    with sqlite3.connect(real) as connection:
+        for table, place, value in (
+            ("network_people", "name", "Kids"), ("network_devices", "seen", {"names": ["Kitchen TV"]}),
+        ):
+            sealed = json.dumps(sealing.seal(value, key, table, place, 1))
+            if table == "network_people":
+                connection.execute("INSERT INTO network_people (id, name, workspace_id) VALUES (1, ?, 1)", (sealed,))
+            else:
+                connection.execute(
+                    "INSERT INTO network_devices (id, seen, is_router, starting, first_seen_at, last_seen_at, workspace_id) "
+                    "VALUES (1, ?, 0, 0, '2026-12-31', '2026-12-31', 1)", (sealed,))
+    connection.close()
+    assert len(switch_on.read(real, encrypted=True).values) == 7
+    code, said = undo()
+    assert code == 0, said
+    assert "The devices it found and your answers there are lost" in said
+    assert "This stores 5 values" in said and "5 values are stored readable again" in said
+    assert backup.read_revision(real) == BEFORE and b"Kitchen TV" not in real.read_bytes()
+
+
+@sqlite_only
 def test_undoing_works_from_the_encryption_version_itself(real):
     """Someone who updated the code, and not yet the database."""
     assert apply()[0] == 0

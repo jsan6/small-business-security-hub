@@ -68,8 +68,7 @@ NOT_STORED = {
 }
 
 # Kept inside a JSON column, which has no length.
-IN_JSON = {"DeviceCheck", "MobileCheckCreate.answers", "NetworkFound", "NetworkBehind", "NetworkAnswers",
-           "NetworkDeviceUpdate.name"}
+IN_JSON = {"DeviceCheck", "MobileCheckCreate.answers"}
 
 
 def _routes(routes):
@@ -79,6 +78,9 @@ def _routes(routes):
         inner = getattr(route, "original_router", route)
         if inner is not route or hasattr(route, "routes"):
             yield from _routes(inner.routes)
+
+
+IN_JSON |= {"NetworkFound", "NetworkBehind", "NetworkAnswers", "NetworkDeviceUpdate.name"}
 
 
 def _models_in(annotation):
