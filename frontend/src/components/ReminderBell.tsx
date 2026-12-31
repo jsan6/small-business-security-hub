@@ -64,6 +64,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   risk_stale: Hourglass,
   checklist_review: ClipboardCheck,
   backup: DatabaseBackup,
+  backup_copy: DatabaseBackup,
   device_quiet: Laptop,
   device_failing: ShieldAlert,
   device_outdated: RefreshCw,
@@ -76,6 +77,12 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   new_sign_in: LogIn,
   bad_day: LifeBuoy,
   email_unconfirmed: AtSign,
+}
+
+/** These ask a question, so putting them away is an answer: its button, and what's said after. */
+const ANSWERS: Partial<Record<Reminder['kind'], { label: string; done: (title: string) => string }>> = {
+  new_sign_in: { label: 'Yes, it was me', done: (title) => `Thanks. ${title} was you.` },
+  backup_copy: { label: 'Yes, I copied it', done: () => 'Thanks. We’ll ask again next month.' },
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {
@@ -329,6 +336,7 @@ export default function ReminderBell({
               {items.map((item) => {
                 const Icon = KIND_ICONS[item.kind]
                 const severity = SEVERITY_STYLES[item.severity]
+                const answer = ANSWERS[item.kind]
                 return (
                   <li key={item.key} className="relative px-4 py-3">
                     <span aria-hidden="true" className={`absolute inset-y-3 left-0 w-1 rounded-r ${severity.bar}`} />
@@ -378,17 +386,11 @@ export default function ReminderBell({
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => run(
-                              () => dismissReminder(item.key),
-                              item.kind === 'new_sign_in' ? `Thanks. ${item.title} was you.` : `Dismissed: ${item.title}`,
-                              item.key,
-                            )}
-                            aria-label={item.kind === 'new_sign_in' ? `Yes, it was me: ${item.title}` : `Dismiss: ${item.title}`}
+                            onClick={() => run(() => dismissReminder(item.key), answer ? answer.done(item.title) : `Dismissed: ${item.title}`, item.key)}
+                            aria-label={`${answer?.label ?? 'Dismiss'}: ${item.title}`}
                             className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
                           >
-                            {item.kind === 'new_sign_in'
-                              ? <><Check size={13} aria-hidden="true" /> Yes, it was me</>
-                              : <><X size={13} aria-hidden="true" /> Dismiss</>}
+                            {answer ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />} {answer?.label ?? 'Dismiss'}
                           </button>
                         </div>
                       </div>
