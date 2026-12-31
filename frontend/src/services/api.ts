@@ -810,19 +810,31 @@ export async function createBackup(): Promise<BackupFile> {
   return response.data
 }
 
-export async function downloadBackup(name: string): Promise<void> {
-  const response = await api.get<Blob>(`/backups/${encodeURIComponent(name)}`, {
-    responseType: 'blob',
-    timeout: 300000,
-  })
+/** `code`: when two-step sign-in is on. */
+export async function downloadBackup(name: string, password: string, code?: string): Promise<void> {
+  const response = await api
+    .post<Blob>(`/backups/${encodeURIComponent(name)}/download`, { password, code }, { responseType: 'blob', timeout: 300000 })
+    .catch(async (error: unknown) => {
+      // A file was expected, so the reason ("That password isn't right.") arrives as one too.
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
+      }
+      throw error
+    })
   saveDownload(response.data, response.headers['content-disposition'], name)
 }
 
+/** The password again (and the two-step code when it's on). The answer is good for one restore, for 10 minutes. */
+export async function allowRestore(password: string, code?: string): Promise<string> {
+  const response = await api.post<{ permission: string }>('/backups/restore/permission', { password, code })
+  return response.data.permission
+}
+
 /** Replaces ALL data with the backup. Everyone is signed out afterwards. */
-export async function restoreBackup(file: File): Promise<{ previous_data_backup: string }> {
+export async function restoreBackup(file: File, permission: string): Promise<{ previous_data_backup: string }> {
   const response = await api.post<{ previous_data_backup: string }>('/backups/restore', file, {
     params: { filename: file.name },
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Restore-Permission': permission },
     timeout: 600000,
   })
   return response.data
