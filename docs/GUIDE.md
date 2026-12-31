@@ -369,6 +369,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | New device on your Wi-Fi | A network scan found a device after the first day, and nobody has answered for it yet. One reminder per device: once answered or dismissed, it never comes back. A device behind an extender that gives no name is left out, because only its address is known and that moves from device to device; the Network page still lists it | Owners |
+| Known weakness | A device of yours is a model on the public list of [known weaknesses](#known-weaknesses). Goes away once you say you updated it; a newer weakness for the same device brings it back once | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
@@ -489,12 +490,22 @@ From 0 to 100, on the Network page. A tenth of it counts in the [security score]
 | Network setup | 30 | Your answers about the router: admin password changed (10), updates (8), WPA2 or WPA3 (7), a guest network (5) |
 | Check results | 30 | Not there yet: checking your devices for open doors |
 | What you've done here | 20 | Devices you looked at (8), steps finished for what isn't yours (5), checklists of your devices (7) |
-| Known weaknesses | 20 | Not there yet: comparing your devices with public lists |
+| Known weaknesses | 20 | The share of your devices that aren't on a public list of [known weaknesses](#known-weaknesses), or that you updated since. A model that *may* be affected costs half its share, because yours may be fixed already |
 
 - **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 8 checks", and shows no number until 3 are checked.
 - **What helps most** shows up to three fixes. "+24" is exactly what the score would go up by.
 - **Up 6 since last week** compares with the score a week ago, and says so if a different number of things was checked then.
 - A new router starts over: your answers about the old one are dropped.
+
+### Known weaknesses
+
+Security Hub can compare the models of your devices with CISA's public list of weaknesses that attackers have used.
+
+- **It only ever says "may be affected".** The list names models, not versions, so an update may have fixed yours already.
+- **Most devices can't be compared,** because they don't tell the network their exact model. Computers, phones, tablets and anything by Apple, Google or Microsoft aren't compared either: the list names their system, not their model. That counts as "not checked", never as "fine".
+- **I've updated it** settles a device until something newer is listed for it.
+- **Nothing about your devices is sent out.** The server downloads the whole list and compares here. Opening a weakness in the public database is an ordinary link, and only asks for that weakness's number.
+- **It's off** unless whoever runs the server sets `SECURITY_HUB_WEAKNESS_LIST=on`. Then the list is downloaded at most once a day, into `backend/lists/`.
 
 To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
 

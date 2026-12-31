@@ -6,6 +6,7 @@ import {
 } from '../../services/network'
 import { KINDS, kindOf, kindText } from '../../data/deviceKinds'
 import { nextFor } from '../../data/networkSteps'
+import Weakness from './Weakness'
 import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type Actions } from './ui'
 import Protect, { ProtectButton } from './Protect'
 import Whose from './Whose'
@@ -58,6 +59,12 @@ function Details({ device, devices, people, actions, giving }: {
           {device.maker ?? (device.private_address ? 'Hidden, because it uses a private address' : 'Unknown')}
         </Fact>
         {device.model && <Fact label="Model">{device.model}</Fact>}
+        {device.weaknesses && (
+          <Fact label="Known weaknesses">
+            {!device.weaknesses.count ? 'Nothing on the public list for this model'
+              : device.weaknesses.settled ? 'On the public list, and you updated it since' : 'This model may be affected'}
+          </Fact>
+        )}
         {device.announced_names.length > 0 && <Fact label="Calls itself">{device.announced_names.join(', ')}</Fact>}
         <Fact label="Address on your network">{device.addresses.join(', ') || 'Unknown'}</Fact>
         <Fact label="Hardware address">
@@ -266,6 +273,8 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
           )}
         </div>
       )}
+
+      {!onChoose && <Weakness device={device} actions={actions} />}
 
       <div id={protectId} className="md:ml-[3.25rem]">
         {protecting && !giving && (

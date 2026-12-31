@@ -72,6 +72,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   two_step_alert: KeyRound,
   email_unconfirmed: AtSign,
   network_new: Wifi,
+  network_weakness: ShieldAlert,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

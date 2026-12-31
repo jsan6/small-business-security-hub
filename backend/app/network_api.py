@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, network, network_score, network_steps, network_types, schemas, sealing, usage
+from . import checker_download, models, network, network_score, network_steps, network_types, schemas, sealing, usage, weaknesses
 from .audit import Audit
 from .auth import get_audit, require_owner
 from .database import get_db
@@ -299,6 +299,7 @@ def _score(db: Session, place: models.NetworkHome, devices: list[dict], now) -> 
     if place.first_scan_at is None:
         return None
     score = network_score.work_out(place.answers or {}, devices)
+    score["weakness_list"] = weaknesses.list_date()
     score["trend"] = network_score.trend(db, score["score"], score["checked"], now)
     network_score.record(db, score["score"], score["checked"], now)
     return score
@@ -629,7 +630,9 @@ def update_device(
         steps = dict(device.steps or {})
         for key, done in given["steps"].items():
             if done:
-                steps.setdefault(key, models.utc_now().date().isoformat())
+                today = models.utc_now().date().isoformat()
+                # Updated again, for something listed since: the new date is the one that counts.
+                steps[key] = today if key == network_steps.UPDATED else steps.get(key, today)
             else:
                 steps.pop(key, None)
         device.steps = steps or None

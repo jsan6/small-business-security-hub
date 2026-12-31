@@ -1,7 +1,7 @@
 import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react'
 
 import type { NetworkFix, NetworkScore } from '../../services/network'
-import { CHECKS, PARTS } from '../../data/networkScore'
+import { CHECKS, NO_MODELS, PARTS } from '../../data/networkScore'
 import { SCORE_BAND_LABELS, scoreBand } from '../../utils/score'
 import { card, heading, linkButton, plural, primaryButton } from './ui'
 
@@ -95,7 +95,7 @@ export default function ScoreCard({ score, onFix, onAnswer }: {
                 <p className="mt-0.5 text-xs text-slate-400">{part.most} points when everything here is checked</p>
               )}
               {part.points === null && part.key !== 'setup' ? (
-                <p className="mt-1 text-sm text-slate-400">{PARTS[part.key].none}.</p>
+                <p className="mt-1 text-sm text-slate-400">{part.key === 'weaknesses' && score.weakness_list ? NO_MODELS : PARTS[part.key].none}.</p>
               ) : (
                 <ul className="mt-2 space-y-2 text-sm">
                   {part.checks.map((check) => (

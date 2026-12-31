@@ -5,8 +5,11 @@ export const PARTS: Record<string, { title: string; none: string }> = {
   setup: { title: 'Network setup', none: 'Nothing answered yet' },
   checks: { title: 'Check results', none: 'Checking your devices for open doors comes later' },
   actions: { title: 'What you’ve done here', none: 'Nothing yet' },
-  weaknesses: { title: 'Known weaknesses', none: 'Comparing your devices with public lists comes later' },
+  weaknesses: { title: 'Known weaknesses', none: 'This Security Hub doesn’t have the public list to compare your devices with' },
 }
+
+/** There is a list, but nothing to compare with it. */
+export const NO_MODELS = 'None of your devices tells us its exact model, so there’s nothing to compare'
 
 interface CheckWords {
   title: string
@@ -46,5 +49,8 @@ export const CHECKS: Record<string, CheckWords> = {
     title: 'Steps done for your devices', fix: 'Do the steps for',
     why: 'Updates and good passwords are what help most for a single device.',
   },
-  known: { title: 'No known weaknesses', fix: '', why: 'Known weaknesses are the first thing attackers try.' },
+  known: {
+    title: 'Models without a known weakness', fix: 'Update',
+    why: 'Known weaknesses are the first thing attackers try. Only devices that tell us their model can be compared.',
+  },
 }

@@ -25,6 +25,9 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       has answered for yet, one reminder each, ever. Not for one
                       behind an extender without a name: only its address is
                       known, and that moves from device to device
+    Known weakness    owners only: a device of yours is a model on the public list
+                      of weaknesses attackers have used (weaknesses.py), until
+                      they say they updated it. One per device and weakness
     Two-step off      anyone who hasn't turned on two-step sign-in
     Two-step alert    urgent: someone entered this person's password correctly
                       but not their two-step code, in the last 7 days. Keyed
@@ -42,7 +45,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, network, schemas, score, sealing, tenancy
+from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, network, schemas, score, sealing, tenancy, weaknesses
 from .auth import current_user
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
@@ -320,6 +323,27 @@ def _new_on_the_network(db: Session, user: models.User, offset: timedelta) -> li
     return found
 
 
+def _weaknesses(db: Session, user: models.User) -> list[dict]:
+    if user.role != "owner" or network.agreed(db) is None or weaknesses.list_date() is None:
+        return []
+    found = []
+    mine = select(models.NetworkDevice).where(models.NetworkDevice.answer == "mine")
+    for row in db.scalars(mine.order_by(models.NetworkDevice.id)):
+        device = network.describe(row)
+        known = device["weaknesses"]
+        if not known or not known["found"] or known["settled"]:
+            continue
+        newest = known["found"][0]
+        found.append(_reminder(
+            # A newer one brings it back once; the others don't.
+            f"network:device:{row.id}:weakness:{newest['id']}", "network_weakness", "warning",
+            f"Update {device['called']}: its model may have a known weakness",
+            "Open Network to see what the public list says. An update may have fixed yours already.",
+            "Network", newest["added"],
+        ))
+    return found
+
+
 def _wrapped(db: Session, today: date, offset: timedelta = timedelta()) -> list[dict]:
     if today.day > WRAPPED_DAYS:
         return []
@@ -494,6 +518,7 @@ def current(
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
         + _new_on_the_network(db, user, offset)
+        + _weaknesses(db, user)
         + _wrapped(db, today, offset)
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
