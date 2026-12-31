@@ -168,6 +168,8 @@ export async function startBrowser() {
       open: (url: string) => send('Page.navigate', { url }, session),
       /** No animations, as for someone who asked their computer for less motion. */
       still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
+      /** A computer's window. */
+      window: (width: number, height: number) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, session),
       /** A phone's screen, this many pixels wide. */
       phone: (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }, session),
       /** Every text shown since the page opened. */
