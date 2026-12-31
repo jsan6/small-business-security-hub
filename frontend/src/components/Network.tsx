@@ -191,7 +191,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const group = { all: devices, actions, onAnswer: answer }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 wrap-anywhere">
       <section>
         <h1 id="network-heading" tabIndex={-1} className="text-2xl font-bold text-white focus:outline-none">Network</h1>
         <p className="mt-2 text-sm text-slate-400">{words.intro}</p>
