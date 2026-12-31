@@ -2,6 +2,7 @@
 this computer itself (127.0.0.1), to doors these tests open."""
 
 import socket
+import sys
 import stat
 import threading
 
@@ -213,6 +214,8 @@ LOOPBACK = "127.0.0.1"
 def real_connect(monkeypatch):
     monkeypatch.undo()
     from checker import network_doors
+    if sys.platform != "darwin":  # Linux, in CI, has no such setting: the test below holds that it's used
+        monkeypatch.setattr(find, "_IP_BOUND_IF", socket.IP_TOS)
     own = next(name for _, name in socket.if_nameindex() if name in ("lo0", "lo"))  # macOS, and Linux where CI runs
     return lambda door: network_doors._connect(own, LOOPBACK, LOOPBACK, door)
 
