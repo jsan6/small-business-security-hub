@@ -879,6 +879,11 @@ export interface SecurityScore {
   self_checks_not_done?: number
   /** Phones and tablets whose latest check is too old to count. */
   self_checks_stale?: number
+  /** null while the Network page has no score (network_max is then 0). */
+  network_points: number | null
+  network_max: number
+  /** The network score itself, out of 100. */
+  network_score: number | null
 }
 
 export interface ScorePoint {
@@ -926,7 +931,7 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Network'
 
 export interface Reminder {
   key: string
@@ -934,6 +939,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'network_new'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -974,7 +980,7 @@ export async function restoreAllReminders(): Promise<void> {
 // Security Wrapped (a month in summary; backend/app/wrapped.py)
 // -----------------------------------------
 
-export type ScorePart = 'controls' | 'devices' | 'risks' | 'actions'
+export type ScorePart = 'controls' | 'devices' | 'network' | 'risks' | 'actions'
 
 export interface WrappedParts {
   score: number
@@ -982,10 +988,12 @@ export interface WrappedParts {
   risks_points: number
   actions_points: number
   devices_points: number | null
+  network_points: number | null
   controls_max: number
   risks_max: number
   actions_max: number
   devices_max: number
+  network_max: number
 }
 
 export type WrappedWin =
@@ -1004,6 +1012,7 @@ export interface Wrapped {
   score_end: number | null
   end_parts: WrappedParts | null
   devices_joined_on: string | null
+  network_joined_on: string | null
   actions_completed: number
   risks_mitigated: number
   controls_in_place: number

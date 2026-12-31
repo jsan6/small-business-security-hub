@@ -16,7 +16,7 @@ for or against you; the page says "Based on 5 of 7 checks". There's no number
 until three are checked: one answer says too little.
 
 The page shows each part and check with its reason (frontend/src/data/networkScore.ts).
-Homes and businesses use the same rules.
+Homes and businesses use the same rules. A tenth of it counts in the overall score (score.py).
 """
 
 from dataclasses import dataclass
@@ -146,10 +146,15 @@ def work_out(answers: dict, devices: list[dict]) -> dict:
 # Over time
 # -----------------------------------------
 
+def latest(db: Session) -> models.NetworkScore | None:
+    N = models.NetworkScore
+    return db.scalar(select(N).order_by(N.recorded_at.desc(), N.id.desc()).limit(1))
+
+
 def record(db: Session, score: int | None, checked: int, now: datetime) -> None:
     """Keep it if it changed. Doesn't commit."""
     N = models.NetworkScore
-    last = db.scalar(select(N).order_by(N.recorded_at.desc(), N.id.desc()).limit(1))
+    last = latest(db)
     if (last.score, last.checked) == (score, checked) if last else score is None:
         return
     db.add(N(recorded_at=now, score=score, checked=checked))

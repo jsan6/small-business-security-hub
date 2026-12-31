@@ -225,6 +225,16 @@ function ScoreTile({
             ].filter(Boolean).join('; '),
           },
         ]),
+    ...(score.network_points === null
+      ? []
+      : [
+          {
+            name: 'Network',
+            value: score.network_points,
+            max: score.network_max,
+            detail: `A tenth of your network score (${score.network_score} of 100)`,
+          },
+        ]),
     {
       name: 'Open risks',
       value: score.risks_points,
@@ -301,14 +311,20 @@ function ScoreTile({
           {score.devices_points === null ? (
             <p>
               <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the
-              Devices page, its checks become a fourth part worth up to 20 points, and the other parts make
-              room for it (Controls 45, Open risks 20).
+              Devices page, its checks become a part of their own, worth up to 20 points, and the other parts make
+              room for it (Controls {score.network_points === null ? 45 : 35}, Open risks 20).
             </p>
           ) : (
             <p>
               <strong className="font-semibold text-white">Devices (up to {score.devices_max}):</strong> the
               share of checks that pass in each paired device's latest report. Checks that couldn't run
               don't count either way.
+            </p>
+          )}
+          {score.network_points !== null && (
+            <p>
+              <strong className="font-semibold text-white">Network (up to {score.network_max}):</strong> a tenth of
+              the score on the Network page. Controls makes room for it.
             </p>
           )}
           <p>

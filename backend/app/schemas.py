@@ -673,6 +673,10 @@ class SecurityScore(BaseModel):
     self_checks_done: int = 0
     self_checks_not_done: int = 0
     self_checks_stale: int = 0
+    # None while the Network page has no score (network_max is then 0). network_score is out of 100.
+    network_points: int | None = None
+    network_max: int = 0
+    network_score: int | None = None
 
 
 class ScorePoint(BaseModel):
@@ -707,12 +711,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "email_unconfirmed"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "email_unconfirmed", "network_new"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address", "Network"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 
@@ -857,17 +861,19 @@ class WrappedParts(BaseModel):
     risks_points: int
     actions_points: int
     devices_points: int | None
+    network_points: int | None
     controls_max: int
     risks_max: int
     actions_max: int
     devices_max: int
+    network_max: int
 
 
 class WrappedWin(BaseModel):
     kind: Literal["score_rise", "risk_mitigated"]
     # score_rise
     rise: int | None = None
-    part: Literal["controls", "devices", "risks", "actions"] | None = None
+    part: Literal["controls", "devices", "network", "risks", "actions"] | None = None
     on: date | None = None
     # risk_mitigated
     title: str | None = None
@@ -897,6 +903,8 @@ class WrappedRead(BaseModel):
     score_end: int | None
     end_parts: WrappedParts | None
     devices_joined_on: date | None
+    # The same for the network score.
+    network_joined_on: date | None
     actions_completed: int
     risks_mitigated: int
     controls_in_place: int

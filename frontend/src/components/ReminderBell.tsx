@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Wifi,
   X,
 } from 'lucide-react'
 
@@ -50,6 +51,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Two-step sign-in': 'Two-step sign-in',
   'Change password': 'Change password',
   'Your email address': 'Your email address',
+  Network: 'Network',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -69,6 +71,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   two_step_off: ShieldCheck,
   two_step_alert: KeyRound,
   email_unconfirmed: AtSign,
+  network_new: Wifi,
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {

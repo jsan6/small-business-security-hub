@@ -167,6 +167,7 @@ def scan_results(
         network.receive(db, scan, device, [item.model_dump() for item in payload.devices], now)
         if payload.stage == "done":
             network.finish(db, scan, now)
+            _score(db, place, _devices(db, scan, now), now)  # something new counts before anyone opens the page
     db.commit()
     return Response(status_code=204)
 
@@ -293,6 +294,16 @@ def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dic
     return shown
 
 
+def _score(db: Session, place: models.NetworkHome, devices: list[dict], now) -> dict | None:
+    """The network score, kept if it changed. Doesn't commit."""
+    if place.first_scan_at is None:
+        return None
+    score = network_score.work_out(place.answers or {}, devices)
+    score["trend"] = network_score.trend(db, score["score"], score["checked"], now)
+    network_score.record(db, score["score"], score["checked"], now)
+    return score
+
+
 def _page(db: Session) -> dict:
     now = models.utc_now()
     network.give_up_on_old_scans(db, now)
@@ -301,13 +312,8 @@ def _page(db: Session) -> dict:
     on = place is not None and place.agreed_at is not None
     last_done = network.latest_scan(db, "done")
     devices = _devices(db, last_done, now) if on else []
-    answers = (place.answers or {}) if on else {}
-    score = None
-    if on and place.first_scan_at:
-        score = network_score.work_out(answers, devices)
-        score["trend"] = network_score.trend(db, score["score"], score["checked"], now)
-        network_score.record(db, score["score"], score["checked"], now)
-        db.commit()
+    score = _score(db, place, devices, now) if on else None
+    db.commit()
     return {
         "agreed_at": place.agreed_at if on else None,
         "device_id": place.device_id if on else None,
@@ -317,7 +323,7 @@ def _page(db: Session) -> dict:
         "scan": _scan(network.latest_scan(db)),
         "last_done": _scan(last_done),
         "ask_again_in": network.seconds_to_wait(place, now) if on else 0,
-        "answers": answers,
+        "answers": (place.answers or {}) if on else {},
         "answered_at": place.answered_at if on else None,
         "looking_again": on and network.looking_for_more(db, place, now),
         "devices": devices,

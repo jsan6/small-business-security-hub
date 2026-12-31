@@ -368,6 +368,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Phone to fix | A self-checked phone or tablet has items not done, e.g. "Sam's Pixel: 2 things to fix". Urgent when its screen lock or updates are missing | The phone's owner, and owners |
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
+| New device on your Wi-Fi | A network scan found a device after the first day, and nobody has answered for it yet. One reminder per device: once answered or dismissed, it never comes back. A device behind an extender that gives no name is left out, because only its address is known and that moves from device to device; the Network page still lists it | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
@@ -378,7 +379,7 @@ Reminders are worked out from your data each time, using your browser's date so 
 
 ## Weekly email summary
 
-A short email on Monday mornings: your security score, how it moved since last week, and how many reminders of each kind you have, such as "2 overdue tasks". It's **off unless you turn it on**, on the **Account** page, and it goes only to the address you sign in with. Nobody can turn it on for someone else.
+A short email on Monday mornings: your security score, how it moved since last week, the [network score](#the-network-score) if there is one (owners only), and how many reminders of each kind you have, such as "2 overdue tasks". It's **off unless you turn it on**, on the **Account** page, and it goes only to the address you sign in with. Nobody can turn it on for someone else.
 
 **What it says, and what it never says.** Only counts by kind of reminder, grouped as *Needs attention now*, *Coming up* and *When you have a moment*. Never titles, names, devices, domains or check results: an email can be forwarded, read on a shared screen or kept for years, so the details stay in Security Hub. Reminders you've dismissed or snoozed are left out, exactly as in the bell. **Preview this week's email** on the Account page shows exactly what would be sent.
 
@@ -481,7 +482,7 @@ The **Network** page shows what's connected to your home or office network, asks
 
 ### The network score
 
-From 0 to 100, on the Network page only for now. It's a guide to what to do next, not a promise that nothing can happen.
+From 0 to 100, on the Network page. A tenth of it counts in the [security score](#how-the-security-score-works). It's a guide to what to do next, not a promise that nothing can happen.
 
 | Part | Points | What counts |
 |---|---|---|
@@ -773,6 +774,8 @@ Once a paired device has reported at least one pass or fail, or a phone or table
 | Follow-through | up to 15 | As above. |
 
 Pairing the first device therefore shows as one step in the score history. Removing every device goes back to three parts.
+
+Once the Network page has a [score of its own](#the-network-score), it becomes a part too, worth up to 10: a tenth of the network score. Controls makes room for it (up to 35 with devices, 50 without) and the other parts stay as they are. This also shows as one step in the history, and turning network scanning off takes it out again. Everyone in the workspace sees these points; only owners see the Network page. The Fortress doesn't draw this part yet.
 
 - There's no score until at least one control has been assessed, so an empty workspace isn't shown a misleading number.
 - Bands: 90+ Strong, 75–89 Good, 50–74 Fair, below 50 Needs work.

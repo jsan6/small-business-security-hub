@@ -502,7 +502,10 @@
    "self_checked_devices": 0,
    "self_checks_done": 0,
    "self_checks_not_done": 0,
-   "self_checks_stale": 0
+   "self_checks_stale": 0,
+   "network_points": null,
+   "network_max": 0,
+   "network_score": null
   },
   "history": [
    {
@@ -578,9 +581,12 @@
    "controls_max": 45,
    "risks_max": 20,
    "actions_max": 15,
-   "devices_max": 20
+   "devices_max": 20,
+   "network_points": null,
+   "network_max": 0
   },
   "devices_joined_on": "2026-12-30",
+  "network_joined_on": null,
   "actions_completed": 0,
   "risks_mitigated": 0,
   "controls_in_place": 1,
