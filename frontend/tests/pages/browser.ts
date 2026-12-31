@@ -16,7 +16,8 @@ const TYPES: Record<string, string> = {
 
 // ----------------------------------------- the site
 
-export type Failure = 'error' | 'dropped' | 'silent'
+/** `detail`: refused, for this reason. */
+export type Failure = 'error' | 'dropped' | 'silent' | { status: number; detail: string }
 
 /** The built app, with made-up data recorded from a throwaway site (answers.json). */
 export async function startSite() {
@@ -44,6 +45,7 @@ export async function startSite() {
       request.on('end', () => { if (body) sent.push({ to: `${request.method} ${path}`, body: JSON.parse(body) }) })
       const failure = failing.get(path)
       if (failure === 'silent') return
+      if (typeof failure === 'object') return void response.writeHead(failure.status, { 'content-type': 'application/json' }).end(JSON.stringify(failure))
       if (failure === 'dropped') return void request.socket.destroy()
       if (failure === 'error') return void response.writeHead(500, { 'content-type': 'text/plain' }).end('Internal Server Error')
       // An answer to anything but a GET is recorded with its method: "POST /devices/pairing-codes".

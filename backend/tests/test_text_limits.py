@@ -54,6 +54,7 @@ NOT_STORED = {
     ("InviteAccept", "password"), ("EmailUnsubscribeRequest", "token"),
     ("DeleteWorkspaceRequest", "confirm_name"), ("DeleteWorkspaceRequest", "password"),
     ("DeleteWorkspaceRequest", "code"), ("LeaveRequest", "password"), ("LeaveRequest", "code"),
+    ("PasswordAgain", "password"), ("PasswordAgain", "code"),
     ("TwoStepPassword", "password"), ("TwoStepConfirm", "password"), ("TwoStepConfirm", "code"),
     ("OwnerCode", "code"), ("TypedCode", "code"),
     ("ChangeEmail", "current_password"), ("ChangeEmail", "code"),

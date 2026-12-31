@@ -48,7 +48,7 @@ test('every page in the menu opens at the top', () => open(async (page) => {
   for (const name of PAGES) {
     await scrollDown(page)
     await page.click(name, 'aside')
-    await page.until(`${name} to open`, () => page.run(`document.querySelector('header h2').innerText === ${JSON.stringify(name)}`))
+    await page.until(`${name} to open`, () => page.run(`document.querySelector('header :is(h1, h2, p.text-lg)')?.innerText === ${JSON.stringify(name)}`))
     assert.equal(await page.run('scrollY'), 0, name)
   }
 }))
