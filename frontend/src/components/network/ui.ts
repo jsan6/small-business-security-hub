@@ -37,6 +37,8 @@ export interface Actions {
   change: (work: () => Promise<NetworkPage>, failed: string) => Promise<NetworkPage | null>
   say: (text: string, more?: { undo?: () => void; add?: NetworkDevice }) => void
   addAsset: (device: NetworkDevice) => void
+  /** Open the steps under one device. One at a time; null closes them. */
+  protect: (id: number | null) => void
 }
 
 export const isCamera = (device: NetworkDevice) => device.kind === 'camera' || device.kind === 'doorbell'

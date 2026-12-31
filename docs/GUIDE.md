@@ -479,6 +479,22 @@ The **Network** page shows what's connected to your home or office network, asks
 | Listed twice | Phones change their address now and then. Open Details and choose **Same device as…** |
 | What's kept | Addresses, names, and whose they are, encrypted (which member a device belongs to is stored as their number). A device not seen for 90 days is removed. **Turn off network scanning** deletes everything |
 
+### The network score
+
+From 0 to 100, on the Network page only for now. It's a guide to what to do next, not a promise that nothing can happen.
+
+| Part | Points | What counts |
+|---|---|---|
+| Network setup | 30 | Your answers about the router: admin password changed (10), updates (8), WPA2 or WPA3 (7), a guest network (5) |
+| Check results | 30 | Not there yet: checking your devices for open doors |
+| What you've done here | 20 | Devices you looked at (8), steps finished for what isn't yours (5), checklists of your devices (7) |
+| Known weaknesses | 20 | Not there yet: comparing your devices with public lists |
+
+- **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 8 checks", and shows no number until 3 are checked.
+- **What helps most** shows up to three fixes. "+24" is exactly what the score would go up by.
+- **Up 6 since last week** compares with the score a week ago, and says so if a different number of things was checked then.
+- A new router starts over: your answers about the old one are dropped.
+
 To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
 
 ## Phones and tablets

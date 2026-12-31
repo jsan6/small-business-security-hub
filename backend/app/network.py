@@ -26,6 +26,8 @@ FIRST_DAY = timedelta(days=1)
 FORGET_AFTER = timedelta(days=90)
 NOT_SURE_AGAIN_AFTER = timedelta(days=7)
 MOST_DEVICES = 500
+# Answers that are about one router, not about you or your home.
+ABOUT_ROUTER = {"router", "admin_password", "updates", "wifi_security", "guest"}
 MOST_NAMES = 30  # simple names to give devices to
 SCANS_KEPT = 50
 
@@ -255,6 +257,11 @@ def receive(db: Session, scan: models.NetworkScan, scanner: models.Device, found
 
 def _only_router(db: Session, row: models.NetworkDevice) -> None:
     db.flush()
+    before = db.scalar(select(models.NetworkDevice.id).where(models.NetworkDevice.is_router, models.NetworkDevice.id != row.id))
+    if before is not None and not row.is_router:
+        # Another router: what you said about the old one says nothing about this one.
+        place = home(db)
+        place.answers = {key: value for key, value in (place.answers or {}).items() if key not in ABOUT_ROUTER} or None
     db.execute(
         update(models.NetworkDevice).where(models.NetworkDevice.is_router, models.NetworkDevice.id != row.id)
         .values(is_router=False).execution_options(synchronize_session="fetch")
@@ -307,7 +314,7 @@ def forget_old(db: Session, now: datetime) -> None:
 
 def turn_off(db: Session) -> None:
     """Forget everything, and tell each Mac to stop the next time it asks."""
-    for model in (models.NetworkDevice, models.NetworkPerson, models.NetworkScan):
+    for model in (models.NetworkDevice, models.NetworkPerson, models.NetworkScan, models.NetworkScore):
         db.execute(delete(model))
     # asked_at stays, so turning it off and on doesn't get around the five minutes.
     db.execute(update(models.NetworkHome).values(

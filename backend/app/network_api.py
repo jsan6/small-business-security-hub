@@ -32,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, network, network_steps, network_types, schemas, sealing, usage
+from . import checker_download, models, network, network_score, network_steps, network_types, schemas, sealing, usage
 from .audit import Audit
 from .auth import get_audit, require_owner
 from .database import get_db
@@ -300,6 +300,14 @@ def _page(db: Session) -> dict:
     place = network.home(db)
     on = place is not None and place.agreed_at is not None
     last_done = network.latest_scan(db, "done")
+    devices = _devices(db, last_done, now) if on else []
+    answers = (place.answers or {}) if on else {}
+    score = None
+    if on and place.first_scan_at:
+        score = network_score.work_out(answers, devices)
+        score["trend"] = network_score.trend(db, score["score"], score["checked"], now)
+        network_score.record(db, score["score"], score["checked"], now)
+        db.commit()
     return {
         "agreed_at": place.agreed_at if on else None,
         "device_id": place.device_id if on else None,
@@ -309,10 +317,11 @@ def _page(db: Session) -> dict:
         "scan": _scan(network.latest_scan(db)),
         "last_done": _scan(last_done),
         "ask_again_in": network.seconds_to_wait(place, now) if on else 0,
-        "answers": (place.answers or {}) if on else {},
+        "answers": answers,
         "answered_at": place.answered_at if on else None,
         "looking_again": on and network.looking_for_more(db, place, now),
-        "devices": _devices(db, last_done, now) if on else [],
+        "devices": devices,
+        "score": score,
         "people": _people(db) if on else [],
     }
 
@@ -341,6 +350,10 @@ class NetworkAnswers(_Strict):
     router: Router | None = None
     extenders: YesNo | None = None
     guest: YesNo | None = None
+    # About the router: is it done? (network_score.py)
+    admin_password: YesNo | None = None
+    updates: YesNo | None = None
+    wifi_security: YesNo | None = None  # WPA2 or WPA3
     count: int | None = Field(default=None, ge=1, le=500)
     types: list[Kind] | None = Field(default=None, max_length=30)
     asked: bool | None = None  # went through the questions, or skipped them

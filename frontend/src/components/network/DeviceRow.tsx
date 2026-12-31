@@ -135,15 +135,16 @@ interface RowProps {
   onChoose?: (id: number) => void
   /** The list by person: "Whose is it?" on every row. */
   giving?: boolean
+  /** Its steps are open. */
+  protecting?: boolean
   /** Say it if it isn't here now. */
   sayAway?: boolean
 }
 
-function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoose, giving, sayAway }: RowProps) {
+function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoose, giving, protecting = false, sayAway }: RowProps) {
   const [open, setOpen] = useState(false)
   const { Icon } = kindOf(device.kind)
   const panelId = useId()
-  const [protecting, setProtecting] = useState(false)
   const protectId = useId()
   const link = linked(device)
   const owner = people.find((person) => person.kind === device.whose?.kind && person.id === device.whose.id)
@@ -208,7 +209,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
               open={protecting}
               controls={protectId}
               onClick={() => {
-                setProtecting(!protecting)
+                actions.protect(protecting ? null : device.id)
                 if (!protecting) focusSoon(`protect-${device.id}`)
               }}
             />
@@ -273,7 +274,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
             devices={devices}
             actions={actions}
             onClose={() => {
-              setProtecting(false)
+              actions.protect(null)
               focusSoon(`device-${device.id}`)
             }}
           />

@@ -49,6 +49,7 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
             models.NetworkMac(device_id=db.scalar(select(models.Device.id)), checked_in_at=now, state="home", checker_version="0.4.0", stop=False),
             models.NetworkScan(asked_at=now, asked_by_user_id=user_id, this_is_home=True, state="done"),
             models.NetworkPerson(name="Kids"),
+            models.NetworkScore(score=72, checked=5),
             models.NetworkDevice(seen={"names": ["Kitchen TV"]}, is_router=False, starting=True, first_seen_at=now, last_seen_at=now),
         ])
         db.commit()

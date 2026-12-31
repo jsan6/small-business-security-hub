@@ -33,7 +33,7 @@ CODE_BEFORE = "254ec08"
 TABLES_SINCE = {"email_codes"}
 COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}}
 
-NETWORK_TABLES = {"network_devices", "network_homes", "network_macs", "network_people", "network_scans"}
+NETWORK_TABLES = {"network_devices", "network_homes", "network_macs", "network_people", "network_scans", "network_scores"}
 TABLES_SINCE |= NETWORK_TABLES
 
 

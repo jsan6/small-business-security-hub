@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { ExternalLink, Router as RouterIcon } from 'lucide-react'
 
-import type { NetworkAnswers, NetworkDevice } from '../../services/network'
+import type { NetworkAnswers, NetworkDevice, YesNo } from '../../services/network'
 import { ROUTERS, guessRouter, hasOwnSteps, routerSteps } from '../../data/routers'
 import { card, heading, linkButton, primaryButton, secondaryButton, selectClass } from './ui'
 
@@ -31,11 +31,56 @@ export function RouterHelp({ brand }: { brand: string | undefined }) {
   )
 }
 
+/** `answer`: which answer says it's done (backend/app/network_score.py). */
 const TASKS = [
-  { key: 'admin', title: 'Change its admin password', why: 'Whoever knows it can change everything on your network. The factory one is often printed in the manual, for anyone to read.' },
-  { key: 'update', title: 'Update it', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
-  { key: 'list', title: 'See its own list of devices', why: 'It also knows devices that were asleep during our scan. Compare the two.' },
+  { key: 'admin', answer: 'admin_password', title: 'Change its admin password', ask: 'Have you changed it?', why: 'Whoever knows it can change everything on your network. The factory one is often printed in the manual, for anyone to read.' },
+  { key: 'update', answer: 'updates', title: 'Update it', ask: 'Is it up to date, and does it update by itself?', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
+  { key: 'security', answer: 'wifi_security', title: 'Check your Wi-Fi’s security', ask: 'Is it WPA2 or WPA3?', why: 'It keeps people nearby from listening in or joining. Older kinds (WEP and the first WPA) can be broken in minutes.' },
+  { key: 'guest', answer: 'guest', title: 'Turn on a guest network', ask: 'Do you have one?', why: 'Visitors and smart devices stay away from your computers and phones.' },
+  { key: 'list', answer: null, title: 'See its own list of devices', ask: '', why: 'It also knows devices that were asleep during our scan. Compare the two.' },
 ] as const
+
+const SAYS: Record<YesNo, string> = { yes: 'Done', no: 'Not yet', unknown: 'Not sure' }
+const CHOICES: [YesNo, string][] = [['yes', 'Yes'], ['no', 'Not yet'], ['unknown', 'I don’t know']]
+
+/** One thing to do in the router, and whether it's done. */
+function Task({ task, steps, brand, said, busy, onSay }: {
+  task: (typeof TASKS)[number]
+  steps: string[]
+  brand: string | undefined
+  said: YesNo | null | undefined
+  busy: boolean
+  onSay: (value: YesNo) => void
+}) {
+  return (
+    <details id={`router-${task.answer ?? task.key}`} className="group p-3">
+      <summary className="cursor-pointer text-sm font-medium text-white">
+        {task.title}
+        {said && <span className={`ml-2 text-xs font-normal ${said === 'yes' ? 'text-emerald-300' : 'text-slate-400'}`}>{SAYS[said]}</span>}
+      </summary>
+      <p className="mt-2 text-sm leading-6 text-slate-300">{task.why}</p>
+      <StepList steps={steps} />
+      <RouterHelp brand={brand} />
+      {task.answer && (
+        <div role="group" aria-label={`${task.title}: ${task.ask}`} className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="mr-1 text-sm text-slate-200">{task.ask}</p>
+          {CHOICES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={said === value}
+              disabled={busy}
+              onClick={() => onSay(value)}
+              className={said === value ? `${secondaryButton} border-cyan-400 bg-cyan-500/10` : secondaryButton}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </details>
+  )
+}
 
 function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: (brand: string) => void; busy: boolean }) {
   const [choosing, setChoosing] = useState(guess === null)
@@ -71,10 +116,12 @@ function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: 
 }
 
 /** "Your router" comes first: it protects everything behind it. */
-export default function RouterCard({ router, answers, onBrand, busy }: {
+export default function RouterCard({ router, answers, onBrand, onSay, busy }: {
   router: NetworkDevice
   answers: NetworkAnswers
   onBrand: (brand: string) => void
+  /** Something about the router is done, or not. */
+  onSay: (answers: NetworkAnswers) => void
   busy: boolean
 }) {
   const [changing, setChanging] = useState(false)
@@ -95,7 +142,7 @@ export default function RouterCard({ router, answers, onBrand, busy }: {
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
             Everything here connects to the internet through it, so it’s the best place to start.
           </p>
-          {ask ? (
+          {ask && (
             <BrandQuestion
               guess={changing ? null : guess}
               busy={busy}
@@ -104,18 +151,20 @@ export default function RouterCard({ router, answers, onBrand, busy }: {
                 onBrand(chosen)
               }}
             />
-          ) : (
-            <div className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
-              {TASKS.map((task) => (
-                <details key={task.key} className="group p-3">
-                  <summary className="cursor-pointer text-sm font-medium text-white">{task.title}</summary>
-                  <p className="mt-2 text-sm leading-6 text-slate-300">{task.why}</p>
-                  <StepList steps={steps[task.key]} />
-                  <RouterHelp brand={brand} />
-                </details>
-              ))}
-            </div>
           )}
+          <div className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
+            {TASKS.map((task) => (
+              <Task
+                key={task.key}
+                task={task}
+                steps={steps[task.key]}
+                brand={brand}
+                said={task.answer && answers[task.answer]}
+                busy={busy}
+                onSay={(value) => task.answer && onSay({ [task.answer]: value })}
+              />
+            ))}
+          </div>
           {!ask && (
             <button type="button" onClick={() => setChanging(true)} className={`mt-3 ${linkButton}`}>{brand ? 'Another router?' : 'I know the brand now'}</button>
           )}

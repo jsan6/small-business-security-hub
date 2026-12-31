@@ -653,3 +653,90 @@ describe('Network, one next step for each device', { concurrency: 4 }, () => {
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ computer_id: 5 }])
   }))
 })
+
+describe('Network, the score', { concurrency: 4 }, () => {
+  /** As the server works it out for these answers (backend/app/network_score.py). */
+  const SCORE = {
+    score: 36, checked: 4, of: 8, needed: 0, trend: { change: 6, same_checks: true },
+    parts: [
+      { key: 'setup', most: 30, points: 8, of: 18, checks: [
+        { key: 'admin_password', worth: 10, points: 0, done: null, of: null }, { key: 'updates', worth: 8, points: 8, done: null, of: null },
+        { key: 'wifi_security', worth: 7, points: null, done: null, of: null }, { key: 'guest', worth: 5, points: null, done: null, of: null }] },
+      { key: 'checks', most: 30, points: null, of: 0, checks: [{ key: 'ports', worth: 30, points: null, done: null, of: null }] },
+      { key: 'actions', most: 20, points: 4, of: 15, checks: [
+        { key: 'looked', worth: 8, points: 4, done: 3, of: 6 }, { key: 'checklists', worth: 7, points: 0, done: 0, of: 4 }] },
+      { key: 'weaknesses', most: 20, points: null, of: 0, checks: [{ key: 'known', worth: 20, points: null, done: null, of: null }] },
+    ],
+    fixes: [
+      { key: 'admin_password', gain: 31, device: null }, { key: 'checklists', gain: 22, device: { id: 4, name: 'Garage camera' } },
+      { key: 'looked', gain: 12, device: null },
+    ],
+  }
+  const scored = (network: Network) => {
+    Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false })
+    network.answers = { asked: true, admin_password: 'no', updates: 'yes', wifi_security: 'unknown' }
+    network.score = structuredClone(SCORE)
+  }
+  const text = (page: Page) => page.run<string>(`document.querySelector('[aria-labelledby="network-score"]')?.innerText ?? ''`)
+
+  test('too little to say: no number, and the next question', () => onNetwork(() => {}, async (page) => {
+    await page.shows('Answer 2 more questions about your router to see it.')
+    assert.doesNotMatch(await text(page), /out of 100|\d+ points/)
+    await page.click('Answer the next one')
+    await page.shows('Have you changed it?')
+    assert.equal(await page.run(`document.activeElement.closest('details').id`), 'router-admin_password')
+  }))
+
+  test('the number, what it’s based on, the trend and what helps most', () => onNetwork(scored, async (page) => {
+    await page.shows('Based on 4 of 8 checks')
+    const shown = await text(page)
+    assert.match(shown, /36 out of 100 · Needs work/)
+    assert.match(shown, /Up 6 since last week/)
+    assert.ok(shown.indexOf('Change your router’s admin password') < shown.indexOf('Do the steps for Garage camera'))
+    assert.match(shown, /\+31/)
+    assert.doesNotMatch(await page.text(), /protected|completely secure|100% safe/i)
+  }))
+
+  test('four parts; what isn’t checked yet says so and shows no points', () => onNetwork(scored, async (page) => {
+    await page.shows('Based on 4 of 8 checks')
+    await page.run(`document.querySelector('[aria-labelledby="network-score"] details').open = true`)
+    const part = (name: string) => page.run<string>(`document.querySelector('[aria-label="${name}"]').innerText`)
+    assert.match(await part('Network setup'), /8 of 18 points\s+30 points when everything here is checked/)
+    assert.match(await part('What you’ve done here'), /4 of 15 points[^]*Devices you’ve looked at: 3 of 6/)
+    for (const name of ['Check results', 'Known weaknesses']) {
+      assert.match(await part(name), /Not checked yet/)
+      assert.doesNotMatch(await part(name), /\d/)
+    }
+    assert.match(await text(page), /counts neither for nor against you/)
+  }))
+
+  for (const [name, button, focus] of [
+    ['the router’s steps', 'Change your router’s admin password', 'router-admin_password'],
+    ['a device’s steps, also from the list by person', 'Do the steps for Garage camera', 'protect-4'],
+    ['the devices to look at', 'Look at the devices you haven’t yet', 'network-questions'],
+  ]) {
+    test(`a fix goes to ${name}`, () => onNetwork(scored, async (page) => {
+      await page.shows('What helps most')
+      await page.run(`[...document.querySelectorAll('main fieldset label')].find((item) => item.innerText.trim() === 'By person').control.click()`)
+      await page.run(`[...document.querySelectorAll('[aria-labelledby="network-score"] ol button')].find((item) => item.innerText.startsWith(${JSON.stringify(button)})).click()`)
+      await page.until('focus there', async () => page.run<boolean>(`document.activeElement.id === '${focus}' || document.activeElement.closest('details')?.id === '${focus}'`))
+    }))
+  }
+
+  test('each step in the router can be answered, and changed', () => onNetwork(scored, async (page, site, network) => {
+    await page.shows('What helps most')
+    const task = (key: string) => `document.getElementById('router-${key}')`
+    const say = (key: string, label: string) => page.run(`{ ${task(key)}.open = true; [...${task(key)}.querySelectorAll('[role=group] button')].find((item) => item.innerText === ${JSON.stringify(label)}).click() }`)
+    assert.match(await page.run(`${task('admin_password')}.querySelector('summary').innerText`), /Not yet/)
+    network.answers = { ...network.answers, admin_password: 'yes' }
+    network.score = { ...network.score, score: 67, fixes: [] }
+    await say('admin_password', 'Yes')
+    await page.shows('67')
+    await page.shows('That doesn’t mean nothing can happen.')
+    assert.match(await page.run(`${task('admin_password')}.querySelector('summary').innerText`), /Done/)
+    assert.deepEqual(await page.run(`[...${task('admin_password')}.querySelectorAll('[aria-pressed=true]')].map((item) => item.innerText)`), ['Yes'])
+    await say('guest', 'I don’t know')
+    await page.until('both', async () => sentTo(site, 'PATCH /network').length === 2)
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { admin_password: 'yes' } }, { answers: { guest: 'unknown' } }])
+  }))
+})
