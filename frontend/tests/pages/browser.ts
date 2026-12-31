@@ -25,12 +25,16 @@ export async function startSite() {
   const failing = new Map<string, Failure>()
   /** Every API path asked for, in order. */
   const asked: string[] = []
+  const sent: { to: string; body: Record<string, unknown> }[] = []
 
   const server = createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url ?? '/', 'http://site')
     if (pathname.startsWith('/api/')) {
       const path = pathname.slice(4)
       asked.push(path)
+      let body = ''
+      request.on('data', (chunk) => { body += chunk })
+      request.on('end', () => { if (body) sent.push({ to: `${request.method} ${path}`, body: JSON.parse(body) }) })
       const failure = failing.get(path)
       if (failure === 'silent') return
       if (failure === 'dropped') return void request.socket.destroy()
@@ -55,6 +59,8 @@ export async function startSite() {
     answers,
     failing,
     asked,
+    /** What the page saved: to where, and what. */
+    sent,
     stop() {
       server.closeAllConnections()
       server.close()

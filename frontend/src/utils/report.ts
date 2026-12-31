@@ -76,6 +76,8 @@ export interface Report {
     unanswered: number
     inPlace: number
     attention: number
+    /** Of those, how many have no action at all, open or done. */
+    unplanned: number
     reviewedEvidence: number
     categories: CategorySummary[]
     gaps: ControlGap[]
@@ -358,6 +360,7 @@ export function buildReport({
       unanswered: controls.length - assessed.length,
       inPlace: controls.filter((control) => statusOf(control) === 'in_place').length,
       attention: gaps.length,
+      unplanned: gaps.filter((gap) => !controlsWithAnyAction.has(gap.key)).length,
       reviewedEvidence: assessed.filter(
         (control) => control.assessment?.evidence_status === 'reviewed',
       ).length,
