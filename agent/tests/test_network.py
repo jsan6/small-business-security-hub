@@ -8,9 +8,11 @@ import errno
 import ipaddress
 import json
 import plistlib
+import socket
 import stat
 import struct
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -282,8 +284,11 @@ def test_a_scan_that_crashes_still_counts(memory):
     assert Memory(memory.file).wait() > 0
 
 
-@pytest.mark.parametrize("after, sent", [(1, []), (2, []), (3, ["found"])])
-def test_moving_to_another_network_throws_the_results_away(memory, after, sent):
+@pytest.mark.parametrize("after, sent, asked", [
+    (1, [], set()), (2, [], set()), (3, ["found"], set()), (4, ["found"], {find.BONJOUR}),
+    (5, ["found"], {find.BONJOUR, find.SSDP}),
+])
+def test_moving_to_another_network_stops_the_scan_and_throws_the_results_away(memory, after, sent, asked):
     class Moves(FakeMac):
         looks = 0
 
@@ -294,11 +299,28 @@ def test_moving_to_another_network_throws_the_results_away(memory, after, sent):
                     self.router_hw = "02:00:5e:00:00:77"
             return super().__call__(args, timeout)
 
-    reports = []
+    reports, sock = [], FakeSocket()
     with pytest.raises(NotAllowed) as caught:
         network_scan.scan(memory, lambda *report: reports.append(report), this_is_home=True, run=Moves(),
-                          open_socket=lambda _n: FakeSocket(), pace=FakePace)
+                          open_socket=lambda _n: sock, pace=FakePace)
     assert caught.value.reason == "moved" and [stage for stage, _ in reports] == sent
+    assert {where for _, where in sock.sent} & {find.BONJOUR, find.SSDP} == asked
+
+
+def test_a_device_is_not_asked_for_its_description_after_moving(memory, monkeypatch):
+    mac, read = FakeMac(), []
+    packet = ssdp(LOCATION="http://192.168.7.30:80/d.xml")
+
+    def moves_after_answering(sock, _seconds, handle):
+        if sock.sent[-1][1] == find.SSDP:
+            handle(packet, "192.168.7.30")
+            mac.router_hw = "02:00:5e:00:00:77"
+
+    monkeypatch.setattr(find, "listen", moves_after_answering)
+    with pytest.raises(NotAllowed) as caught:
+        network_scan.scan(memory, lambda *_: None, this_is_home=True, run=mac, open_socket=lambda _n: FakeSocket(),
+                          pace=FakePace, read=lambda *page: read.append(page) or b"")
+    assert caught.value.reason == "moved" and read == []
 
 
 # -----------------------------------------
@@ -597,7 +619,10 @@ def device(monkeypatch):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(find, "inside", lambda _network, address: address == "127.0.0.1")
     Handler.seen = []
-    here_ = here.Network("lo0", "wifi", "127.0.0.1", MAC_HW, "127.0.0.1", ROUTER_HW, ipaddress.ip_network("127.0.0.0/24"))
+    if sys.platform != "darwin":  # Linux, in CI, has no such setting: the test below holds that it's used
+        monkeypatch.setattr(find, "_IP_BOUND_IF", socket.IP_TOS)
+    own = next(name for _, name in socket.if_nameindex() if name in ("lo0", "lo"))
+    here_ = here.Network(own, "wifi", "127.0.0.1", MAC_HW, "127.0.0.1", ROUTER_HW, ipaddress.ip_network("127.0.0.0/24"))
     yield lambda: find.read_description("127.0.0.1", server.server_port, "/d.xml", here_)
     server.shutdown()
     server.server_close()
@@ -612,6 +637,28 @@ def device(monkeypatch):
 def test_reading_a_description(device, given, body):
     Handler.answer = given
     assert device() == body and Handler.seen == ["/d.xml"]
+
+
+def test_reading_a_description_is_tied_to_the_home_network(monkeypatch):
+    done = []
+
+    class Recorder:
+        def __init__(self, *_args): pass
+        def setsockopt(self, _level, option, value): done.append((option, value))
+        def bind(self, where): done.append(("from", where))
+        def settimeout(self, seconds): done.append(("wait", seconds))
+        def close(self): done.append("closed")
+
+        def connect(self, where):
+            done.append(("to", where))
+            raise ConnectionRefusedError
+
+    monkeypatch.setattr(find.socket, "socket", Recorder)
+    monkeypatch.setattr(find.socket, "if_nametoindex", lambda name: {"en0": 4}[name])
+    with pytest.raises(ConnectionRefusedError):
+        find.read_description("192.168.7.30", 8080, "/d.xml", network())
+    assert done == [(find._IP_BOUND_IF, 4), (socket.IP_TTL, 1), ("from", (MAC, 0)), ("wait", find.DESCRIPTION_SECONDS),
+                    ("to", ("192.168.7.30", 8080)), "closed"]
 
 
 def test_a_description_off_the_home_network_is_never_read():
