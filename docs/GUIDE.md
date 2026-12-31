@@ -85,7 +85,8 @@ Progress is saved as you go, encrypted, so you can carry on later or on another 
 │   ├── alembic.ini
 │   ├── tests/                 # API tests and migration checks
 │   ├── requirements.txt       # What the app needs to run
-│   └── requirements-dev.txt   # Plus the test tools
+│   ├── requirements-dev.txt   # Plus the test tools
+│   └── requirements*.lock     # The exact version of each package, as tested
 ├── frontend/
 │   └── src/
 │       ├── App.tsx                    # Layout, navigation, Overview and Asset pages
@@ -166,9 +167,10 @@ If you'd rather not use `start.py`, build the frontend (`npm ci && npm run build
 A backup is a complete copy of the database: every record, account and audit entry.
 
 - **Automatic:** while Security Hub runs, it saves a backup once a day and keeps the last 7 (set `BACKUP_KEEP` to change that). It also saves one before a restore replaces your data, and `apply-migrations` saves one before updating the database.
-- **By hand:** owners can use **Back up now and download** on the **Account** page. That page also lists saved backups for download. Or, from `backend/`, run `python -m app.manage backup`.
+- **By hand:** owners can use **Back up now and download** on the **Account** page. That page also lists saved backups for download. Downloading asks for your password, and your two-step code if that's on. Or, from `backend/`, run `python -m app.manage backup`.
 - **Where:** `backend/backups/` (set `BACKUP_DIR` to change it). Backups stored on the same computer don't protect you if that computer fails or is lost, so **keep a downloaded copy somewhere else**, such as a USB drive or cloud storage. The Overview page warns owners when the last backup is more than two days old.
-- **Restoring:** on the Account page, choose a backup file under **Restore from a backup**, or run `python -m app.manage restore <file>`. Security Hub checks the file first, updates backups from older versions, and refuses files that are damaged, from a newer version, or have no active owner. Your current data is saved as a "before a restore" backup, so a restore can be undone. Everyone is signed out afterwards, because accounts may differ in the backup.
+- **Restoring:** on the Account page, choose a backup file under **Restore from a backup** and enter your password (and your two-step code if that's on), or run `python -m app.manage restore <file>`. Security Hub checks the file first, updates backups from older versions, and refuses files that are damaged, from a newer version, or have no active owner. Your current data is saved as a "before a restore" backup, so a restore can be undone. Everyone is signed out afterwards, because accounts may differ in the backup.
+- **Lost your phone?** A recovery code works instead of the two-step code. The commands on the server's own computer ask for neither.
 - Backups contain password hashes and all your data, so they are created readable only by the account that runs Security Hub. Store copies as carefully as the data itself. Making, downloading and restoring backups are all recorded in the audit log.
 - Built-in backups work with the default SQLite database. If you set `DATABASE_URL` to a database server, use that server's own backup tools.
 
@@ -847,6 +849,22 @@ npm run build && npm run test:pages   # The built pages in a hidden Chrome, with
 npm run build     # Type-check and production build
 npm run preview   # Serve the production build locally
 ```
+
+### Changing a package
+
+`requirements*.txt` say which versions are allowed. `requirements*.lock` say which one is used: every package, with its exact version and the fingerprint of each file, so an altered download is refused. CI installs from the lock files. `start.py` and Windows still use the ranges, because the lock files are made on a Mac and leave out what only Windows needs.
+
+After changing a `requirements*.txt` file, make the lock files again (from `backend/`, with the venv active). It needs [pip-tools](https://pip-tools.readthedocs.io/): `pip install pip-tools`.
+
+```bash
+for name in requirements requirements-dev requirements-postgres; do
+  pip-compile --strip-extras --generate-hashes --no-emit-index-url -o $name.lock $name.txt
+done
+```
+
+- **Nothing else moves:** versions already in a lock file stay as they are. To take a newer one, add `--upgrade-package name` to the command.
+- **See what changed before committing:** `git diff --stat`, then `git diff | grep '^[+-][a-z].*=='` lists just the versions.
+- **Then install them:** `pip install --require-hashes -r requirements-dev.lock`, and run the tests.
 
 ### Changing the database schema
 
