@@ -26,6 +26,7 @@ import ipaddress
 import re
 import select
 import socket
+import threading
 import time
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
@@ -444,14 +445,26 @@ def _connect_at_home(network: Network, address: str, port: int) -> socket.socket
     return sock
 
 
+def _hang_up(sock: socket.socket) -> None:
+    try:
+        sock.shutdown(socket.SHUT_RDWR)  # unlike close, this also ends a read that's waiting
+    except OSError:
+        pass  # it had ended already
+
+
 def read_description(sender: str, port: int, path: str, network: Network) -> bytes:
     """One GET to the device, never following a redirect, never more than 64 KB or a few seconds."""
     if not inside(network, sender):
         raise ValueError("not on the home network")
     connection = http.client.HTTPConnection(sender, port, timeout=DESCRIPTION_SECONDS)
     until = time.monotonic() + DESCRIPTION_SECONDS
+    connection.sock = sock = _connect_at_home(network, sender, port)
+    # The socket's own limit starts again with every byte, so a device that sends one now and then could
+    # hold up the scan for hours. This one is for everything together.
+    hang_up = threading.Timer(DESCRIPTION_SECONDS, _hang_up, (sock,))
+    hang_up.daemon = True
+    hang_up.start()
     try:
-        connection.sock = _connect_at_home(network, sender, port)
         connection.request("GET", path, headers={"User-Agent": "SecurityHubChecker"})
         answer = connection.getresponse()
         if answer.status != 200:
@@ -464,6 +477,7 @@ def read_description(sender: str, port: int, path: str, network: Network) -> byt
             body += piece
         return b""
     finally:
+        hang_up.cancel()
         connection.close()
 
 
