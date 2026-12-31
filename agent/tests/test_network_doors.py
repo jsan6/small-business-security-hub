@@ -213,12 +213,14 @@ LOOPBACK = "127.0.0.1"
 def real_connect(monkeypatch):
     monkeypatch.undo()
     from checker import network_doors
-    return lambda door: network_doors._connect("lo0", LOOPBACK, LOOPBACK, door)
+    own = next(name for _, name in socket.if_nameindex() if name in ("lo0", "lo"))  # macOS, and Linux where CI runs
+    return lambda door: network_doors._connect(own, LOOPBACK, LOOPBACK, door)
 
 
 def test_open_and_closed_and_not_one_byte_sent(real_connect):
     received = []
     with socket.create_server((LOOPBACK, 0)) as listening:
+        listening.settimeout(5)  # so a failure is a failure, not a wait without end
         door = listening.getsockname()[1]
 
         def answer():
