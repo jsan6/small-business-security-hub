@@ -37,6 +37,8 @@ from .network_here import Network
 PACKETS_PER_SECOND = 50
 TIMES_ASKED = 2
 MOST_ADDRESSES = 254
+ALLOW_SECONDS = 90   # how long to wait for someone to click Allow
+ALLOW_EVERY = 3
 DISCARD_PORT = 9  # the port set aside for "throw this away"
 
 BONJOUR = ("224.0.0.251", 5353)
@@ -111,6 +113,28 @@ class Blocked(Exception):
     """macOS didn't let us reach the local network."""
 
 
+class Pace:
+    """Keeps to PACKETS_PER_SECOND by the clock.
+
+    macOS stretches short pauses in jobs that run by themselves, so waiting the
+    same moment after every packet made a scan three times as long. This waits
+    until each packet is due. After a long stretch it carries on from there,
+    rather than sending everything it missed at once.
+    """
+
+    MOST_AT_ONCE = 10
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep):
+        self.clock, self.sleep = clock, sleep
+        self.due = clock()
+
+    def wait(self) -> None:
+        self.due = max(self.due, self.clock() - self.MOST_AT_ONCE / PACKETS_PER_SECOND) + 1 / PACKETS_PER_SECOND
+        early = self.due - self.clock()
+        if early > 0:
+            self.sleep(early)
+
+
 @dataclass
 class Found:
     """What one address on the network said about itself."""
@@ -181,21 +205,45 @@ def addresses(network: Network) -> List[str]:
     return found
 
 
-def sweep(network: Network, sock, sleep: Callable[[float], None] = time.sleep) -> int:
-    """One gentle pass over the range. How many packets macOS refused to send."""
-    refused = 0
+_NOT_ALLOWED = (errno.EHOSTUNREACH, errno.EPERM, errno.EACCES)
+_FULL = (errno.ENOBUFS, errno.EAGAIN)
+_NOBODY_THERE = (errno.EHOSTDOWN, errno.ECONNREFUSED)
+
+
+def _knock(sock, address: str) -> bool:
+    """One empty packet. False if macOS refused to send it."""
+    try:
+        sock.sendto(b"", (address, DISCARD_PORT))
+    except OSError as error:
+        if error.errno in _NOT_ALLOWED:
+            return False
+        if error.errno not in _FULL + _NOBODY_THERE:
+            raise
+    return True
+
+
+def allowed(network: Network, sock, asking: Callable[[], None] = lambda: None,
+            sleep: Callable[[float], None] = time.sleep) -> bool:
+    """May we use the local network? The first time, macOS asks the person at the Mac, so wait for their answer.
+
+    Tried on the router, which is certainly there: macOS already knows its
+    hardware address, so a refusal can only mean "not allowed".
+    """
+    if not inside(network, network.router) or _knock(sock, network.router):
+        return True
+    asking()
+    for _ in range(int(ALLOW_SECONDS / ALLOW_EVERY)):
+        sleep(ALLOW_EVERY)
+        if _knock(sock, network.router):
+            return True
+    return False
+
+
+def sweep(network: Network, sock, pace: Pace) -> None:
+    """One gentle pass over the range."""
     for address in addresses(network):
-        try:
-            sock.sendto(b"", (address, DISCARD_PORT))
-        except OSError as error:
-            if error.errno in (errno.EHOSTUNREACH, errno.EPERM, errno.EACCES):
-                refused += 1
-            elif error.errno in (errno.ENOBUFS, errno.EAGAIN):
-                sleep(0.1)  # the Mac's own queue is full; the second pass catches this address
-            elif error.errno not in (errno.EHOSTDOWN, errno.ECONNREFUSED):
-                raise
-        sleep(1 / PACKETS_PER_SECOND)
-    return refused
+        _knock(sock, address)
+        pace.wait()
 
 
 def listen(sock, seconds: float, handle: Callable[[bytes, str], None], clock=time.monotonic) -> None:
@@ -300,7 +348,8 @@ def looks_like_a_number(name: str) -> bool:
     return bool(re.search(r"[0-9a-fA-F]{10,}", name.replace("-", "").replace(":", "")))
 
 
-def ask_bonjour(network: Network, sock, known: Iterable[str], listen_for=listen, sleep=time.sleep) -> Dict[str, Found]:
+def ask_bonjour(network: Network, sock, known: Iterable[str], pace: Pace, listen_for=None) -> Dict[str, Found]:
+    listen_for = listen_for or listen
     heard = Bonjour(network)
 
     def ask(names: Iterable[str], kind: int = dns.PTR) -> None:
@@ -310,9 +359,9 @@ def ask_bonjour(network: Network, sock, known: Iterable[str], listen_for=listen,
             except dns.Bad:
                 continue
             except OSError as error:
-                if error.errno not in (errno.ENOBUFS, errno.EAGAIN):
+                if error.errno not in _FULL:
                     raise _why(error) from None
-            sleep(1 / PACKETS_PER_SECOND)
+            pace.wait()
 
     services = [f"{service}.local" for service in SERVICES]
     ask(services)
@@ -326,7 +375,7 @@ def ask_bonjour(network: Network, sock, known: Iterable[str], listen_for=listen,
 
 
 def _why(error: OSError) -> Exception:
-    return Blocked() if error.errno in (errno.EHOSTUNREACH, errno.EPERM, errno.EACCES) else error
+    return Blocked() if error.errno in _NOT_ALLOWED else error
 
 
 # -----------------------------------------
@@ -403,9 +452,9 @@ def read_description(sender: str, port: int, path: str, network: Network) -> byt
         connection.close()
 
 
-def ask_ssdp(network: Network, sock, listen_for=listen, read=read_description, clock=time.monotonic,
-             sleep=time.sleep) -> Dict[str, Found]:
+def ask_ssdp(network: Network, sock, listen_for=None, read=read_description, clock=time.monotonic) -> Dict[str, Found]:
     """read=None: don't fetch descriptions, only use what the answers say."""
+    listen_for = listen_for or listen
     found: Dict[str, Found] = {}
     pages: Dict[str, tuple] = {}
 
@@ -429,7 +478,6 @@ def ask_ssdp(network: Network, sock, listen_for=listen, read=read_description, c
             sock.sendto(_SEARCH.format(target).encode(), SSDP)
         except OSError as error:
             raise _why(error) from None
-        sleep(1 / PACKETS_PER_SECOND)
         listen_for(sock, LISTEN_SECONDS, handle)
 
     until = clock() + ALL_DESCRIPTIONS_SECONDS

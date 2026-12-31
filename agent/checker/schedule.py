@@ -88,7 +88,7 @@ def build_network_plist(python: str, script: str, home: Path) -> dict:
         "RunAtLoad": True,                 # the first one right away, so the page sees this Mac
         "StandardOutPath": "/dev/null",
         "StandardErrorPath": str(log_path(home)),
-        "ProcessType": "Background",
+        # Not "ProcessType": "Background": macOS stretches its short pauses, and a scan took 87 seconds.
         "LowPriorityIO": True,
         "Nice": 10,
     }

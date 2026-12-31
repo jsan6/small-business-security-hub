@@ -85,10 +85,13 @@ python3 agent/check.py --network-scan    # scan now and print what would be sent
 
 **Only at home.** A scan needs a network you said is yours, by clicking **This is my home network** on the page while this Mac was connected to it. The checker remembers that network's router (its hardware address) and address range in `~/Library/Application Support/SecurityHub/network.json`, which only you can read. Anywhere else it doesn't scan, and says only that it isn't home. It refuses VPNs, phone hotspots, anything that isn't Wi-Fi or Ethernet, and public addresses, and never looks at more than 254 addresses.
 
+**macOS asks once.** The first scan shows "Python would like to find devices on your local network" on this Mac. Click **Allow**; the scan waits up to 90 seconds for you. To change it later: System Settings > Privacy & Security > Local Network > Python. (That setting is for everything that uses macOS's own Python, not only the checker.)
+
 **What it does.** It never opens a connection to see what a device lets in, with one exception, listed last.
 
 | Step | What's sent on your network | To whom |
 |---|---|---|
+| May I? | One empty packet, every 3 seconds until macOS allows it | Your router |
 | Who's here? | One empty packet, twice, about 50 a second | Each address in the range |
 | What are you? | Bonjour questions about a fixed list of announcements (printers, speakers, TVs...) | The group address every device listens on, and the names that answered |
 | What are you? | Two SSDP questions | The group address |

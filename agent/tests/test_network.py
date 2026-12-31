@@ -94,17 +94,27 @@ def nothing_real(monkeypatch, tmp_path):
     def no(*_args, **_kwargs):
         raise AssertionError("this would have touched the real computer")
     monkeypatch.setattr(find, "listen", lambda sock, seconds, handle: None)
-    monkeypatch.setattr(find.ask_bonjour, "__defaults__", (find.listen, lambda s: None))
-    monkeypatch.setattr(find.ask_ssdp, "__defaults__", (find.listen, find.read_description, find.time.monotonic, lambda s: None))
     monkeypatch.setattr(network_home.Path, "home", classmethod(lambda cls: tmp_path / "home"))
     monkeypatch.setattr(client, "_security", no)
 
 
-def scan(memory, mac, sock=None, **options):
-    reports = []
+class FakePace(find.Pace):
+    """A clock that only moves when we wait. `late`: how much longer than asked each pause takes."""
+
+    def __init__(self, late=0.0):
+        self.now, self.late, self.naps = 0.0, late, []
+        super().__init__(lambda: self.now, self.nap)
+
+    def nap(self, seconds):
+        self.naps.append(seconds)
+        self.now += seconds + self.late
+
+
+def scan(memory, mac, sock=None, reports=None, **options):
+    reports = [] if reports is None else reports
     sock = sock or FakeSocket()
     network_scan.scan(memory, lambda stage, devices: reports.append((stage, devices)), run=mac,
-                      open_socket=lambda _network: sock, sleep=lambda _s: None, **options)
+                      open_socket=lambda _network: sock, pace=FakePace, **options)
     return reports
 
 
@@ -262,22 +272,23 @@ def test_a_scan_that_crashes_still_counts(memory):
     assert Memory(memory.file).wait() > 0
 
 
-def test_moving_to_another_network_throws_the_results_away(memory):
+@pytest.mark.parametrize("after, sent", [(1, []), (2, []), (3, ["found"])])
+def test_moving_to_another_network_throws_the_results_away(memory, after, sent):
     class Moves(FakeMac):
         looks = 0
 
         def __call__(self, args, timeout):
             if args[-1] == "default":
                 self.looks += 1
-                if self.looks > 1:
+                if self.looks > after:
                     self.router_hw = "02:00:5e:00:00:77"
             return super().__call__(args, timeout)
 
     reports = []
     with pytest.raises(NotAllowed) as caught:
         network_scan.scan(memory, lambda *report: reports.append(report), this_is_home=True, run=Moves(),
-                          open_socket=lambda _n: FakeSocket(), sleep=lambda _s: None)
-    assert caught.value.reason == "moved" and reports == []
+                          open_socket=lambda _n: FakeSocket(), pace=FakePace)
+    assert caught.value.reason == "moved" and [stage for stage, _ in reports] == sent
 
 
 # -----------------------------------------
@@ -288,6 +299,7 @@ def test_everything_a_scan_sends(memory):
     sock = FakeSocket()
     scan(memory, FakeMac(near={"192.168.7.30": "02:00:5e:00:00:30"}), sock, this_is_home=True)
     unicast = [(packet, where) for packet, where in sock.sent if where not in (find.BONJOUR, find.SSDP)]
+    assert unicast.pop(0)[1][0] == ROUTER                              # are we allowed?
     assert len(unicast) == 2 * 253                                    # twice, everyone but this Mac
     assert {packet for packet, _ in unicast} == {b""}                 # empty
     assert {port for _, (_, port) in unicast} == {9}
@@ -296,13 +308,38 @@ def test_everything_a_scan_sends(memory):
     assert sock.closed
 
 
-def test_the_sweep_is_gentle():
-    waits = []
-    find.sweep(network(), FakeSocket(), waits.append)
-    assert len(waits) == 253 and sum(waits) == pytest.approx(253 / 50)
-    # Both passes and all the listening, with room to spare: under a minute.
-    questions = 2 * len(find.SERVICES) + 2 * 254
-    assert 2 * sum(waits) + questions / 50 + 3 * find.LISTEN_SECONDS + 2 * find.LISTEN_SECONDS + find.ALL_DESCRIPTIONS_SECONDS < 60
+@pytest.mark.parametrize("late", [0.0, 0.05, 0.13])
+def test_the_sweep_is_gentle_and_on_time(late):
+    """Also when macOS makes every pause longer than asked, as it does for jobs that run by themselves."""
+    pace, sent = FakePace(late), []
+
+    class Timed(FakeSocket):
+        def sendto(self, packet, where):
+            sent.append(pace.now)
+
+    find.sweep(network(), Timed(), pace)
+    assert len(sent) == 253 and 253 / 50 - 0.1 <= pace.now <= 253 / 50 + 0.2
+    busiest = max(sum(1 for other in sent if at <= other < at + 0.2) for at in sent)
+    assert busiest <= 21
+
+
+def test_after_a_long_stretch_it_does_not_catch_up_all_at_once():
+    pace = FakePace()
+    pace.now = 60.0  # the Mac slept
+    before = len(pace.naps)
+    for _ in range(find.Pace.MOST_AT_ONCE):
+        pace.wait()
+    assert len(pace.naps) - before <= 1
+    pace.wait()
+    pace.wait()
+    assert len(pace.naps) - before >= 2
+
+
+def test_a_whole_scan_fits_in_a_minute():
+    sweeps = 2 * 253 / find.PACKETS_PER_SECOND
+    questions = (2 * len(find.SERVICES) + 2 * 40) / find.PACKETS_PER_SECOND  # 40 devices with names
+    listening = 3 * find.LISTEN_SECONDS + 2 * find.LISTEN_SECONDS
+    assert sweeps + questions + listening + find.ALL_DESCRIPTIONS_SECONDS < 60
 
 
 def test_a_real_socket_cannot_leave_the_home_connection():
@@ -317,23 +354,54 @@ def test_a_real_socket_cannot_leave_the_home_connection():
         assert sock.getsockname()[0] == "127.0.0.1"
 
 
-def test_macos_not_allowing_the_local_network_is_said_plainly(memory):
+class AsksFirst(FakeSocket):
+    """macOS, until someone clicks Allow. `answers`: how many tries it takes; None: never."""
+
+    def __init__(self, answers):
+        super().__init__()
+        self.answers = answers
+
+    def sendto(self, packet, where):
+        super().sendto(packet, where)
+        if self.answers is None or len(self.sent) < self.answers:
+            raise OSError(errno.EHOSTUNREACH, "No route to host")
+
+
+def test_it_waits_for_someone_to_click_allow(memory):
+    sock = AsksFirst(answers=10)
+    reports = scan(memory, FakeMac(), sock, this_is_home=True)
+    assert [stage for stage, _ in reports] == ["asking", "found", "done"] and reports[0][1] == []
+    assert {where for _, where in sock.sent[:10]} == {(ROUTER, 9)}  # nobody else hears from us until then
+
+
+def test_nobody_clicks_allow(memory):
+    sock, reports = AsksFirst(answers=None), []
     with pytest.raises(NotAllowed) as caught:
-        scan(memory, FakeMac(), FakeSocket(fail=errno.EHOSTUNREACH), this_is_home=True)
-    assert caught.value.reason == "no_permission"
+        scan(memory, FakeMac(), sock, reports, this_is_home=True)
+    assert caught.value.reason == "no_permission" and reports == [("asking", [])]
+    assert {where for _, where in sock.sent} == {(ROUTER, 9)} and len(sock.sent) == 31
 
 
-def test_a_blocked_sweep_is_enough_to_know(memory):
-    class OnlyGroups(FakeSocket):
+def test_moving_while_macos_asks_sends_nothing(memory):
+    mac = FakeMac()
+    sock = AsksFirst(answers=3)
+
+    def asked(stage, _devices):
+        mac.router_hw = "02:00:5e:00:00:77"
+
+    with pytest.raises(NotAllowed) as caught:
+        network_scan.scan(memory, asked, this_is_home=True, run=mac, open_socket=lambda _n: sock, pace=FakePace)
+    assert caught.value.reason == "moved" and {where for _, where in sock.sent} == {(ROUTER, 9)}
+
+
+def test_nobody_home_at_an_address_is_not_a_refusal(memory):
+    class Quiet(FakeSocket):
         def sendto(self, packet, where):
             super().sendto(packet, where)
-            if where[1] == 9:
-                raise OSError(errno.EHOSTUNREACH, "No route to host")
+            if where[1] == 9 and where[0] != ROUTER:
+                raise OSError([errno.EHOSTDOWN, errno.ENOBUFS, errno.EHOSTUNREACH][len(self.sent) % 3], "no")
 
-    sock = OnlyGroups()
-    with pytest.raises(NotAllowed) as caught:
-        scan(memory, FakeMac(), sock, this_is_home=True)
-    assert caught.value.reason == "no_permission" and len(sock.sent) == 253
+    assert [stage for stage, _ in scan(memory, FakeMac(), Quiet(), this_is_home=True)] == ["found", "done"]
 
 
 # -----------------------------------------
@@ -461,7 +529,7 @@ def ask_ssdp(*packets, read):
     def listen_for(_sock, _seconds, handle):
         for packet, sender in packets:
             handle(packet, sender)
-    return find.ask_ssdp(network(), FakeSocket(), listen_for=listen_for, read=read, sleep=lambda _s: None)
+    return find.ask_ssdp(network(), FakeSocket(), listen_for=listen_for, read=read)
 
 
 def test_a_tv_describes_itself_once():
@@ -694,7 +762,7 @@ def test_the_network_job_is_its_own(tmp_path):
     settings = plistlib.loads(path.read_bytes())
     assert settings["ProgramArguments"] == ["/usr/bin/python3", "-B", "/opt/hub/agent/check.py", "--network-check-in", "--quiet"]
     assert settings["StartInterval"] == 120 and settings["RunAtLoad"] is True and "KeepAlive" not in settings
-    assert settings["StandardOutPath"] == "/dev/null"
+    assert settings["StandardOutPath"] == "/dev/null" and "ProcessType" not in settings
     assert not any("com.securityhub.checker" in part for call in launchctl.calls for part in call)
     assert schedule.uninstall(home=tmp_path, run=launchctl, label=schedule.NETWORK_LABEL) and not path.exists()
 

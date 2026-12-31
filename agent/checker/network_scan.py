@@ -9,7 +9,6 @@ network during the scan, everything found is thrown away.
 from __future__ import annotations
 
 import ipaddress
-import time
 from typing import Callable, Dict, List, Optional
 
 from . import network_find as find
@@ -34,7 +33,7 @@ EXPLAINED = {
     ROUTER_UNKNOWN: "macOS doesn't show this network's router, so we can't tell whether it's your home.",
     NOT_HOME: "this Mac isn't on your home network. To add this one, use the Network page in Security Hub.",
     TOO_SOON: "the last scan was less than 5 minutes ago.",
-    NO_PERMISSION: "macOS didn't let the checker reach your local network. See System Settings > Privacy & Security > Local Network.",
+    NO_PERMISSION: "macOS didn't let the checker use your local network. In System Settings > Privacy & Security > Local Network, turn on Python.",
     MOVED: "this Mac moved to another network during the scan, so what it found was thrown away.",
 }
 
@@ -114,9 +113,12 @@ def scan(
     run: Runner = run_command,
     open_socket=find.open_socket,
     read=find.read_description,
-    sleep: Callable[[float], None] = time.sleep,
+    pace: Callable[[], find.Pace] = find.Pace,
 ) -> Network:
     """Scan if this is home, calling report("found", ...) and then report("done", ...).
+
+    Before those, report("asking", []) if macOS is asking the person at this Mac
+    whether the checker may use the local network.
 
     this_is_home: you just said so in Security Hub, so remember this network first.
     NotAllowed, with the reason, if it won't.
@@ -145,13 +147,16 @@ def scan(
 
     try:
         with open_socket(network) as sock:
+            timing = pace()
+            if not find.allowed(network, sock, lambda: report("asking", []), timing.sleep):
+                raise find.Blocked()
+            still_home()  # someone may have taken a while to click Allow
             for turn in range(find.TIMES_ASKED):
-                if find.sweep(network, sock, sleep) == len(find.addresses(network)):
-                    raise find.Blocked()
+                find.sweep(network, sock, timing)
                 if turn == 0:
                     report("found", everyone({}))
-            said = find.ask_bonjour(network, sock, list(neighbours(network.interface, run)), sleep=sleep)
-            for address, more in find.ask_ssdp(network, sock, read=read, sleep=sleep).items():
+            said = find.ask_bonjour(network, sock, list(neighbours(network.interface, run)), timing)
+            for address, more in find.ask_ssdp(network, sock, read=read).items():
                 said[address] = _merge([said.get(address), more])
     except find.Blocked:
         raise NotAllowed(NO_PERMISSION) from None

@@ -79,6 +79,7 @@ def _network(args) -> int:
             print(f"Not turned on: {error}", file=sys.stderr)
             return 1
         print("This Mac now asks Security Hub every 2 minutes whether you want a scan. Go back to the Network page.")
+        print('During the first scan, macOS asks whether "Python" may find devices on your local network. Click Allow.')
         print(f"To stop: {_run_again()} --network-off")
         return 0
 
