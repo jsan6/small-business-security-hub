@@ -732,6 +732,8 @@ class ReminderKey(BaseModel):
 class ReminderSnooze(ReminderKey):
     # Show it again on this date (in the person's own calendar).
     until: date
+    # What date it is for them now. The server's own can be a day ahead in the evening.
+    today: date | None = None
 
 
 # -----------------------------------------

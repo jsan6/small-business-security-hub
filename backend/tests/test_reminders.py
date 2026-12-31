@@ -268,6 +268,23 @@ def test_reminder_input_is_checked(client):
     assert client.post("/reminders/snooze", json={"key": "a", "until": past}).status_code == 422
 
 
+def test_snoozing_until_tomorrow_works_in_the_evening(client):
+    """Their today is the server's yesterday, so their tomorrow is the server's today."""
+    server = date.today()
+    body = {"key": "a", "until": server.isoformat(), "today": (server - timedelta(days=1)).isoformat()}
+    assert client.post("/reminders/snooze", json=body).status_code == 204
+    assert client.post("/reminders/snooze", json={**body, "until": body["today"]}).status_code == 422
+    # A date that can't be today anywhere is refused, so it can't stretch the limit.
+    far = (server - timedelta(days=30)).isoformat()
+    assert client.post("/reminders/snooze", json={**body, "today": far}).status_code == 422
+
+
+def test_the_bell_uses_the_persons_clock(client):
+    """The offset gets to the reminders, and one that no place has is refused."""
+    assert client.get("/reminders", params={"utc_offset_minutes": -300}).status_code == 200
+    assert client.get("/reminders", params={"utc_offset_minutes": 15 * 60}).status_code == 422
+
+
 def test_reminders_need_sign_in():
     with make_client() as anonymous:
         assert anonymous.get("/reminders").status_code == 401

@@ -327,7 +327,7 @@ export default function ReminderBell({
           ) : count === 0 ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-300">
               <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
-              You're all caught up.
+              No reminders right now.
             </p>
           ) : (
             <ul className="max-h-[60vh] divide-y divide-slate-800 overflow-y-auto">
