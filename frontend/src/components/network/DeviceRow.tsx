@@ -78,7 +78,7 @@ function Details({ device, devices, people, actions, giving }: {
         <Fact label="Last seen">{device.here ? 'In the latest scan' : day(device.last_seen_at)}</Fact>
       </dl>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <form onSubmit={rename}>
           <label htmlFor={nameId} className="mb-1 block font-medium text-slate-200">Your name for it</label>
           <div className="flex gap-2">
