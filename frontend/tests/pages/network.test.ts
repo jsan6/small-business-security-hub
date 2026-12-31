@@ -331,6 +331,7 @@ describe('Network, the router', { concurrency: 4 }, () => {
       list.dispatchEvent(new Event('change', { bubbles: true })) }`)
     network.answers = { router: 'unknown' }
     await page.click('Save', '[aria-labelledby=network-router]')
+    await page.until('the request', async () => sentTo(site, 'PATCH /network').length === 1)
     await page.shows('Change its admin password')
     assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { router: 'unknown' } }])
   }))
