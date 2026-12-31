@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { addDevices, type Answer, type NetworkDevice, type NetworkPerson } from '../../services/network'
+import FindOut from './FindOut'
 import DeviceRow from './DeviceRow'
 import { byName, card, focusSoon, heading, linkButton, linked, listClass, plural, primaryButton, secondaryButton, type Actions } from './ui'
 
@@ -39,7 +40,7 @@ export function Cameras({ waiting, devices, people, actions, onAnswer }: Lists) 
         )}
       </div>
       <ul className={`mt-4 ${listClass}`}>
-        {waiting.map((device) => <DeviceRow key={device.id} device={device} devices={devices} people={people} actions={actions} onAnswer={onAnswer} />)}
+        {waiting.map((device) => <DeviceRow key={device.id} device={device} devices={devices} people={people} actions={actions} onAnswer={onAnswer} sayAway />)}
       </ul>
     </section>
   )
@@ -96,6 +97,7 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others }
           <button type="button" onClick={() => setSeveral(true)} className={secondaryButton}>Choose several</button>
         )}
       </div>
+      <FindOut unknown={waiting.filter((device) => device.kind === 'unknown' && !device.unreadable)} />
       {several && (
         <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-[#0d1524] p-3">
           <p role="status" className="text-sm text-slate-200">{chosen.length} chosen</p>
@@ -136,6 +138,7 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others }
             onAnswer={onAnswer}
             chosen={picked.has(device.id)}
             onChoose={several ? pick : undefined}
+            sayAway
           />
         ))}
       </ul>
@@ -163,7 +166,7 @@ export function Group({ id, title, note, devices, all, people, actions, onAnswer
       </div>
       <ul className={listClass}>
         {[...devices].sort(byName)
-          .map((device) => <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} />)}
+          .map((device) => <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} sayAway />)}
       </ul>
     </section>
   )
