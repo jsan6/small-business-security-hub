@@ -63,6 +63,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/dashboard` | Counts of assets, high-criticality assets, assessments, controls needing attention, and open risks |
 | GET | `/assets` | List assets. Query: `search`, `asset_type`, `status`, `criticality`, `skip`, `limit` (≤100). Returns `{items, total, skip, limit}` |
 | POST | `/assets` | Create an asset |
+| POST | `/assets/import` | Create up to 200 at once: `{assets: [...]}`. All of them or none |
 | GET / PATCH / DELETE | `/assets/{id}` | Read, update or delete one asset |
 | GET / POST | `/assessments` | List or record control assessments |
 | PATCH / DELETE | `/assessments/{id}` | Update (re-stamps `assessed_at`) or delete an assessment |

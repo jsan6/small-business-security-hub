@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Building2,
   Home,
+  FileSpreadsheet,
   FileText,
   Gauge,
   Globe,
@@ -59,7 +60,7 @@ import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWork
 import Later from './components/Later'
 import LoadError from './components/LoadError'
 import {
-  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, Remediation, Reports, RiskRegister,
+  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
 } from './utils/parts'
 import { useLoading } from './utils/useLoading'
@@ -320,6 +321,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
+  const [spreadsheetOpen, setSpreadsheetOpen] = useState(false)
 
   // Open the Account page at one of its sections (<Arrive> goes there once the page is up).
   const [accountSection, setAccountSection] = useState('')
@@ -891,12 +893,21 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     </p>
                   </div>
                   {loading.ready && (
-                    <button
-                      onClick={openNewAsset}
-                      className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
-                    >
-                      <Plus size={17} /> {say('Add New Asset', 'Add something')}
-                    </button>
+                    <div className="flex flex-col gap-3 sm:flex-row-reverse">
+                      <button
+                        onClick={openNewAsset}
+                        className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                      >
+                        <Plus size={17} /> {say('Add New Asset', 'Add something')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSpreadsheetOpen(true)}
+                        className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-3 text-sm font-medium text-slate-200 hover:bg-slate-800"
+                      >
+                        <FileSpreadsheet size={17} aria-hidden="true" /> Add from a spreadsheet
+                      </button>
+                    </div>
                   )}
                 </section>
 
@@ -1048,6 +1059,15 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </footer>
           </div>
         </main>
+        {spreadsheetOpen && (
+          <Later waiting={null}>
+            <FromSpreadsheet
+              listed={assets.map((asset) => asset.name)}
+              onClose={() => setSpreadsheetOpen(false)}
+              onAdded={() => void loadData()}
+            />
+          </Later>
+        )}
         {wrappedOpen && <Later waiting={null}><Wrapped onClose={() => setWrappedOpen(false)} /></Later>}
       </div>
 

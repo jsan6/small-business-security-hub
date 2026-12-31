@@ -43,6 +43,14 @@ class AssetCreate(BaseModel):
     notes: str | None = None
 
 
+class AssetImport(BaseModel):
+    """A list from a spreadsheet, already read and checked by the person in their browser."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    assets: list[AssetCreate] = Field(min_length=1, max_length=200)
+
+
 class AssetUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

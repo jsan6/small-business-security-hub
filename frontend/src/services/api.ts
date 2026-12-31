@@ -604,6 +604,12 @@ export async function createAsset(data: AssetPayload): Promise<Asset> {
   return response.data
 }
 
+/** Adds the whole list, or none of it. */
+export async function importAssets(assets: AssetPayload[]): Promise<Asset[]> {
+  const response = await api.post('/assets/import', { assets })
+  return response.data
+}
+
 export async function updateAsset(
   id: number,
   data: Partial<AssetPayload>,

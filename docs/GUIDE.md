@@ -11,7 +11,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
 | Security Wrapped: a month in review | ✅ `GET /wrapped` (summary figures only, any member) | ✅ **Your month in security** on the Overview, and a reminder in the first week of each month: swipeable cards, save a card as an image, print or save as PDF |
-| Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
+| Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete, add from a CSV file |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
 | Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
