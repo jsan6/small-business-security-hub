@@ -267,6 +267,7 @@ function Arrive({ at, onArrived }: { at: string; onArrived: (next: '') => void }
       growing.disconnect()
       window.clearTimeout(timer)
       for (const action of actions) window.removeEventListener(action, arrived)
+      arrived() // Leaving the page counts too: opening it again from the menu starts at its top.
     }
   }, [at, onArrived])
   return null
