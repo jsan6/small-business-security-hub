@@ -532,10 +532,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Sidebar */}
         <aside
-          inert={menuAway}
           className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-y-auto overscroll-contain border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 lg:overflow-visible print:hidden ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
+          inert={menuAway}
         >
           <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
