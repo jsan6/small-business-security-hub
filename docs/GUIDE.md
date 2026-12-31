@@ -492,6 +492,7 @@ The **Network** page shows what's connected to your home or office network, asks
 | How often | When you choose **Scan now** (at most every 5 minutes), and every 6 hours while the Mac is awake and there. On the first day every 2 hours, if it found fewer than you said you have |
 | What it sends to your devices | One empty message to each address, twice, and questions like "are you a printer?". No passwords, no sign-ins, and it doesn't read traffic |
 | What it can miss | Devices that are asleep, or on a guest network. Your router's own list is the best second opinion |
+| Many devices | From 15 devices on, **Find a device** searches by name, type, maker, person or address. That's also the quickest way to compare with your router's own list |
 | Listed twice | Phones change their address now and then. Open Details and choose **Same device as…** |
 | What's kept | Addresses, names, and whose they are, encrypted (which member a device belongs to is stored as their number). A device not seen for 90 days is removed. **Turn off network scanning** deletes everything |
 

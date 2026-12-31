@@ -7,11 +7,13 @@ import {
 } from '../services/network'
 import { kindOf } from '../data/deviceKinds'
 import { NETWORK_WORDS } from '../data/networkWords'
+import { matching } from '../utils/findDevices'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
 import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
 import Expected from './network/Expected'
+import Find from './network/Find'
 import NotMine from './network/NotMine'
 import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
@@ -110,6 +112,8 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const agreedHere = useRef(false)
   // The device whose steps are open.
   const [protecting, setProtecting] = useState<number | null>(null)
+  // What was typed to find a device.
+  const [typed, setTyped] = useState('')
   // Going through the questions again.
   const [editing, setEditing] = useState(false)
 
@@ -186,6 +190,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   }
 
   function fix({ key, device }: NetworkFix) {
+    setTyped('')  // the device may not be among the found ones
     if (key === 'looked') focusSoon('network-cameras', 'network-questions')
     else if (key === 'not_mine') focusSoon(`not-mine-${device?.id}`)
     else if (key === 'checklists' && device) {
@@ -209,9 +214,10 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const devices = page?.devices ?? []
   const router = devices.find((device) => device.is_router)
   const questions = Boolean(page?.agreed_at && (!page.answers.asked || editing))
-  const toDo = devices.filter((device) => device.answer === 'not_mine' && !finished(device))
-  const waiting = devices.filter((device) => device.ask)
-  const rest = devices.filter((device) => !device.ask && !toDo.includes(device))
+  const found = matching(devices, typed, page?.people ?? [])
+  const toDo = found.filter((device) => device.answer === 'not_mine' && !finished(device))
+  const waiting = found.filter((device) => device.ask)
+  const rest = found.filter((device) => !device.ask && !toDo.includes(device))
   const cameras = waiting.filter(isCamera)
   const others = waiting.filter((device) => !isCamera(device))
   const mine = rest.filter((device) => device.answer === 'mine')
@@ -275,12 +281,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                   onSay={(said) => void change(() => saveNetwork({ answers: said }), 'Your answer couldn’t be saved. Try again.')}
                 />
               )}
+              <Find typed={typed} onType={setTyped} found={found.length} of={devices.length} />
               {toDo.map((device) => (
                 <NotMine key={device.id} device={device} answers={page.answers} actions={actions} onUndo={() => void answer([device], null)} />
               ))}
               {cameras.length > 0 && <Cameras waiting={cameras} devices={devices} {...shared} />}
               {others.length > 0 && <ToLookAt waiting={others} devices={devices} {...shared} others={cameras.length > 0} />}
-              <Yours here={mine.filter((device) => device.here)} away={mine.filter((device) => !device.here)} protecting={protecting} all={devices} {...shared} />
+              <Yours here={mine.filter((device) => device.here)} away={mine.filter((device) => !device.here)} protecting={protecting} all={devices} searching={Boolean(typed.trim())} {...shared} />
               <Group
                 id="network-not-sure"
                 title="Not sure yet"
