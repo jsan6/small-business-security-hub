@@ -51,7 +51,7 @@ describe('Household words', { concurrency: 4 }, () => {
       try {
         await page.open(site.url)
         await page.click(menu, 'aside')
-        await page.until('the page to load', async () => !/Loading/.test(await page.text()))
+        await page.until('the page to load', async () => !/Loading|Opening…/.test(await page.text()))
         for (const name of clicks) await page.click(name, 'main')
         const office = [...new Set((await everything(page)).filter((line) => OFFICE_WORDS.test(line.replace(EVERYDAY, ''))))]
         assert.deepEqual(office, [])
@@ -60,6 +60,28 @@ describe('Household words', { concurrency: 4 }, () => {
         site.stop()
       }
     })
+  }
+})
+
+test('nor while a page is still loading', async () => {
+  const site = await startSite()
+  site.answers['/workspace'].profile = 'personal'
+  const page = await browser.newPage()
+  try {
+    await page.open(site.url)
+    await page.click('Risks', 'aside')
+    await page.shows('Add Risk')
+    await page.click('Overview', 'aside')
+    for (const path of ['/assets', '/dashboard', '/assessments', '/risks', '/remediation', '/overview', '/devices', '/mobile-devices', '/domains', '/audit', '/users']) site.failing.set(path, 'silent')
+    for (const menu of new Set(PAGES.map(([name]) => name))) {
+      await page.click(menu, 'aside')
+      const words = await everything(page)
+      assert.deepEqual(words.filter((line) => OFFICE_WORDS.test(line.replace(EVERYDAY, ''))), [], menu)
+      if (menu === 'Risks') assert.ok(words.includes('Loading your risks...'), 'it was looked at too late')
+    }
+  } finally {
+    await page.close()
+    site.stop()
   }
 })
 

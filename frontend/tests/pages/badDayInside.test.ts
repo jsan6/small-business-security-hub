@@ -53,6 +53,24 @@ test('it’s at the bottom of the menu, and at the top of the Overview on a phon
   assert.ok(await page.run<boolean>('document.documentElement.scrollWidth <= innerWidth'))
 }))
 
+test('it stays in sight, however long the page or short the window', () => withApp(async (_site, page) => {
+  // Far enough down that a menu as long as the page would have left the button behind.
+  const inSight = () => page.run<boolean>(`(() => {
+    window.scrollTo(0, 600)
+    const button = [...document.querySelectorAll('aside button')].find((b) => b.innerText.trim() === ${JSON.stringify(NAME)})
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return document.documentElement.scrollHeight > innerHeight + 600 && button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })()`)
+  await page.shows('Security Overview')
+  for (const [width, height] of [[1400, 1000], [1280, 620]]) {
+    await page.window(width, height)
+    await page.until(`the button in a ${width} by ${height} window`, inSight)
+  }
+  // The rest of the menu can still be reached.
+  await page.run(`[...document.querySelectorAll('aside nav button')].at(-1).scrollIntoView()`)
+  assert.ok(await page.run<boolean>(`(() => { const last = [...document.querySelectorAll('aside nav button')].at(-1); const { x, y } = last.getBoundingClientRect(); return last.contains(document.elementFromPoint(x + 20, y + 20)) })()`))
+}))
+
 test('nothing noticed doesn’t mean safe', () => withApp(async (_site, page) => {
   await page.click(NAME, 'aside')
   await page.shows('We didn’t notice anything unusual in Security Hub.')
