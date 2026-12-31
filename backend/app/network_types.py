@@ -126,22 +126,23 @@ _DESCRIBES = {
 _WORDS = (
     ("doorbell", r"door ?bell"),
     ("extender", r"extender|repeater|\bmesh\b|range ?extender|access ?point"),
-    ("camera", r"camera|\bcam\b|webcam|ip ?cam|babycam"),
-    ("printer", r"printer|laserjet|officejet|deskjet|envy \d|pixma|ecotank|workforce"),
+    ("camera", r"camera|\bcam\b|webcam|ip ?cam|babycam|baby ?monitor|\bnvr\b"),
+    ("printer", r"printer|laserjet|officejet|deskjet|envy \d|pixma|ecotank|workforce|\bnpi[0-9a-f]{6}\b|\bepson[0-9a-f]{6}\b"),
     ("watch", r"\bwatch\b"),
-    ("tablet", r"\bipad\b|\btablet\b|galaxy tab|\bkindle\b|fire hd"),
-    ("phone", r"iphone|\bphone\b|galaxy s\d|galaxy a\d|\bpixel\b(?! ?(tablet|watch))"),
+    ("tablet", r"\bipad\b|\btablet\b|galaxy tab|\bsm [tx]\d{3}|\bkindle\b|fire hd"),
+    ("phone", r"iphone|\bphone\b|galaxy (s|a|z|note) ?\d|galaxy z|\bsm [agsfn]\d{3}|\bpixel\b(?! ?(tablet|watch|book))|\bmoto [ge]\b|\boneplus\b|\bredmi\b"),
     ("streaming", r"\broku\b|chromecast|apple ?tv|fire ?tv|firestick|streaming stick"),
-    ("tv", r"\btv\b|television|bravia|\boled\b|\bqled\b"),
+    ("tv", r"\btv\b|television|bravia|\boled\b|\bqled\b|\blgtv|webos ?tv|\bsmarttv\b"),
     ("speaker", r"speaker|homepod|\becho\b|sonos|soundbar|google home|nest (mini|audio|hub)"),
-    ("console", r"games? console|xbox|playstation|\bps[45]\b|nintendo|\bswitch 2\b"),
-    ("computer", r"macbook|\bimac\b|mac ?(mini|studio|pro)|laptop|desktop|\bpc\b|chromebook|thinkpad|surface"),
+    ("console", r"games? console|xbox|playstation|\bps[45]\b|nintendo|\bswitch 2\b|steam ?deck|meta quest|oculus"),
+    ("computer", r"macbook|\bimac\b|mac ?(mini|studio|pro)|laptop|desktop|\bpc\b|chromebook|thinkpad|surface|raspberry ?pi|pixelbook"),
     ("thermostat", r"thermostat|ecobee"),
+    ("hub", r"smartthings|hue ?bridge|smart home hub"),
     ("lock", r"\block\b"),
-    ("plug", r"\bplug\b|\boutlet\b"),
-    ("light", r"\bbulb\b|\blamp\b|\blights?\b|\bled strip\b"),
+    ("plug", r"\bplug\b|smart ?plug|\boutlet\b|\bwemo\b|\bhs1\d\d\b|\bkp1\d\d\b"),
+    ("light", r"\bbulb\b|smart ?bulb|\blamp\b|\blights?\b|\bled strip\b"),
     ("storage", r"\bnas\b|diskstation|time ?capsule"),
-    ("appliance", r"vacuum|roomba|washer|dryer|fridge|refrigerator|\boven\b|dishwasher|air purifier"),
+    ("appliance", r"vacuum|roomba|roborock|washer|dryer|fridge|refrigerator|\boven\b|dishwasher|air purifier|coffee ?maker"),
 )
 
 # Makers that make (almost) only one kind of thing for the home.
@@ -149,11 +150,25 @@ _MAKERS = (
     (r"\bsonos\b", "speaker"), (r"\broku\b", "streaming"), (r"\bring llc|\bring\b", "camera"), (r"\barlo\b", "camera"),
     (r"\bwyze\b", "camera"), (r"\breolink\b", "camera"), (r"\bhikvision|\bdahua\b", "camera"),
     (r"\bnintendo\b", "console"), (r"\becobee\b", "thermostat"), (r"\birobot\b", "appliance"),
+    (r"\baxis communications\b|\bamcrest\b|\blorex\b", "camera"),
+    (r"\bbrother industries\b|\bepson\b|\blexmark\b|\bkyocera\b|\bxerox\b", "printer"),
+    (r"\bvizio\b|\bhisense\b", "tv"), (r"\bsony interactive\b", "console"), (r"\broborock\b", "appliance"),
+    (r"\bdell\b|\blenovo\b|\braspberry pi\b|\bintel corp", "computer"),
     (r"\bsynology\b|\bqnap\b", "storage"), (r"\bnanoleaf\b|\blifx\b", "light"), (r"\bshelly\b|\ballterco\b", "plug"),
 )
 
 
+# Makers of the parts, or of many different things, for the smart home.
+_SMART_MAKERS = re.compile(r"\bespressif\b|\btuya\b|\bshenzhen bilian\b|\bchamberlain\b", re.I)
+
+
+def _several(kind: str) -> str:
+    """ "cameras", "TVs", for the middle of a sentence."""
+    return _a(kind).split(" ", 1)[1] + "s"
+
+
 def _from_words(text: str) -> str | None:
+    text = re.sub(r"[-_]+", " ", text)  # "SM-S911U", "Living_Room-TV"
     for kind, words in _WORDS:
         if re.search(words, text, re.I):
             return kind
@@ -204,16 +219,26 @@ def guess(seen: dict, maker: str | None = None, *, router: bool = False, private
     if maker:
         for pattern, kind in _MAKERS:
             if re.search(pattern, maker, re.I):
-                return Guess(kind, f"Its maker mostly makes things like this: {KINDS[kind].lower()}s")
+                return Guess(kind, f"Its maker mostly makes things like this: {_several(kind)}")
+    if "_rtsp._tcp" in services:
+        return Guess("camera", "Offers a live video stream, as cameras do")
+    if "_xbmc-jsonrpc-h._tcp" in services:
+        return Guess("streaming", "Can be controlled as a media player")
+    if "_plexmediasvr._tcp" in services:
+        return Guess("storage", "Shares films and music with your other devices")
     if services & {"_smb._tcp", "_afpovertcp._tcp", "_ssh._tcp", "_rfb._tcp", "_workstation._tcp", "_adisk._tcp"}:
         return Guess("computer", "Shares files or its screen, as computers do")
-    if services & {"_airplay._tcp", "_raop._tcp"}:
+    if services & {"_airplay._tcp", "_raop._tcp", "_spotify-connect._tcp"}:
         return Guess("speaker", "Announces that it plays sound or video sent to it")
 
     if "_companion-link._tcp" in services:
         return Guess("unknown", "An Apple device, but it doesn't say which")
     if services & {"_hap._tcp", "_matter._tcp", "_matterc._udp", "_meshcop._udp", "_esphomelib._tcp", "_miio._udp"}:
         return Guess("other", "Announces itself as a smart home device")
+    if re.search(r"\bandroid\b", names, re.I):
+        return Guess("phone", "Calls itself an Android device: a phone, most often")
+    if maker and _SMART_MAKERS.search(maker):
+        return Guess("other", "Its maker mostly makes parts for smart home devices")
     if private:
         return Guess("unknown", "Uses a private address, as most phones, tablets and newer computers do")
     return Guess("unknown", "It doesn't say what it is")
