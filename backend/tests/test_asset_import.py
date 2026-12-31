@@ -34,7 +34,11 @@ def test_one_bad_row_and_none_is_added(client, bad):
 
 @pytest.mark.parametrize("count, status", [(0, 422), (200, 201), (201, 422)])
 def test_how_many_at_once(client, count, status):
-    assert client.post("/assets/import", json={"assets": [LIST[0]] * count}).status_code == status
+    response = client.post("/assets/import", json={"assets": [LIST[0]] * count})
+    assert response.status_code == status
+    # Other tests share this workspace, and look for their own devices on its first page.
+    for item in response.json() if status == 201 else []:
+        assert client.delete(f"/assets/{item['id']}").status_code == 204
 
 
 def test_it_lands_in_your_own_workspace_only(world):  # noqa: F811
