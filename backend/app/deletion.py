@@ -212,12 +212,12 @@ def _confirm_password(db: Session, user: models.User, password: str, code: str |
     """The password again, with its own limit on wrong guesses, and the
     two-step code when it's on."""
     key, client = f"user:{user.id}", _client_id(request)
-    wait = confirm_limiter.retry_after(key, client)
-    if wait:
-        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
-    if not verify_password(user.password_hash, password):
-        confirm_limiter.record_failure(key, client)
-        raise HTTPException(400, "That password isn't right.")
+    with confirm_limiter.trying(key, client) as attempt:
+        if attempt.wait:
+            raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(attempt.wait)})
+        if not verify_password(user.password_hash, password):
+            attempt.wrong()
+            raise HTTPException(400, "That password isn't right.")
     two_step.confirm(db, user, code)
 
 
