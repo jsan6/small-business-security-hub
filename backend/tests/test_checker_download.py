@@ -159,6 +159,7 @@ FINGERPRINTS = {
         "0.2.0": "51fbf9ac453958729aa1cf442d3215fba6efaf8805cc8ccc374010ec307ca015",
         "0.3.0": "9bff830b844a7cc2ac4f857d426dcc342b816cd0dbd54b14ea8d082c3d03053e",
         "0.4.0": "0f4b6ab3819d53663c8b156c67f95c0f89e39a0d40871e4c3eb5ca38d77bdf30",
+        "0.5.0": "943f5dccef142082305e583dea73ce44bd03c7b70e46b6bc0fca6eca2b7733d3",
     },
     "windows": {"0.2.0": "465efe834123f2ce885733a399eb688da1b9bcadefeee3e86678eed46ba9a56d"},
 }

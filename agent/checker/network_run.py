@@ -1,23 +1,26 @@
-"""Asking Security Hub whether to scan, and sending what a scan found.
+"""Asking Security Hub whether there's something to do, and sending what was found.
 
 Runs every 2 minutes, only on a Mac where you ran `check.py --network-on`:
 
   1. POST /api/network/check-in   "I'm here, and I am (or am not) at home."
-     The answer: nothing to do, scan now, or stop.
+     The answer: nothing to do, scan now, check one device's doors, or stop.
   2. If it's time to scan: POST /api/network/scans/<number>, once when the
      first devices are found and once at the end.
+  3. If it's to check a device's doors: POST /api/network/doors/<number>, once,
+     with the numbers of the open ones.
 
 Both use the token this Mac got when it was paired. Away from home it says only
-that it isn't home, never where it is. Security Hub can ask for a scan and
-nothing else: not where, not how, and not more often than every 5 minutes.
+that it isn't home, never where it is. Security Hub can ask for those two things and
+nothing else. Where, how, which doors and how often are decided on this Mac
+(network_scan.py, network_doors.py).
 """
 
 from __future__ import annotations
 
 import subprocess
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, List, Optional, Set, Tuple
 
-from . import CHECKER_VERSION, client, network_here, network_scan, schedule
+from . import CHECKER_VERSION, client, network_doors, network_here, network_scan, schedule
 from .macos import Runner, run_command
 from .network_here import NotAllowed
 from .network_home import Memory
@@ -30,10 +33,14 @@ _SAYABLE = {
     network_here.OFFLINE, network_here.VPN, network_here.ROUTER_UNKNOWN,
     network_scan.NOT_HOME, network_scan.NO_PERMISSION, network_scan.TOO_SOON, network_scan.MOVED,
 }
+# The same, when it can't check a device's doors.
+_SAYABLE_ABOUT_DOORS = (_SAYABLE - {network_scan.TOO_SOON}) | {
+    network_doors.DOORS_TOO_SOON, network_doors.GONE, network_doors.NOT_BY_ITSELF,
+}
 
 
-def sayable(reason: str) -> str:
-    return reason if reason in _SAYABLE else network_scan.NOT_HOME
+def sayable(reason: str, words: Set[str] = _SAYABLE) -> str:
+    return reason if reason in words else network_scan.NOT_HOME
 
 
 def where(memory: Memory, run: Runner = run_command) -> str:
@@ -52,6 +59,7 @@ def check_in(
     run: Runner = run_command,
     post: Callable = client.post_json,
     scan: Callable = network_scan.scan,
+    doors: Callable = network_doors.check,
     stop: Optional[Callable[[], None]] = None,
 ) -> str:
     """One check-in. Returns what happened, in a word or two."""
@@ -68,10 +76,10 @@ def check_in(
         return "stopped"
     asked = answer.get("scan")
     if not isinstance(asked, dict):
+        if isinstance(answer.get("doors"), dict):
+            return check_doors(answer["doors"], memory, run, tell, doors)
         return "nothing to do"
-    number = asked.get("id")
-    if type(number) is not int or number < 1:
-        raise client.ClientError("Security Hub sent back something unexpected.")
+    number = _number(asked)
 
     def report(stage: str, devices: List[dict]) -> None:
         tell(f"/network/scans/{number}", {"stage": stage, "devices": devices})
@@ -82,6 +90,26 @@ def check_in(
         tell(f"/network/scans/{number}", {"stage": "problem", "problem": sayable(refused.reason)})
         return f"not scanned: {sayable(refused.reason)}"
     return "scanned"
+
+
+def _number(asked: dict) -> int:
+    number = asked.get("id")
+    if type(number) is not int or number < 1:
+        raise client.ClientError("Security Hub sent back something unexpected.")
+    return number
+
+
+def check_doors(asked: dict, memory: Memory, run: Runner, tell: Callable[[str, dict], dict], doors: Callable) -> str:
+    number = _number(asked)
+    try:
+        # Only which device. Anything else in the answer, such as a list of doors, isn't looked at.
+        found = doors(memory, asked.get("hardware"), asked.get("last_address"), run=run)
+    except NotAllowed as refused:
+        reason = sayable(refused.reason, _SAYABLE_ABOUT_DOORS)
+        tell(f"/network/doors/{number}", {"stage": "problem", "problem": reason})
+        return f"doors not checked: {reason}"
+    tell(f"/network/doors/{number}", {"stage": "done", "open": found["open"], "answered": found["answered"]})
+    return "doors checked"
 
 
 def turn_off(run: Callable = subprocess.run, memory: Optional[Memory] = None) -> bool:

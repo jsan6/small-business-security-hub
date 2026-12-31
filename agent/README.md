@@ -2,7 +2,7 @@
 
 A small, read-only program that looks at this Mac's security settings and prints a report. It's the first step towards Security Hub keeping track of every device and checking that each one is protected.
 
-**Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password. It can also [list the devices on your home network](#scan-your-home-network), but only if you turn that on.
+**Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password. If you turn it on, it can also [list the devices on your home network](#scan-your-home-network) and [check which doors are open](#check-which-doors-are-open) on the ones you choose. Those two are all Security Hub can ask for; how they're done is fixed in the checker itself.
 
 Checking on its own writes nothing to disk and sends nothing: the report is printed on screen and that's all. It stores something only when you ask it to: pairing saves one Keychain item holding this device's token, and `--schedule` writes a LaunchAgent plus an errors-only log (see [Send a report every day](#send-a-report-every-day)). With `--pair` or `--send` it sends exactly the JSON report it prints, and nothing else.
 
@@ -87,7 +87,7 @@ python3 agent/check.py --network-scan    # scan now and print what would be sent
 
 **macOS asks once.** The first scan shows "Python would like to find devices on your local network" on this Mac. Click **Allow**; the scan waits up to 90 seconds for you. To change it later: System Settings > Privacy & Security > Local Network > Python. (That setting is for everything that uses macOS's own Python, not only the checker.)
 
-**What it does.** It never opens a connection to see what a device lets in, with one exception, listed last.
+**What a scan does.** It never opens a connection to see what a device lets in ([checking doors](#check-which-doors-are-open) does that, and only when you ask). The one connection a scan can make is listed last.
 
 | Step | What's sent on your network | To whom |
 |---|---|---|
@@ -102,6 +102,21 @@ macOS then lists who answered (`arp`, `ndp`), which needs no administrator passw
 **What it sends to Security Hub.** Every 2 minutes while the Mac is awake: the checker's version and one word ("home", "not_home", "vpn", "offline"...). After a scan, for each device: its hardware address, its addresses on your network, whether it uses IPv6, whether it's the router or this Mac, and what it announced: names, the kinds of announcements from the list in [`network_find.py`](checker/network_find.py), and maker, model and software. Not your Wi-Fi's name or password, serial numbers, or anything about what devices are doing.
 
 **What it can't see.** Devices that are asleep, off, on a guest network, or that hide. Some Wi-Fi extenders put their own hardware address on everything behind them; those devices are listed under the extender. Phones often use a different, made-up hardware address for each Wi-Fi network.
+
+### Check which doors are open
+
+Only on a Mac where scanning is on, and only for a device you marked as yours and agreed to check on the **Network** page.
+
+A "door" (a TCP port) is checked by starting a connection and closing it again. **Nothing is sent through it:** no login, no request, not one byte. A few cheap devices freeze or restart even from that, which is why the page asks first.
+
+**This Mac decides, whatever Security Hub asks:**
+
+- **Which doors:** a fixed list of 21 in [`network_doors.py`](checker/network_doors.py): file transfer, remote sign-in, settings pages, shared folders, camera video, databases, remote control of the screen, and UPnP. Security Hub can't name one. A printer's printing door is left out, because a connection alone can print a page.
+- **Where:** only at home, never past your router. Security Hub names a device by its hardware address. The checker finds where it is now, and looks again before every door. If the Mac moves, a VPN comes on, or the address goes to another device, it stops and reports nothing.
+- **How much:** one device at a time, one door at a time, at most 1 second each with a pause between. About half a minute at most.
+- **How often:** once an hour for each device. Turning scanning off and on doesn't reset that.
+
+**What it sends to Security Hub:** the numbers of the open doors, and whether the device answered at all. Devices behind a Wi-Fi extender that shares one hardware address can't be checked, because we couldn't tell which device we'd be knocking on.
 
 ## What it checks
 
@@ -167,15 +182,17 @@ agent/
     client.py           # pairing, sending, and the Keychain item
     schedule.py         # the LaunchAgents: daily (--schedule) and network scanning (--network-on)
     network_here.py     # which network this Mac is on, and whether it may be scanned (sends nothing)
-    network_home.py     # the networks you said are yours, and the 5-minute limit
+    network_home.py     # the networks you said are yours, and the 5-minute and 1-hour limits
     network_find.py     # everything a scan sends on your network
     network_dns.py      # reading Bonjour answers
+    network_doors.py    # checking which doors are open on one device, and every limit on that
     network_scan.py     # one scan, and exactly what it reports
     network_run.py      # the 2-minute check-in with Security Hub
     supported_os.py     # supported macOS versions (data, with its source)
   tests/test_macos.py   # recorded command output → expected results
   tests/test_client.py  # pairing and sending (a local test server; the Keychain is faked)
   tests/test_network.py   # scanning, with made-up command output and a fake socket
+  tests/test_network_doors.py  # checking doors, the same way
   tests/test_schedule.py  # the LaunchAgent, in a temporary home folder with a fake launchctl
 ```
 

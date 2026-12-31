@@ -1,6 +1,7 @@
 """Finding the devices on the home network, gently, without administrator rights.
 
-Never port checks: no connection is opened to a device, with one exception, a
+Never port checks (those are in network_doors.py, one device at a time, when
+you ask): no connection is opened to a device, with one exception, a
 description page a device itself points us to. What's sent:
 
   1. One empty UDP packet to every address in the range (at most 254), twice,

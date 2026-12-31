@@ -646,7 +646,8 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
           <p className="text-sm leading-6 text-slate-300">
             Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
             antivirus, updates, screen lock and more) and sends the results here. It only reads: it never changes
-            settings, runs commands sent to it, or looks at files, browsing, messages or location.
+            settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
+            page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.
           </p>
           <p className="mt-2 text-xs text-slate-400">
             The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.

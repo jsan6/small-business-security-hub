@@ -236,10 +236,11 @@ def test_home_is_remembered_and_only_you_can_read_the_file(memory):
     again = Memory(memory.file)
     assert again.is_home(network()) and again.last_scan_at > 0
     assert stat.S_IMODE(memory.file.stat().st_mode) == 0o600
-    assert set(json.loads(memory.file.read_text())) == {"homes", "last_scan_at"}
+    assert set(json.loads(memory.file.read_text())) == {"homes", "last_scan_at", "doors"}
 
 
-@pytest.mark.parametrize("damaged", ["", "{", "[]", '{"homes": 3}', '{"homes": [{"router": 1, "range": null}]}', '{"homes": [3]}'])
+@pytest.mark.parametrize("damaged", ["", "{", "[]", '{"homes": 3}', '{"homes": [{"router": 1, "range": null}]}', '{"homes": [3]}',
+                                     '{"homes": [{"router": "02:00:5e:00:00:01", "range": "192.168.7.0/24"}], "doors": [1]}'])
 def test_a_damaged_file_means_no_home(tmp_path, damaged):
     file = tmp_path / "network.json"
     file.write_text(damaged)
@@ -854,7 +855,7 @@ def test_trying_it_touches_nothing_installed(monkeypatch, tmp_path, capsys):
         return next(asked)
 
     monkeypatch.setattr(client, "post_json", post)
-    monkeypatch.setattr(network_run.check_in, "__defaults__", (FakeMac(), post, None, None))
+    monkeypatch.setattr(network_run.check_in, "__defaults__", (FakeMac(), post, None, None, None))
     monkeypatch.setattr(try_network, "build_report", lambda: {})
     monkeypatch.setattr(try_network.time, "sleep", lambda _s: None)
     assert try_network.main(["--server", "http://localhost:8010", "--code", "ABCD-2345", "--made-up", "50"]) == 0
