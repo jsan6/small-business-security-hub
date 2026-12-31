@@ -25,6 +25,7 @@ import {
   UnsubscribeScreen,
 } from './AuthScreens'
 import ForgotPassword from './ForgotPassword'
+import { useStartAtTop } from '../../utils/useStartAtTop'
 
 type State =
   | { phase: 'loading' }
@@ -59,6 +60,7 @@ export function WholePage({ children }: { children: ReactNode }) {
 /** Shows first-run setup, sign-in, or the app, depending on the session. */
 export default function AuthGate() {
   const [state, setState] = useState<State>({ phase: 'loading' })
+  useStartAtTop(state.phase)
   const [attempt, setAttempt] = useState(0)
   // A shared server lets anyone create their own workspace.
   const [signupOpen, setSignupOpen] = useState(false)
