@@ -86,9 +86,10 @@ The order and the rest of the list are in [the first deploy plan](plans/first-de
 
 - [ ] **The visitor's real address.** Some hosts send it in a header the app doesn't read, and then everyone shares one limit on wrong passwords
 - [ ] **A recipe for building the server,** with exact versions of the Python packages
-- [ ] **Many wrong passwords at the same instant.** They're counted after they're checked, so a burst gets more tries than the limit. Changing it touches sign-in, so it waits for Josh
+- [ ] **Many wrong passwords at the same instant.** They're counted after they're checked, so a burst gets more tries than the limit. Josh agreed to fix it next (2026-12-31), with a plan first
 - [ ] **On a new server, whoever comes first can make the first account.** For now: make yours straight away, and check that it's the only one
-- [ ] Someone can be kept out by wrong passwords typed for their email, and creating an account says when an email is taken (both in the table below)
+- [ ] **Someone can be kept out** by 5 wrong passwords typed for their email. Kept as it is for now (Josh, 2026-12-31). Look at it again before deploying
+- [ ] **Creating an account says when an email is taken.** Fix it before deploying (Josh, 2026-12-31)
 
 Found 2026-12-29 and fixed 2026-12-30: the next three.
 
@@ -138,9 +139,9 @@ After encryption is switched on, the old database copies in `backend/` and the b
 
 Set up two-step again after the old backups are cleaned up (decision 8). Backups from before encryption hold today's two-step secret, and a new one makes it useless for signing in.
 
-### Is the GitHub repo meant to stay public?
+### ~~Is the GitHub repo meant to stay public?~~ Yes
 
-Decide whether the GitHub repo stays public. It's public now, and status.md lists known security gaps. If it goes private, check GitHub Actions minutes against the plan's limit.
+Josh decided on 2026-12-31: it stays public. This file lists gaps that matter on a hosted server, so close them before there is one.
 
 ## Agreed order before friends and family
 
@@ -161,6 +162,22 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 Later: passkeys, a tamper-evident audit log, an offboarding checklist, policy templates, and the notice period below.
 
 ### To build later (recorded, not started)
+
+**Agreed by Josh on 2026-12-31, each with a plan first:**
+
+- Count a password try before checking it, so a burst can't get past the limit
+- Ask for the password, and the two-step code if it's on, before restoring a backup
+- Undo after deleting a device, a risk or a task
+- A lock file with exact versions of the Python packages (pip-tools). Ask before installing it
+
+**Found in Josh's hand tests on 2026-12-31:**
+
+- After creating an account or changing page, the new page can open partway down. It should always start at the top, with a test
+- On the form for a new account, the box about a forgotten password shows a command. Make it a link, "What if I forget this password?"
+
+**Tests that leave something running:** make sure every test that starts a server or a browser always stops it, even when the test fails, without changing what any test checks. Seen on 2026-12-30: a site from `test_the_site_ends_with_the_program_that_started_it` (that one should have ended by itself, so check the rehearsal too), and two test Chromes.
+
+**Later:** a "view only" role, a list of who has access to shared accounts, and linking the records in the two device lists.
 
 - **A notice period before deleting a shared workspace.** When an owner deletes a workspace with other members: tell the members (in the app, and by email once email works), give them a few days (e.g. 7) to download their own data, and let the owner cancel during that time. Then delete as now. Needs a scheduled deletion (a small migration) and a notice.
 - **Time limits** for the data in the next section.
