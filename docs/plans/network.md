@@ -35,10 +35,10 @@ What makes it different from a list of gadgets: every device leads to one clear 
 | 10 | Docs | Ideas, privacy page, guide, README | Built, #119 |
 | 11 | Many devices | "Find a device", from 15 devices on | Built, #120 |
 | 12 | More hints | More names and makers recognized. Changes nothing on the network it was tried on | Built, #121. Optional |
-| 13 | Fixes from the review | Two bugs in the checker (below). Clearer texts, more tests | Built, #122 |
+| 13 | Fixes from the review | Three bugs in the checker (below). Clearer texts, more tests | Built, #122 |
 | 14 | What is it? | How to find out what an unknown device is, and "Not here now" in every list | Built, #123 |
 
-**Update the checker on a real Mac only after #122 is merged.** Without its two fixes, turning off twice forgets the time limits, and a locked Keychain can switch scanning off.
+**Update the checker on a real Mac only after #122 is merged.** Without its three fixes, turning off twice forgets the time limits, a locked Keychain can switch scanning off, and one very slow device can hold up a scan for hours.
 
 [Later ideas](#later-only-ideas) aren't started.
 
