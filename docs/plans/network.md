@@ -332,6 +332,9 @@ You can also say what should be open ("this server: only 443"). Anything else op
 - Learn from corrections: "You said this was a camera" helps your own next guess. It stays in your workspace.
 
 **Finding out what something is**
+
+In the first real test, 10 of 16 devices stayed "Unknown". 9 of those 10 announce nothing at all and have no name, so better guessing can't help them. The IEEE list would name the maker of about 3. Five are behind an extender that hides even that. So these two matter more than any other improvement: checking the IEEE list's terms, and this:
+
 - *"Which one is this?"* Turn a device off, scan again, and the page says which one went away. The surest way to put a name to a mystery device, and it needs nothing new on the network. **The best next idea here.**
 - *Ask at home:* send "Is this yours?" about one device to someone in your workspace, who answers yes or no. Goes well with "Ask someone" (#87).
 - *New phone, or the same one?* When a private address disappears and a similar device appears the same day, offer "Same device as...". You confirm.
