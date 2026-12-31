@@ -70,13 +70,6 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
     },
     {
-      what: 'Your network, if you turn on scanning',
-      holds:
-        'The devices found on your home or office network: names, makers, models, network and hardware addresses, and names you give them or their users (all stored encrypted). Also each one’s type, your answer and the days it was first and last seen, and the answers you gave about your router. Never your Wi-Fi password, or what anyone does online.',
-      why: 'So you can recognize each device and protect it.',
-      kept: `${facts.network_device_days} days after a device was last seen, or until you turn scanning off`,
-    },
-    {
       what: 'Sign-in records',
       holds: `Each sign-in attempt: when, whether it worked, the internet (IP) address, the browser, system and device type${location}.`,
       why: 'So you can spot sign-ins that weren’t you, and to slow down password guessing.',
@@ -100,6 +93,13 @@ function rows(facts: PrivacyFacts): Row[] {
       holds: 'When you asked for one, the new address if you’re changing yours, and a scrambled copy that can check a code but not show it. Never the code itself.',
       why: 'To confirm that your email address is yours, and to let you back in if you forget your password.',
       kept: 'Each works for 15 minutes, and is removed within about an hour after that',
+    },
+    {
+      what: 'Your network, if you turn on scanning',
+      holds:
+        'The devices found on your home or office network: names, makers, models, network and hardware addresses, and names you give them or their users (all stored encrypted). Also each one’s type, your answer and the days it was first and last seen, and the answers you gave about your router. Never your Wi-Fi password, or what anyone does online.',
+      why: 'So you can recognize each device and protect it.',
+      kept: `${facts.network_device_days} days after a device was last seen, or until you turn scanning off`,
     },
     {
       what: 'Audit log',

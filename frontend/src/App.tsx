@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -347,14 +347,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     onSignedOut()
   }
 
-  const openAssetForm = useCallback((fill?: Partial<AssetPayload>, saved?: (assetId: number) => Promise<void>) => {
+  function openAssetForm(fill?: Partial<AssetPayload>, saved?: (assetId: number) => Promise<void>) {
     afterCreate.current = saved
     setEditingAsset(null)
     setFormData({ ...emptyForm, ...fill })
     setError('')
     setSuccess('')
     setModalOpen(true)
-  }, [])
+  }
 
   const openNewAsset = () => openAssetForm()
 
