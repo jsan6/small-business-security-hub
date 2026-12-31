@@ -329,7 +329,7 @@ export default function RiskRegister() {
 
       {!loading.ready && !loading.error && (
         <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          Loading risk register...
+          {say('Loading risk register...', 'Loading your risks...')}
         </p>
       )}
 
