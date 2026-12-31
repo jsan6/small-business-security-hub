@@ -14,6 +14,7 @@ from app import backup, data_key, manage, models, tenancy, two_step, two_step_ap
 from app.main import app
 from tests.conftest import CSRF_HEADERS, client  # noqa: F401  (fixture)
 from tests.databases import sqlite_only
+from tests.test_backup import allowed
 from tests.test_two_step import (  # noqa: F401  (fixtures)
     MEMBER, OLIVE, PASSWORD, add_member, clock, member_id, secret_of, server, turn_on,
 )
@@ -201,7 +202,9 @@ def unchanged(client):  # noqa: F811
 
 
 def restoring(client, content):  # noqa: F811
-    answer = client.post("/backups/restore", content=content)
+    """What the file itself is refused for, after the password again. Without that, it isn't even looked at."""
+    assert client.post("/backups/restore", content=b"any file").status_code == 409
+    answer = client.post("/backups/restore", content=content, headers=allowed(client))
     unchanged(client)
     return answer.status_code, answer.json()["detail"]
 
