@@ -266,6 +266,16 @@ def test_at_most_one_scan_every_five_minutes(memory):
     assert memory.wait(memory.last_scan_at - 50) == 0  # the clock was put back
 
 
+def test_forgetting_home_keeps_only_the_five_minutes(memory):
+    scan(memory, FakeMac(), this_is_home=True)
+    assert memory.forget()
+    again = Memory(memory.file)
+    assert again.homes == [] and again.wait() > 0 and "02:00" not in memory.file.read_text()
+    again.last_scan_at -= 301
+    assert again.forget() and not memory.file.exists()
+    assert not Memory(memory.file).forget()
+
+
 def test_a_scan_that_crashes_still_counts(memory):
     with pytest.raises(OSError):
         scan(memory, FakeMac(), FakeSocket(fail=errno.EIO), this_is_home=True)

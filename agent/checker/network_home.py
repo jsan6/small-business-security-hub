@@ -73,6 +73,11 @@ class Memory:
 
     def forget(self) -> bool:
         """Forget every network. True if there was something to forget."""
+        if self.homes and self.wait():
+            # Turning it off and on again mustn't get around the five minutes.
+            self.homes = []
+            self._save()
+            return True
         self.homes, self.last_scan_at = [], 0
         try:
             self.file.unlink()
