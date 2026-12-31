@@ -72,8 +72,12 @@ export interface Report {
   controls: {
     total: number
     assessed: number
+    /** Without an answer. While there are any, nothing may say that all is well. */
+    unanswered: number
     inPlace: number
     attention: number
+    /** Of those, how many have no action at all, open or done. */
+    unplanned: number
     reviewedEvidence: number
     categories: CategorySummary[]
     gaps: ControlGap[]
@@ -353,8 +357,10 @@ export function buildReport({
     controls: {
       total: controls.length,
       assessed: assessed.length,
+      unanswered: controls.length - assessed.length,
       inPlace: controls.filter((control) => statusOf(control) === 'in_place').length,
       attention: gaps.length,
+      unplanned: gaps.filter((gap) => !controlsWithAnyAction.has(gap.key)).length,
       reviewedEvidence: assessed.filter(
         (control) => control.assessment?.evidence_status === 'reviewed',
       ).length,
@@ -384,6 +390,20 @@ export function buildReport({
     },
     nextActions,
   }
+}
+
+/** What the report says when it has no next action to show. */
+export function noNextActions({ total, unanswered }: Report['controls']) {
+  return unanswered
+    ? `Start with the checklist: ${unanswered} of ${total} items have no answer yet, so this report can't say whether there are gaps.`
+    : 'No open actions or unaddressed gaps were found in the recorded data.'
+}
+
+/** What it says when no gap is recorded. */
+export function noGaps({ total, unanswered }: Report['controls']) {
+  return unanswered
+    ? `No gaps are recorded, but ${unanswered} of ${total} controls haven't been assessed.`
+    : 'No assessed control is marked as needing improvement or not in place.'
 }
 
 // -----------------------------------------
@@ -437,7 +457,7 @@ export function reportToMarkdown(
   lines.push('## Next three actions')
   lines.push('')
   if (report.nextActions.length === 0) {
-    lines.push('No open actions or unaddressed gaps were found in the recorded data.')
+    lines.push(noNextActions(controls))
   } else {
     report.nextActions.forEach((item, index) => {
       const details = [
@@ -484,6 +504,9 @@ export function reportToMarkdown(
         ]),
       ),
     )
+    lines.push('')
+  } else {
+    lines.push(noGaps(controls))
     lines.push('')
   }
 
