@@ -33,6 +33,7 @@ NAMES = {
     "device_reports": ("computer report", "computer reports"),
     "mobile_checks": ("phone check", "phone checks"),
     "domain_scans": ("domain check result", "domain check results"),
+    "bad_days": ("saved “I think I got hacked” list", "saved “I think I got hacked” lists"),
     "audit_events": ("phone check in the audit log", "phone checks in the audit log"),
 }
 
