@@ -340,12 +340,16 @@ def describe(device: models.NetworkDevice) -> dict:
     maker = makers.maker(hardware, details.get("maker"))
     guess = network_types.guess(
         seen, maker, router=device.is_router, private=private, behind=seen.get("stands_for") or 0,
+        has_checker=device.computer_id is not None,
     )
     kind = device.kind or guess.kind
     names = seen.get("names") or []
+    name = seen.get("name") or (names[0] if names else None)
+    called = network_types.called(name, kind, maker)
     return {
         "id": device.id,
-        "name": seen.get("name") or (names[0] if names else None),
+        "name": name,
+        "called": called,
         "named_by_you": bool(seen.get("name")),
         "announced_names": names,
         "kind": kind,
@@ -361,4 +365,16 @@ def describe(device: models.NetworkDevice) -> dict:
         "stands_for": seen.get("stands_for") or 0,
         "is_router": device.is_router,
         "unreadable": unreadable,
+        # What its entry in Asset Inventory would say.
+        "add_as": {
+            "name": called[:160], "asset_type": network_types.asset_type(kind, f"{called} {details.get('model')}"),
+            "manufacturer": maker[:120] if maker else None, "model": details.get("model"),
+        },
     }
+
+
+def to_ask(device: models.NetworkDevice, now: datetime) -> bool:
+    """Is it time to ask "Do you recognize this device?" "Not sure" is asked again after a week."""
+    if device.answer is None:
+        return True
+    return device.answer == "not_sure" and (device.answered_at is None or now - device.answered_at >= NOT_SURE_AGAIN_AFTER)

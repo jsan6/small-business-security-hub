@@ -382,6 +382,7 @@ def test_privacy_facts_are_public_and_come_from_the_code(monkeypatch):
         assert facts["session_days"] == SESSION_LIFETIME.days
         assert facts["reports_kept_per_computer"] == devices.REPORTS_KEPT_PER_DEVICE
         assert facts["checks_kept_per_phone"] == mobile_api.CHECKS_KEPT_PER_DEVICE
+        assert facts["network_device_days"] == 90 and facts["network_scans_kept"] == 50
         assert facts["backups"]["daily_kept"] == backup.auto_keep()
         monkeypatch.setenv("PRIVACY_CONTACT_EMAIL", " privacy@example.com ")
         monkeypatch.setenv("EMAIL_MODE", "smtp")

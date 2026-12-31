@@ -703,6 +703,7 @@ export type AuditCategory =
   | 'audit'
   | 'email'
   | 'admin'
+  | 'network'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
 export type AuditChanges = Record<string, [unknown, unknown]>
@@ -1550,6 +1551,7 @@ export interface PrivacyFacts {
   signup_link_days: number
   reports_kept_per_computer: number
   checks_kept_per_phone: number
+  network_device_days: number
   backups: {
     built_in: boolean
     daily_kept: number

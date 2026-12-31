@@ -35,6 +35,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/network/scans` | Scan now: `{this_is_home?}`. At most once every 5 minutes (429 with `Retry-After`). 409 if nobody has agreed |
 | PATCH / DELETE | `/network` | Change the answers about the network (`answers`) or the Mac that scans (`device_id`); or turn scanning off and delete everything it found |
 | POST | `/network/devices/answers` | "Do you recognize this device?": `{ids, answer: "mine" \| "not_mine" \| "not_sure" \| null}` |
+| POST | `/network/devices/assets` | `{ids}`: mark several as yours and add them to Asset Inventory. Leaves out any with the same name as something on another page, and any we know nothing about |
 | PATCH | `/network/devices/{id}` | `{name?, kind?, asset_id?, computer_id?, phone_id?, steps?}` |
 | POST | `/network/devices/{id}/join` | `{into}`: two entries are the same device. `into` stays |
 | POST | `/network/check-in` | For the checker, with its device token: `{checker_version, state}` → `{scan: {id, this_is_home} \| null}` or `{stop: true}` |
@@ -78,7 +79,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | PATCH / DELETE | `/risks/{id}` | Update or delete a risk (linked remediation actions are kept and unlinked) |
 | GET / POST | `/remediation` | List (filter by `status`, `risk_id`, `control_key`) or create remediation actions |
 | PATCH / DELETE | `/remediation/{id}` | Update or delete an action; `completed_at` is set when status becomes `done` |
-| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `device`, `domain`, `backup`, `audit`, `email`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
+| GET | `/audit` | Audit log, newest first (owners only). Query: `category` (`auth`, `user`, `asset`, `assessment`, `risk`, `remediation`, `device`, `domain`, `backup`, `audit`, `email`, `admin`, `network`), `actor_user_id`, `entity_type`, `entity_id`, `q`, `since`, `until`, `limit` (≤200), `before_id`. Returns `{items, next_before_id}`; pass `next_before_id` as `before_id` for the next page |
 | GET | `/admin/overview` | The server's admin only (404 for everyone else): counts across the server, `{workspaces, personal_workspaces, business_workspaces, accounts, active_accounts, new_accounts_7_days, new_accounts_30_days}`. Never any workspace's records. Admin is granted with `python -m app.manage make-admin` |
 | GET / POST | `/admin/signup-links` | The admin's sign-up links, newest first, each `unused`, `used`, `expired` or `cancelled`, plus the current `mode`; never the tokens. POST `{label?}` makes a new one, valid for 14 days; its `token` is in that response only. At most 50 unused at once |
 | DELETE | `/admin/signup-links/{id}` | Cancel an unused link (409 if it's used, expired or already cancelled) |

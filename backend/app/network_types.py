@@ -53,6 +53,33 @@ def _a(kind: str) -> str:
     return f"{'an' if name[0] in 'aeiou' else 'a'} {name}"
 
 
+def called(name: str | None, kind: str, maker: str | None) -> str:
+    """What to call a device: its name, or else "Arlo camera", "Printer", "Unknown device"."""
+    if name:
+        return name
+    maker = _COMPANY.sub("", maker).strip(" ,") if maker else ""
+    if kind == "unknown":
+        return f"Unknown device by {maker}" if maker else "Unknown device"
+    if not maker:
+        return "Smart home device" if kind == "other" else KINDS[kind]
+    return f"{maker} {'device' if kind == 'other' else _a(kind).split(' ', 1)[1]}"
+
+
+_COMPANY = re.compile(r",?\s*\b(inc|llc|ltd|co|corp|corporation|company|limited|gmbh|technologies|technology|electronics|international)\b\.?", re.I)
+
+# What Asset Inventory calls each type (the choices in its form, frontend/src/App.tsx).
+_ASSET_TYPES = {
+    "router": "Network Equipment", "extender": "Network Equipment", "phone": "Mobile Device", "watch": "Mobile Device",
+    "tablet": "Tablet", "printer": "Printer",
+}
+
+
+def asset_type(kind: str, words: str) -> str:
+    if kind == "computer":
+        return "Laptop" if re.search(r"book|laptop|thinkpad|surface", words, re.I) else "Desktop"
+    return _ASSET_TYPES.get(kind, "Other")
+
+
 # Announcements that settle it.
 _ANNOUNCES = (
     ("printer", ("_ipp._tcp", "_ipps._tcp", "_printer._tcp", "_pdl-datastream._tcp", "_scanner._tcp", "_uscan._tcp")),
@@ -107,7 +134,7 @@ _WORDS = (
     ("streaming", r"\broku\b|chromecast|apple ?tv|fire ?tv|firestick|streaming stick"),
     ("tv", r"\btv\b|television|bravia|\boled\b|\bqled\b"),
     ("speaker", r"speaker|homepod|\becho\b|sonos|soundbar|google home|nest (mini|audio|hub)"),
-    ("console", r"xbox|playstation|\bps[45]\b|nintendo|\bswitch 2\b"),
+    ("console", r"games? console|xbox|playstation|\bps[45]\b|nintendo|\bswitch 2\b"),
     ("computer", r"macbook|\bimac\b|mac ?(mini|studio|pro)|laptop|desktop|\bpc\b|chromebook|thinkpad|surface"),
     ("thermostat", r"thermostat|ecobee"),
     ("lock", r"\block\b"),
@@ -133,7 +160,8 @@ def _from_words(text: str) -> str | None:
     return None
 
 
-def guess(seen: dict, maker: str | None = None, *, router: bool = False, private: bool = False, behind: int = 0) -> Guess:
+def guess(seen: dict, maker: str | None = None, *, router: bool = False, private: bool = False, behind: int = 0,
+          has_checker: bool = False) -> Guess:
     """seen: what the scan found (names, services, details). behind: how many devices connect through it."""
     services = set(seen.get("services") or ())
     details = seen.get("details") or {}
@@ -144,6 +172,8 @@ def guess(seen: dict, maker: str | None = None, *, router: bool = False, private
         return Guess("router", "Your network connects to the internet through it", True)
     if behind:
         return Guess("extender", f"{behind} other devices connect through it", True)
+    if has_checker:
+        return Guess("computer", "It has the checker", True)
 
     for pattern, kind, called in _APPLE_MODELS:
         if re.match(rf"(?:{pattern})", model):

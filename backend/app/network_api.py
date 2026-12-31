@@ -6,6 +6,7 @@
            DELETE /network                    turn it off and forget everything
            POST   /network/scans              Scan now
            POST   /network/devices/answers    "Do you recognize this device?", for one or several
+           POST   /network/devices/assets     add several to Asset Inventory
            PATCH  /network/devices/{id}       name, type, links, steps
            POST   /network/devices/{id}/join  "Same device as..."
 
@@ -19,6 +20,7 @@ was given, and only into its own workspace (devices.device_from_token).
 import ipaddress
 import re
 from datetime import timedelta
+from itertools import count
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -26,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, network, network_steps, network_types
+from . import checker_download, models, network, network_steps, network_types, schemas, usage
 from .audit import Audit
 from .auth import get_audit, require_owner
 from .database import get_db
@@ -229,7 +231,7 @@ class _Elsewhere:
         return None
 
 
-def _devices(db: Session, last_done: models.NetworkScan | None) -> list[dict]:
+def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dict]:
     rows = list(db.scalars(select(models.NetworkDevice).order_by(models.NetworkDevice.id)))
     elsewhere = _Elsewhere(db)
     taken = {
@@ -243,7 +245,7 @@ def _devices(db: Session, last_done: models.NetworkScan | None) -> list[dict]:
         item = network.describe(row)
         linked = {place: elsewhere.link(place, getattr(row, f"{place}_id")) for place in ("asset", "computer", "phone")}
         item.update(
-            answer=row.answer, answered_at=row.answered_at,
+            answer=row.answer, answered_at=row.answered_at, ask=network.to_ask(row, now),
             first_seen_at=row.first_seen_at, last_seen_at=row.last_seen_at,
             here=since is None or row.last_seen_at >= since,
             starting=row.starting, steps=sorted(row.steps or {}),
@@ -259,7 +261,7 @@ def _devices(db: Session, last_done: models.NetworkScan | None) -> list[dict]:
         if item["here"] and item["answer"] is None:
             twin = next((gone[_plain(name)] for name in item["announced_names"] if _plain(name) in gone), None)
             if twin:
-                item["maybe_same"] = {"id": twin["id"], "name": twin["name"]}
+                item["maybe_same"] = {"id": twin["id"], "name": twin["called"]}
     return shown
 
 
@@ -281,7 +283,7 @@ def _page(db: Session) -> dict:
         "ask_again_in": network.seconds_to_wait(place, now) if on else 0,
         "answers": (place.answers or {}) if on else {},
         "answered_at": place.answered_at if on else None,
-        "devices": _devices(db, last_done) if on else [],
+        "devices": _devices(db, last_done, now) if on else [],
     }
 
 
@@ -425,6 +427,10 @@ class NetworkDeviceAnswers(_Strict):
     answer: Answer | None  # None: undo
 
 
+class NetworkDeviceIds(_Strict):
+    ids: list[int] = Field(min_length=1, max_length=500)
+
+
 class NetworkDeviceUpdate(_Strict):
     name: str | None = Field(default=None, max_length=80, pattern=_LINE)
     kind: Kind | None = None
@@ -462,6 +468,56 @@ def answer_devices(
     audit.log(
         "network.answer", f"Marked {len(devices)} network device{'s' if many else ''} as {words[payload.answer]}",
         entity_type="network_device", entity_id=None if many else devices[0].id,
+    )
+    db.commit()
+    return _page(db)
+
+
+def _numbered(name: str):
+    """ "Camera", "Camera 2", "Camera 3"..."""
+    yield name
+    yield from (f"{name[:150]} {number}" for number in count(2))
+
+
+@router.post("/devices/assets")
+def add_to_assets(
+    payload: NetworkDeviceIds, db: Session = Depends(get_db),
+    _owner: models.User = Depends(require_owner), audit: Audit = Depends(get_audit),
+):
+    """Mark several as yours and add them to Asset Inventory.
+
+    Leaves out any that are on another page already, or that share a name with
+    something there: only a person can say whether that's the same one. And any
+    we know nothing about: a list of "Unknown device" helps nobody.
+    """
+    _place(db)
+    chosen = {device.id: device for number in dict.fromkeys(payload.ids) for device in [_device(db, number)]}
+    now = models.utc_now()
+    names = set(db.scalars(select(models.Asset.name)))
+    added = 0
+    for item in _devices(db, None, now):
+        device = chosen.get(item["id"])
+        if device is None:
+            continue
+        if device.answer != "mine":
+            device.answer, device.answered_at = "mine", now
+        if item["unreadable"] or item["asset"] or item["computer"] or item["phone"] or item["maybe"]:
+            continue
+        if item["name"] is None and item["kind"] == "unknown":
+            continue
+        entry = schemas.AssetCreate(**item["add_as"])
+        entry.name = next(name for name in _numbered(entry.name) if name not in names)
+        names.add(entry.name)
+        asset = models.Asset(**entry.model_dump())
+        db.add(asset)
+        audit.created("asset", asset)
+        usage.record(db, "asset_added")
+        db.flush()
+        device.asset_id = asset.id
+        added += 1
+    audit.log(
+        "network.add", f"Marked {len(chosen)} network device{'' if len(chosen) == 1 else 's'} as recognized, and added {added} to Asset Inventory",
+        entity_type="network_device",
     )
     db.commit()
     return _page(db)

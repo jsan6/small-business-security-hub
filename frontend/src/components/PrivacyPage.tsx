@@ -70,6 +70,13 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
     },
     {
+      what: 'Your network, if you turn on scanning',
+      holds:
+        'The devices found on your home or office network: names, makers, models, network and hardware addresses, and names you give them or their users (all stored encrypted). Also each one’s type, your answer and the days it was first and last seen, and the answers you gave about your router. Never your Wi-Fi password, or what anyone does online.',
+      why: 'So you can recognize each device and protect it.',
+      kept: `${facts.network_device_days} days after a device was last seen, or until you turn scanning off`,
+    },
+    {
       what: 'Sign-in records',
       holds: `Each sign-in attempt: when, whether it worked, the internet (IP) address, the browser, system and device type${location}.`,
       why: 'So you can spot sign-ins that weren’t you, and to slow down password guessing.',
@@ -207,7 +214,7 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
 
       <Section id="privacy-encryption" title="What’s encrypted">
         <p>
-          Two-step sign-in secrets, computer reports, phone checklist answers and domain check results are encrypted in
+          Two-step sign-in secrets, computer reports, phone checklist answers, domain check results and what a network scan finds are encrypted in
           our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
           them. Someone who controlled the running server could still read them, because the server needs the key.
         </p>

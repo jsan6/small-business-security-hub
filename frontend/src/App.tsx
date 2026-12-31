@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquare,
   Monitor,
+  Network as NetworkIcon,
   Plus,
   RefreshCw,
   Search,
@@ -55,6 +56,7 @@ import SendFeedback from './components/SendFeedback'
 import { ActivityPage } from './components/SignIns'
 import Devices from './components/Devices'
 import DomainCheck from './components/DomainCheck'
+import Network from './components/Network'
 import { BackupReminder } from './components/Backups'
 import PasswordBreachBanner from './components/PasswordBreachBanner'
 import OverviewInsights from './components/OverviewInsights'
@@ -67,6 +69,7 @@ import { useStartAtTop } from './utils/useStartAtTop'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
+  { label: 'Network', icon: NetworkIcon, ownerOnly: true },
   { label: 'Asset Inventory', icon: Monitor },
   { label: 'Devices', icon: Laptop },
   { label: 'Domain check', icon: Globe },
@@ -307,6 +310,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null)
   const [formData, setFormData] = useState<AssetPayload>(emptyForm)
+  // For whoever opened the form from another page: told the new asset's number once it's saved.
+  const afterCreate = useRef<((assetId: number) => Promise<void>) | undefined>(undefined)
 
   function loadData() {
     setRefreshKey((value) => value + 1)
@@ -342,13 +347,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     onSignedOut()
   }
 
-  function openNewAsset() {
+  const openAssetForm = useCallback((fill?: Partial<AssetPayload>, saved?: (assetId: number) => Promise<void>) => {
+    afterCreate.current = saved
     setEditingAsset(null)
-    setFormData({ ...emptyForm })
+    setFormData({ ...emptyForm, ...fill })
     setError('')
     setSuccess('')
     setModalOpen(true)
-  }
+  }, [])
+
+  const openNewAsset = () => openAssetForm()
 
   function openEditAsset(asset: Asset) {
     setEditingAsset(asset)
@@ -398,8 +406,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         await updateAsset(editingAsset.id, payload)
         setSuccess('Asset updated successfully.')
       } else {
-        await createAsset(payload)
-        setSuccess('Asset created successfully.')
+        const created = await createAsset(payload)
+        // Another page that opened the form says so itself, once it has linked the two.
+        if (afterCreate.current) await afterCreate.current(created.id)
+        else setSuccess('Asset created successfully.')
       }
 
       setModalOpen(false)
@@ -892,6 +902,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             
             {/* Devices */}
             {activePage === 'Devices' && <Devices user={user} />}
+
+            {/* Network (owners only) */}
+            {activePage === 'Network' && user.role === 'owner' && <Network onAddAsset={openAssetForm} />}
 
             {/* Domain check */}
             {activePage === 'Domain check' && <DomainCheck user={user} />}
