@@ -397,10 +397,10 @@ def _seal_when_saved(model, column: str, only_part: str | None = None, only_when
 
 def register(models) -> None:
     """Called at the end of models.py."""
+    _seal_when_saved(models.NetworkDevice, "seen")
+    _seal_when_saved(models.NetworkPerson, "name")
     _seal_when_saved(models.User, "two_step_secret")
     _seal_when_saved(models.DeviceReport, "checks")
     _seal_when_saved(models.MobileCheck, "answers")
     _seal_when_saved(models.DomainScan, "results")
-    _seal_when_saved(models.NetworkDevice, "seen")
-    _seal_when_saved(models.NetworkPerson, "name")
     _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)

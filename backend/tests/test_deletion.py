@@ -167,6 +167,7 @@ def test_the_owner_sees_what_will_be_deleted(world):
     ]
     counts = {item["key"]: item["count"] for item in page["counts"]}
     assert counts["assets"] == 1 and counts["computers"] == 1 and counts["phones"] == 1
+    assert counts["network_devices"] == 1
     assert counts["audit_events"] > 0 and counts["sign_ins"] > 0
     assert "secret-B" not in json.dumps(page)
 

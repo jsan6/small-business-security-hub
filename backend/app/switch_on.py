@@ -344,12 +344,12 @@ def undo(ask=input, say=print) -> int:
             say(f"If a key is missing, put it back first: {data_key.FOUND_COMMAND}")
             return 1
 
-        count = len(without_later_additions(old).values)
-        say(f"This stores {count:,} values readable again, for going back to the code from before encryption.")
-        if "email_codes" in old.rest:
-            say("Newer versions also remember who has confirmed their email address. That's lost: people would confirm again.")
+        old.values = without_later_additions(old).values
         if any(old.rest.get(table) for table in NETWORK_TABLES):
-            say("They also have a Network page. The devices it found and your answers there are lost. You could scan again.")
+            say("The older code has no Network page. The devices it found and your answers there are lost. You could scan again later.")
+        say(f"This stores {len(old.values):,} values readable again, for going back to the code from before encryption.")
+        if TABLES_SINCE & old.rest.keys():
+            say("Newer versions also remember who has confirmed their email address. That's lost: people would confirm again.")
         say("Nothing else you've added since is lost. Security Hub won't start again until you've switched to that code.")
         if ask("Type UNDO to go on: ").strip() != "UNDO":
             say("Nothing was changed.")
@@ -366,7 +366,7 @@ def undo(ask=input, say=print) -> int:
             say(f"Encryption was undone, but then this went wrong: {error or 'stopped'}.")
         finally:
             backup.engine.dispose()
-    say(f"Done. {count:,} values are stored readable again.")
+    say(f"Done. {len(old.values):,} values are stored readable again.")
     say("Next, before you start Security Hub, switch to the code from before encryption, from the project folder:")
     say(f"  git switch --detach {CODE_BEFORE}")
     say("Then build its web interface and start it: see \"Going back to before encryption\" in docs/GUIDE.md.")
