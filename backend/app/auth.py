@@ -384,8 +384,17 @@ def login(
     email = normalize_email(payload.email)
     client = _client_id(request)
 
-    wait = login_limiter.retry_after(email, client)
-    if wait:
+    # The try counts before the password is checked, so many at the same moment get no extra ones.
+    with login_limiter.trying(email, client) as attempt:
+        if not attempt.wait:
+            with unscoped(db):  # sign-in is by email, across all workspaces
+                user = db.scalar(select(models.User).where(models.User.email == email))
+            # Always run a hash check so timing does not reveal whether the email exists.
+            valid = verify_password(user.password_hash if user else None, payload.password)
+            if not valid or user is None or not user.is_active:
+                attempt.wrong()
+
+    if wait := attempt.wait:
         with unscoped(db):
             locked = db.scalar(select(models.User).where(models.User.email == email))
         if locked is not None:
@@ -401,17 +410,11 @@ def login(
             headers={"Retry-After": str(wait)},
         )
 
-    with unscoped(db):  # sign-in is by email, across all workspaces
-        user = db.scalar(select(models.User).where(models.User.email == email))
     if user is not None:
         # Failed attempts on an account show in its own workspace's log.
         use_workspace(db, user.workspace_id)
 
-    # Always run a hash check so timing does not reveal whether the email exists.
-    valid = verify_password(user.password_hash if user else None, payload.password)
-
-    if not valid or user is None or not user.is_active:
-        login_limiter.record_failure(email, client)
+    if attempt.was_wrong:
         # Blocked attempts (429 above) are not logged, so the rate limit also
         # caps how fast failures can add rows. An unknown email belongs to no
         # workspace, so that event is shown to no one and deleted after
@@ -511,18 +514,22 @@ def finish_two_step(
         raise HTTPException(401, "Enter your email and password again.")
     use_workspace(db, user.workspace_id)
 
-    key = f"user:{user.id}"
-    wait = two_step.wrong_code_limiter.email_retry_after(key)
-    if wait:
-        raise HTTPException(429, two_step.TOO_MANY, headers={"Retry-After": str(wait)})
-
-    how = two_step.check_code(db, user, payload.code)
+    how = None
+    with two_step.wrong_code_limiter.trying(f"user:{user.id}") as attempt:
+        if attempt.wait:
+            raise HTTPException(429, two_step.TOO_MANY, headers={"Retry-After": str(attempt.wait)})
+        # Taken before the code is checked, so many at the same moment get no more than 5.
+        left = two_step.take_try(ticket_token)
+        if left is not None:
+            how = two_step.check_code(db, user, payload.code)
+            if how is None:
+                attempt.wrong()
+    if left is None:
+        raise HTTPException(401, "Too many wrong codes. Enter your email and password again.")
     if how is None:
         # The password was right and the code wasn't: someone may know it.
         # Recorded in sign-in history and the audit log; the bell tells the
         # person (reminders.py).
-        two_step.wrong_code_limiter.record_failure(key, _client_id(request))
-        left = two_step.spend_try(ticket_token)
         audit.actor = user
         audit.log(
             "auth.two_step_failed",
@@ -570,11 +577,12 @@ def me(user: models.User = Depends(_authenticated_user)):
 def check_current_password(user: models.User, password: str, request: Request) -> None:
     """Before changing how someone signs in. Wrong guesses are limited."""
     key, client = f"user:{user.id}", network_of(_client_id(request))
-    if wait := current_password_limiter.retry_after(key, client):
-        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
-    if not verify_password(user.password_hash, password):
-        current_password_limiter.record_failure(key, client)
-        raise HTTPException(400, "Your current password is incorrect.")
+    with current_password_limiter.trying(key, client) as attempt:
+        if attempt.wait:
+            raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(attempt.wait)})
+        if not verify_password(user.password_hash, password):
+            attempt.wrong()
+            raise HTTPException(400, "Your current password is incorrect.")
 
 
 @router.post("/change-password", response_model=schemas.MeRead)

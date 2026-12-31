@@ -562,6 +562,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 
 function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
   const today = report.today
+  const { total, assessed, unanswered } = report.controls
 
   return (
     <section aria-labelledby="next-heading" className={card}>
@@ -579,7 +580,22 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
         </button>
       </div>
 
-      {report.nextActions.length === 0 ? (
+      {report.nextActions.length === 0 && unanswered > 0 ? (
+        <div className="mt-4 text-sm text-slate-300">
+          <p className="flex items-start gap-2">
+            <Circle size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+            {assessed ? 'Finish' : 'Start with'} the checklist: {unanswered} of {total} items have no answer yet, so we
+            can't tell what needs doing.
+          </p>
+          <button
+            type="button"
+            onClick={() => onNavigate('Security Assessments')}
+            className="mt-2 inline-flex items-center gap-1 pl-6 font-medium text-cyan-300 hover:underline"
+          >
+            Open the checklist <ArrowRight size={14} aria-hidden="true" />
+          </button>
+        </div>
+      ) : report.nextActions.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
           <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
           Nothing urgent. Keep your assessments up to date.
@@ -626,6 +642,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
   const overdue = report.actions.open.filter(
     (action) => action.due_date && action.due_date < report.today,
   )
+  const nothingPlanned = report.actions.open.length + report.actions.done === 0
 
   return (
     <section aria-labelledby="overdue-heading" className={card}>
@@ -650,7 +667,9 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
         )}
       </div>
 
-      {overdue.length === 0 ? (
+      {nothingPlanned ? (
+        <p className="mt-4 text-sm text-slate-300">No actions planned yet.</p>
+      ) : overdue.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
           <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
           Nothing overdue.
@@ -716,8 +735,7 @@ function GettingStarted({
 }) {
   const { profile } = useWorkspace()
   const personal = profile === 'personal'
-  const { total, assessed, attention } = report.controls
-  const planned = report.actions.open.length + report.actions.done
+  const { total, assessed, attention, unplanned } = report.controls
 
   const steps = [
     {
@@ -741,9 +759,11 @@ function GettingStarted({
     {
       title: 'Plan fixes for the gaps',
       detail: attention
-        ? `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention. Add an action for each, with a due date.`
+        ? unplanned
+          ? `${unplanned} of the ${plural(attention, 'item')} that need${attention === 1 ? 's' : ''} attention ${unplanned === 1 ? 'has' : 'have'} no plan yet. Add an action for each, with a due date.`
+          : `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention, and ${attention === 1 ? 'it has' : 'all have'} a plan.`
         : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
-      done: assessed > 0 && (attention === 0 || planned > 0),
+      done: assessed > 0 && unplanned === 0,
       action: 'Open Remediation',
       page: 'Remediation' as const,
     },
