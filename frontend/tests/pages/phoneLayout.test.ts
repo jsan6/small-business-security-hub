@@ -77,9 +77,11 @@ describe('fits a phone', { concurrency: 4 }, () => {
   // 80 characters is the longest a device's name can be. Larger text is a phone setting, and other systems' letters are wider.
   for (const [how, name] of [['one long word', 'W'.repeat(80)], ['long words', 'Grandmother’s '.repeat(6).slice(0, 80).trim()]]) {
     test(`Network with names of ${how} and larger text, 320 pixels wide`, () => onAPhone(320, async (page) => {
+      await page.until('the menu', () => page.run<boolean>(`Boolean(document.querySelector('aside button'))`))
       await page.run(`document.documentElement.style.fontSize = '125%'`)
       await page.click('Network', 'aside')
       await page.shows('Do you recognize')
+      assert.equal(await page.run(`getComputedStyle(document.documentElement).fontSize`), '20px')
       await fits(page)
       await page.run(`[...document.querySelectorAll('main button')].filter((one) => one.getAttribute('aria-label')?.startsWith('Details of')).forEach((one) => one.click())`)
       await page.shows('Why we think so')
