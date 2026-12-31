@@ -54,8 +54,8 @@ This app holds a list of someone's weak spots, so it has to be harder to break i
 
 About 2,100 automated tests:
 
-- **1,645** for the server, run three times: on SQLite, on PostgreSQL (without the few that only fit SQLite), and on databases whose encryption key has been changed
-- **250** that click through the built site in a real browser, plus 28 smaller ones. They cover failures too: a dead connection, a missing file, a server that never answers
+- **1,656** for the server, run three times: on SQLite, on PostgreSQL (without the few that only fit SQLite), and on databases whose encryption key has been changed
+- **257** that click through the built site in a real browser, plus 40 smaller ones. They cover failures too: a dead connection, a missing file, a server that never answers
 - **166** for the Mac checker, on the oldest and newest Python it supports, and a PowerShell suite for Windows that installs, pairs and reports on a real Windows machine
 
 **A passing test proves little until you've seen it fail.** So for each protection, the code is broken on purpose to see that a test notices. When one doesn't, the test gets fixed. The pull requests say how many were caught.
