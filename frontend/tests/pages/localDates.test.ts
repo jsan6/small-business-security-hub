@@ -33,7 +33,9 @@ test('Files and reminders use the person’s own date, on a day that differs fro
 
     // A member, who can download their own data without deleting anything first.
     site.answers['/auth/status'].user.role = 'member'
-    await page.run('location.reload()')
+    // By way of an empty page, so nothing is clicked on the old one while it's going away.
+    await page.open('about:blank')
+    await page.open(site.url)
     await page.click('Account', 'aside')
     await catchFiles()
     await page.click('Download my data (JSON)')
