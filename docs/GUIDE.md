@@ -20,7 +20,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
 | Devices | ✅ `/devices`: pairing codes, device tokens, report upload (checked against the checker's format), rename, remove | ✅ Devices page: add a device with a one-time code, latest results and fixes per device, a warning when a device goes quiet. Any Mac or Windows PC can be added with one pasted command, which downloads the read-only checker from your Security Hub, checks it, pairs it and can schedule a daily report. Devices on an older checker are flagged, with a one-command update that keeps their pairing. The checker is in [`agent/`](../agent/README.md) for Macs and [`agent/windows/`](../agent/windows/README.md) for Windows PCs |
 | Phones and tablets (self-checked) | ✅ `/mobile-devices`: add, rename, reassign, remove, save a self-check | ✅ Devices page: a guided check for iPhone, iPad and Android, one setting at a time with the steps for each, labelled "Self-checked". See [Phones and tablets](#phones-and-tablets) |
-| Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
+| Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act), and open doors on a server you proved is yours (owners only) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
+| Network: what's connected, whether you recognize it, and one next step for each device | ✅ `/network`: turn on and off, scans, devices, people, answers, score, door checks (owners only) | ✅ Network page, right under Overview: a first scan from your Mac, "Do you recognize this device?", steps for what isn't yours, checklists by type, a score and door checks. See [Network](#network) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Weekly email summary (opt-in, per person) | ✅ `/email`: settings, preview, test send, unsubscribe; sent by the server's hourly job | ✅ Account page: on/off, time zone, preview, send a test. See [Weekly email summary](#weekly-email-summary) |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
@@ -55,6 +56,16 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── domains_api.py     # Domain check routes: add, verify, run checks, results
 │   │   ├── domain_checks.py   # The domain checks themselves, the fixed path list, and the score
 │   │   ├── domain_network.py  # DNS and HTTP for domain checks, with SSRF protection
+│   │   ├── server_doors.py    # Open doors on a server that's proved to be yours
+│   │   ├── network_api.py     # Network page routes, and what the Mac that scans sends
+│   │   ├── network.py         # Scans, and matching what they find with devices already known
+│   │   ├── network_types.py   # What type a device probably is, and why
+│   │   ├── network_steps.py   # The next step for each device, and its checklist
+│   │   ├── network_score.py   # The network score and what would raise it
+│   │   ├── network_doors.py   # Which doors are open on a device that's yours
+│   │   ├── makers.py          # Who made a device, from a list kept on this server
+│   │   ├── weaknesses.py      # Known weaknesses by model, from a list kept on this server
+│   │   ├── public_lists.py    # Downloads those lists, only when switched on
 │   │   ├── login_events.py    # Sign-in history: recording, new devices, 90-day clean-up
 │   │   ├── login_events_api.py # Your recent sign-ins, and the owners' view
 │   │   ├── email_sender.py    # Email settings, and sending one email to one address
@@ -89,6 +100,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │       ├── components/ReminderBell.tsx  # Header bell and reminders panel
 │       ├── components/Devices.tsx     # Devices page: pairing and each device's results
 │       ├── components/DomainCheck.tsx # Domain check page: results, verification, score over time
+│       ├── components/ServerDoors.tsx # Domain check page: open doors on your server
+│       ├── components/Network.tsx     # Network page; its parts are in components/network/
 │       ├── components/Phones.tsx      # Devices page: phones and tablets, and the step-by-step self-check
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
@@ -109,7 +122,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │       ├── workspace.ts               # Workspace context and personal/business wording
 │       └── services/api.ts            # Axios client and API types
 ├── agent/                     # The read-only device checkers
-│   ├── check.py, checker/     # Mac: standard-library Python 3.9+
+│   ├── check.py, checker/     # Mac: standard-library Python 3.9+ (checker/network_*.py: network scans)
+│   ├── try_network.py         # Tries the Network page without touching an installed checker
 │   └── windows/               # Windows: PowerShell 5.1 and 7
 ├── .github/workflows/         # CI: tests on Linux, and the Windows checker on real Windows
 └── docs/

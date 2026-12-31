@@ -97,9 +97,22 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Your network, if you turn on scanning',
       holds:
-        'The devices found on your home or office network: names, makers, models, network and hardware addresses, and names you give them or their users (all stored encrypted). Also each one’s type, your answer and the days it was first and last seen, and the answers you gave about your router. Never your Wi-Fi password, or what anyone does online.',
+        'The devices found on your home or office network: names, makers, models, network and hardware addresses, and names you give them or their users (all stored encrypted). Also each one’s type, your answer, the days it was first and last seen, and which steps you finished. Never your Wi-Fi password, or what anyone does online.',
       why: 'So you can recognize each device and protect it.',
       kept: `${facts.network_device_days} days after a device was last seen, or until you turn scanning off`,
+    },
+    {
+      what: 'About the network itself',
+      holds: `Who agreed to scanning and when, what you told us about your router and how many devices you have, how the newest ${facts.network_scans_kept} scans went, and the network score each time it changed (kept for ${facts.network_score_days} days).`,
+      why: 'To know what a scan may have missed, and to show how the score moved.',
+      kept: 'Until you turn scanning off',
+    },
+    {
+      what: 'Open doors, if you ask for a check',
+      holds:
+        'For a device on your network, or a server you proved is yours: which doors (ports) on a short list were open, which should be, and a server’s address (all stored encrypted). Also who agreed to the check and when.',
+      why: 'To show what others could connect to.',
+      kept: 'As long as the device or the domain is kept here',
     },
     {
       what: 'Audit log',
@@ -207,6 +220,20 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
             The domain check looks up the domain you type, the way any browser would: it asks the internet’s address
             book (DNS) and connects to that website.
           </li>
+          <li>
+            If you ask for a door check of your server, we read the small file there that shows it’s yours, then
+            connect to a short list of doors. Nothing is sent through them.
+          </li>
+          {(facts.downloads_maker_list || facts.downloads_weakness_list) && (
+            <li>
+              For the Network page, our server downloads{' '}
+              {[
+                facts.downloads_maker_list && 'the IEEE’s public list of device makers',
+                facts.downloads_weakness_list && 'CISA’s public list of known weaknesses',
+              ].filter(Boolean).join(' and ')}
+              . Your devices are compared here, and nothing about them is sent.
+            </li>
+          )}
           {facts.hosted && <li>The company that runs our server stores the database for us.</li>}
           <li>We plan to add error reporting (Sentry) later. This page will say so before it’s switched on.</li>
         </ul>
@@ -214,13 +241,13 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
 
       <Section id="privacy-encryption" title="What’s encrypted">
         <p>
-          Two-step sign-in secrets, computer reports, phone checklist answers, domain check results and what a network scan finds are encrypted in
-          our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
+          Two-step sign-in secrets, computer reports, phone checklist answers, domain check results, what a
+          network scan finds and which doors are open are encrypted in our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
           them. Someone who controlled the running server could still read them, because the server needs the key.
         </p>
         <p>
-          Everything else can be read by whoever holds the database: names, emails, device names and models, tasks,
-          risks, notes and the audit log. Backups made before encryption was switched on aren’t encrypted.
+          Everything else can be read by whoever holds the database: names, emails, the names and models of
+          computers and phones you add, tasks, risks, notes and the audit log. Backups made before encryption was switched on aren’t encrypted.
         </p>
       </Section>
 
