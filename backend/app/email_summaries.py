@@ -114,6 +114,7 @@ class Summary:
     total: int = 0
     score: int | None = None
     change: int | None = None  # since a week ago; None if there's no score a week back
+    unanswered: int = 0  # checklist items with no answer yet: then nothing may say "all clear"
     all_clear: bool = False  # nothing to say, and it's the first week of the month
 
     @property
@@ -144,6 +145,10 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
     summary.all_clear = summary.total == 0 and monday.day <= 7
 
     current = score.compute(db, today, now=now)
+    # There's no score until something is answered, so then it's the whole checklist.
+    summary.unanswered = (
+        len(score.BASELINES[score.current_profile(db)]) if current is None else current.controls_not_assessed
+    )
     if current is not None:
         summary.score = current.score
         week_ago = db.scalar(
@@ -157,6 +162,8 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
 
 
 def subject_for(summary: Summary) -> str:
+    if summary.total == 0 and summary.unanswered:
+        return "No reminders, but your checklist isn't finished"
     if summary.total == 0:
         return "All clear: nothing needs your attention"
     if summary.total == 1:
@@ -314,6 +321,14 @@ def _html(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
 
 def _words(summary: Summary) -> tuple[str, str, str]:
     """(title, intro, preheader)."""
+    if summary.total == 0 and summary.unanswered:
+        items = "1 checklist item has" if summary.unanswered == 1 else f"{summary.unanswered} checklist items have"
+        return (
+            "Your checklist isn't finished",
+            f"There are no reminders right now, but {items} no answer yet, so this isn't an all-clear. "
+            "This note comes once a month when there are no reminders, so you know the summary is still on.",
+            f"There are no reminders, but {items} no answer yet.",
+        )
     if summary.total == 0:
         return (
             "All clear",
@@ -331,7 +346,7 @@ def compose(
 ) -> EmailMessage:
     title, intro, preheader = _words(summary)
     if test and summary.total == 0:
-        intro = "Nothing needs your attention right now. This is a test: your weekly summary arrives on Mondays when something does."
+        intro = preheader + " This is a test: your weekly summary arrives on Mondays when something needs your attention."
     unsubscribe_url = f"{settings.base_url}/#unsubscribe={unsubscribe_token}"
     message = EmailMessage()
     message["Subject"] = ("Test: " if test else "") + subject_for(summary)

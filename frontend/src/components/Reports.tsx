@@ -27,6 +27,8 @@ import {
   buildReport,
   capitalize,
   formatDate,
+  noGaps,
+  noNextActions,
   reportToMarkdown,
 } from '../utils/report'
 import LoadError from './LoadError'
@@ -403,9 +405,7 @@ export default function Reports() {
           {/* Next three actions */}
           <Section title="Next three actions">
             {report.nextActions.length === 0 ? (
-              <Muted>
-                No open actions or unaddressed gaps were found in the recorded data.
-              </Muted>
+              <Muted>{noNextActions(report.controls)}</Muted>
             ) : (
               <ol className="space-y-3">
                 {report.nextActions.map((item, index) => (
@@ -465,7 +465,7 @@ export default function Reports() {
             <h3 className="mt-8 text-sm font-semibold text-slate-900">Gaps</h3>
             <div className="mt-3">
               {report.controls.gaps.length === 0 ? (
-                <Muted>No assessed control is marked as needing improvement or not in place.</Muted>
+                <Muted>{noGaps(report.controls)}</Muted>
               ) : (
                 <Table headers={['Control', 'Status', 'Evidence', 'Notes', 'Planned action']}>
                   {report.controls.gaps.map((gap) => (
