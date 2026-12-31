@@ -3,8 +3,10 @@
 Every address, name and maker here is made up, and nothing here connects to anything.
 """
 
+import copy
 import io
 import json
+import random
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -131,6 +133,44 @@ def test_a_list_that_contradicts_itself_is_refused(home, found):  # noqa: F811
     scan = home.check_in()["scan"]["id"]
     assert home.send(scan, "found", found).status_code == 422
     assert home.page()["devices"] == []
+
+
+@pytest.mark.parametrize("version", ["", "0.5.0\x00", "0.5.0 ", "<b>", "x" * 21])
+def test_a_version_looks_like_a_version(home, version):  # noqa: F811
+    assert home.mac("/network/check-in", {"checker_version": version, "state": "home"}).status_code == 422
+
+
+ODD = ["", "\x00", "a\x00b", "\U0001f600", "x" * 5000, "<img src=x>", "=1+1", "\n", "../../etc", None, True, -1, 2**70, 1e308, [], {}, [[]], {"a": 1}]
+
+
+def spoil(value, dice):
+    """The same, with one thing in it replaced by something odd."""
+    value, places_in_it = copy.deepcopy(value), []
+
+    def walk(part):
+        for key in list(part) if isinstance(part, dict) else range(len(part)):
+            places_in_it.append((part, key))
+            if isinstance(part[key], (dict, list)):
+                walk(part[key])
+    walk(value)
+    part, key = dice.choice(places_in_it)
+    part[key] = copy.deepcopy(dice.choice(ODD))
+    return value
+
+
+def test_nothing_odd_a_mac_sends_breaks_the_page(home):  # noqa: F811
+    """The same 400 every time (the dice have a fixed start). The test client raises whatever the server didn't handle."""
+    dice = random.Random(7)
+    hidden = {"address": "192.168.7.41", "names": ["Lamp"], "services": [], "details": {}}
+    good = {"stage": "found", "devices": [ROUTER, THIS_MAC, thing(30, names=["Den TV"], details={"model": "X1"}), thing(40, behind=[hidden])]}
+    home.agree()
+    scan = home.check_in()["scan"]["id"]
+    answers = [home.mac(f"/network/scans/{scan}", spoil(good, dice)).status_code for _ in range(400)]
+    assert set(answers) == {204, 422} and answers.count(422) > 200
+    page = home.owner.get("/network")
+    assert page.status_code == 200 and all(ord(char) >= 32 for item in page.json()["devices"] for char in item["called"])
+    ids = [item["id"] for item in page.json()["devices"]]
+    assert home.owner.post("/network/devices/assets", json={"ids": ids}).status_code == 200
 
 
 def test_a_full_house_fits_exactly():
