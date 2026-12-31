@@ -370,6 +370,18 @@ def test_results_that_make_no_sense_are_refused(home, body):
     assert home.mac(f"/network/scans/{home.check_in()['scan']['id']}", body).status_code == 422
 
 
+def test_never_more_than_a_home_network_can_hold(home):
+    def extender(number, hidden):
+        return thing(number, behind=[
+            {"address": f"192.168.7.{n % 254 + 1}", "names": [], "services": [], "details": {}} for n in range(hidden)])
+
+    home.agree()
+    scan = home.check_in()["scan"]["id"]
+    assert home.send(scan, "found", [extender(3, 254), extender(4, 253)]).status_code == 422
+    assert home.page()["devices"] == []
+    assert home.send(scan, "found", [extender(3, 254), *(thing(n) for n in range(4, 255))]).status_code == 204
+
+
 # -----------------------------------------
 # Private
 # -----------------------------------------
