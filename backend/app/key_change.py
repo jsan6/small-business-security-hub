@@ -35,6 +35,7 @@ NAMES = {
     "domain_scans": ("domain check result", "domain check results"),
     "network_devices": ("network device", "network devices"),
     "network_people": ("name on the Network page", "names on the Network page"),
+    "server_door_checks": ("result of checking a server's doors", "results of checking servers' doors"),
     "network_door_checks": ("result of checking a device's doors", "results of checking devices' doors"),
     "audit_events": ("phone check in the audit log", "phone checks in the audit log"),
 }
