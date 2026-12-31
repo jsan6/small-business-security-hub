@@ -25,7 +25,8 @@ async function open(check: (page: Page, site: Site) => Promise<void>, prepare: (
 
 /** Far down, with room below that no page can take away: so only starting at the top gets it back there. */
 async function scrollDown(page: Page) {
-  await page.run(`document.body.style.paddingBottom = '3000px'; window.scrollTo(0, 700)`)
+  // Without overflowAnchor, the browser moves a little further by itself when something loads above.
+  await page.run(`document.documentElement.style.overflowAnchor = 'none'; document.body.style.paddingBottom = '3000px'; window.scrollTo(0, 700)`)
   assert.equal(await page.run('scrollY'), 700)
 }
 
