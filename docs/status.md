@@ -86,7 +86,7 @@ The order and the rest of the list are in [the first deploy plan](plans/first-de
 
 - [ ] **The visitor's real address.** Some hosts send it in a header the app doesn't read, and then everyone shares one limit on wrong passwords
 - [ ] **A recipe for building the server,** with exact versions of the Python packages
-- [ ] **Many wrong passwords at the same instant.** They're counted after they're checked, so a burst gets more tries than the limit. Fixed in PR #102, which waits for Josh's hand test
+- [x] **Many wrong passwords at the same instant.** They're counted after they're checked, so a burst gets more tries than the limit. Fixed in PR #102, merged on 2026-12-31
 - [ ] **On a new server, whoever comes first can make the first account.** For now: make yours straight away, and check that it's the only one
 - [ ] **Someone can be kept out** by 5 wrong passwords typed for their email. Kept as it is for now (Josh, 2026-12-31). Look at it again before deploying
 - [ ] **Creating an account says when an email is taken.** Fix it before deploying (Josh, 2026-12-31)
@@ -163,14 +163,14 @@ Later: passkeys, a tamper-evident audit log, an offboarding checklist, policy te
 
 ### To build later (recorded, not started)
 
-**Agreed by Josh on 2026-12-31. The first three are built and wait for Josh's hand tests:**
+**Agreed by Josh on 2026-12-31. The first three are hand tested and merged:**
 
 - Count a password or code try before checking it, so a burst can't get past the limit (PR #102)
 - Ask for the password, and the two-step code if it's on, before downloading or restoring a backup (PR #103)
 - Lock files with the exact version of every Python package (PR #104)
 - Undo after deleting a device, a risk or a task: kept for 30 days, with a "Delete now" button. Not started: it waits for #82
 
-**Found in Josh's hand tests on 2026-12-31, both fixed in PR #101 (waits for a hand test):**
+**Found in Josh's hand tests on 2026-12-31, both fixed in PR #101, merged the same day:**
 
 - After creating an account or changing page, the new page can open partway down. It should always start at the top, with a test
 - On the form for a new account, the box about a forgotten password shows a command. Make it a link, "What if I forget this password?"
