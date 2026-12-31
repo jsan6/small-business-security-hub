@@ -75,7 +75,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   ├── alembic.ini
 │   ├── tests/                 # API tests and migration checks
 │   ├── requirements.txt       # What the app needs to run
-│   └── requirements-dev.txt   # Plus the test tools
+│   ├── requirements-dev.txt   # Plus the test tools
+│   └── requirements*.lock     # The exact version of each package, as tested
 ├── frontend/
 │   └── src/
 │       ├── App.tsx                    # Layout, navigation, Overview and Asset pages
@@ -833,6 +834,22 @@ npm run build && npm run test:pages   # The built pages in a hidden Chrome, with
 npm run build     # Type-check and production build
 npm run preview   # Serve the production build locally
 ```
+
+### Changing a package
+
+`requirements*.txt` say which versions are allowed. `requirements*.lock` say which one is used: every package, with its exact version and the fingerprint of each file, so an altered download is refused. CI installs from the lock files. `start.py` and Windows still use the ranges, because the lock files are made on a Mac and leave out what only Windows needs.
+
+After changing a `requirements*.txt` file, make the lock files again (from `backend/`, with the venv active). It needs [pip-tools](https://pip-tools.readthedocs.io/): `pip install pip-tools`.
+
+```bash
+for name in requirements requirements-dev requirements-postgres; do
+  pip-compile --strip-extras --generate-hashes --no-emit-index-url -o $name.lock $name.txt
+done
+```
+
+- **Nothing else moves:** versions already in a lock file stay as they are. To take a newer one, add `--upgrade-package name` to the command.
+- **See what changed before committing:** `git diff --stat`, then `git diff | grep '^[+-][a-z].*=='` lists just the versions.
+- **Then install them:** `pip install --require-hashes -r requirements-dev.lock`, and run the tests.
 
 ### Changing the database schema
 
