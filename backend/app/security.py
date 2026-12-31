@@ -7,7 +7,9 @@ import re
 import secrets
 import threading
 import time
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 from argon2 import PasswordHasher
@@ -198,6 +200,17 @@ def network_of(address: str) -> str:
     return str(found)
 
 
+class Try:
+    """One password or code being checked. `wait`: seconds until another is allowed, or 0 if this one is."""
+
+    def __init__(self, wait: int = 0):
+        self.wait = wait
+        self.was_wrong = False
+
+    def wrong(self) -> None:
+        self.was_wrong = True
+
+
 class LoginLimiter:
     """Counts failed sign-ins per email and per client address (see network_of).
 
@@ -205,6 +218,8 @@ class LoginLimiter:
     That is enough to slow down password guessing against a single
     self-hosted instance.
     """
+
+    LONGEST_CHECK = 30  # seconds to wait for tries that are still being checked
 
     def __init__(
         self,
@@ -217,7 +232,11 @@ class LoginLimiter:
         self.max_per_client = max_per_client
         self._failures: dict[str, deque[float]] = defaultdict(deque)
         self._forget_at = 0.0
+        # Tries being checked right now, by key. They take up a place, so many at
+        # the same moment get no more than the limit.
+        self._checking: Counter[str] = Counter()
         self._lock = threading.Lock()
+        self._settled = threading.Condition(self._lock)
 
     def _recent(self, key: str, now: float) -> deque[float]:
         attempts = self._failures.get(key, deque())  # asking about someone doesn't remember them
@@ -262,6 +281,55 @@ class LoginLimiter:
             self._forget_old(now)
             self._failures[f"email:{email}"].append(now)
             self._failures[f"client:{network_of(client)}"].append(now)
+
+    @contextmanager
+    def trying(self, email: str, client: str | None = None) -> Iterator[Try]:
+        """For checking a password or a code. The place is taken before it's checked:
+
+            with limiter.trying(key, client) as attempt:
+                if not attempt.wait and not right(...):
+                    attempt.wrong()
+
+        Only a wrong one counts. While tries that are still being checked fill the last
+        places, another waits for them, so a right password is never refused because of them.
+        """
+        limits = {f"email:{email}": self.max_per_email}
+        if client is not None:
+            limits[f"client:{network_of(client)}"] = self.max_per_client
+        attempt = Try(self._take_place(limits))
+        try:
+            yield attempt
+        finally:
+            if not attempt.wait:
+                self._give_back_place(limits, attempt.was_wrong)
+
+    def _take_place(self, limits: dict[str, int]) -> int:
+        give_up = time.monotonic() + self.LONGEST_CHECK
+        with self._settled:
+            while True:
+                now = time.monotonic()
+                recent = {key: self._recent(key, now) for key in limits}
+                waits = [recent[key][0] + self.window - now for key, limit in limits.items() if len(recent[key]) >= limit]
+                if waits:
+                    return max(1, int(max(waits)) + 1)
+                if all(len(recent[key]) + self._checking[key] < limit for key, limit in limits.items()):
+                    self._checking.update(limits.keys())
+                    return 0
+                if not self._settled.wait(give_up - now):
+                    return 1
+
+    def _give_back_place(self, limits: dict[str, int], was_wrong: bool) -> None:
+        now = time.monotonic()
+        with self._settled:
+            if was_wrong:
+                self._forget_old(now)
+            for key in limits:
+                self._checking[key] -= 1
+                if self._checking[key] <= 0:
+                    del self._checking[key]
+                if was_wrong:
+                    self._failures[key].append(now)
+            self._settled.notify_all()
 
     def record_success(self, email: str) -> None:
         with self._lock:

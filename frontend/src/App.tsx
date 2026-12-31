@@ -64,6 +64,7 @@ import {
   SecurityAssessments, Wrapped,
 } from './utils/parts'
 import { useLoading } from './utils/useLoading'
+import { useStartAtTop } from './utils/useStartAtTop'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -322,6 +323,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
   const [spreadsheetOpen, setSpreadsheetOpen] = useState(false)
+
+  useStartAtTop(activePage)
 
   // Open the Account page at one of its sections (<Arrive> goes there once the page is up).
   const [accountSection, setAccountSection] = useState('')
