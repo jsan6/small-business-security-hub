@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app import guards, security, serve
 from tests.conftest import CSRF_HEADERS, make_client
 from tests.databases import sqlite_only
+from tests.test_backup import allowed
 
 DEVELOPMENT = {"Origin": "http://localhost:5173"}
 
@@ -73,17 +74,19 @@ def test_a_body_in_pieces_arrives_whole_or_not_at_all():
 def test_only_restoring_a_backup_may_be_larger():
     assert send([b"abcdef", b"ghijkl"], path="/backups/restore") == (b"abcdefghijkl", 0, [])
     assert send([b"abcdef", b"ghijkl"], path="/api/backups/restore", root="/api") == (b"abcdefghijkl", 0, [])
-    for path in ("/backups", "/backups/restore/more", "/other/backups/restore"):
+    for path in ("/backups", "/backups/restore/more", "/backups/restore/permission", "/other/backups/restore"):
         assert send([b"abcdef", b"ghijkl"], path=path)[2] == [413], path
 
 
 @sqlite_only  # restoring only exists for SQLite files; the test above covers the limit on both
 def test_restoring_a_backup_keeps_its_own_larger_limit(client, web):
     big = b"not a database" * (guards.MAX_BODY_BYTES // 10)
-    refused = client.post("/backups/restore", content=big)
+    permission = allowed(client)
+    refused = client.post("/backups/restore", content=big, headers=permission)
     assert refused.status_code == 400, refused.text  # read whole, and then it isn't a backup
     web.cookies = client.cookies
-    assert web.post("/api/backups/restore", content=big).status_code == 400
+    assert web.post("/api/backups/restore", content=big, headers=permission).status_code == 400
+    assert web.post("/api/backups/restore", content=big).status_code == 409  # not without the password again
 
 
 def test_an_error_never_repeats_what_was_sent():
