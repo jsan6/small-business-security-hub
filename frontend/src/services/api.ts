@@ -3,6 +3,7 @@ import axios from 'axios'
 
 import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
+import { todayISO } from '../utils/dates'
 
 export const api = axios.create({
   // Same-origin by default (Vite proxies /api to FastAPI; see vite.config.ts).
@@ -813,7 +814,8 @@ export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
     timeout: 60000,
   })
 
-  saveDownload(response.data, response.headers['content-disposition'], 'audit-log.csv')
+  // Named by the person's own date: the server's can already be tomorrow.
+  saveDownload(response.data, null, `audit-log-${todayISO()}.csv`)
 }
 
 /** Save a downloaded file, using the server's file name when it sent one. */
@@ -994,7 +996,7 @@ export interface Reminders {
 
 /** today is the browser's own date (YYYY-MM-DD), so due dates follow local time. */
 export async function getReminders(today: string): Promise<Reminders> {
-  const response = await api.get<Reminders>('/reminders', { params: { today } })
+  const response = await api.get<Reminders>('/reminders', { params: { today, utc_offset_minutes: -new Date().getTimezoneOffset() } })
   return response.data
 }
 
@@ -1004,7 +1006,7 @@ export async function dismissReminder(key: string): Promise<void> {
 
 /** Hide until the given date (YYYY-MM-DD), in the browser's own calendar. */
 export async function snoozeReminder(key: string, until: string): Promise<void> {
-  await api.post('/reminders/snooze', { key, until })
+  await api.post('/reminders/snooze', { key, until, today: todayISO() })
 }
 
 export async function restoreReminder(key: string): Promise<void> {
@@ -1561,18 +1563,14 @@ async function saveJson(path: string, filename: string): Promise<void> {
   URL.revokeObjectURL(url)
 }
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 /** Owners: everything in the workspace, as a JSON file. */
 export function downloadWorkspaceData(): Promise<void> {
-  return saveJson('/workspace/export', `security-hub-workspace-${today()}.json`)
+  return saveJson('/workspace/export', `security-hub-workspace-${todayISO()}.json`)
 }
 
 /** Anyone: their own account's data, as a JSON file. */
 export function downloadAccountData(): Promise<void> {
-  return saveJson('/account/export', `security-hub-account-${today()}.json`)
+  return saveJson('/account/export', `security-hub-account-${todayISO()}.json`)
 }
 
 /** Signs the browser out: the server clears the cookie. */

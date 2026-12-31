@@ -153,13 +153,16 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
         {settings && !available && (
           <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-50">
             <p>
-              Email isn’t set up on this Security Hub yet.{' '}
               {user.role === 'owner'
-                ? 'Whoever runs the server can turn it on with a few settings; the guide’s “Weekly email summary” section shows how.'
-                : 'Ask an owner of this workspace to have it set up.'}
+                ? 'Email isn’t set up on this Security Hub yet. No summary can be sent until it is.'
+                : 'Email isn’t set up on this Security Hub yet. Ask an owner of this workspace to have it set up.'}
             </p>
             {user.role === 'owner' && settings.problem && (
-              <p className="mt-2 text-amber-100/80">{settings.problem}</p>
+              <details className="mt-2 text-amber-100/80">
+                <summary className="cursor-pointer">For whoever runs this Security Hub</summary>
+                <p className="mt-2">{settings.problem}</p>
+                <p className="mt-2">The guide’s “Weekly email summary” section shows how to set it up.</p>
+              </details>
             )}
           </div>
         )}
