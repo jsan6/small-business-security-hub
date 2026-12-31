@@ -22,7 +22,7 @@ Most security advice is written for people with an IT department. Everyone else 
 Three rules follow from that:
 
 1. **Honest over impressive.** "Couldn't check" is never shown as a pass. A phone that someone checked by hand counts half as much as a computer the checker looked at.
-2. **Look, don't touch.** The checker reads settings. It never changes one, and the server can't tell it to do anything.
+2. **Look, don't touch.** The checker reads settings. It never changes one. The server can't send it commands: if you turned on network scanning on a Mac, it can ask that Mac for two things, a scan of your own network and a check of which doors (ports) are open on one device of yours. The Mac decides itself where, how and how often.
 3. **Plain words.** A household sees "Things you own" and "To do", not "assets" and "remediation".
 
 ## What it does
@@ -47,7 +47,7 @@ This app holds a list of someone's weak spots, so it has to be harder to break i
 | **What if a password leaks?** | Argon2id, a check against known leaks that never sends the password, and two-step sign-in with one-time recovery codes | A code works once. Changing the password, turning two-step off and deleting data ask again |
 | **What if someone gets into your email?** | "Forgot your password?" changes the password **only**. Two-step is still asked for afterwards | Email is the usual way around two-step. Losing your phone and codes takes a person to fix, on purpose |
 | **What if one customer could see another's data?** | One place adds the workspace to every database query. A query without one is an error, not "everything" | Nobody has to remember a filter. A test builds two workspaces and tries every way across |
-| **What if the server is taken over?** | The checkers accept no commands, and send nothing but a fixed list of results | It can't reach into a computer through the checker that's there. It could offer a bad checker at the next install or update, because that's where the checker comes from. A signed one would close that gap |
+| **What if the server is taken over?** | The checkers accept no commands, and send nothing but a fixed list of results. If you turned on network scanning, the server can ask that Mac for a scan or a door check, and the Mac keeps to its own limits: only the home network, a fixed list of doors, and not too often | It can't reach into a computer through the checker that's there. It could see which devices are on your network if you turned scanning on. It could offer a bad checker at the next install or update, because that's where the checker comes from. A signed one would close that gap |
 | **What if an update breaks the data?** | The site never changes its own database. One command rehearses the change on a copy, up, down and up again, and compares every count. Another applies it, after a backup | Slower than updating on start, and it takes a person. That's the point |
 
 ## How it's tested
