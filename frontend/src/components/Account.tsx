@@ -737,7 +737,7 @@ export default function Account({
 
       {user.role === 'owner' && <People currentUser={user} />}
 
-      {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups />)}
+      {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups twoStep={Boolean(user.two_step_enabled_at)} />)}
 
       <DeleteWorkspace user={user} />
     </div>
