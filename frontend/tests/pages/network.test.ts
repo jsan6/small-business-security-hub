@@ -224,10 +224,16 @@ describe('Network, each device', { concurrency: 4 }, () => {
     await inRow(page, 'Garage camera', 'Yes, mine')
     await page.shows('Garage camera: yours.')
     await page.until('focus on the next question', async () => (await focused(page)) === 'device-3')
+    // Not saved: never says it is.
+    site.failing.set('/network/devices/answers', 'error')
+    await page.click('Undo')
+    await page.until('the reason', async () => page.run<boolean>(`Boolean(document.querySelector('main [role=alert]')?.innerText)`))
+    assert.doesNotMatch(await page.text(), /Undone/)
+    site.failing.clear()
     site.answers['POST /network/devices/answers'] = network
     await page.click('Undo')
     await page.shows('Undone.')
-    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [4], answer: 'mine' }, { ids: [4], answer: null }])
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [4], answer: 'mine' }, { ids: [4], answer: null }, { ids: [4], answer: null }])
   }))
 
   test('No leads to the steps, in order, for this router', () => onNetwork((network) => {
