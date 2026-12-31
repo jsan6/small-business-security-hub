@@ -831,3 +831,39 @@ def test_every_reason_has_words():
     reasons = {value for module in (here, network_scan) for name, value in vars(module).items()
                if name.isupper() and isinstance(value, str) and value.islower() and "/" not in value and "." not in value}
     assert reasons == set(network_scan.EXPLAINED)
+
+
+# -----------------------------------------
+# Trying it with a test copy
+# -----------------------------------------
+
+def test_trying_it_touches_nothing_installed(monkeypatch, tmp_path, capsys):
+    import try_network
+
+    def no(*_args, **_kwargs):
+        raise AssertionError("this would have touched the installed checker")
+
+    for module, name in ((client, "load_pairing"), (client, "save_pairing"), (client, "forget_pairing"),
+                         (schedule, "install_network"), (schedule, "install"), (schedule, "uninstall")):
+        monkeypatch.setattr(module, name, no)
+    asked = iter([{"token": "shd_made-up", "name": "Mac"}, {"scan": {"id": 1, "this_is_home": True}}, {}, {}, {}, {}, {"stop": True}])
+    sent = []
+
+    def post(url, payload, token=None):
+        sent.append((url, payload))
+        return next(asked)
+
+    monkeypatch.setattr(client, "post_json", post)
+    monkeypatch.setattr(network_run.check_in, "__defaults__", (FakeMac(), post, None, None))
+    monkeypatch.setattr(try_network, "build_report", lambda: {})
+    monkeypatch.setattr(try_network.time, "sleep", lambda _s: None)
+    assert try_network.main(["--server", "http://localhost:8010", "--code", "ABCD-2345", "--made-up", "50"]) == 0
+    found = [payload for url, payload in sent if url.endswith("/scans/1")]
+    assert [item["stage"] for item in found] == ["found", "found", "found", "done"]
+    assert sum(1 + len(item["behind"]) for item in found[-1]["devices"]) == 50
+    assert not (tmp_path / "home").exists()
+
+
+def test_the_test_tool_is_not_handed_out():
+    from pathlib import Path
+    assert not (Path(network_run.__file__).parent / "try_network.py").exists()

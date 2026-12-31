@@ -24,6 +24,9 @@ data.key.*
 geoip/
 *.mmdb
 
+# Downloaded lists (device makers, known weaknesses)
+lists/
+
 # Frontend dependencies
 node_modules/
 dist/

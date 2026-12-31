@@ -1,0 +1,189 @@
+"""What kind of device is it, and why do we think so?
+
+Only from what a device announced about itself, its name, and its maker. Every
+guess comes with its reason, in words the page can show. When nothing says,
+the answer is "unknown": a wrong guess is worse than none.
+
+"sure" is True only when the device said what it is. A name or a maker is a
+hint, and the page words it that way ("Looks like a camera").
+"""
+
+import re
+from dataclasses import dataclass
+
+# Every type, with the name the page shows. The page picks the icon.
+KINDS = {
+    "router": "Router",
+    "extender": "Wi-Fi extender",
+    "computer": "Computer",
+    "phone": "Phone",
+    "tablet": "Tablet",
+    "watch": "Watch",
+    "tv": "TV",
+    "streaming": "Streaming box",
+    "speaker": "Speaker",
+    "camera": "Camera",
+    "doorbell": "Doorbell",
+    "printer": "Printer",
+    "console": "Game console",
+    "plug": "Smart plug",
+    "light": "Light",
+    "hub": "Smart home hub",
+    "lock": "Smart lock",
+    "thermostat": "Thermostat",
+    "appliance": "Appliance",
+    "storage": "Storage",
+    "other": "Something else",
+    "unknown": "Unknown",
+}
+
+CAMERAS = ("camera", "doorbell")
+
+
+@dataclass(frozen=True)
+class Guess:
+    kind: str
+    reason: str
+    sure: bool = False
+
+
+def _a(kind: str) -> str:
+    """ "a printer", "an appliance", for the middle of a sentence."""
+    name = KINDS[kind] if kind == "tv" else KINDS[kind].replace("Wi-Fi", "wi-fi").lower().replace("wi-fi", "Wi-Fi")
+    return f"{'an' if name[0] in 'aeiou' else 'a'} {name}"
+
+
+# Announcements that settle it.
+_ANNOUNCES = (
+    ("printer", ("_ipp._tcp", "_ipps._tcp", "_printer._tcp", "_pdl-datastream._tcp", "_scanner._tcp", "_uscan._tcp")),
+    ("camera", ("_axis-video._tcp",)),
+    ("speaker", ("_sonos._tcp", "_amzn-alexa._tcp")),
+    ("tv", ("_viziocast._tcp", "_androidtvremote2._tcp")),
+    ("streaming", ("_amzn-wplay._tcp",)),
+    ("hub", ("_hue._tcp", "_leap._tcp", "_home-assistant._tcp")),
+    ("light", ("_wled._tcp", "_nanoleafapi._tcp")),
+    ("plug", ("_shelly._tcp",)),
+    ("computer", ("_nvstream._tcp",)),
+)
+
+# The number a smart home device gives Apple Home for what it is.
+_HOME_CATEGORIES = {
+    "2": "hub", "5": "light", "6": "lock", "7": "plug", "9": "thermostat", "17": "camera", "18": "doorbell",
+    "24": "streaming", "25": "speaker", "26": "speaker", "31": "tv", "32": "appliance", "33": "router",
+    "35": "streaming", "36": "streaming",
+}
+
+# How Apple names its models: "MacBookPro18,1", "AudioAccessory5,1".
+_APPLE_MODELS = (
+    (r"MacBook|iMac|Macmini|MacPro|Mac\d", "computer", "Mac"),
+    (r"iPhone", "phone", "iPhone"),
+    (r"iPad", "tablet", "iPad"),
+    (r"Watch", "watch", "Apple Watch"),
+    (r"AppleTV", "streaming", "Apple TV"),
+    (r"AudioAccessory", "speaker", "HomePod"),
+)
+
+_CASTS = (
+    (r"\bhub\b|display|mini|home|audio|speaker|soundbar", "speaker"),
+    (r"chromecast|google tv streamer|\bstick\b|shield", "streaming"),
+)
+
+# What a device's own description page calls it.
+_DESCRIBES = {
+    "ZonePlayer": "speaker", "Printer": "printer", "DigitalSecurityCamera": "camera", "WLANAccessPointDevice": "extender",
+    "MediaRenderer": "tv", "RemoteControlReceiver": "tv", "MediaServer": "storage", "HVAC_System": "thermostat",
+    "BinaryLight": "light", "DimmableLight": "light",
+}
+
+# Words in a name or model. Order matters: "Doorbell camera" is a doorbell.
+_WORDS = (
+    ("doorbell", r"door ?bell"),
+    ("extender", r"extender|repeater|\bmesh\b|range ?extender|access ?point"),
+    ("camera", r"camera|\bcam\b|webcam|ip ?cam|babycam"),
+    ("printer", r"printer|laserjet|officejet|deskjet|envy \d|pixma|ecotank|workforce"),
+    ("watch", r"\bwatch\b"),
+    ("tablet", r"\bipad\b|\btablet\b|galaxy tab|\bkindle\b|fire hd"),
+    ("phone", r"iphone|\bphone\b|galaxy s\d|galaxy a\d|\bpixel\b(?! ?(tablet|watch))"),
+    ("streaming", r"\broku\b|chromecast|apple ?tv|fire ?tv|firestick|streaming stick"),
+    ("tv", r"\btv\b|television|bravia|\boled\b|\bqled\b"),
+    ("speaker", r"speaker|homepod|\becho\b|sonos|soundbar|google home|nest (mini|audio|hub)"),
+    ("console", r"xbox|playstation|\bps[45]\b|nintendo|\bswitch 2\b"),
+    ("computer", r"macbook|\bimac\b|mac ?(mini|studio|pro)|laptop|desktop|\bpc\b|chromebook|thinkpad|surface"),
+    ("thermostat", r"thermostat|ecobee"),
+    ("lock", r"\block\b"),
+    ("plug", r"\bplug\b|\boutlet\b"),
+    ("light", r"\bbulb\b|\blamp\b|\blights?\b|\bled strip\b"),
+    ("storage", r"\bnas\b|diskstation|time ?capsule"),
+    ("appliance", r"vacuum|roomba|washer|dryer|fridge|refrigerator|\boven\b|dishwasher|air purifier"),
+)
+
+# Makers that make (almost) only one kind of thing for the home.
+_MAKERS = (
+    (r"\bsonos\b", "speaker"), (r"\broku\b", "streaming"), (r"\bring llc|\bring\b", "camera"), (r"\barlo\b", "camera"),
+    (r"\bwyze\b", "camera"), (r"\breolink\b", "camera"), (r"\bhikvision|\bdahua\b", "camera"),
+    (r"\bnintendo\b", "console"), (r"\becobee\b", "thermostat"), (r"\birobot\b", "appliance"),
+    (r"\bsynology\b|\bqnap\b", "storage"), (r"\bnanoleaf\b|\blifx\b", "light"), (r"\bshelly\b|\ballterco\b", "plug"),
+)
+
+
+def _from_words(text: str) -> str | None:
+    for kind, words in _WORDS:
+        if re.search(words, text, re.I):
+            return kind
+    return None
+
+
+def guess(seen: dict, maker: str | None = None, *, router: bool = False, private: bool = False, behind: int = 0) -> Guess:
+    """seen: what the scan found (names, services, details). behind: how many devices connect through it."""
+    services = set(seen.get("services") or ())
+    details = seen.get("details") or {}
+    names = " / ".join(seen.get("names") or ())
+    model = details.get("model") or ""
+
+    if router:
+        return Guess("router", "Your network connects to the internet through it", True)
+    if behind:
+        return Guess("extender", f"{behind} other devices connect through it", True)
+
+    for pattern, kind, called in _APPLE_MODELS:
+        if re.match(rf"(?:{pattern})", model):
+            return Guess(kind, f"Announces itself as {'an' if called[0] in 'iA' else 'a'} {called}", True)
+    for kind, wanted in _ANNOUNCES:
+        if services.intersection(wanted):
+            return Guess(kind, f"Announces itself as {_a(kind)}", True)
+    if "_hap._tcp" in services and (kind := _HOME_CATEGORIES.get(details.get("category", ""))):
+        return Guess(kind, f"Announces itself to Apple Home as {_a(kind)}", True)
+    if "_googlecast._tcp" in services:
+        for pattern, kind in _CASTS:
+            if re.search(pattern, model, re.I):
+                return Guess(kind, "Announces that you can cast to it", True)
+        return Guess("tv", "Announces that you can cast to it, as TVs do")
+    if kind := _DESCRIBES.get(details.get("kind", "")):
+        # Many things play or share media, so there a name says more.
+        shares = kind in ("tv", "storage")
+        if shares and (better := _from_words(f"{names} {model}")) and better != kind:
+            return Guess(better, "Its name says so, and it describes itself as something that plays or shares media")
+        return Guess(kind, f"Describes itself as {_a(kind)}" if kind != "storage" else "Shares photos, music or videos", not shares)
+    if "_apple-mobdev2._tcp" in services:
+        return Guess(_from_words(names) or "phone", "Announces itself as an iPhone or iPad")
+
+    if kind := _from_words(model):
+        return Guess(kind, f"Its model sounds like {_a(kind)}")
+    if kind := _from_words(names):
+        return Guess(kind, f"Its name sounds like {_a(kind)}")
+    if maker:
+        for pattern, kind in _MAKERS:
+            if re.search(pattern, maker, re.I):
+                return Guess(kind, f"Its maker mostly makes things like this: {KINDS[kind].lower()}s")
+    if services & {"_smb._tcp", "_afpovertcp._tcp", "_ssh._tcp", "_rfb._tcp", "_workstation._tcp", "_adisk._tcp"}:
+        return Guess("computer", "Shares files or its screen, as computers do")
+    if services & {"_airplay._tcp", "_raop._tcp"}:
+        return Guess("speaker", "Announces that it plays sound or video sent to it")
+
+    if "_companion-link._tcp" in services:
+        return Guess("unknown", "An Apple device, but it doesn't say which")
+    if services & {"_hap._tcp", "_matter._tcp", "_matterc._udp", "_meshcop._udp", "_esphomelib._tcp", "_miio._udp"}:
+        return Guess("other", "Announces itself as a smart home device")
+    if private:
+        return Guess("unknown", "Uses a private address, as most phones, tablets and newer computers do")
+    return Guess("unknown", "It doesn't say what it is")

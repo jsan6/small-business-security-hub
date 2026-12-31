@@ -6,7 +6,8 @@ If that table ever names no key, something is wrong, so nothing is saved
 readable instead: the site won't start, and saving one of these values fails.
 
 What's covered: two-step secrets, device reports' checks, phone check answers
-(and their copies in the audit log), and domain check results.
+(and their copies in the audit log), domain check results, and what a scan of
+the home network found (hardware addresses, names, announcements).
 
 How: AES-256-GCM from the `cryptography` package, with a new random 96-bit nonce
 every time. A stored value looks like this:
@@ -319,6 +320,8 @@ SEALED_COLUMNS = {
     "device_reports": ("checks",),
     "mobile_checks": ("answers",),
     "domain_scans": ("results",),
+    "network_devices": ("seen",),
+    "network_people": ("name",),
 }
 
 
@@ -399,4 +402,6 @@ def register(models) -> None:
     _seal_when_saved(models.DeviceReport, "checks")
     _seal_when_saved(models.MobileCheck, "answers")
     _seal_when_saved(models.DomainScan, "results")
+    _seal_when_saved(models.NetworkDevice, "seen")
+    _seal_when_saved(models.NetworkPerson, "name")
     _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)
