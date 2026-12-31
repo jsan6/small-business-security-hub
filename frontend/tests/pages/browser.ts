@@ -27,7 +27,12 @@ export async function startSite() {
   const asked: string[] = []
   const sent: { to: string; body: Record<string, unknown> }[] = []
 
-  const server = createServer((request, response) => {
+  /** The site's own files, by the start of their name: 'missing', or to wait for before they're sent. */
+  const files = new Map<string, 'missing' | Promise<unknown>>()
+  /** Every file sent, and its size. */
+  const served = new Map<string, number>()
+
+  const server = createServer(async (request, response) => {
     const { pathname, searchParams } = new URL(request.url ?? '/', 'http://site')
     if (pathname.startsWith('/api/')) {
       const path = pathname.slice(4)
@@ -47,10 +52,16 @@ export async function startSite() {
       response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
       return void response.end(JSON.stringify(known ? answer : { detail: 'Not recorded' }))
     }
-    const file = normalize(join(DIST, pathname === '/' ? 'index.html' : pathname))
+    const name = pathname.split('/').pop() ?? ''
+    const trouble = [...files].find(([start]) => name.startsWith(start))?.[1]
+    if (trouble === 'missing') return void response.writeHead(404).end()
+    await trouble
+    const file = normalize(join(DIST, ['/', '/privacy'].includes(pathname) ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
-    response.end(readFileSync(file))
+    const content = readFileSync(file)
+    served.set(name, content.length)
+    response.end(content)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 
@@ -59,6 +70,8 @@ export async function startSite() {
     answers,
     failing,
     asked,
+    files,
+    served,
     /** What the page saved: to where, and what. */
     sent,
     stop() {

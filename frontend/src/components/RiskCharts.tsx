@@ -1,15 +1,18 @@
 import { useId, useMemo, useState } from 'react'
 import { ArrowRight, Grid3x3, Hourglass } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 
 import type { Risk } from '../services/api'
+import { AgingChart } from '../utils/parts'
 import { pageName, useWorkspace } from '../workspace'
+import ChartProblem from './charts/ChartProblem'
+import Later from './Later'
 import {
   RISK_LEVELS,
   RISK_LEVEL_COLORS,
   RISK_LEVEL_INK,
   RISK_LEVEL_LABELS,
   daysSinceUpdate,
+  formatScore,
   isOpenRisk,
   levelForScore,
   riskLevel,
@@ -19,9 +22,6 @@ import {
 } from '../utils/risks'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
-const SURFACE = '#0d1524'
-const GRID_COLOR = '#1e293b'
-const AXIS_TEXT = '#94a3b8'
 
 const RATING_LABELS: Record<RiskRating, string> = { low: 'Low', medium: 'Medium', high: 'High' }
 const LIKELIHOOD_ROWS: RiskRating[] = ['high', 'medium', 'low'] // most likely at the top
@@ -43,7 +43,7 @@ function countsSentence(counts: Record<RiskLevel, number>) {
     .join(', ')
 }
 
-function Swatch({ level }: { level: RiskLevel }) {
+export function Swatch({ level }: { level: RiskLevel }) {
   return (
     <span
       aria-hidden="true"
@@ -219,41 +219,10 @@ const AGE_BUCKETS = [
   { label: 'Over 90 days', max: Infinity },
 ] as const
 
-type BucketRow = { bucket: string; total: number; avgScore: number | null } & Record<RiskLevel, number>
+export type BucketRow = { bucket: string; total: number; avgScore: number | null } & Record<RiskLevel, number>
 
 function bucketFor(days: number) {
   return AGE_BUCKETS.findIndex((bucket) => days <= bucket.max)
-}
-
-function formatScore(value: number) {
-  return value.toFixed(1).replace(/\.0$/, '')
-}
-
-interface AgingTooltipProps {
-  active?: boolean
-  payload?: ReadonlyArray<{ payload?: BucketRow }>
-}
-
-function AgingTooltip({ active, payload }: AgingTooltipProps) {
-  const row = payload?.[0]?.payload
-  if (!active || !row) return null
-  return (
-    <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm shadow-lg">
-      <p className="font-semibold text-white">Last updated {row.bucket} ago</p>
-      <ul className="mt-1 space-y-0.5 text-xs text-slate-300">
-        {RISK_LEVELS.filter((level) => row[level]).map((level) => (
-          <li key={level} className="flex items-center gap-1.5">
-            <Swatch level={level} />
-            {RISK_LEVEL_LABELS[level]}: {row[level]}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-1 text-xs text-slate-400">
-        {plural(row.total, 'risk')}
-        {row.avgScore !== null && ` · avg. score ${formatScore(row.avgScore)} of 9`}
-      </p>
-    </div>
-  )
 }
 
 export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegister: () => void }) {
@@ -332,49 +301,9 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
           </dl>
 
           <figure aria-describedby={summaryId} className="mt-4 h-56">
-            <BarChart
-              responsive
-              title="Open risks by days since last updated"
-              desc={summary}
-              data={rows}
-              margin={{ top: 8, right: 8, bottom: 0, left: -20 }}
-              style={{ width: '100%', height: '100%' }}
-              barCategoryGap="22%"
-            >
-              <CartesianGrid vertical={false} stroke={GRID_COLOR} strokeWidth={1} />
-              <XAxis
-                dataKey="bucket"
-                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                tickLine={false}
-                axisLine={{ stroke: GRID_COLOR }}
-                interval={0}
-              />
-              <YAxis
-                allowDecimals={false}
-                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <Tooltip
-                content={(props) => <AgingTooltip active={props.active} payload={props.payload} />}
-                cursor={{ fill: 'rgba(148, 163, 184, 0.08)' }}
-                isAnimationActive={false}
-              />
-              {/* Most severe at the baseline; a surface stroke keeps a gap between segments. */}
-              {RISK_LEVELS.map((level) => (
-                <Bar
-                  key={level}
-                  dataKey={level}
-                  name={RISK_LEVEL_LABELS[level]}
-                  stackId="age"
-                  fill={RISK_LEVEL_COLORS[level]}
-                  stroke={SURFACE}
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                />
-              ))}
-            </BarChart>
+            <Later waiting={null} problem={<ChartProblem />}>
+              <AgingChart rows={rows} summary={summary} />
+            </Later>
           </figure>
 
           <div className="mt-3">

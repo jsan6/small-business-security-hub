@@ -135,8 +135,9 @@ def create_app(
 
         if path.startswith("/api/"):
             headers.setdefault("Cache-Control", "no-store")
-        elif path.startswith("/assets/"):
-            # Vite puts a content hash in these file names.
+        elif path.startswith("/assets/") and response.status_code < 400:
+            # Vite puts a content hash in these file names. (Not for a missing one: a
+            # browser would then remember for a year that it isn't there.)
             headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
         else:
             headers.setdefault("Cache-Control", "no-cache")

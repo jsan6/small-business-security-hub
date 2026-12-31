@@ -295,6 +295,9 @@ def test_single_app_serves_frontend_and_api(tmp_path):
         assert page.headers["x-content-type-options"] == "nosniff"
 
         assert "immutable" in web.get("/assets/app-abc123.js").headers["cache-control"]
+        # A file from before an update is gone, and a browser mustn't remember that for a year.
+        gone = web.get("/assets/app-before.js")
+        assert gone.status_code == 404 and gone.headers["cache-control"] == "no-cache"
 
         health = web.get("/api/health")
         assert health.json()["status"] == "ok"

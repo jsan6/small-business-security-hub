@@ -45,27 +45,21 @@ import {
   PRIVACY_PATH,
   requestErrorMessage,
 } from './services/api'
-import RiskRegister from './components/RiskRegister'
-import SecurityAssessments from './components/SecurityAssessments'
-import Remediation from './components/Remediation'
-import Reports from './components/Reports'
-import Account from './components/Account'
-import Admin from './components/Admin'
-import AdminFeedback from './components/AdminFeedback'
 import SendFeedback from './components/SendFeedback'
-import { ActivityPage } from './components/SignIns'
 import Modal from './components/Modal'
 import { useSideMenu } from './utils/useSideMenu'
-import Devices from './components/Devices'
-import DomainCheck from './components/DomainCheck'
 import { BackupReminder } from './components/Backups'
 import PasswordBreachBanner from './components/PasswordBreachBanner'
 import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
-import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Workspace } from './workspace'
+import Later from './components/Later'
 import LoadError from './components/LoadError'
+import {
+  Account, ActivityPage, Admin, AdminFeedback, Devices, DomainCheck, Remediation, Reports, RiskRegister,
+  SecurityAssessments, Wrapped,
+} from './utils/parts'
 import { useLoading } from './utils/useLoading'
 
 const navigation = [
@@ -243,6 +237,17 @@ function initials(name: string) {
   return letters.join('').toUpperCase()
 }
 
+/** Goes to a heading and focuses it. Put it after the page, inside the same <Later>, so both appear together. */
+function Arrive({ at, onArrived }: { at: string; onArrived: () => void }) {
+  useEffect(() => {
+    const heading = document.getElementById(at)
+    heading?.scrollIntoView({ block: 'start' })
+    heading?.focus({ preventScroll: true })
+    onArrived()
+  }, [at, onArrived])
+  return null
+}
+
 interface AppProps {
   user: User
   onUserChange: (user: User) => void
@@ -307,14 +312,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
 
-  // Open the Account page and move focus to one of its sections, once it has rendered.
+  // Open the Account page at one of its sections (<Arrive> goes there once the page is up).
+  const [accountSection, setAccountSection] = useState('')
   function openAccountSection(headingId: string) {
     setActivePage('Account')
-    window.setTimeout(() => {
-      const heading = document.getElementById(headingId)
-      heading?.scrollIntoView({ block: 'start' })
-      heading?.focus({ preventScroll: true })
-    }, 0)
+    setAccountSection(headingId)
   }
 
   function openPasswordForm() {
@@ -322,13 +324,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }
 
   function openBackups() {
-    setActivePage('Account')
-    // Wait for the Account page to render, then move focus to its Backups section.
-    window.setTimeout(() => {
-      const heading = document.getElementById('backups-heading')
-      heading?.scrollIntoView({ block: 'start' })
-      heading?.focus({ preventScroll: true })
-    }, 0)
+    openAccountSection('backups-heading')
   }
   const loading = useLoading(LOAD_FAILED)
   const { attempt, loaded, failed } = loading
@@ -716,7 +712,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* The pages: only once we know who this is for, since that picks the checklist and wording. */}
             {savedWorkspace && (
-              <>
+              // A new one for each page, so a page that couldn't be opened doesn't block the others.
+              <Later key={activePage}>
             {/* Overview page */}
             {activePage === 'Overview' && (
               <>
@@ -987,13 +984,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Account */}
             {activePage === 'Account' && (
-              <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} onOpenDomains={() => setActivePage('Domain check')} />
+              <>
+                <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} onOpenDomains={() => setActivePage('Domain check')} />
+                {accountSection && <Arrive at={accountSection} onArrived={() => setAccountSection('')} />}
+              </>
             )}
 
             {/* Admin (the server's admin only; the API refuses everyone else) */}
             {activePage === 'Admin' && user.is_admin && <Admin />}
             {activePage === 'Feedback' && user.is_admin && <AdminFeedback />}
-              </>
+              </Later>
             )}
 
 
@@ -1007,7 +1007,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </footer>
           </div>
         </main>
-        {wrappedOpen && <Wrapped onClose={() => setWrappedOpen(false)} />}
+        {wrappedOpen && <Later waiting={null}><Wrapped onClose={() => setWrappedOpen(false)} /></Later>}
       </div>
 
       {/* Add / Edit Asset Modal */}

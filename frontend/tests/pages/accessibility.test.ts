@@ -17,7 +17,7 @@ async function open(menu: string, check: (page: Page, site: Site) => Promise<voi
     if (width) await page.phone(width)
     await page.open(site.url)
     await page.click(menu, 'aside')
-    await page.until('the page to load', async () => !/Loading/.test(await page.text()))
+    await page.until('the page to load', async () => !/Loading|Opening…/.test(await page.text()))
     await check(page, site)
   } finally {
     await page.close()

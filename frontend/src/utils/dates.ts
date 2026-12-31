@@ -23,3 +23,9 @@ export function ago(iso: string) {
   if (hours < 24) return `${count(hours, 'hour')} ago`
   return `${count(Math.round(hours / 24), 'day')} ago`
 }
+
+/** "Dec 30", from "2026-12-30". */
+export function shortDate(iso: string) {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
