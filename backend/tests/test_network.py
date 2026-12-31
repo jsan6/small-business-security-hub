@@ -340,13 +340,18 @@ def test_scans_by_themselves(home):
 
 def test_more_often_on_the_first_day_if_something_is_missing(home):
     home.scan(ROUTER, THIS_MAC)
-    home.owner.patch("/network", json={"answers": {"count": 9}})
+    assert home.page()["looking_again"] is False
+    # As many as you said: nothing to look for.
+    assert home.owner.patch("/network", json={"answers": {"count": 2}}).json()["looking_again"] is False
+    page = home.owner.patch("/network", json={"answers": {"count": 9}}).json()
+    assert page["looking_again"] is True
     home.later(hours=2)
     assert home.check_in()["scan"] is not None
     home.later(days=2)
     home.check_in()
     home.later(hours=2, minutes=10)
     assert home.check_in() == {"scan": None}
+    assert home.page()["looking_again"] is False
 
 
 def test_no_scan_by_itself_before_the_first_one_worked(home):
@@ -685,6 +690,7 @@ def test_answers_about_the_network(home):
     page = home.owner.patch("/network", json={"answers": {"router": "netgear", "count": 25, "types": ["camera", "tv"]}}).json()
     page = home.owner.patch("/network", json={"answers": {"guest": "unknown", "count": None}}).json()
     assert page["answers"] == {"router": "netgear", "types": ["camera", "tv"], "guest": "unknown"} and page["answered_at"]
+    assert home.owner.patch("/network", json={"answers": {"asked": True}}).json()["answers"]["asked"] is True
     for wrong in ({"count": 0}, {"router": "x"}, {"types": ["x"]}, {"wifi_password": "x"}):
         assert home.owner.patch("/network", json={"answers": wrong}).status_code == 422
 

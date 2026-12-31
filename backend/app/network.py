@@ -88,6 +88,13 @@ def ask(db: Session, place: models.NetworkHome, user_id: int, now: datetime, thi
     return scan
 
 
+def looking_for_more(db: Session, place: models.NetworkHome, now: datetime) -> bool:
+    """On the first day, while fewer were found than you said there are: look more often."""
+    expected = (place.answers or {}).get("count")
+    first = place.first_scan_at
+    return bool(expected and first and now - first < FIRST_DAY and count_devices(db) < expected)
+
+
 def due_by_itself(db: Session, place: models.NetworkHome, now: datetime) -> bool:
     """Is it time for a scan nobody asked for? Only after a first one worked."""
     first = place.first_scan_at
@@ -96,10 +103,7 @@ def due_by_itself(db: Session, place: models.NetworkHome, now: datetime) -> bool
     newest = latest_scan(db)
     if newest is None:
         return True
-    every = SCAN_EVERY
-    expected = (place.answers or {}).get("count")
-    if expected and now - first < FIRST_DAY and (count_devices(db) < expected):
-        every = SCAN_EVERY_FIRST_DAY
+    every = SCAN_EVERY_FIRST_DAY if looking_for_more(db, place, now) else SCAN_EVERY
     return newest.state not in ("waiting", "running") and now - newest.asked_at >= every
 
 

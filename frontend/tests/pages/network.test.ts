@@ -231,7 +231,7 @@ describe('Network, each device', { concurrency: 4 }, () => {
   }))
 
   test('No leads to the steps, in order, for this router', () => onNetwork((network) => {
-    network.answers = { router: 'netgear' }
+    network.answers = { router: 'netgear', extenders: 'yes', asked: true }
   }, async (page, site, network) => {
     await page.shows('Garage camera')
     const unwanted = { ...device(network, 'Garage camera'), answer: 'not_mine', ask: false }
@@ -249,6 +249,7 @@ describe('Network, each device', { concurrency: 4 }, () => {
     unwanted.steps = ['block']
     await page.click('I’ve done this')
     await page.shows('blocking alone can be undone by someone who has it')
+    await page.shows('Your extender needs the new password too')
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { block: true } }])
   }))
 
@@ -318,6 +319,7 @@ describe('Network, the router', { concurrency: 4 }, () => {
 
   test('without a guess it asks, and takes “I don’t know”', () => onNetwork((network) => {
     network.devices[0].maker = null
+    network.answers = {}
   }, async (page, site, network) => {
     await page.shows('What brand is your router?')
     await page.run(`{ const list = document.querySelector('[aria-labelledby=network-router] select')
@@ -329,6 +331,14 @@ describe('Network, the router', { concurrency: 4 }, () => {
     assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { router: 'unknown' } }])
   }))
 
+  test('someone who said they don’t know the brand isn’t asked again, and gets general steps', () => onNetwork((network) => {
+    network.devices[0].maker = null
+  }, async (page) => {
+    await page.shows('Change its admin password')
+    assert.doesNotMatch(await page.text(), /What brand is your router/)
+    await page.shows('I know the brand now')
+  }))
+
   test('turning it off asks first', () => onNetwork(() => {}, async (page, site, network) => {
     await page.click('Turn off network scanning')
     await page.shows('This deletes everything the scans found')
@@ -338,5 +348,84 @@ describe('Network, the router', { concurrency: 4 }, () => {
     await page.click('Turn off and delete')
     await page.shows('Scanning is off, and what it found is deleted.')
     await page.shows('Is this your network?')
+  }))
+})
+
+describe('Network, the questions', { concurrency: 4 }, () => {
+  const typeIn = (page: Page, value: string) => page.run(`{ const box = document.querySelector('main input[type=number]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, ${JSON.stringify(value)})
+    box.dispatchEvent(new Event('input', { bubbles: true })) }`)
+  const pick = (page: Page, label: string) =>
+    page.run(`[...document.querySelectorAll('main label')].find((item) => item.innerText.trim() === ${JSON.stringify(label)}).control.click()`)
+
+  test('one at a time, each optional, and saved together', () => onNetwork((network) => {
+    network.answers = {}
+  }, async (page, site, network) => {
+    await page.shows('QUESTION 1 OF 5, ALL OPTIONAL')
+    assert.notEqual(await focused(page), 'network-question')
+    // A real click moves focus to the button first. One from a script doesn't.
+    await page.run(`[...document.querySelectorAll('main button')].find((item) => item.innerText.trim() === 'I don’t know').focus()`)
+    await page.click('I don’t know')
+    await page.shows('Do you use a Wi-Fi extender')
+    await page.until('focus on the question', async () => (await focused(page)) === 'network-question')
+    await pick(page, 'Yes')
+    await page.click('Next')
+    await page.shows('Do you have a guest network?')
+    await page.click('Skip')
+    await page.shows('About how many devices')
+    await typeIn(page, '25')
+    await page.click('Next')
+    await page.shows('Which of these do you have?')
+    await pick(page, 'Cameras or a video doorbell')
+    await pick(page, 'Game console')
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [])
+    network.answers = { extenders: 'yes', count: 25, types: ['camera', 'console'], asked: true }
+    await page.click('Done')
+    await page.shows('Found 6 of about 25')
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [
+      { answers: { router: null, extenders: 'yes', guest: null, count: 25, types: ['camera', 'console'], asked: true } },
+    ])
+    assert.doesNotMatch(await page.text(), /QUESTION \d OF 5/)
+  }))
+
+  test('“Skip the rest” is never asked again', () => onNetwork((network) => {
+    network.answers = {}
+  }, async (page, site, network) => {
+    await page.shows('QUESTION 1 OF 5')
+    network.answers = { asked: true }
+    await page.click('Skip the rest')
+    await page.until('the answer', async () => !(await page.text()).includes('QUESTION 1 OF 5'))
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { asked: true } }])
+  }))
+
+  test('says which kinds you have that didn’t show up, and what to try', () => onNetwork((network) => {
+    network.answers = { types: ['camera', 'console', 'plug', 'other'], asked: true }
+  }, async (page) => {
+    await page.shows('You said you have a game console, but we didn’t see one.')
+    await page.shows('You said you have a smart plug or bulb, but we didn’t see one.')
+    await page.shows('Turn it on and scan again.')
+    await page.shows('It could also be the device we don’t know the type of.')
+    assert.equal((await page.text()).match(/You said you have/g)?.length, 2)
+    assert.doesNotMatch(await page.text(), /You said you have a camera/)
+  }))
+
+  test('says nothing when nothing is missing, or when nobody said', () => onNetwork((network) => {
+    network.answers = { count: 5, types: ['camera', 'printer'], asked: true }
+  }, async (page) => {
+    await page.shows('Garage camera')
+    assert.doesNotMatch(await page.text(), /Found \d+ of about|didn’t show up/)
+  }))
+
+  test('the answers can be changed later, starting from what was said', () => onNetwork((network) => {
+    network.answers = { count: 25, asked: true }
+    network.looking_again = true
+  }, async (page) => {
+    await page.shows('looks again every 2 hours today')
+    await page.click('Change what you told us')
+    for (const next of ['Do you use a Wi-Fi extender', 'Do you have a guest network?', 'About how many devices']) {
+      await page.click('Next')
+      await page.shows(next)
+    }
+    assert.equal(await page.run(`document.querySelector('main input[type=number]').value`), '25')
   }))
 })

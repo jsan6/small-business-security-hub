@@ -283,6 +283,7 @@ def _page(db: Session) -> dict:
         "ask_again_in": network.seconds_to_wait(place, now) if on else 0,
         "answers": (place.answers or {}) if on else {},
         "answered_at": place.answered_at if on else None,
+        "looking_again": on and network.looking_for_more(db, place, now),
         "devices": _devices(db, last_done, now) if on else [],
     }
 
@@ -313,6 +314,7 @@ class NetworkAnswers(_Strict):
     guest: YesNo | None = None
     count: int | None = Field(default=None, ge=1, le=500)
     types: list[Kind] | None = Field(default=None, max_length=30)
+    asked: bool | None = None  # went through the questions, or skipped them
 
 
 class NetworkUpdate(_Strict):

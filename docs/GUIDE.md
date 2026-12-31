@@ -466,11 +466,12 @@ The **Network** page shows what's connected to your home or office network, asks
 
 1. **Say it's yours.** Only scan a network you own or are allowed to scan. The Mac remembers this network and never scans another one.
 2. **First scan.** It takes about half a minute once the Mac picks it up, which can take 2 minutes. If macOS asks whether **Python** may find devices on your local network, click **Allow**: that's the checker. Missed it? System Settings > Privacy & Security > Local Network > Python.
-3. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week.
+3. **Five short questions while you wait.** Your router's brand, an extender or mesh, a guest network, about how many devices, and which kinds. Skip any or all of them, and change them later. The page then says things like "Found 18 of about 25" or "You said you have a game console, but we didn't see one", with what to try.
+4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week.
 
 | | |
 |---|---|
-| How often | When you choose **Scan now** (at most every 5 minutes), and every 6 hours while the Mac is awake and there |
+| How often | When you choose **Scan now** (at most every 5 minutes), and every 6 hours while the Mac is awake and there. On the first day every 2 hours, if it found fewer than you said you have |
 | What it sends to your devices | One empty message to each address, twice, and questions like "are you a printer?". No passwords, no sign-ins, and it doesn't read traffic |
 | What it can miss | Devices that are asleep, or on a guest network. Your router's own list is the best second opinion |
 | Listed twice | Phones change their address now and then. Open Details and choose **Same device as…** |
