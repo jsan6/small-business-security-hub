@@ -511,3 +511,13 @@ def test_one_answer_is_enough_and_silence_is_said():
 
     assert server_doors.look(Doors("closed"), "203.0.113.9")["answered"] is True
     assert server_doors.look(Doors("silent"), "203.0.113.9") == {"address": "203.0.113.9", "open": [], "answered": False}
+
+
+def test_removing_a_phone_only_removes_the_link(home):  # noqa: F811
+    phone = home.owner.post("/mobile-devices", json={"name": "Kim's phone", "kind": "iphone"}).json()["id"]
+    number = by_name(home.scan(ROUTER, thing(30, names=["Kims-iPhone"])), "Kims-iPhone")["id"]
+    linked = home.owner.patch(f"/network/devices/{number}", json={"phone_id": phone}).json()
+    assert next(item for item in linked["devices"] if item["id"] == number)["phone"]["id"] == phone
+    assert home.owner.delete(f"/mobile-devices/{phone}").status_code == 204
+    left = next(item for item in home.page()["devices"] if item["id"] == number)
+    assert left["phone"] is None and left["answer"] == "mine"
