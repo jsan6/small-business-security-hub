@@ -16,7 +16,8 @@ const TYPES: Record<string, string> = {
 
 // ----------------------------------------- the site
 
-export type Failure = 'error' | 'dropped' | 'silent'
+/** `detail`: refused, for this reason. */
+export type Failure = 'error' | 'dropped' | 'silent' | { status: number; detail: string }
 
 /** The built app, with made-up data recorded from a throwaway site (answers.json). */
 export async function startSite() {
@@ -25,19 +26,28 @@ export async function startSite() {
   const failing = new Map<string, Failure>()
   /** Every API path asked for, in order. */
   const asked: string[] = []
+  const sent: { to: string; body: Record<string, unknown> }[] = []
 
   const server = createServer((request, response) => {
-    const { pathname } = new URL(request.url ?? '/', 'http://site')
+    const { pathname, searchParams } = new URL(request.url ?? '/', 'http://site')
     if (pathname.startsWith('/api/')) {
       const path = pathname.slice(4)
       asked.push(path)
+      let body = ''
+      request.on('data', (chunk) => { body += chunk })
+      request.on('end', () => { if (body) sent.push({ to: `${request.method} ${path}`, body: JSON.parse(body) }) })
       const failure = failing.get(path)
       if (failure === 'silent') return
+      if (typeof failure === 'object') return void response.writeHead(failure.status, { 'content-type': 'application/json' }).end(JSON.stringify(failure))
       if (failure === 'dropped') return void request.socket.destroy()
       if (failure === 'error') return void response.writeHead(500, { 'content-type': 'text/plain' }).end('Internal Server Error')
-      const known = request.method === 'GET' && path in answers
+      // An answer to anything but a GET is recorded with its method: "POST /devices/pairing-codes".
+      const key = request.method === 'GET' ? path : `${request.method} ${path}`
+      const known = key in answers
+      // A function can answer by what was asked for, such as a page of a list.
+      const answer = typeof answers[key] === 'function' ? answers[key](searchParams) : answers[key]
       response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
-      return void response.end(JSON.stringify(known ? answers[path] : { detail: 'Not recorded' }))
+      return void response.end(JSON.stringify(known ? answer : { detail: 'Not recorded' }))
     }
     const file = normalize(join(DIST, pathname === '/' ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
@@ -51,6 +61,8 @@ export async function startSite() {
     answers,
     failing,
     asked,
+    /** What the page saved: to where, and what. */
+    sent,
     stop() {
       server.closeAllConnections()
       server.close()
@@ -159,6 +171,10 @@ export async function startBrowser() {
       run,
       until,
       open: (url: string) => send('Page.navigate', { url }, session),
+      /** No animations, as for someone who asked their computer for less motion. */
+      still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
+      /** A phone's screen, this many pixels wide. */
+      phone: (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }, session),
       /** Every text shown since the page opened. */
       seen: () => run<string[]>('[...window.seen]'),
       shows: (wanted: string, seconds?: number) => until(`“${wanted}”`, async () => (await text()).includes(wanted), seconds),
@@ -170,6 +186,8 @@ export async function startBrowser() {
         await until(`a “${name}” button`, () => run<boolean>(`Boolean(${button})`))
         await run(`${first}; ${button}.click()`)
       },
+      /** Put the browser in another time zone, such as Etc/GMT+12. */
+      zone: (timezoneId: string) => send('Emulation.setTimezoneOverride', { timezoneId }, session),
       close: () => send('Target.closeTarget', { targetId }),
     }
   }
