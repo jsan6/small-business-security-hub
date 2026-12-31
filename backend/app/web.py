@@ -15,8 +15,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import backup, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
-from .guards import ONE_ADDRESS
 from .main import app as api_app
+from .guards import ONE_ADDRESS
 
 logger = logging.getLogger("security_hub")
 
