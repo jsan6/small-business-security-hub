@@ -93,7 +93,7 @@ export default function Doors({ device, actions }: { device: NetworkDevice; acti
         {busy && (
           <p className="mt-1 text-slate-200">
             {doors.state === 'running' ? 'Your Mac is checking it now. This takes about half a minute.'
-              : 'Your Mac starts within two minutes, if it’s awake and at home.'}
+              : 'Your Mac starts within two minutes, if it’s awake and on your network.'}
           </p>
         )}
         {doors.state === 'problem' && doors.problem && (

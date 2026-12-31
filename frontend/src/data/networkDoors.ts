@@ -53,7 +53,7 @@ export const DOORS: Record<string, DoorWords> = {
     title: 'A database',
     what: 'A program that stores data, and that other devices can reach. Some let anyone in without a password. It’s rarely meant to be open to the whole network.',
     close: [
-      'Did you or someone in your home install it, for example for a smart home or a hobby project? Ask them first.',
+      'Did you or someone else here install it, for example for a website, a smart home or a hobby project? Ask them first.',
       'In that program’s settings, let it listen only to the device itself (“localhost” or “127.0.0.1”), and set a password.',
       'Nobody knows what it is? Look at which apps were installed on the device, and remove what you don’t use.',
     ],
@@ -97,8 +97,8 @@ export const DOORS: Record<string, DoorWords> = {
 /** Why a check didn't happen, and what to do. */
 export const DOOR_PROBLEMS: Record<string, string> = {
   gone: 'Your Mac couldn’t find it, or its address changed during the check. Wake it up or turn it on, then try again.',
-  no_answer: 'Your Mac didn’t answer in time. Make sure it’s awake and at home.',
-  not_home: 'Your Mac wasn’t on your home network, so it didn’t check.',
+  no_answer: 'Your Mac didn’t answer in time. Make sure it’s awake and on your network.',
+  not_home: 'Your Mac wasn’t on the network you said is yours, so it didn’t check.',
   offline: 'Your Mac wasn’t connected to your network, so it didn’t check.',
   vpn: 'A VPN is on, so your Mac didn’t check. Turn the VPN off and try again.',
   router_unknown: 'Your Mac couldn’t recognize your router just now, so it didn’t check. Try again in a minute.',

@@ -1085,3 +1085,71 @@ describe('Many devices', { concurrency: 4 }, () => {
     assert.equal(await page.run(`document.querySelector('main input[type=search]').value`), '')
   }))
 })
+
+describe('Network, with only a keyboard', { concurrency: 4 }, () => {
+  // Everything in the page that can be used now, by a number of its own.
+  const usable = `[...document.querySelectorAll('main button, main a[href], main summary, main input, main select')]
+    .filter((item) => !item.disabled && item.checkVisibility({ visibilityProperty: true }) && !(item.type === 'radio' && !item.checked
+      && document.querySelector('input[name="' + item.name + '"]:checked')))`
+  const call = `(item) => (item.getAttribute('aria-label') || item.labels?.[0]?.innerText || item.innerText || item.title || '').trim()`
+
+  /** Tab to the thing with this name, and say what was passed. */
+  async function tabTo(page: Page, name: string, most = 200) {
+    for (let presses = 0; presses < most; presses++) {
+      await page.press('Tab')
+      if (await page.run<string>(`(${call})(document.activeElement)`) === name) return
+    }
+    assert.fail(`${most} times Tab never got to “${name}”`)
+  }
+
+  test('Tab reaches everything, in the order it’s shown, and it can be seen where you are', () => onNetwork((network) => {
+    network.answers = { router: 'netgear', asked: true }
+  }, async (page) => {
+    await page.shows('Garage camera')
+    const all = await page.run<number>(`(window.usable = ${usable}).length`)
+    assert.ok(all > 20, `only ${all} things to use`)
+    const reached: number[] = []
+    for (let presses = 0; presses < all + 100 && new Set(reached).size < all; presses++) {
+      await page.press('Tab')
+      const at = await page.run<{ number: number; name: string; seen: boolean; marked: boolean }>(`(() => {
+        const item = document.activeElement, box = item.getBoundingClientRect(), style = getComputedStyle(item)
+        const ring = (it) => { const s = getComputedStyle(it); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none' }
+        return { number: window.usable.indexOf(item), name: (${call})(item), marked: ring(item) || Boolean(item.closest('label') && ring(item.closest('label'))),
+          seen: style.opacity !== '0' && box.width > 0 && box.bottom > 0 && box.top < innerHeight }
+      })()`)
+      if (at.number < 0) continue // the menu, and the bar on top
+      assert.ok(at.name, `no name: ${await page.run<string>('document.activeElement.outerHTML.slice(0, 300)')}`)
+      assert.ok(at.seen, `“${at.name}” isn’t in sight when it’s reached`)
+      assert.ok(at.marked, `nothing shows that “${at.name}” is reached`)
+      reached.push(at.number)
+    }
+    assert.deepEqual(reached, [...reached].sort((a, b) => a - b))
+    const missed = await page.run<string[]>(`window.usable.filter((_item, number) => !${JSON.stringify(reached)}.includes(number)).map(${call})`)
+    assert.deepEqual(missed, [])
+  }))
+
+  test('from the box to the first scan', () => onNetwork(notAgreed, async (page, site) => {
+    await page.shows('Only scan a network you own or are allowed to scan.')
+    await page.run(`document.getElementById('network-consent')?.focus()`)
+    for (let presses = 0; presses < 20 && await page.run<string>('document.activeElement.type') !== 'checkbox'; presses++) await page.press('Tab')
+    await page.press('Space')
+    await tabTo(page, 'This is my home network', 20)
+    await page.press('Enter')
+    await page.until('the request', async () => sentTo(site, 'POST /network/agree').length === 1)
+  }))
+
+  test('an answer, and on to the next one', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.shows('Garage camera')
+    site.answers['POST /network/devices/answers'] = {
+      ...network, devices: network.devices.map((item: Network) => (item.name === 'Garage camera' ? { ...item, answer: 'mine', ask: false } : item)),
+    }
+    for (let presses = 0; presses < 200 && !(await page.run<boolean>(`${row('Garage camera')}.contains(document.activeElement)`)); presses++) await page.press('Tab')
+    await page.run('window.at = document.activeElement.innerText')
+    assert.match(await page.run<string>('window.at'), /Yes, mine/)
+    await page.press('Enter')
+    await page.until('focus on the next question', async () => (await focused(page)) === 'device-3')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [4], answer: 'mine' }])
+    await page.press('Tab')
+    assert.equal(await page.run(`document.getElementById('device-3').closest('li').contains(document.activeElement)`), true)
+  }))
+})

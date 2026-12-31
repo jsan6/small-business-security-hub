@@ -30,7 +30,7 @@ export const CHECKS: Record<string, CheckWords> = {
   },
   wifi_security: {
     title: 'Wi-Fi uses WPA2 or WPA3', fix: 'Set your Wi-Fi’s security to WPA2 or WPA3',
-    why: 'Older kinds can be broken in minutes by someone nearby.',
+    why: 'Someone nearby can get past the older kinds.',
   },
   guest: {
     title: 'A guest network', fix: 'Turn on a guest network',
