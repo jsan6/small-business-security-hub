@@ -428,15 +428,29 @@ def parse_description(raw: bytes) -> Dict[str, str]:
     return found
 
 
+def _connect_at_home(network: Network, address: str, port: int) -> socket.socket:
+    """A connection that can only go through the home connection, and can't pass a router."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.setsockopt(socket.IPPROTO_IP, _IP_BOUND_IF, socket.if_nametoindex(network.interface))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_TTL, 1)
+        sock.bind((network.address, 0))
+        sock.settimeout(DESCRIPTION_SECONDS)
+        sock.connect((address, port))
+    except BaseException:
+        sock.close()
+        raise
+    return sock
+
+
 def read_description(sender: str, port: int, path: str, network: Network) -> bytes:
     """One GET to the device, never following a redirect, never more than 64 KB or a few seconds."""
     if not inside(network, sender):
         raise ValueError("not on the home network")
-    connection = http.client.HTTPConnection(
-        sender, port, timeout=DESCRIPTION_SECONDS, source_address=(network.address, 0),
-    )
+    connection = http.client.HTTPConnection(sender, port, timeout=DESCRIPTION_SECONDS)
     until = time.monotonic() + DESCRIPTION_SECONDS
     try:
+        connection.sock = _connect_at_home(network, sender, port)
         connection.request("GET", path, headers={"User-Agent": "SecurityHubChecker"})
         answer = connection.getresponse()
         if answer.status != 200:

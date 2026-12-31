@@ -118,6 +118,9 @@ class NetworkResults(_Strict):
             raise ValueError("no devices at this stage")
         if len({item.hardware for item in self.devices}) != len(self.devices):
             raise ValueError("each device may appear only once")
+        # At most 254 addresses, each a device or behind one.
+        if sum(1 + len(item.behind) for item in self.devices) > 2 * 254:
+            raise ValueError("more than a home network can hold")
         if sum(item.router for item in self.devices) > 1 or sum(item.this_mac for item in self.devices) > 1:
             raise ValueError("one router and one Mac at most")
         return self
