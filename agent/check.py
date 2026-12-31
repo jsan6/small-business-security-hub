@@ -10,10 +10,15 @@
     python3 agent/check.py --schedule [HH:MM]         # send a report every day (default 12:30)
     python3 agent/check.py --unschedule               # stop sending every day
 
+    python3 agent/check.py --network-on     # let Security Hub's Network page ask this Mac to scan your home network
+    python3 agent/check.py --network-off    # stop, and forget which network is home
+    python3 agent/check.py --network-scan   # scan now and print what would be sent (only on a network you said is home)
+
 Checking writes nothing to disk and sends nothing. Pairing saves one Keychain
 item (the device's token); --pair and --send send exactly the JSON report this
 prints without --pretty. --schedule writes a LaunchAgent and an errors-only
-log (see checker/schedule.py).
+log (see checker/schedule.py). Scanning your home network is off until you turn
+it on (see checker/network_run.py and network_find.py).
 """
 
 import sys
@@ -30,14 +35,69 @@ from datetime import datetime, timezone  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from checker import CHECKER_VERSION, client, schedule  # noqa: E402
+from checker import CHECKER_VERSION, client, network_run, network_scan, schedule  # noqa: E402
 from checker.macos import UPDATES_TIMEOUT  # noqa: E402
+from checker.network_here import NotAllowed  # noqa: E402
+from checker.network_home import Memory  # noqa: E402
 from checker.report import build_report, format_pretty  # noqa: E402
 
 
 def _run_again() -> str:
     """How to run this checker again, wherever it is (the project folder, or installed)."""
     return f'python3 "{os.path.abspath(__file__)}"'
+
+
+def _stamp() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _network(args) -> int:
+    if args.network_off:
+        print("Scanning your home network is off." if network_run.turn_off() else "It wasn't on.")
+        return 0
+
+    if args.network_scan:
+        def show(stage, devices):
+            if stage == "done":
+                print(json.dumps(devices, indent=2, ensure_ascii=False))
+        try:
+            network_scan.scan(Memory(), show)
+        except NotAllowed as refused:
+            print(f"Not scanned: {network_scan.EXPLAINED[refused.reason]}", file=sys.stderr)
+            return 1
+        return 0
+
+    pairing = client.load_pairing()
+    if args.network_on:
+        if pairing is None:
+            print("Not turned on: pair this Mac first. On the Devices page, click Add a device and run the command it "
+                  "shows.", file=sys.stderr)
+            return 1
+        try:
+            schedule.install_network(__file__, schedule.python_for_schedule(sys.executable))
+        except client.ClientError as error:
+            print(f"Not turned on: {error}", file=sys.stderr)
+            return 1
+        print("This Mac now asks Security Hub every 2 minutes whether you want a scan. Go back to the Network page.")
+        print(f"To stop: {_run_again()} --network-off")
+        return 0
+
+    # --network-check-in, every 2 minutes
+    if pairing is None:
+        network_run.turn_off()  # unpaired: nothing to ask, so stop asking
+        return 1
+    try:
+        done = network_run.check_in(pairing, Memory(), stop=network_run.turn_off)
+    except client.ClientError as error:
+        if "(401)" in str(error):  # removed on the Devices page
+            print(f"{_stamp()} Network scanning stopped: Security Hub doesn't recognize this Mac any more.", file=sys.stderr)
+            network_run.turn_off()
+        elif not args.quiet:  # quiet: the next one is in 2 minutes, and a line every time would fill the log
+            print(f"Not sent: {error}", file=sys.stderr)
+        return 1
+    if not args.quiet:
+        print(done)
+    return 0
 
 
 def main(argv=None) -> int:
@@ -67,6 +127,11 @@ def main(argv=None) -> int:
         help=f"send a report every day at this time (default {schedule.DEFAULT_TIME}); needs pairing first",
     )
     actions.add_argument("--unschedule", action="store_true", help="stop sending a report every day")
+    actions.add_argument("--network-on", action="store_true",
+                         help="let Security Hub ask this Mac to scan your home network; needs pairing first")
+    actions.add_argument("--network-off", action="store_true", help="stop scanning, and forget which network is home")
+    actions.add_argument("--network-scan", action="store_true", help="scan your home network now and print what was found; sends nothing")
+    actions.add_argument("--network-check-in", action="store_true", help=argparse.SUPPRESS)  # what the job runs
     sending.add_argument("--server", metavar="URL", help="Security Hub's address, as shown on the Devices page")
     sending.add_argument("--quiet", action="store_true", help="with --send: print nothing unless something goes wrong")
     parser.add_argument("--version", action="version", version=f"%(prog)s {CHECKER_VERSION}")
@@ -76,7 +141,7 @@ def main(argv=None) -> int:
         parser.error("--server is only used with --pair")
     if args.pair and not args.server:
         parser.error("--pair needs --server, e.g. --server https://hub.example.com")
-    if args.quiet and not args.send:
+    if args.quiet and not (args.send or args.network_check_in):
         parser.error("--quiet is only used with --send")
 
     if sys.platform != "darwin":
@@ -85,13 +150,19 @@ def main(argv=None) -> int:
 
     if args.unpair:
         unscheduled = schedule.uninstall()
+        network_was_on = network_run.turn_off()
         if client.forget_pairing():
             print("This Mac's pairing was deleted. To stop it showing in Security Hub, remove it on the Devices page.")
         else:
             print("This Mac wasn't paired.")
         if unscheduled:
             print("The daily schedule was removed too.")
+        if network_was_on:
+            print("Scanning your home network was turned off too.")
         return 0
+
+    if args.network_on or args.network_off or args.network_scan or args.network_check_in:
+        return _network(args)
 
     if args.unschedule:
         print("The daily schedule was removed." if schedule.uninstall() else "There was no daily schedule.")
@@ -135,8 +206,7 @@ def main(argv=None) -> int:
                 print(f"\nSent this report to {server}.", file=sys.stderr)
     except client.ClientError as error:
         if args.quiet:  # one line in the schedule's log, with the time
-            stamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-            print(f"{stamp} Not sent: {error}", file=sys.stderr)
+            print(f"{_stamp()} Not sent: {error}", file=sys.stderr)
         else:
             print(f"\nNot sent: {error}", file=sys.stderr)
         return 1

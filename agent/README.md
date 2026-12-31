@@ -2,7 +2,7 @@
 
 A small, read-only program that looks at this Mac's security settings and prints a report. It's the first step towards Security Hub keeping track of every device and checking that each one is protected.
 
-**Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password.
+**Its promise: it only reads.** It never changes a setting, never runs commands sent from anywhere else, and never reads your files, browsing, messages or location. It doesn't need an administrator password. It can also [list the devices on your home network](#scan-your-home-network), but only if you turn that on.
 
 Checking on its own writes nothing to disk and sends nothing: the report is printed on screen and that's all. It stores something only when you ask it to: pairing saves one Keychain item holding this device's token, and `--schedule` writes a LaunchAgent plus an errors-only log (see [Send a report every day](#send-a-report-every-day)). With `--pair` or `--send` it sends exactly the JSON report it prints, and nothing else.
 
@@ -49,7 +49,7 @@ The checker never updates itself: a person chooses to run the update. That keeps
    python3 agent/check.py --send --pretty
    ```
 
-3. To forget the pairing on this Mac: `python3 agent/check.py --unpair` (this also removes any daily schedule). Removing the device on the Devices page stops its token working on the server.
+3. To forget the pairing on this Mac: `python3 agent/check.py --unpair` (this also removes any daily schedule and turns off network scanning). Removing the device on the Devices page stops its token working on the server.
 
 The server address must be `https://`, except for this computer itself (`localhost`), so the token never crosses a network unencrypted. The checker doesn't follow redirects, so its token can't be passed on to another address.
 
@@ -72,6 +72,33 @@ This uses launchd, the scheduler built into macOS. It writes a **LaunchAgent**, 
 A scheduled run may give a different result than one in Terminal for checks that macOS protects. For example, Terminal may have Full Disk Access, which can affect Time Machine. Any such difference shows up as "unknown", never as a pass.
 
 `--check-updates` is off by default because it asks Apple's servers, so it needs internet and can take a minute. `--updates-timeout SECONDS` changes how long it waits (default 180).
+
+### Scan your home network
+
+Off until you turn it on. Security Hub's **Network** page shows the command, which ends with:
+
+```bash
+python3 agent/check.py --network-on      # let the Network page ask this Mac to scan
+python3 agent/check.py --network-off     # stop, and forget which network is home
+python3 agent/check.py --network-scan    # scan now and print what would be sent; sends nothing
+```
+
+**Only at home.** A scan needs a network you said is yours, by clicking **This is my home network** on the page while this Mac was connected to it. The checker remembers that network's router (its hardware address) and address range in `~/Library/Application Support/SecurityHub/network.json`, which only you can read. Anywhere else it doesn't scan, and says only that it isn't home. It refuses VPNs, phone hotspots, anything that isn't Wi-Fi or Ethernet, and public addresses, and never looks at more than 254 addresses.
+
+**What it does.** It never opens a connection to see what a device lets in, with one exception, listed last.
+
+| Step | What's sent on your network | To whom |
+|---|---|---|
+| Who's here? | One empty packet, twice, about 50 a second | Each address in the range |
+| What are you? | Bonjour questions about a fixed list of announcements (printers, speakers, TVs...) | The group address every device listens on, and the names that answered |
+| What are you? | Two SSDP questions | The group address |
+| Tell me more | One web request for the description page a device pointed to: at most 64 KB, 3 seconds, no redirects | Only that same device |
+
+macOS then lists who answered (`arp`, `ndp`), which needs no administrator password. Every packet is tied to the home connection and can't pass a router. A scan takes about half a minute and never runs twice within 5 minutes, whoever asks. If the Mac changes networks during a scan, what it found is thrown away.
+
+**What it sends to Security Hub.** Every 2 minutes while the Mac is awake: the checker's version and one word ("home", "not_home", "vpn", "offline"...). After a scan, for each device: its hardware address, its addresses on your network, whether it uses IPv6, whether it's the router or this Mac, and what it announced: names, the kinds of announcements from the list in [`network_find.py`](checker/network_find.py), and maker, model and software. Not your Wi-Fi's name or password, serial numbers, or anything about what devices are doing.
+
+**What it can't see.** Devices that are asleep, off, on a guest network, or that hide. Some Wi-Fi extenders put their own hardware address on everything behind them; those devices are listed under the extender. Phones often use a different, made-up hardware address for each Wi-Fi network.
 
 ## What it checks
 
@@ -106,7 +133,7 @@ The report contains only:
 - the device's **model name** (for example "MacBook Air") and **macOS version**
 - for each check: its id, title, status, a short piece of evidence (such as `FileVault is On.`) and how to fix it
 
-It does **not** include the serial number, hardware UUID, provisioning UDID, computer name, user name, network details or IP address. `system_profiler` prints the serial number and hardware IDs alongside the model, but the checker keeps only the model name and whether Activation Lock is on. If automatic login is on, the checker says so but not for whose account. For Time Machine it reports only the date of the last backup, not the backup's location, which can contain the disk's or computer's name.
+It does **not** include the serial number, hardware UUID, provisioning UDID, computer name, user name, network details or IP address (network scanning, if you turn it on, sends its own list: see [above](#scan-your-home-network)). `system_profiler` prints the serial number and hardware IDs alongside the model, but the checker keeps only the model name and whether Activation Lock is on. If automatic login is on, the checker says so but not for whose account. For Time Machine it reports only the date of the last backup, not the backup's location, which can contain the disk's or computer's name.
 
 ## What it stores and sends (when paired)
 
@@ -135,10 +162,17 @@ agent/
     macos.py            # one check_*/parse_* pair per check
     report.py           # puts the checks together; JSON and --pretty output
     client.py           # pairing, sending, and the Keychain item
-    schedule.py         # the daily LaunchAgent (--schedule / --unschedule)
+    schedule.py         # the LaunchAgents: daily (--schedule) and network scanning (--network-on)
+    network_here.py     # which network this Mac is on, and whether it may be scanned (sends nothing)
+    network_home.py     # the networks you said are yours, and the 5-minute limit
+    network_find.py     # everything a scan sends on your network
+    network_dns.py      # reading Bonjour answers
+    network_scan.py     # one scan, and exactly what it reports
+    network_run.py      # the 2-minute check-in with Security Hub
     supported_os.py     # supported macOS versions (data, with its source)
   tests/test_macos.py   # recorded command output → expected results
   tests/test_client.py  # pairing and sending (a local test server; the Keychain is faked)
+  tests/test_network.py   # scanning, with made-up command output and a fake socket
   tests/test_schedule.py  # the LaunchAgent, in a temporary home folder with a fake launchctl
 ```
 

@@ -158,6 +158,7 @@ FINGERPRINTS = {
     "macos": {
         "0.2.0": "51fbf9ac453958729aa1cf442d3215fba6efaf8805cc8ccc374010ec307ca015",
         "0.3.0": "9bff830b844a7cc2ac4f857d426dcc342b816cd0dbd54b14ea8d082c3d03053e",
+        "0.4.0": "1da0e8f810c0c12c49aedea577eddeb4d4c287bcda28dd75fb0c2548046647c4",
     },
     "windows": {"0.2.0": "465efe834123f2ce885733a399eb688da1b9bcadefeee3e86678eed46ba9a56d"},
 }

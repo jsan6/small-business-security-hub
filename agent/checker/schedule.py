@@ -15,6 +15,12 @@ What it writes:
 
 `check.py --unschedule` (or --unpair) removes the schedule. The log stays, so
 you can still read why past runs failed; it's safe to delete.
+
+Scanning your home network is a second, separate job, and only exists if you
+turned it on with `check.py --network-on`. It asks Security Hub every 2 minutes
+whether you asked for a scan (network_run.py). `--network-off` removes it.
+
+  ~/Library/LaunchAgents/com.securityhub.network.plist
 """
 
 from __future__ import annotations
@@ -29,6 +35,8 @@ from typing import Callable, Optional
 from .client import ClientError
 
 LABEL = "com.securityhub.checker"
+NETWORK_LABEL = "com.securityhub.network"
+NETWORK_SECONDS = 120
 LAUNCHCTL = "/bin/launchctl"
 SYSTEM_PYTHON = "/usr/bin/python3"
 DEFAULT_TIME = "12:30"  # midday: a time most Macs are awake
@@ -36,8 +44,8 @@ DEFAULT_TIME = "12:30"  # midday: a time most Macs are awake
 Run = Callable[..., subprocess.CompletedProcess]
 
 
-def plist_path(home: Path) -> Path:
-    return home / "Library" / "LaunchAgents" / f"{LABEL}.plist"
+def plist_path(home: Path, label: str = LABEL) -> Path:
+    return home / "Library" / "LaunchAgents" / f"{label}.plist"
 
 
 def log_path(home: Path) -> Path:
@@ -72,6 +80,20 @@ def build_plist(python: str, script: str, hour: int, minute: int, home: Path) ->
     }
 
 
+def build_network_plist(python: str, script: str, home: Path) -> dict:
+    return {
+        "Label": NETWORK_LABEL,
+        "ProgramArguments": [python, "-B", script, "--network-check-in", "--quiet"],
+        "StartInterval": NETWORK_SECONDS,  # not while the Mac sleeps
+        "RunAtLoad": True,                 # the first one right away, so the page sees this Mac
+        "StandardOutPath": "/dev/null",
+        "StandardErrorPath": str(log_path(home)),
+        "ProcessType": "Background",
+        "LowPriorityIO": True,
+        "Nice": 10,
+    }
+
+
 def _launchctl(args, run: Run) -> subprocess.CompletedProcess:
     return run([LAUNCHCTL, *args], shell=False, timeout=15, capture_output=True, text=True,
                stdin=subprocess.DEVNULL)
@@ -81,9 +103,9 @@ def _domain() -> str:
     return f"gui/{os.getuid()}"
 
 
-def is_scheduled(run: Run = subprocess.run) -> bool:
+def is_scheduled(run: Run = subprocess.run, label: str = LABEL) -> bool:
     """True if launchd has the job loaded (`launchctl print` exits 113 if not)."""
-    return _launchctl(["print", f"{_domain()}/{LABEL}"], run).returncode == 0
+    return _launchctl(["print", f"{_domain()}/{label}"], run).returncode == 0
 
 
 def python_for_schedule(current: str) -> str:
@@ -105,15 +127,25 @@ def install(
     """Write the LaunchAgent and load it, replacing any earlier one."""
     hour, minute = parse_time(time_text)
     home = home or Path.home()
-    path = plist_path(home)
-    settings = build_plist(python, os.path.abspath(script), hour, minute, home)
+    path = _load(LABEL, build_plist(python, os.path.abspath(script), hour, minute, home), home, run)
+    return {"time": f"{hour:02d}:{minute:02d}", "plist": str(path), "log": str(log_path(home))}
 
+
+def install_network(script: str, python: str, home: Optional[Path] = None, run: Run = subprocess.run) -> Path:
+    """Start asking Security Hub every 2 minutes whether to scan the home network."""
+    home = home or Path.home()
+    return _load(NETWORK_LABEL, build_network_plist(python, os.path.abspath(script), home), home, run)
+
+
+def _load(label: str, settings: dict, home: Path, run: Run) -> Path:
+    """Write a LaunchAgent and load it, replacing any earlier one with the same name."""
+    path = plist_path(home, label)
     path.parent.mkdir(parents=True, exist_ok=True)
     log_path(home).parent.mkdir(parents=True, exist_ok=True)
 
     # Write to a temporary file, then move it into place, so launchd never
     # sees a half-written file.
-    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{LABEL}.", suffix=".plist")
+    handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f".{label}.", suffix=".plist")
     try:
         with os.fdopen(handle, "wb") as file:
             plistlib.dump(settings, file)
@@ -124,21 +156,21 @@ def install(
             os.unlink(temporary)
         raise
 
-    _launchctl(["bootout", f"{_domain()}/{LABEL}"], run)  # fine if it wasn't loaded
+    _launchctl(["bootout", f"{_domain()}/{label}"], run)  # fine if it wasn't loaded
     loaded = _launchctl(["bootstrap", _domain(), str(path)], run)
     if loaded.returncode != 0:
         raise ClientError(
             f"macOS didn't accept the schedule: {(loaded.stderr or loaded.stdout or '').strip() or loaded.returncode}"
         )
-    return {"time": f"{hour:02d}:{minute:02d}", "plist": str(path), "log": str(log_path(home))}
+    return path
 
 
-def uninstall(home: Optional[Path] = None, run: Run = subprocess.run) -> bool:
+def uninstall(home: Optional[Path] = None, run: Run = subprocess.run, label: str = LABEL) -> bool:
     """Unload and delete the LaunchAgent. True if there was one."""
     home = home or Path.home()
-    path = plist_path(home)
-    unloaded = _launchctl(["bootout", f"{_domain()}/{LABEL}"], run).returncode == 0
+    path = plist_path(home, label)
     existed = path.exists()
     if existed:
-        path.unlink()
+        path.unlink()  # first: unloading a job from inside itself ends it right there
+    unloaded = _launchctl(["bootout", f"{_domain()}/{label}"], run).returncode == 0
     return unloaded or existed
