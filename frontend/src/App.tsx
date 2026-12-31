@@ -470,11 +470,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-y-auto overscroll-contain border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 lg:overflow-visible print:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0b1220] transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 print:hidden ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
+          <div className="flex h-20 shrink-0 items-center gap-3 border-b border-slate-800 px-6">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
               <Shield size={23} />
             </div>
@@ -492,7 +492,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </button>
           </div>
 
-          <div className="px-4 py-6">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6">
             {[
               { heading: 'Workspace', items: navigation.filter((item) => !item.adminOnly && (!item.ownerOnly || user.role === 'owner')) },
               // The server's admin only: totals across workspaces, not part of this one.
@@ -534,7 +534,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               ))}
           </div>
 
-          <div className="mt-auto border-t border-slate-800 p-4">
+          {/* Always in sight, however long the page or the list above. */}
+          <div className="mt-auto shrink-0 border-t border-slate-800 p-4">
             <button
               type="button"
               aria-current={activePage === BAD_DAY ? 'page' : undefined}
@@ -547,7 +548,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               <LifeBuoy size={18} aria-hidden="true" />
               {BAD_DAY}
             </button>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 [@media(max-height:900px)]:hidden">
               <div className="mb-3 flex items-center gap-2 text-cyan-400">
                 <LockKeyhole size={16} />
                 <span className="text-xs font-semibold">Security Workspace</span>
