@@ -145,15 +145,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     setNotice({
       text: devices.length > 1 ? `${devices.length} devices marked as yours.`
         : given ? `${first.called}: ${SAID[given]}.` : `${first.called} is back on the list.`,
-      undo: given ? () => {
+      undo: given ? async () => {
         // Back to what each one was: not answered, or "not sure".
-        for (const before of new Set(devices.map((device) => device.answer))) {
-          void change(
-            () => answerDevices(devices.filter((device) => device.answer === before).map((device) => device.id), before),
-            'That couldn’t be undone. Try again.',
-          )
-        }
-        setNotice({ text: 'Undone.' })
+        const saves = [...new Set(devices.map((device) => device.answer))].map((before) => change(
+          () => answerDevices(devices.filter((device) => device.answer === before).map((device) => device.id), before),
+          'That couldn’t be undone. Try again.',
+        ))
+        if ((await Promise.all(saves)).every(Boolean)) setNotice({ text: 'Undone.' })
       } : undefined,
       add: given === 'mine' && devices.length === 1 ? saved.devices.find((device) => device.id === first.id && !device.maybe) : undefined,
     })
