@@ -1,6 +1,6 @@
 # Plan: Network
 
-**Written the night of 2026-12-31, while the first parts were being built.** Each part says whether it's built, planned, or only an idea. The rules marked "agreed" are Josh's. Everything decided without Josh is under [Decided tonight](#decided-tonight-check-in-the-morning).
+**Written the night of 2026-12-31, and brought up to date once the parts were built.** "Built" means it's in an open pull request with tests, not that it's merged or tried by hand. Each part says whether it's built, planned, or only an idea. The rules marked "agreed" are Josh's. Everything decided without Josh is under [Decided tonight](#decided-tonight-check-in-the-morning).
 
 ## Summary
 
@@ -24,15 +24,15 @@ What makes it different from a list of gadgets: every device leads to one clear 
 | # | Part | What you get | State |
 |---|---|---|---|
 | 1 | This plan | | Built |
-| 2 | The Mac finds devices | Discovery in the checker (0.4.0) | Built tonight |
-| 3 | Security Hub keeps them | Tables, encryption, Scan now, makers | Next |
-| 4 | The Network page | Agree, watch the first scan, answer about each device | Next |
-| 5 | Questions first | "You said about 25. We found 18", with what to try | After 4 |
-| 6 | People and cameras | Whose is it, and "Do you recognize all of these cameras?" | After 4 |
-| 7 | One next step per device | Checker, phone check, or a short checklist | After 4 |
-| 8 | Network score | Four parts, top 3 fixes, bell and weekly email | After 7 |
-| 9 | Port checks | Opt-in, only on what's yours | After 8 |
-| 10 | Docs | Ideas, privacy page, guide, README | Last |
+| 2 | The Mac finds devices | Discovery in the checker (0.4.0) | Built, #107 |
+| 3 | Security Hub keeps them | Tables, encryption, Scan now, makers | Built, #108 |
+| 4 | The Network page | Agree, watch the first scan, answer about each device | Built, #109 |
+| 5 | Questions first | "You said about 25. We found 18", with what to try | Built, #110 |
+| 6 | People and cameras | Whose is it, and "Do you recognize all of these cameras?" | Built, #111 |
+| 7 | One next step per device | Checker, phone check, or a short checklist | Built, #112 |
+| 8 | Network score | The score and its top 3 fixes (#113), bell, weekly email and overall score (#114), known weaknesses (#115) | Built. The two public lists are off |
+| 9 | Port checks | On the Mac (#116), for a device that's yours (#117), for a server you proved is yours (#118) | Built. Never tried on a real device |
+| 10 | Docs | Ideas, privacy page, guide, README | Built, #119 |
 
 [Later ideas](#later-only-ideas) aren't started.
 
@@ -180,7 +180,7 @@ Security Hub only guides. It never blocks anything itself.
 |---|---|
 | Mac or Windows PC | Install the checker on it |
 | iPhone, iPad, Android | Run the phone check |
-| TV, camera, doorbell, speaker, plug, printer | A short checklist: update it, change its default password, move it to a guest network. Later: "Check its open ports" |
+| TV, camera, doorbell, speaker, plug, printer | A short checklist: update it, change its default password, move it to a guest network. Printers, storage, extenders and game consoles don't get the guest network step: they'd stop working with your other devices |
 | Router | The router steps |
 
 ### People and cameras
@@ -198,7 +198,15 @@ Give a device to a member, or to a simple name ("Kids", "Guests"). Look at the l
 
 ## What's stored
 
-One migration (`c7e2a9d4f681`) for parts 3 to 7, then one each for the score and port checks. Each is tested up, down and up again on copies.
+Five migrations, one after the other. Each was tested up, down and up again, and rehearsed on a copy of the real data.
+
+| Migration | For | In |
+|---|---|---|
+| `c7e2a9d4f681` | Devices, scans, Macs, people | #108 |
+| `d1f4b8c26e90` | Score history | #113 |
+| `a6c3e8f15b72` | The network's part of the overall score's history | #114 |
+| `b9f2d7a4c518` | Doors on a device | #117 |
+| `e4a8c1f6d273` | Doors on a server | #118 |
 
 **If Bad Day Mode (#82) is applied first,** its migration and this one both follow `f3b7a91d5c28`. Whichever merges second needs one line changed so they follow each other. The tests fail until that's done, so it can't be missed.
 
@@ -209,7 +217,9 @@ One migration (`c7e2a9d4f681`) for parts 3 to 7, then one each for the score and
 | `network_scans` | When, how it went, how many found, how many new. The last 50 | |
 | `network_devices` | First and last seen, the type you chose, your answer, the links to other pages, finished steps | Hardware address, addresses, names, model, everything it announced |
 | `network_people` | Simple names | The name |
-| `network_port_checks` (part 9) | When, who agreed | What was open |
+| `network_scores` | A number and how many things were checked, each time it changed. 400 days | |
+| `network_door_checks` | When, who agreed, how it went | What was open, and what you said is on purpose |
+| `server_door_checks` | When, who agreed | The server's address, what was open, what should be |
 
 - **Matching without a readable address:** each scan opens the encrypted addresses in memory and compares. There's no readable copy, and no fingerprint of an address, in the database. (An address has so few possible values that a plain fingerprint could be guessed.)
 - **Not kept:** when a device came and went. Only the first and last time it was seen, and the page shows just the day. A full history would show when each person in the house is home.
@@ -224,7 +234,7 @@ One migration (`c7e2a9d4f681`) for parts 3 to 7, then one each for the score and
 | CISA KEV | Weaknesses known to be used in real attacks | Daily at most | The same |
 | NVD | More detail, by exact model and version | Daily at most | Later |
 
-The server downloads whole lists and compares here, so **no device's details are ever sent out**. Downloading is off until Josh has checked each list's terms. A match says "This model may be affected", unless both the model and its exact version match.
+The server downloads whole lists and compares here, so **no device's details are ever sent out**. Downloading is off until Josh has checked each list's terms. A match only ever says "This model may be affected": CISA's list names models, not versions, so it can't say more. Computers, phones, tablets, and anything by Apple, Google or Microsoft aren't compared, because the list names their system and not their model.
 
 ## The network score
 
@@ -232,22 +242,22 @@ Shown as four parts, never only as one number:
 
 | Part | Points | What counts |
 |---|---|---|
-| Network setup | 30 | Router password changed, router updates, WPA2 or WPA3, a guest network |
-| Check results | 30 | Port checks of your devices |
-| Your actions | 20 | Devices looked at, steps for "Not mine" finished, checklists done |
-| Known weaknesses | 20 | Nothing on the public lists for your models |
+| Network setup | 30 | Router password changed (10), router updates (8), WPA2 or WPA3 (7), a guest network (5). Your own answers |
+| Check results | 30 | The share of checked devices with no risky door open |
+| Your actions | 20 | Devices looked at (8), checklists done (7), steps for "Not mine" finished (5) |
+| Known weaknesses | 20 | The share of compared devices not on the public list. One that may be affected costs half its share |
 
 Why these weights: the router protects everything behind it, and an open door is the clearest risk, so those two count most. Actions are what you control today. Weaknesses count less because the match is often uncertain.
 
-- **"Not checked yet" is left out,** and the rest is scaled up. The page says "Based on 7 of 12 checks".
+- **"Not checked yet" is left out,** and the rest is scaled up. The page says "Based on 5 of 8 checks", and shows no number until 3 are checked.
 - Every point has a plain reason and a link to the fix, and the top three show what they're worth: "Change your router's admin password: +8".
 - "Up 6 since last week", and one line in the weekly email.
-- In the overall score it becomes a fifth part worth 10 points, only once something was checked.
+- In the overall score it becomes a fifth part worth 10 points, once it has a number. Those 10 come out of the checklist's 45 or 60, so the overall score can move that day, up or down.
 - Homes and businesses use the same rules. Only the wording differs.
 
 ## Alerts
 
-One entry in the bell for each truly new device ("New device on your Wi-Fi: do you recognize it?") and for each new risky finding, at most once each, ever. Nothing for the devices in the first day's scans: those are your starting list. The weekly email says "2 new devices this week", never which.
+One entry in the bell for each truly new device ("New device on your Wi-Fi: do you recognize it?") and for each new risky finding, at most once each, ever. Nothing for the devices in the first day's scans (those are your starting list), or for one behind an extender that has no name. The weekly email says "2 new devices this week", never which.
 
 ## Port checks (part 9)
 
@@ -259,13 +269,13 @@ A port check asks "is this door open?" by starting a connection and closing it. 
 | Agreeing | Per device: "Some cheap devices can freeze or restart when checked. Check this device?" Kept in the audit log |
 | How | One device at a time, one door at a time, 1 second each, a short pause between |
 | How often | Once an hour per device |
-| Which doors | A short fixed list: remote desktop, screen sharing, file sharing, Telnet, FTP, databases, admin pages, camera video, UPnP |
+| Which doors | A short fixed list, also held by the Mac, so Security Hub can't ask for others: remote desktop, screen sharing, file sharing, Telnet, FTP, databases, admin pages, camera video, UPnP |
 
 **Proving a server is yours needs more than the domain check has.** A DNS record proves you control the name, but a name can point at anyone's server. So the server must also serve a small file with your code, and it's read from the exact address that will be checked.
 
 You can also say what should be open ("this server: only 443"). Anything else open is flagged, with why it matters and how to close it.
 
-**Tonight** port checks only run against this Mac and test programs on it. The first check of a real device waits for Josh to watch.
+**Tonight** port checks only ran against this Mac and test programs on it. The first check of a real device waits for Josh to watch.
 
 ## Decided tonight, check in the morning
 
@@ -283,6 +293,22 @@ You can also say what should be open ("this server: only 443"). Anything else op
 | 10 | Built on the new Mac checks (#95) | Both change the checker's version, so one would clash with the other | On its own |
 | 11 | "Scan now" can be tried again at once if the Mac sent nothing (not home, VPN, offline) | Waiting 5 minutes for a scan that never ran helps nobody | Always wait |
 | 12 | The real test tonight skipped description pages | Reading one opens a connection to a device, and only this Mac was approved for that | |
+| 13 | The network's 10 points come out of the checklist's share only | Devices, risks and follow-through keep their weight | Take a little from each |
+| 14 | No number until 3 things are checked | One answer would give 0 or 100 | Show it from the first |
+| 15 | "I don't know" is the same as not checked | Not knowing isn't a fault | Count it as no |
+| 16 | A new router drops your answers about the old one | They were about another device | Keep them and ask |
+| 17 | A known weakness that *may* apply costs half | Yours may be fixed already | Full, or nothing |
+| 18 | Only CISA's list, and both lists off | Their terms aren't checked yet. NVD is far bigger and needs exact versions | Add NVD now |
+| 19 | Settings pages, SSH and UPnP are shown and never counted | They're normal on many devices | Count them |
+| 20 | A device that didn't answer at all counts as not checked | Silence isn't the same as closed | Count it as closed |
+| 21 | A printer's own printing door (9100) is never checked | On some printers a connection there prints a page | Check it with a warning |
+| 22 | One server door check an hour, IPv4 only, from Security Hub's own address | Simple and gentle | IPv6 too |
+| 23 | Servers shared by many customers (known by their answers) are refused | The address isn't only yours, and hosting companies may object. The list of signs is from general knowledge and needs checking | Ask and go ahead |
+| 24 | Server doors are on the Domain check page and not in the network score | A server isn't on your home network | One place for all doors |
+| 25 | A door you dismissed doesn't ring again if it closes and opens again | At most once per finding, as agreed | Ring each time |
+| 26 | Whose a device is: names you make up are encrypted, a link to a member isn't | The link is only a number | Encrypt both |
+| 27 | Adding many at once skips unknown devices without a name, and names already there | They'd fill the inventory with "Unknown device" | Add all |
+| 28 | The Fortress doesn't show the network | It's drawn from the four older parts | A new tower |
 
 ## Later: only ideas
 
@@ -304,7 +330,17 @@ You can also say what should be open ("this server: only 443"). Anything else op
 - Names from the router's own naming service, Windows computers' names, and cameras' own announcement (ONVIF).
 - Learn from corrections: "You said this was a camera" helps your own next guess. It stays in your workspace.
 
+**Finding out what something is**
+- *"Which one is this?"* Turn a device off, scan again, and the page says which one went away. The surest way to put a name to a mystery device, and it needs nothing new on the network. **The best next idea here.**
+- *Ask at home:* send "Is this yours?" about one device to someone in your workspace, who answers yes or no. Goes well with "Ask someone" (#87).
+- *New phone, or the same one?* When a private address disappears and a similar device appears the same day, offer "Same device as...". You confirm.
+
+**After a door check**
+- *"Check again"* once you've closed something, so you see it worked.
+- *Before and after an update,* because updates sometimes switch things on again.
+
 **Helping people**
+- *A three-minute look every season:* only what's new, what you weren't sure about, and what hasn't been seen for a while.
 - *Before you buy:* what to look for in a camera, and when a maker stops updates.
 - *Moving out, or a breakup:* change the Wi-Fi password, check cameras and speakers, see who still has access. This one matters for safety and needs careful wording.
 - *Guest day:* turn new-device alerts off until tomorrow.
