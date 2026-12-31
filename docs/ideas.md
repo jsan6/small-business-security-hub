@@ -1,5 +1,7 @@
 # Ideas
 
+> **2026-12-30:** built: 1 to 11, 13 to 15, 18 to 20, and 22 to 24 (PRs #70 to #99). Number 12 turned out to be there already: both checkers say when a system no longer gets security updates. Waiting for a decision: 16 (who has access to what), 17 (a "view only" role), and the part of 21 about undoing a deletion.
+
 A hunt for what's missing, confusing or worth adding, done on 2026-12-30. **Nothing here is built or decided.** It's a list to choose from.
 
 It was done by comparing every server action with the pages, reading the code for dead ends, and walking through every page as a brand-new person, on a computer-sized and a phone-sized screen. That was on a throwaway copy with made-up data. Phone sizes were tried in a desktop browser, not on a real phone.

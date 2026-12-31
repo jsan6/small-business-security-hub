@@ -1,12 +1,32 @@
 # Status
 
-What's built, what isn't, and what to finish before launch. Checked against the code (not notes) on 2026-12-28, at main `5c94f2e`. Tick items off as they're done.
+What's built, what isn't, and what to finish before launch. Checked against the code (not notes) on 2026-12-28, at main `5c94f2e`, and updated on 2026-12-30 with PRs #70 to #99. Tick items off as they're done.
+
+## What changed on 2026-12-30 (PRs #70 to #99)
+
+| Part | What | PRs |
+|---|---|---|
+| Honest answers | Nothing is chosen in advance on the checklist. Empty pages say "start here" instead of "nothing urgent" | #70 |
+| Phones and small screens | Lists fit a phone | #71 |
+| Right dates, right lists | The person's own date everywhere. More than 50 devices. Links that say what's really wrong | #72, #73 |
+| Corrections | Edit a risk, change names, and ways out of dead ends | #75, #76 |
+| "Was this you?" | The bell asks about a sign-in from a new device, and the new device can't answer | #77 |
+| Help on each item | "Show me how", with official links | #78 |
+| Household words, one list | "Things you own", "To do", "Checklist" | #79 |
+| **I think I got hacked** | A public page, the same inside the app, saved progress (**migration `a4d9e6b17c35`**), who is told, a scam check and a sheet to print | #80 to #83, #85 |
+| Smaller ideas | A calmer start, "copied somewhere else?", ask someone, what changed since the last report, a 10-minute check-up, adding from a spreadsheet, two shortcuts | #84, #86 to #89, #98, #99 |
+| Security review of our own site | Limits on what strangers can send, safer errors, more headers | #90 |
+| Accessibility and speed | Keyboard, screen reader names, contrast. Pages load one by one | #91, #92 |
+| Tests | 70 more for paths that had none, and one that failed now and then is fixed | #93, #94 |
+| Mac checker 0.3.0 | Automatic login, guest account, sharing, Find My Mac, XProtect | #95 |
+| Before deploying | The command that makes a shared server's key | #74 |
+| Plans and README | iPhone app, first deploy, time limits, welcome walkthrough | #96, #97 |
 
 ## Pending before launch
 
 - [x] Manual test of sign-up links locally with `SIGNUP_MODE=invite`. Done on a throwaway test copy on 2026-12-28. All six steps passed: a new link makes a separate workspace; reused and cancelled links are refused; download, then delete; the deleted account can't sign in; the audit log shows the link events.
 - [ ] Legal review of the privacy page and [privacy.md](privacy.md) before a wider launch. They describe what the code does, and aren't legal advice.
-- [ ] Set `PRIVACY_CONTACT_EMAIL`, and decide retention limits for the data that has none yet (see [Kept with no time limit](#kept-with-no-time-limit)).
+- [ ] Set `PRIVACY_CONTACT_EMAIL`, and decide retention limits for the data that has none yet ([the plan](plans/retention.md) has a table of decisions).
 - [x] Run the app itself on PostgreSQL at least once before hosting. Done 2026-12-29 on a throwaway PostgreSQL 17 database: set-up, saving, searching and the main pages. CI runs the tests on SQLite and PostgreSQL 17, and they pass on both. Do it again on the hosting provider's own database.
 
 ## Features
@@ -20,7 +40,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Two-step sign-in and passkeys | A code or passkey as well as the password | Two-step sign-in: **done** (PR #42), tested by hand on an iPhone with Apple Passwords 2026-12-29, including setting up on the phone itself, coming back after a reload, copying over plain http, Download and Print. Passkeys: not built. Two-step uses an authenticator app (TOTP) and 10 one-time recovery codes; optional, with a bell reminder. Asked for on sign-in, password change, deleting, leaving, turning it off and new codes. Owners can turn it off for a member; `manage disable-two-step` for the server's runner. A bell alert when the password is right but the code isn't | **Passkeys: still to do.** **The secret is stored encrypted.** The halfway ticket and code limits are in memory (one process) | Yes, 35 (mutation-checked), plus 5 frontend tests for copying |
 | Tamper-evident audit log | An audit log that shows if it's been changed | No. The audit log is a plain table. The app can only read it and export it to CSV, with no route to edit or delete entries, but anyone with the database file could change it unnoticed | Hash-chaining or signing entries, and a check that the chain is intact | 8 tests for logging; none for tamper evidence |
 | Leaked-password check | Refuse passwords known from data breaches | Yes. Every place a password is set checks Have I Been Pwned's range API (only a 5-character hash prefix is sent). An outage lets the password through with a logged warning. After sign-in, a banner asks people with a leaked existing password to change it | The banner's answer is in memory (one process only). Tried by hand against the real service 2026-12-28 | Yes, 32 (mutation-checked) |
-| Incident guide | What to do when something goes wrong | No. The business checklist asks whether incident contacts and a plan exist | A step-by-step guide (e.g. a lost laptop, a hacked email account, a phishing click) | None |
+| Incident guide | What to do when something goes wrong | Yes, as **I think I got hacked** (PRs #80 to #83, #85): eight kinds of trouble, one step at a time, most urgent first, with official links. Works without signing in | Links for countries other than the US. Someone who isn't good with computers trying it | Yes, on the server and in a real browser |
 | Policy templates | Ready-made security policies | No | Templates (e.g. acceptable use, passwords, devices, offboarding) to fill in and download | None |
 
 ### Beta steps so far
@@ -34,8 +54,8 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Feedback | A Feedback button and an admin page | Yes. Plain text, 2,000 characters, 10 an hour; mark read or resolved, delete | Nothing known | Yes, 28 |
 | Usage numbers | Counts of what's used, in our own database | Yes. Event, workspace and time only; the admin sees totals and an 8-week trend | Phone checks count twice on the development site (see bugs) | Yes, 18 |
 | Privacy page | A plain-English public page matching the code | Yes, at `/privacy`, with numbers read from the server's settings | The contact email (`PRIVACY_CONTACT_EMAIL`) and legal review | Yes, 2 |
-| Deleting and leaving | Owners delete the workspace; members leave | Yes. Shows what will go, a JSON download, the name and password to confirm; everyone signed out; only a minimal record kept. Command line for the server's runner. Tested by hand 2026-12-28 | Two-step code on confirm (no two-step sign-in yet); a notice period for other members (see follow-ups) | Yes, 20 (mutation-checked) |
-| Encryption of sensitive data (step 7) | Sign-in secrets and check results encrypted in the database | Yes, once `apply-migrations` has been run. Two-step secrets, computer reports, phone answers (and their audit log copies) and domain results are encrypted; new databases are from their first start. The site refuses to start if the data isn't encrypted or its key isn't here. Commands to save, check, change, lose and find the key, to undo encryption, and to rehearse switching it on (`rehearse-encryption`). Backups from before are encrypted as they're restored, and marked on the Account page | Clearing out the old readable backups and copies, then setting up two-step again (both below). A command to make a shared server's key, before deploying | Yes: the whole backend suite runs on encrypted databases, on SQLite and PostgreSQL, and again after a change of key. One test goes from the rehearsal to a lost key and back |
+| Deleting and leaving | Owners delete the workspace; members leave | Yes. Shows what will go, a JSON download, the name and password to confirm; everyone signed out; only a minimal record kept. Command line for the server's runner. Tested by hand 2026-12-28 | A notice period for other members (see follow-ups) | Yes, 20 (mutation-checked) |
+| Encryption of sensitive data (step 7) | Sign-in secrets and check results encrypted in the database | Yes, once `apply-migrations` has been run. Two-step secrets, computer reports, phone answers (and their audit log copies) and domain results are encrypted; new databases are from their first start. The site refuses to start if the data isn't encrypted or its key isn't here. Commands to save, check, change, lose and find the key, to undo encryption, and to rehearse switching it on (`rehearse-encryption`). Backups from before are encrypted as they're restored, and marked on the Account page | Clearing out the old readable backups and copies, then setting up two-step again (both below) | Yes: the whole backend suite runs on encrypted databases, on SQLite and PostgreSQL, and again after a change of key. One test goes from the rehearsal to a lost key and back |
 
 ## Known bugs and follow-ups
 
@@ -55,12 +75,24 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Starting the site applied a pending migration by itself on SQLite, after a backup but without asking. **Fixed**: it refuses and says to run `apply-migrations`. The developer start and the `manage` commands now refuse a database that's older or newer than the code too | `version_problem` in `backup.py` | Found and fixed 2026-12-30 |
 | `apply-migrations` changed the real database directly, so a failure partway needed the backup. **Fixed**: it upgrades a copy, checks it, and swaps it in with one rename | `backend/app/swap.py` | Improved 2026-12-30 |
 | The `assets` table had leftover defaults on `criticality` ('medium') and `status` ('active') in databases from before Alembic. **Fixed** by migration `c41f7a9e2d63`; run `apply-migrations` once on such a database | `assets` table | Found and fixed 2026-12-29 |
+| Nobody who uses a screen reader every day has tried the site. The tests check names, contrast, sizes and the keyboard | Every page | Known |
+| The iPhone and Android steps, and the "Show me how" ones, say when they were last checked. Someone has to check them again about every 6 months | `howTo.ts`, `badDay.ts` | Known |
 
 ## Fix before deploy
 
-Found 2026-12-29. Recorded, not started.
+The order and the rest of the list are in [the first deploy plan](plans/first-deploy.md).
 
-### Local dates compared with UTC dates
+**Still to do:**
+
+- [ ] **The visitor's real address.** Some hosts send it in a header the app doesn't read, and then everyone shares one limit on wrong passwords
+- [ ] **A recipe for building the server,** with exact versions of the Python packages
+- [ ] **Many wrong passwords at the same instant.** They're counted after they're checked, so a burst gets more tries than the limit. Changing it touches sign-in, so it waits for Josh
+- [ ] **On a new server, whoever comes first can make the first account.** For now: make yours straight away, and check that it's the only one
+- [ ] Someone can be kept out by wrong passwords typed for their email, and creating an account says when an email is taken (both in the table below)
+
+Found 2026-12-29 and fixed 2026-12-30: the next three.
+
+### ~~Local dates compared with UTC dates~~ Fixed (PR #72)
 
 A hosted server runs in UTC, so in the evening in the Americas its date is already tomorrow. On a Mac at home the server and the person share a time zone, so most of these don't show. Line numbers are as of PR #44.
 
@@ -72,11 +104,11 @@ A hosted server runs in UTC, so in the evening in the Americas its date is alrea
 | `backend/app/reminders.py:456` | Nothing: it allows 2 days either way. Listed so it isn't "found" again |
 | `frontend/src/services/api.ts:1406`, `backend/app/audit_api.py:167` | A file downloaded in the evening has tomorrow's date in its name |
 
-### The Asset Inventory page stops at 50 assets
+### ~~The Asset Inventory page stops at 50 assets~~ Fixed (PR #73)
 
 The page loads only the first 50 assets, so with more, the rest don't show, can't be found with the page's search, and "Total Assets" says 50. Reports and the score use all of them. Wanted: load every asset (`getAssets()` in `frontend/src/App.tsx`; `getAllAssets()` already exists). Found by reading the code, not yet seen on screen.
 
-### Invite and sign-up links look broken when the server can't be reached
+### ~~Invite and sign-up links look broken when the server can't be reached~~ Fixed (PR #73)
 
 If the link can't be checked because the connection failed, the screen says "This invite link doesn't work" (or "This sign-up link doesn't work") above the real reason, with no Try again button. The link is fine. Wanted: the reason only, and Try again (`frontend/src/components/auth/AuthScreens.tsx`).
 
@@ -112,8 +144,6 @@ Decide whether the GitHub repo stays public. It's public now, and status.md list
 
 ## Agreed order before friends and family
 
-> **Deploy blocker:** a shared server needs its own data key, and the command that makes one isn't built yet (see [deploy.md](deploy.md)).
-
 Decided 2026-12-28. Each step is planned and agreed before it starts.
 
 1. ~~Quick-fix batch: failed sign-ins don't keep the typed email, the Overview phone width, the hosted backups message, adding a phone without starting its check, readable downloads~~ Done (PR #39)
@@ -122,17 +152,19 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
    - ~~Before step 4: safe migration commands, evening date bugs, friendlier connection message~~ Done (PR #44), tested by hand
 4. ~~PostgreSQL: run the app and the tests on it in CI, and make SQLite and PostgreSQL behave the same~~ Done (PRs #45 to #51)
 5. ~~Step 7: encrypt sensitive data~~ Built: the key (PR #52), encrypting and reading, changing a key and recovering from a lost one, and switching it on. After it's applied: [clear out the old copies](#clear-out-the-old-database-copies-and-backups), then [set up two-step again](#set-up-two-step-again-after-the-clean-up)
-6. Email sending, and "Forgot your password?" with an emailed code: being built. Left: setting up the email provider
-7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit)
-8. A short "Welcome to Security Hub!" walkthrough on first sign-in: secure your account, add your devices, see your first score
-9. Everything in [Fix before deploy](#fix-before-deploy), then deploy, following [deploy.md](deploy.md)
+6. ~~Email sending, and "Forgot your password?" with an emailed code~~ Built (PRs #63 to #66), tested by hand. Left: a domain and the email provider, with the first deploy
+7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit): [planned](plans/retention.md), waiting for decisions
+8. A short "Welcome to Security Hub!" walkthrough on first sign-in: [planned](plans/welcome-walkthrough.md), waiting for decisions
+9. Everything in [Fix before deploy](#fix-before-deploy), then deploy, following [the plan](plans/first-deploy.md) and [deploy.md](deploy.md)
+10. The [iPhone app](plans/iphone-app.md), the next platform after the Mac
 
-Later: passkeys, a tamper-evident audit log, an offboarding checklist, an incident guide, policy templates, and the notice period below.
+Later: passkeys, a tamper-evident audit log, an offboarding checklist, policy templates, and the notice period below.
 
 ### To build later (recorded, not started)
 
 - **A notice period before deleting a shared workspace.** When an owner deletes a workspace with other members: tell the members (in the app, and by email once email works), give them a few days (e.g. 7) to download their own data, and let the owner cancel during that time. Then delete as now. Needs a scheduled deletion (a small migration) and a notice.
 - **Time limits** for the data in the next section.
+- **From the security review (PR #90), not started:** ask for the password again before restoring a backup; a "view only" role, because any member can delete shared records; end a sign-in that hasn't been used for a while; exact versions of the Python packages. Each is in the PR or waits for a decision.
 
 ## Kept with no time limit
 
