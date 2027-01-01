@@ -877,7 +877,7 @@ export default function Remediation() {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             <Plus size={17} />
-            New Action
+            {say('New Action', 'New task')}
           </button>
         )}
       </div>
@@ -1064,7 +1064,7 @@ export default function Remediation() {
 
             <p className="mt-2 max-w-sm text-sm text-slate-400">
               {actions.length === 0
-                ? 'Create an action, or start from an item under "Needs a plan".'
+                ? say('Create an action', 'Add a task') + ', or start from an item under "Needs a plan".'
                 : 'Adjust your search or status filter.'}
             </p>
           </div>
