@@ -40,6 +40,7 @@ import {
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Wording } from '../workspace'
 import LoadError from './LoadError'
+import ShowMeHow from './ShowMeHow'
 import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
@@ -979,6 +980,7 @@ export default function SecurityAssessments() {
                               {row.guidance}
                             </p>
                           ) : null}
+                          <ShowMeHow controlKey={row.key} title={row.title} />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 lg:w-[22rem] lg:flex-nowrap lg:justify-end">
