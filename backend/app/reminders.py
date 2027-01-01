@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, breach_watch, checker_download, email_codes, email_sender, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import ages, backup, bad_day, breach_watch, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -565,6 +565,14 @@ def _helpers(db: Session, user: models.User) -> list[dict]:
     ) for link, name in helpers.waiting(db)]
 
 
+def _guides(db: Session, user: models.User, today: date) -> list[dict]:
+    """Only the ones they asked for."""
+    return [_reminder(
+        f"guide:{row.guide}:{row.remind_on}", "guide", "info", "Lift your credit freeze, if you still need to",
+        "You asked for this reminder. Pick an end date when you lift it, so that you’re protected again afterwards.", "Guides", row.remind_on,
+    ) for row in guides.due(db, user, today)]
+
+
 def _breaches(db: Session, user: models.User) -> list[dict]:
     """One for each address with breaches found since it's being watched, until the person has looked."""
     found = []
@@ -726,6 +734,7 @@ def current(
         + _sign_in_reminders(db, user, now)
         + _bad_days(db, user)
         + _breaches(db, user)
+        + _guides(db, user, today)
         + _helpers(db, user)
         + _email_address(user)
     )

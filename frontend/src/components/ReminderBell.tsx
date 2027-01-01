@@ -59,6 +59,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   Overview: 'Overview',
   'Online accounts': 'Online accounts',
   'Family helper': 'your helpers',
+  Guides: 'Guides',
   Network: 'Network',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
@@ -83,6 +84,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   bad_day: LifeBuoy,
   breach: ShieldAlert,
   helper_waiting: HeartHandshake,
+  guide: CalendarClock,
   email_unconfirmed: AtSign,
   network_new: Wifi,
   network_weakness: ShieldAlert,

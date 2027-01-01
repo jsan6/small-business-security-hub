@@ -593,6 +593,8 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 - **On a bad day:** signed in, "I think I got hacked" shows your accounts' names under "Which account?", and lists them, money first, at the steps about other accounts. Only your own and nobody's, also for an owner. If the list can't be loaded, the steps are the same without it.
 - **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
 
+**Guides** are longer things worth doing once. **Freeze your credit** (US) links to the official page of each of the three credit companies, keeps your ticks, and can remind you when to lift the freeze. Security Hub never contacts them for you, and there's no place to type your Social Security number or a password. Only you see your ticks.
+
 **Let someone you trust help** (Account page; only for homes on a shared server). You make a code and give it to them yourself. They type it in their own account, and the bell asks you if it's really them. Only after your yes do they see your score and your open to-dos, and they can't change anything. Each look is in your Audit Log, and you can stop it at any time. In a copy of your own it isn't there: everyone you add already sees the score and to-dos.
 
 **Breach alerts** ("your email appeared in a new data breach") are built but **switched off**, and nothing about them shows until whoever runs the server sets `BREACH_ALERTS=on` and a paid `HIBP_API_KEY`. What it costs and what's sent: [the plan](plans/breach-alerts.md).

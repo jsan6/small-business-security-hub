@@ -412,3 +412,25 @@ def test_adding_helper_links_changes_no_other_table():
         assert tables() == before
     finally:
         file_engine.dispose()
+
+
+def test_adding_guide_progress_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("f2a6c8d1e475")
+        before = tables()
+        migrate("a7d4b1e9c528")
+        after = tables()
+        assert set(after.pop("guide_progress")) == {
+            "id", "workspace_id", "user_id", "guide", "details", "remind_on", "changed_at"}
+        assert after == before
+        migrate("f2a6c8d1e475", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()

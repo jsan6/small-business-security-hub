@@ -30,6 +30,7 @@ from .deletion import router as deletion_router
 from .bad_day import router as bad_day_router
 from .helpers import router as helpers_router
 from .breach_watch import router as breach_watch_router, startup_warning as _breach_warning
+from .guides import router as guides_router
 from .online_accounts import router as online_accounts_router
 from .privacy import router as privacy_router
 from .two_step_api import router as two_step_router
@@ -707,6 +708,7 @@ app.include_router(privacy_router)
 app.include_router(bad_day_router)
 app.include_router(online_accounts_router)
 app.include_router(breach_watch_router)
+app.include_router(guides_router)
 app.include_router(helpers_router)
 app.include_router(two_step_router)
 app.include_router(email_address_router)

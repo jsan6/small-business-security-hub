@@ -992,6 +992,25 @@ class BreachWatch(WorkspaceScoped, Base):
     checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class GuideProgress(WorkspaceScoped, Base):
+    """How far someone got with a guide, like freezing their credit (see guides.py). Only that person sees it."""
+
+    __tablename__ = "guide_progress"
+    __table_args__ = (UniqueConstraint("user_id", "guide", name="uq_guide_progress_user_guide"),)
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    guide: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    # {done: {step: day}}. Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    # When they asked to be reminded.
+    remind_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
 class OnlineAccount(WorkspaceScoped, Base):
     """An online account someone wants to keep an eye on (see online_accounts.py). Never its password or codes."""
 
