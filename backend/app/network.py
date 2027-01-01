@@ -27,7 +27,7 @@ FORGET_AFTER = timedelta(days=90)
 NOT_SURE_AGAIN_AFTER = timedelta(days=7)
 MOST_DEVICES = 500
 # Answers that are about one router, not about you or your home.
-ABOUT_ROUTER = {"router", "admin_password", "updates", "wifi_security", "guest"}
+ABOUT_ROUTER = {"router", "admin_password", "updates", "wifi_security", "guest", "wps", "upnp", "file_sharing"}
 MOST_NAMES = 30  # simple names to give devices to
 SCANS_KEPT = 50
 
@@ -403,6 +403,35 @@ def describe(device: models.NetworkDevice) -> dict:
             "name": called[:160], "asset_type": network_types.asset_type(kind, f"{called} {details.get('model')}"),
             "manufacturer": maker[:120] if maker else None, "model": details.get("model"),
         },
+    }
+
+
+def changes(db: Session, devices: list[dict]) -> dict | None:
+    """What's different between the last two finished scans. None: there's only been one.
+
+    Worked out from what's kept anyway (when something was first and last seen, and
+    your answers), so there's no history of who was here. What people carry is only
+    counted: "the phone is gone" would say who just left the house.
+    """
+    done = list(db.scalars(
+        select(models.NetworkScan).where(models.NetworkScan.state == "done").order_by(models.NetworkScan.id.desc()).limit(2)))
+    if len(done) < 2:
+        return None
+    last, before = done
+    new = [item["id"] for item in devices if item["first_seen_at"] >= last.started_at]
+    quiet = [item for item in devices if before.started_at <= item["last_seen_at"] < last.started_at]
+    return {
+        "before": before.finished_at,
+        "new": new,
+        "quiet": [item["id"] for item in quiet if item["kind"] not in network_types.CARRIED],
+        "quiet_carried": sum(item["kind"] in network_types.CARRIED for item in quiet),
+        "recognized": [
+            item["id"] for item in devices
+            if item["answer"] == "mine" and item["answered_at"] and item["answered_at"] >= before.finished_at
+            and item["id"] not in new
+            # The router and the Mac that scans are known without an answer.
+            and not item["is_router"] and not (item["computer"] and item["computer"]["id"] == last.device_id)
+        ],
     }
 
 

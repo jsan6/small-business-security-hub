@@ -1225,3 +1225,160 @@ describe('Network, what an unknown device is', { concurrency: 4 }, () => {
     }))
   }
 })
+
+describe('Network, what changed since the last scan', { concurrency: 4 }, () => {
+  const before = new Date(Date.now() - 6 * 3600_000).toISOString()
+  const id = (network: Network, name: string) => device(network, name).id
+
+  test('after only one scan there’s no card', () => onNetwork(() => {}, async (page) => {
+    await page.shows('Garage camera')
+    assert.doesNotMatch(await page.text(), /What changed/)
+  }))
+
+  test('new, gone quiet and newly recognized, and each one leads to its row', () => onNetwork((network) => {
+    const quiet = device(network, 'Kitchen speaker')
+    Object.assign(quiet, { here: false, answer: 'mine', ask: false })
+    network.changes = { before, new: [id(network, 'Garage camera')], quiet: [quiet.id], quiet_carried: 2, recognized: [] }
+  }, async (page, _site, network) => {
+    await page.shows('The last scan, compared with the one before it, 6 hours ago.')
+    await page.shows('New (1)')
+    await page.shows('Gone quiet (1)')
+    await page.shows('2 other devices didn’t answer either')
+    assert.doesNotMatch(await page.text(), /Newly recognized/)
+    await page.run(`document.querySelector('[aria-label="Show Garage camera"]').click()`)
+    await page.until('the camera’s row', async () => (await focused(page)) === `device-${id(network, 'Garage camera')}`)
+    // This one is in the closed list of what isn't here now.
+    await page.run(`document.querySelector('[aria-label="Show Kitchen speaker"]').click()`)
+    await page.until('the speaker’s row', async () => (await focused(page)) === `device-${id(network, 'Kitchen speaker')}`)
+  }))
+
+  test('nothing changed: says so, and doesn’t call a missing phone nothing', () => onNetwork((network) => {
+    network.changes = { before, new: [], quiet: [], quiet_carried: 0, recognized: [] }
+  }, async (page, _site, network) => {
+    await page.shows('Nothing. The same devices answered.')
+    network.changes.quiet_carried = 1
+    await page.run(`window.comeBack = true; document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))`)
+    await page.shows('1 other device didn’t answer either')
+    assert.doesNotMatch(await page.text(), /The same devices answered/)
+  }))
+})
+
+describe('Network, the map', { concurrency: 4 }, () => {
+  const inMap = (page: Page) => page.run<string>(`document.querySelector('[aria-labelledby="network-map"]').innerText`)
+
+  test('closed until asked for; then router, extender and devices as nested lists', () => onNetwork((network) => {
+    const extender = network.devices.find((item: Network) => !item.is_router && !item.computer && item.hardware && item.name !== 'Garage camera')
+    Object.assign(extender, { kind: 'extender', here: true })
+    Object.assign(device(network, 'Garage camera'), { through: extender.hardware, here: true })
+  }, async (page) => {
+    await page.shows('Map of your network')
+    assert.doesNotMatch(await inMap(page), /The internet/)
+    await page.click('Map of your network')
+    await page.shows('The internet')
+    assert.match(await inMap(page), /Behind it:[\s\S]*Garage camera[\s\S]*Everything else/)
+    assert.equal(await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] li li li li li button')].some((item) => item.innerText.startsWith('Garage camera'))`), true)
+    // Not only the dashed border: it's said too.
+    assert.match(await page.run<string>(`[...document.querySelectorAll('[aria-labelledby="network-map"] button')].find((item) => item.innerText.startsWith('Garage camera')).textContent`), /not recognized yet/)
+  }))
+
+  test('a device leads to its row, and it can be by person', () => onNetwork(() => {}, async (page, _site, network) => {
+    await page.click('Map of your network')
+    await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] input')][1].click()`)
+    await page.shows('Nobody in particular (')
+    await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] button')].find((item) => item.innerText.startsWith('Garage camera')).click()`)
+    await page.until('the row', async () => (await focused(page)) === `device-${device(network, 'Garage camera').id}`)
+  }))
+})
+
+describe('Network, the device passport', { concurrency: 4 }, () => {
+  const openIt = async (page: Page, name: string) => {
+    await page.shows(name)
+    await page.run(`document.querySelector(${JSON.stringify(`[aria-label="Details of ${name}"]`)}).click()`)
+    await page.run(`document.querySelector(${JSON.stringify(`[aria-label="Device passport of ${name}"]`)}).click()`)
+    await page.until('the passport', async () => (await focused(page)) === 'passport-heading')
+  }
+
+  test('everything known, what isn’t checked says so, and back to the same row', () => onNetwork(() => {}, async (page, _site, network) => {
+    await openIt(page, 'Garage camera')
+    const text = await page.text()
+    for (const part of ['Next step', 'Find out whether it’s yours', 'What it is', 'Whose it is', 'On your network', 'Checks', 'Not checked.', 'Not compared.', 'It isn’t a guarantee that this device is safe.']) assert.ok(text.includes(part), part)
+    await page.click('Back to Network')
+    await page.until('the same row', async () => (await focused(page)) === `device-${device(network, 'Garage camera').id}`)
+  }))
+
+  test('its addresses are on the screen, and printed only if you say so', () => onNetwork(() => {}, async (page, _site, network) => {
+    await openIt(page, 'Garage camera')
+    const address = device(network, 'Garage camera').hardware.toUpperCase()
+    const printed = () => page.run<boolean>(`!document.evaluate('//dd[text()="${address}"]', document, null, 9).singleNodeValue.closest('dl').className.includes('print:hidden')`)
+    await page.shows(address)
+    assert.equal(await printed(), false)
+    await page.run(`document.querySelector('main input[type=checkbox]').click()`)
+    await page.until('the addresses on paper', printed)
+  }))
+})
+
+describe('Network, the router’s checklist', { concurrency: 4 }, () => {
+  const all = ['admin_password', 'updates', 'wifi_security', 'guest', 'upnp', 'wps', 'file_sharing']
+
+  test('seven things, with progress, and each answer is saved under its own name', () => onNetwork((network) => {
+    network.answers = { asked: true, router: 'netgear', admin_password: 'yes', upnp: 'no' }
+  }, async (page, site, network) => {
+    await page.shows('1 of 7 done')
+    assert.deepEqual(await page.run(`[...document.querySelectorAll('[aria-labelledby="network-router"] details[id]')].map((item) => item.id.replace('router-', ''))`), [...all, 'list'])
+    network.answers = { ...network.answers, upnp: 'yes' }
+    await page.run(`[...document.querySelectorAll('#router-upnp button')].find((item) => item.textContent === 'Yes').click()`)
+    await page.shows('2 of 7 done')
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { upnp: 'yes' } }])
+  }))
+
+  test('Netgear’s own menu names, and general ones for another brand', () => onNetwork((network) => {
+    network.answers = { asked: true, router: 'netgear' }
+  }, async (page, site, network) => {
+    await page.shows('Your router: Netgear')
+    const steps = () => page.run<string>(`[...document.querySelectorAll('[aria-labelledby="network-router"] ol')].map((item) => item.textContent).join(' ')`)
+    assert.match(await steps(), /Turn UPnP On[\s\S]*Disable Router’s PIN[\s\S]*ReadySHARE/)
+    network.answers = { asked: true, router: 'other' }
+    await page.run(`window.comeBack = true; document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))`)
+    await page.until('general steps', async () => !(await steps()).includes('ReadySHARE'))
+    assert.match(await steps(), /Wi-Fi Protected Setup/)
+    assert.ok(site.asked.length)
+  }))
+})
+
+describe('“Set it up safely”', { concurrency: 4 }, () => {
+  test('a new device of yours: its guide, and steps it shares with “Protect it” are saved there', () => onNetwork((network) => {
+    Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false, starting: false, first_seen_at: new Date().toISOString(), steps: ['password'], checklist: ['update', 'password', 'two_step', 'guest'] })
+  }, async (page, site) => {
+    await page.click('Set up Garage camera safely')
+    await page.shows('1 of 5 done. About 5 minutes.')
+    const tick = (title: string) => page.run(`[...document.querySelectorAll('dialog label')].find((item) => item.innerText.includes(${JSON.stringify(title)})).querySelector('input').click()`)
+    await tick('Update it before you use it')
+    await tick('Choose what it sees')
+    await page.shows('3 of 5 done')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { update: true } }])
+    await page.click('Close', 'dialog')
+    await page.until('back at its row', async () => (await focused(page)) === 'device-4')
+  }))
+
+  test('not for what was there from the start', () => onNetwork((network) => {
+    Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false, starting: true, first_seen_at: new Date().toISOString() })
+  }, async (page) => {
+    await page.shows('Garage camera')
+    assert.doesNotMatch(await page.text(), /Did you just buy it/)
+  }))
+
+  test('from Asset Inventory: for what was just added, or anything', () => onNetwork(() => {}, async (page, site) => {
+    site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 78 }
+    await page.click('Asset Inventory', 'aside')
+    await page.click('Just bought something?')
+    await page.shows('What is it?')
+    assert.doesNotMatch(await page.text(), /of 5 done/)
+    await page.click('Close', 'dialog')
+    await page.click('Add something')
+    await page.run(`{ const box = document.querySelector('form input[placeholder^="e.g. Office"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Lounge TV'); box.dispatchEvent(new Event('input', { bubbles: true })) }`)
+    await page.click('Add')
+    await page.click('Is it new? Set it up safely')
+    await page.shows('Set up Lounge TV safely')
+    await page.shows('0 of 5 done')
+  }))
+})

@@ -12,15 +12,20 @@ import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
 import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
+import Changes from './network/Changes'
 import Expected from './network/Expected'
 import Find from './network/Find'
+import NetworkMap from './network/NetworkMap'
 import NotMine from './network/NotMine'
+import Passport from './network/Passport'
 import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
 import ScanStatus from './network/ScanStatus'
 import ScoreCard from './network/ScoreCard'
 import Start from './network/Start'
 import Yours from './network/Yours'
+import SetupGuide from './SetupGuide'
+import { guideForKind } from '../data/setupGuides'
 import { useNetwork } from './network/useNetwork'
 import { card, focusSoon, isCamera, linkButton, secondaryButton, type Actions, type AddAsset } from './network/ui'
 
@@ -112,6 +117,10 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const agreedHere = useRef(false)
   // The device whose steps are open.
   const [protecting, setProtecting] = useState<number | null>(null)
+  // The new device whose setup steps are open.
+  const [settingUp, setSettingUp] = useState<number | null>(null)
+  // The device whose own page is open.
+  const [passport, setPassport] = useState<number | null>(null)
   // What was typed to find a device.
   const [typed, setTyped] = useState('')
   // Going through the questions again.
@@ -131,6 +140,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     change,
     say: (text, more) => setNotice({ text, ...more }),
     protect: setProtecting,
+    setUp: (device) => setSettingUp(device.id),
+    passport: (id) => {
+      setNotice(null)
+      setPassport(id)
+      window.scrollTo(0, 0)
+      focusSoon('passport-heading')
+    },
     addAsset: (device) => onAddAsset(device.add_as, async (assetId) => {
       const saved = await change(() => changeDevice(device.id, { asset_id: assetId }), 'It was added, but not linked to this device.')
       if (saved) setNotice({ text: `${device.called} is in Asset Inventory, and linked.` })
@@ -189,6 +205,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     task.querySelector('summary')?.focus()
   }
 
+  /** Go to one device's row, wherever on the page it is. */
+  function show(device: NetworkDevice) {
+    // What isn't here now is in a closed list: finding it by name opens that.
+    setTyped(device.here ? '' : device.called)
+    focusSoon(`device-${device.id}`, `not-mine-${device.id}`, 'network-heading')
+  }
+
   function fix({ key, device }: NetworkFix) {
     setTyped('')  // the device may not be among the found ones
     if (key === 'looked') focusSoon('network-cameras', 'network-questions')
@@ -222,6 +245,16 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const others = waiting.filter((device) => !isCamera(device))
   const mine = rest.filter((device) => device.answer === 'mine')
   const shared = { people: page?.people ?? [], actions, onAnswer: answer }
+
+  const bought = devices.find((device) => device.id === settingUp)
+  const shown = devices.find((device) => device.id === passport)
+  if (shown) {
+    const back = () => {
+      setPassport(null)
+      show(shown)
+    }
+    return <Passport device={shown} devices={devices} people={page?.people ?? []} onBack={back} onShow={back} />
+  }
 
   return (
     <div className="space-y-6 wrap-anywhere">
@@ -269,6 +302,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
           )}
           {!page.last_done ? devices.length > 0 && <LiveList devices={devices} /> : (
             <>
+              {page.changes && <Changes changes={page.changes} devices={devices} onShow={show} />}
               {!questions && page.score && <ScoreCard score={page.score} onFix={fix} onAnswer={showTask} />}
               {!questions && <Expected page={page} onEdit={edit} />}
               {router && (
@@ -296,6 +330,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                 all={devices} {...shared}
               />
               <Group id="network-not-yours" title="Not yours" devices={rest.filter((device) => device.answer === 'not_mine')} all={devices} {...shared} />
+              <NetworkMap devices={devices} people={page.people} onShow={show} />
               <Missing onEdit={edit} />
             </>
           )}
@@ -313,6 +348,22 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
             }}
           />
         </>
+      )}
+
+      {bought && (
+        <SetupGuide
+          key={bought.id}
+          guide={guideForKind(bought.kind)}
+          name={bought.called}
+          done={bought.steps}
+          onTick={bought.checklist.length ? (key, done) => {
+            if (bought.checklist.includes(key)) void change(() => changeDevice(bought.id, { steps: { [key]: done } }), 'That step couldn’t be saved. Try again.')
+          } : undefined}
+          onClose={() => {
+            setSettingUp(null)
+            focusSoon(`device-${bought.id}`)
+          }}
+        />
       )}
 
       {/* Always there, so a screen reader hears each new text. */}

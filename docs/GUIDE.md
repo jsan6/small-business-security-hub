@@ -500,6 +500,10 @@ The **Network** page shows what's connected to your home or office network, asks
 4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week. Cameras and doorbells are asked about first.
 5. **Protect it.** Each device that's yours has one next step. A computer: install the checker on it. A phone or tablet: run the phone check. A camera, TV, speaker, plug or printer: a short checklist, such as updating it and giving its account a password of its own. Security Hub shows the way; you do the steps on the device or in its app, and mark them as done.
 6. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
+7. **What changed.** After the second scan, a card says what's new, what's gone quiet and what you newly recognized. It compares the last two scans and nothing older: a longer history would be a diary of who was home. For the same reason, phones, computers and devices it can't name are only counted when they're gone, never named.
+8. **Map of your network.** Near the bottom: the internet, your router, any extenders, and what's behind each, by type or by person. Choose a device to go to its row. Some extenders and mesh systems don't show what's behind them, so the map can't either.
+9. **Device passport.** In a device's **Details**: everything known about it on one page, with its next step, to read or print. Its addresses are only printed if you tick the box, because a printed page gets read by visitors.
+10. **Just bought something?** A new device that's yours offers **Set it up safely** for its first 30 days: five steps, about five minutes. There are guides for TVs, cameras, speakers, routers, phones, computers, printers, game consoles and smart plugs. They're also offered when you add something to Asset Inventory, and behind **Just bought something?** there.
 
 | | |
 |---|---|
@@ -516,12 +520,12 @@ From 0 to 100, on the Network page. A tenth of it counts in the [security score]
 
 | Part | Points | What counts |
 |---|---|---|
-| Network setup | 30 | Your answers about the router: admin password changed (10), updates (8), WPA2 or WPA3 (7), a guest network (5) |
+| Network setup | 30 | Your answers about the router: admin password changed (8), updates (7), WPA2 or WPA3 (5), a guest network (3), and turned off: UPnP (3), WPS or its PIN (2), file sharing you don't use (2) |
 | Check results | 30 | The share of the devices you had checked that have no [risky door open](#open-doors). One that didn't answer isn't counted |
 | What you've done here | 20 | Devices you looked at (8), steps finished for what isn't yours (5), checklists of your devices (7) |
 | Known weaknesses | 20 | The share of your devices that aren't on a public list of [known weaknesses](#known-weaknesses), or that you updated since. A model that *may* be affected costs half its share, because yours may be fixed already |
 
-- **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 8 checks", and shows no number until 3 are checked.
+- **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 11 checks", and shows no number until 3 are checked.
 - **What helps most** shows up to three fixes. "+24" is exactly what the score would go up by.
 - **Up 6 since last week** compares with the score a week ago, and says so if a different number of things was checked then.
 - A new router starts over: your answers about the old one are dropped.

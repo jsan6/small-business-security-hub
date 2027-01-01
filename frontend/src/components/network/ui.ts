@@ -42,6 +42,10 @@ export interface Actions {
   addAsset: (device: NetworkDevice) => void
   /** Open the steps under one device. One at a time; null closes them. */
   protect: (id: number | null) => void
+  /** "Just bought it?": five steps to set it up safely. */
+  setUp: (device: NetworkDevice) => void
+  /** Everything about one device, on a page of its own. */
+  passport: (id: number) => void
 }
 
 export const isCamera = (device: NetworkDevice) => device.kind === 'camera' || device.kind === 'doorbell'
