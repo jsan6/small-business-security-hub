@@ -25,7 +25,7 @@ async function open(menu: string, check: (page: Page, site: Site) => Promise<voi
     site.stop()
   }
 }
-const PAGES = ['Overview', 'Asset Inventory', 'Online accounts', 'Devices', 'Domain check', 'Security Assessments', 'Risk Register', 'Remediation', 'Guides', 'Reports', 'Audit Log', 'Account', 'Admin', 'Feedback']
+const PAGES = ['Overview', 'Network', 'Asset Inventory', 'Online accounts', 'Devices', 'Domain check', 'Security Assessments', 'Risk Register', 'Remediation', 'Guides', 'Reports', 'Audit Log', 'Account', 'Admin', 'Feedback']
 const FORMS = [['Asset Inventory', 'Add New Asset'], ['Asset Inventory', 'Add from a spreadsheet'], ['Online accounts', 'Add an account'], ['Risk Register', 'Add Risk'], ['Remediation', 'New Action'], ['Security Assessments', 'Custom Control']]
 const focused = (page: Page) => page.run<string>(`(document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || document.activeElement.tagName).trim()`)
 
@@ -110,6 +110,44 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
       await page.until('the form to close', async () => !(await page.run('Boolean(document.querySelector("dialog[open]"))')))
       assert.equal(await focused(page), button)
     }))
+  }
+
+  for (const [name, button] of [...FORMS, ['Devices', 'Add a phone or tablet'], ['Devices', 'Add a device'], ['Account', 'Invite with a link'], ['Online accounts', 'Show me how: Made-up Savings']]) {
+    test(`${button}, opened on a phone: names, contrast and sizes`, () => open(name, async (page) => {
+      await page.click(button, 'main')
+      await page.until('it to open', () => page.run<boolean>(`Boolean(document.querySelector('dialog[open], main form, #pair-heading')) || document.body.innerText.includes('Check whether two-step sign-in is on')`))
+      assert.deepEqual(await page.run(AUDIT), [])
+    }, 390))
+  }
+
+  for (const [what, hash, prepare] of [
+    ['signing in', '', () => {}],
+    ['the first account', '', (site: Site) => { site.answers['/auth/status'].setup_required = true }],
+    ['a forgotten password', '', (site: Site) => { site.answers['/auth/status'].reset_by_email = 'sent' }],
+    ['privacy', 'privacy', () => {}],
+  ] as [string, string, (site: Site) => void][]) {
+    for (const width of [undefined, 390]) {
+      test(`Before signing in, ${what}${width ? ' on a phone' : ''}: names, headings, contrast and sizes`, async () => {
+        const site = await startSite()
+        site.answers['/auth/status'] = { ...site.answers['/auth/status'], user: null }
+        prepare(site)
+        const page = await browser.newPage()
+        try {
+          await page.still()
+          if (width) await page.phone(width)
+          await page.open(site.url + hash)
+          await page.until('the page', async () => (await page.text()).length > 60 && !/Loading/.test(await page.text()))
+          if (what === 'a forgotten password') {
+            await page.click('Forgot your password?')
+            await page.shows('code')
+          }
+          assert.deepEqual(await page.run(AUDIT), [])
+        } finally {
+          await page.close()
+          site.stop()
+        }
+      })
+    }
   }
 
   test('a problem with saving is told inside the form', () => open('Asset Inventory', async (page) => {

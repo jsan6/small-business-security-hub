@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { HeartHandshake } from 'lucide-react'
 
 import { apiErrorMessage, type User } from '../services/api'
@@ -131,14 +131,16 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
   const [asking, setAsking] = useState(false)
   const [made, setMade] = useState<HelperCode | null>(null)
   const notice = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (made) notice.current?.focus()
-  }, [made])
+  // The code is only worth showing while nobody has used it.
+  const shown = made && data?.helpers.some((helper) => helper.id === made.id && helper.state === 'invited') ? made : null
+  // The box comes once the list has loaded again, which is after the code was made.
+  const shownId = shown?.id
+  useLayoutEffect(() => {
+    if (shownId) notice.current?.focus()
+  }, [shownId])
 
   if (error && !data) return <section className={card}><FormError message={error} /></section>
   if (!data || (!data.available && data.helpers.length === 0)) return null
-  // The code is only worth showing while nobody has used it.
-  const shown = made && data.helpers.some((helper) => helper.id === made.id && helper.state === 'invited') ? made : null
 
   return (
     <section aria-labelledby="helpers-heading" className={`${card} space-y-4`}>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -108,7 +108,7 @@ export function CheckWalkthrough({
   }, [])
 
   // Move focus to the new question, so screen readers read it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     headingRef.current?.focus()
   }, [step])
 
@@ -323,7 +323,7 @@ function PhoneCard({
 
   const title = useRef<HTMLHeadingElement>(null)
   const result = latest?.id
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!justChecked || !result) return
     title.current?.scrollIntoView({ block: 'start' })
     title.current?.focus({ preventScroll: true })

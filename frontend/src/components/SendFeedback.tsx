@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, MessageSquare, X } from 'lucide-react'
 
 import { apiErrorMessage, FEEDBACK_MAX_LENGTH, sendFeedback } from '../services/api'
@@ -27,7 +27,7 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (sent) doneRef.current?.focus()
   }, [sent])
 

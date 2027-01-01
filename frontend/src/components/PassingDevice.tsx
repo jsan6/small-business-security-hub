@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CheckCircle2, ChevronDown } from 'lucide-react'
 
 /** One device where everything passes, as one line: what passed, and how old that is. Opens to all of it. */
@@ -15,7 +15,7 @@ export function PassingDevice({ icon, name, what, when, closed, onOpen }: {
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const about = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (closed) button.current?.focus()
   }, [closed])
   return (
@@ -43,7 +43,7 @@ export function PassingDevice({ icon, name, what, when, closed, onOpen }: {
 /** Back to one line. It takes the keyboard when the device was just opened: the line that was clicked is gone. */
 export function BackToOneLine({ name, onClose }: { name: string; onClose: () => void }) {
   const button = useRef<HTMLButtonElement>(null)
-  useEffect(() => button.current?.focus(), [])
+  useLayoutEffect(() => button.current?.focus(), [])
   return (
     <button ref={button} type="button" aria-expanded aria-label={`Show less about ${name}`} onClick={onClose} className="mb-3 inline-flex min-h-6 items-center gap-1 text-sm font-medium text-cyan-300 hover:underline">
       <ChevronDown size={15} className="rotate-180" aria-hidden="true" /> Show less

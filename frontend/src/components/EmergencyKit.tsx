@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, Printer } from 'lucide-react'
 
 import { LINES, LONGEST_LINE, looksSecret, type Line } from '../data/emergencyKit'
@@ -24,7 +24,7 @@ export default function EmergencyKit({ userId, onBack }: { userId: number; onBac
   const [withAccounts, setWithAccounts] = useState(false)
   const [accounts, setAccounts] = useState<string[]>([])
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus(), [])
+  useLayoutEffect(() => heading.current?.focus(), [])
 
   // A help, not a need: without the list, the page is the same.
   useEffect(() => {

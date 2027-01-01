@@ -38,6 +38,35 @@ input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
   summary {
     min-height: 1.5rem;
   }
+
+  /* With a finger, or on a small screen: 44 pixels, as phone makers advise. */
+  @media (pointer: coarse), (max-width: 40rem) {
+    button,
+    summary,
+    select,
+    input:not([type='checkbox'], [type='radio'], [type='hidden']) {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+
+    label:has(> input:is([type='checkbox'], [type='radio'])) {
+      min-height: 2.75rem;
+    }
+
+    /* What's inside stays in the middle of the bigger box. */
+    summary {
+      align-content: center;
+    }
+
+    button:not(.flex, .inline-flex) > svg:only-child {
+      margin-inline: auto;
+    }
+  }
+
+  /* A heading only gets the focus so that a screen reader goes on from there (utils/keepPlace.ts). */
+  :is(h1, h2, h3, h4):focus {
+    outline: none;
+  }
 }
 
 ::selection {
