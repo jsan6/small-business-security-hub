@@ -363,14 +363,14 @@ class User(WorkspaceScoped, Base):
 
     # That code was caught on this computer instead of sent, so it only counts
     # while emails are still caught.
+    email_confirmed_locally: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+
     @property
     def email_proven(self) -> bool:
         """Confirmed with a code that was really sent there."""
         return self.email_confirmed_at is not None and not self.email_confirmed_locally
-
-    email_confirmed_locally: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=false(), nullable=False
-    )
 
 
 class EmailCode(Base):

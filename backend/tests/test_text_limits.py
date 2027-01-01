@@ -62,7 +62,7 @@ NOT_STORED = {
     ("DeleteWorkspaceRequest", "code"), ("LeaveRequest", "password"), ("LeaveRequest", "code"),
     ("PasswordAgain", "password"), ("PasswordAgain", "code"),
     ("TwoStepPassword", "password"), ("TwoStepConfirm", "password"), ("TwoStepConfirm", "code"),
-    ("OwnerCode", "code"), ("TypedCode", "code"), ("HelperCode", "code"),
+    ("OwnerCode", "code"), ("TypedCode", "code"), ("HelperCode", "code"), ("WatchCode", "code"),
     ("ChangeEmail", "current_password"), ("ChangeEmail", "code"),
     ("NetworkResults", "stage"), ("NetworkDoorResults", "stage"),  # says what the rest is
     ("NetworkWhose", "kind"),  # says which list the number is from
