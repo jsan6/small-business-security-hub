@@ -1,4 +1,4 @@
-"""python -m app.manage key copy | check | rotate | lost | found. The key is never shown, only its fingerprint.
+"""python -m app.manage key copy | check | rotate | lost | found | for-server. The key is never shown, only its fingerprint.
 
 Nothing typed or pasted shows while either command waits, and anything left
 over is thrown away, so it can't land at the shell's prompt (and in its history).
@@ -101,6 +101,75 @@ def _chosen(new: bool) -> data_key.DataKey:
     return key
 
 
+def _lend_clipboard(key: data_key.DataKey, entry: str, note: str = "") -> bool:
+    """Put the key on the clipboard until Enter is pressed. True if it was still there to clear."""
+    # Closing the window must clear the clipboard too, like Ctrl+C.
+    before = {number: signal.signal(number, _stop) for number in (signal.SIGHUP, signal.SIGTERM)}
+    try:
+        with _hidden_typing():
+            try:
+                _set_clipboard(key.text())
+                print("Your data key is on the clipboard now. It isn't shown here. Don't copy anything from this window.")
+                print()
+                print("1. Go to your password manager.")
+                print(f"2. Make {entry}")
+                if note:
+                    print(f"   {note}")
+                print("3. Paste into its password box. It must start with SHKEY-")
+                print("4. Save it.")
+                print(f"5. Come back here and press Enter. The clipboard is cleared then, or after {CLEAR_AFTER_SECONDS} seconds.")
+                print()
+                print("Never paste the key into a chat, an email or a note.")
+                print(f"Fingerprint: {key.fingerprint}  ({NOT_THE_KEY})", flush=True)
+                _wait(CLEAR_AFTER_SECONDS)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                cleared = _clear_clipboard(key)
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+    return cleared
+
+
+def _say_cleared(cleared: bool) -> None:
+    print("Cleared the clipboard." if cleared else "The clipboard holds something else now, so it was left alone.")
+
+
+def for_server(version: int = 1) -> int:
+    """A new key for a shared server. Only your password manager gets it: nothing here is read, saved or changed."""
+    if not _clipboard_supported():
+        print("Run this on your Mac, not on the server. It hands you the key on the clipboard, so it's never shown.", file=sys.stderr)
+        return 1
+    if not sys.stdin.isatty():  # it's checked by pasting it back, which must not show
+        print("Run this in a terminal window, where the key can be pasted without showing it.", file=sys.stderr)
+        return 1
+    key = data_key.new_key("hosted", version)
+    unused = "Don't use this key: delete its entry in your password manager. Nothing else has it. Then run this again."
+    try:
+        _say_cleared(_lend_clipboard(
+            key, f'a new entry called "Security Hub data key (server{f" {version}" if version > 1 else ""})".',
+            "It's another key than your Mac's. Keep both entries.",
+        ))
+        print("Now copy the key back from your password manager, to check that it was saved whole.")
+        with _hidden_typing():
+            saved = data_key.parse(_ask())
+        if not hmac.compare_digest(saved.text().encode(), key.text().encode()):
+            raise DataKeyError(f"That's a different key: {saved.fingerprint}, not {key.fingerprint}.")
+    except KeyboardInterrupt:
+        print(f"\nStopped before it was checked. {unused}", file=sys.stderr)
+        return 1
+    except DataKeyError as error:
+        print(f"{error} {unused}", file=sys.stderr)
+        return 1
+    if _clear_clipboard(key):
+        print("Your saved copy is right. Cleared the key from the clipboard.")
+    else:
+        print("Your saved copy is right.")
+    print(f"On the server, put it in the secret setting {data_key.KEY_VARIABLE}. This Mac hasn't kept it.")
+    return 0
+
+
 def copy(new: bool = False) -> int:
     check_command = data_key.CHECK_COMMAND + (" --new" if new else "")
     try:
@@ -114,37 +183,16 @@ def copy(new: bool = False) -> int:
             print(f"Then check your copy: {check_command}")
             return 0
 
-        # Closing the window must clear the clipboard too, like Ctrl+C.
-        before = {number: signal.signal(number, _stop) for number in (signal.SIGHUP, signal.SIGTERM)}
-        try:
-            with _hidden_typing():
-                try:
-                    _set_clipboard(key.text())
-                    print("Your data key is on the clipboard now. It isn't shown here. Don't copy anything from this window.")
-                    print()
-                    print("1. Go to your password manager.")
-                    print(f'2. Make {"a new" if new else "an"} entry called "Security Hub data key (Mac{f" {key.version}" if new else ""})".')
-                    if new:
-                        print("   Keep the old entry too: backups you already have still need that key.")
-                    print("3. Paste into its password box. It must start with SHKEY-")
-                    print("4. Save it.")
-                    print(f"5. Come back here and press Enter. The clipboard is cleared then, or after {CLEAR_AFTER_SECONDS} seconds.")
-                    print()
-                    print("Never paste the key into a chat, an email or a note.")
-                    print(f"Fingerprint: {key.fingerprint}  ({NOT_THE_KEY})", flush=True)
-                    _wait(CLEAR_AFTER_SECONDS)
-                except KeyboardInterrupt:
-                    pass
-                finally:
-                    cleared = _clear_clipboard(key)
-        finally:
-            for number, handler in before.items():
-                signal.signal(number, handler)
+        cleared = _lend_clipboard(
+            key,
+            f'{"a new" if new else "an"} entry called "Security Hub data key (Mac{f" {key.version}" if new else ""})".',
+            "Keep the old entry too: backups you already have still need that key." if new else "",
+        )
     except DataKeyError as error:
         print(error, file=sys.stderr)
         return 1
 
-    print("Cleared the clipboard." if cleared else "The clipboard holds something else now, so it was left alone.")
+    _say_cleared(cleared)
     print(f"Next, copy the key back from your password manager and run: {check_command}")
     return 0
 

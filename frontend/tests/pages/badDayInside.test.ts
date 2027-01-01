@@ -16,6 +16,8 @@ const QUIET = { days: 30, new_devices: [], wrong_passwords: 0, wrong_codes: 0, c
 async function withApp(check: (site: Site, page: Page) => Promise<void>, noticed: object = QUIET) {
   const site = await startSite()
   const page = await browser.newPage()
+  site.answers['/bad-day'] = null
+  site.answers['/bad-day/who-knows'] = { names: [], choice: 'nobody' }
   site.answers['/bad-day/noticed'] = noticed
   site.answers['POST /auth/sign-out-others'] = { signed_out: 2 }
   try {

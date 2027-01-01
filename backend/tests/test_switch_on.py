@@ -332,6 +332,8 @@ def test_reading_the_battery(monkeypatch, shown, expected):
 @pytest.mark.parametrize("typed", ["", "yes", "0000", "whole"])
 def test_the_last_4_characters_must_be_right(real, key, typed):  # noqa: F811
     before = real.read_bytes()
+    if typed == key.fingerprint[-4:]:
+        typed = "1111"  # the key is random, so once in 65,536 times "0000" is the right answer
     code, said = apply(lambda _question: key.fingerprint if typed == "whole" else typed)
     assert code == 1 and "doesn't match" in said and "Nothing was changed" in said
     assert key.fingerprint[-4:] not in said  # it doesn't give the answer away
@@ -627,7 +629,9 @@ def leave_in_unused_space(path):
     with sqlite3.connect(path) as connection:
         connection.execute("PRAGMA secure_delete = OFF")
         connection.execute("CREATE TABLE gone (value TEXT)")
-        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 500)
+        # Enough pages that later migrations' new tables can't reuse them all: some
+        # SQLite builds (Ubuntu's) wipe a page as it's reused, and nothing would be left to find.
+        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 5000)
         connection.commit()
         connection.execute("DROP TABLE gone")
     connection.close()
