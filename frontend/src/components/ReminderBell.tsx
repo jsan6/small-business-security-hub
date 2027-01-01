@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   DatabaseBackup,
   Globe,
+  HeartHandshake,
   Hourglass,
   KeyRound,
   Laptop,
@@ -57,6 +58,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Your email address': 'Your email address',
   Overview: 'Overview',
   'Online accounts': 'Online accounts',
+  'Family helper': 'your helpers',
   Network: 'Network',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
@@ -80,6 +82,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   new_sign_in: LogIn,
   bad_day: LifeBuoy,
   breach: ShieldAlert,
+  helper_waiting: HeartHandshake,
   email_unconfirmed: AtSign,
   network_new: Wifi,
   network_weakness: ShieldAlert,
