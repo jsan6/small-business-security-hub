@@ -838,6 +838,31 @@ class DomainScan(WorkspaceScoped, Base):
     )
 
 
+class ServerDoorCheck(WorkspaceScoped, Base):
+    """Which doors are open on the server a domain points to: one row for each domain (server_doors.py)."""
+
+    __tablename__ = "server_door_checks"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    domain_id: Mapped[int] = mapped_column(
+        ForeignKey("domains.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+
+    # Every check is agreed to by itself: this is the latest one.
+    agreed_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # When the server was last touched: at most once an hour.
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # {address, open, answered, should_be_open}. Read it as .results; it's stored encrypted (sealing.py).
+    results_stored: Mapped[dict | str] = mapped_column("results", JSON, nullable=False)
+    results = sealed_property("results")
+    results_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class MobileDevice(WorkspaceScoped, Base):
     """A phone or tablet, checked by hand (see mobile_checks.py). Nothing is read from it.
 

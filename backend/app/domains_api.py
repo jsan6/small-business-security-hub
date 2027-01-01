@@ -5,6 +5,9 @@
   DELETE /domains/{id}            Remove it and its results (owners)
   POST   /domains/{id}/verify     Look for this workspace's TXT record (owners)
   POST   /domains/{id}/scans      Run a basic or verified check (owners)
+  GET    /domains/{id}/doors      Which doors are open on its server (owners, like the next two)
+  POST   /domains/{id}/doors      Check them, after proving the server is yours again (server_doors.py)
+  PATCH  /domains/{id}/doors      Which ones should be open
 
 Verification belongs to the workspace that did it: each workspace has its own
 code for a domain, and another workspace's record doesn't count. A verified
@@ -13,17 +16,19 @@ check looks for the record again first, and drops verification if it's gone.
 
 import secrets
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import models, schemas, sealing
+from . import models, schemas, sealing, server_doors
 from .audit import Audit
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
 from .domain_checks import as_dicts, run_scan, score
-from .domain_network import DomainNetwork, DomainRefused, LookupFailed, validate_domain
+from .domain_network import DomainNetwork, DomainRefused, FetchFailed, LookupFailed, validate_domain
 from .security import LoginLimiter
 
 MAX_DOMAINS = 20
@@ -42,6 +47,11 @@ router = APIRouter(prefix="/domains", tags=["domains"])
 def get_domain_network() -> DomainNetwork:
     """The real network. Tests override this dependency with a fake."""
     return DomainNetwork()
+
+
+def get_server_network() -> server_doors.ServerNetwork:
+    """The real network. Tests override this dependency with a fake."""
+    return server_doors.ServerNetwork()
 
 
 def _get(db: Session, domain_id: int) -> models.Domain:
@@ -267,3 +277,95 @@ def run_check(
     db.commit()
     db.refresh(scan)
     return _read_scan(scan)
+
+
+# -----------------------------------------
+# Open doors on its server (owners)
+# -----------------------------------------
+
+class ServerDoorsAgree(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # "This server is mine, or I'm allowed to check it." There's no other value.
+    this_server_is_mine: Literal[True]
+
+
+class ServerDoorsPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    should_be_open: list[Literal[tuple(server_doors.DOORS)]] = Field(max_length=len(server_doors.DOORS))
+
+
+@router.get("/{domain_id}/doors")
+def read_doors(domain_id: int, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner)):
+    return server_doors.describe(server_doors.of(db, _get(db, domain_id).id), models.utc_now())
+
+
+@router.patch("/{domain_id}/doors")
+def set_doors(
+    domain_id: int, payload: ServerDoorsPolicy, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner),
+):
+    check = server_doors.of(db, _get(db, domain_id).id)
+    if check is None or check.results_at is None:
+        raise HTTPException(409, "Check the server first.")
+    if server_doors.read(check) is None:
+        raise HTTPException(409, "These results can't be read, so they can't be changed.")
+    server_doors.should_be_open(check, payload.should_be_open)
+    db.commit()
+    return server_doors.describe(check, models.utc_now())
+
+
+@router.post("/{domain_id}/doors")
+def check_doors(
+    domain_id: int,
+    payload: ServerDoorsAgree,
+    db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+    network: server_doors.ServerNetwork = Depends(get_server_network),
+):
+    domain = _get(db, domain_id)
+    name, record, key = domain.name, _record(domain), f"workspace:{owner.workspace_id}"
+    if domain.verified_at is None:
+        raise HTTPException(403, f"Verify {name} first.")
+    now = models.utc_now()
+    if (wait := server_doors.describe(server_doors.of(db, domain_id), now)["again_in"]):
+        raise _wait(wait, "A server's doors can be checked at most once an hour.")
+    if wait := verify_limiter.retry_after(key, key):
+        raise _wait(wait, "Too many attempts.")
+    verify_limiter.record_failure(key, key)  # counts every attempt
+    if not server_doors.claim(db, domain_id, owner.id, now):
+        raise _wait(60 * 60, "A server's doors can be checked at most once an hour.")
+    audit.log(
+        "domain.doors", f"Said the server of {name} is theirs, and agreed to check which doors are open",
+        entity_type="domain", entity_id=domain_id,
+    )
+    db.commit()  # nobody else has to wait while the server is asked
+
+    def refuse(status: int, message: str) -> HTTPException:
+        """Not one door was tried, so trying again needn't wait an hour."""
+        if check := server_doors.of(db, domain_id):
+            check.started_at = None
+            db.commit()
+        return HTTPException(status, message)
+
+    try:
+        if not _has_record(network, domain):
+            _lose_verification(db, domain, audit)
+            raise refuse(409, f"The verification record is no longer at {name}, so it isn't verified any more. Add it back and verify again.")
+        db.commit()
+        address = server_doors.proved_address(network, name, record)
+    except LookupFailed:
+        raise refuse(503, f"Couldn't confirm {name}'s verification record just now. Try again in a minute.") from None
+    except (server_doors.NotProved, DomainRefused) as error:
+        raise refuse(422, str(error)) from None
+    except FetchFailed:
+        raise refuse(422, f"{name} has no address to check.") from None
+
+    results = server_doors.look(network, address)
+    check = server_doors.of(db, domain_id)
+    if check is None:
+        raise HTTPException(404, "Domain not found")  # removed in the meantime
+    server_doors.keep(check, results, models.utc_now())
+    db.commit()
+    return server_doors.describe(check, models.utc_now())

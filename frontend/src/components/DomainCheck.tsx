@@ -30,6 +30,7 @@ import { ago } from '../utils/dates'
 import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import ServerDoors from './ServerDoors'
 import { useLoading } from '../utils/useLoading'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
@@ -518,6 +519,8 @@ function DomainDetail({
           )}
         </section>
       )}
+
+      {canManage && domain.verified_at && <ServerDoors domain={domain} />}
 
       <ScoreHistory domain={domain} />
     </div>

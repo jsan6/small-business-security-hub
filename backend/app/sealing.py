@@ -319,6 +319,7 @@ SEALED_COLUMNS = {
     "users": ("two_step_secret",),
     "network_devices": ("seen",),  # what a scan found: hardware addresses, names, announcements
     "network_people": ("name",),
+    "server_door_checks": ("results",),
     "network_door_checks": ("results",),  # which doors are open
     "device_reports": ("checks",),
     "mobile_checks": ("answers",),
@@ -403,6 +404,7 @@ def register(models) -> None:
     _seal_when_saved(models.NetworkDevice, "seen")
     _seal_when_saved(models.NetworkPerson, "name")
     _seal_when_saved(models.NetworkDoorCheck, "results")
+    _seal_when_saved(models.ServerDoorCheck, "results")
     _seal_when_saved(models.User, "two_step_secret")
     _seal_when_saved(models.DeviceReport, "checks")
     _seal_when_saved(models.MobileCheck, "answers")
