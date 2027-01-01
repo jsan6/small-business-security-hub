@@ -39,6 +39,19 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
     }
   }
 
+  // What's folded isn't looked at above, and "Show less" only exists once something is open.
+  for (const name of PAGES) {
+    for (const width of [undefined, 390]) {
+      test(`${name}${width ? ' on a phone' : ''}, with everything opened`, () => open(name, async (page) => {
+        for (let round = 0; round < 3; round++) { // what opens can have more to open
+          await page.run(`[...document.querySelectorAll('main details:not([open]) > summary, main button[aria-expanded=false]')].filter((e) => e.checkVisibility()).forEach((e) => e.click())`)
+          await new Promise((done) => setTimeout(done, 200))
+        }
+        assert.deepEqual(await page.run(AUDIT), [])
+      }, width))
+    }
+  }
+
   // Bad Day Mode is several screens on one page, so each is looked at on the way through.
   for (const path of ['', 'hacked']) {
     for (const width of [undefined, 390]) {

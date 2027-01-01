@@ -45,7 +45,7 @@ export function BackToOneLine({ name, onClose }: { name: string; onClose: () => 
   const button = useRef<HTMLButtonElement>(null)
   useLayoutEffect(() => button.current?.focus(), [])
   return (
-    <button ref={button} type="button" aria-expanded aria-label={`Show less about ${name}`} onClick={onClose} className="mb-3 inline-flex min-h-6 items-center gap-1 text-sm font-medium text-cyan-300 hover:underline">
+    <button ref={button} type="button" aria-expanded aria-label={`Show less about ${name}`} onClick={onClose} className="mb-3 inline-flex items-center sm:pointer-fine:min-h-6 gap-1 text-sm font-medium text-cyan-300 hover:underline">
       <ChevronDown size={15} className="rotate-180" aria-hidden="true" /> Show less
     </button>
   )
