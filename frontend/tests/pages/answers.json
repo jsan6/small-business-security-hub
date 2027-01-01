@@ -472,7 +472,7 @@
    {"name": "security-hub-pre-upgrade-20261229-090000.db", "kind": "pre-upgrade", "created_at": "2026-12-29T09:00:00Z", "size_bytes": 400000, "before_encryption": true}
   ]
  },
- "/overview": {
+ "/overview": { "up": {"score": 47, "things": [{"kind": "risk", "page": "Risk Register", "name": "Old laptop without updates", "count": null, "control": null, "gain": 5}, {"kind": "control", "page": "Security Assessments", "name": null, "count": null, "control": "AC-01", "gain": 3}, {"kind": "computer", "page": "Devices", "name": "MacBook Air", "count": 1, "control": null, "gain": 2}]},
   "score": {
    "score": 37,
    "controls_points": 2,

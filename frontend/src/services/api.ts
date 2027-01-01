@@ -981,9 +981,23 @@ export interface ScorePoint {
   score: number
 }
 
+/** Something that raises the security score (backend/app/score_up.py). */
+export interface ScoreThing {
+  kind: 'account' | 'computer' | 'phone' | 'late' | 'risk' | 'control' | 'question'
+  page: 'Online accounts' | 'Devices' | 'Remediation' | 'Risk Register' | 'Security Assessments'
+  /** Its name or title. Null for the checklist's own controls: those titles are in data/controls.ts. */
+  name: string | null
+  count: number | null
+  control: string | null
+  /** On top of the ones before it. */
+  gain: number
+}
+
 export interface OverviewData {
   /** Null until at least one control has been assessed. */
   score: SecurityScore | null
+  /** The score once all of these are done, worked out by the real scoring. Null without a score. */
+  up: { score: number; things: ScoreThing[] } | null
   /** Changes in the window, plus the value in force when it began. */
   history: ScorePoint[]
 }

@@ -51,12 +51,17 @@ def work_out(accounts: Iterable[dict]) -> int | None:
     return round(100 * earned / possible) if answered >= NEEDED else None
 
 
-def latest(db: Session) -> int | None:
-    """This workspace's score as things are now. An account that can't be read is left out."""
-    found = []
+def read(db: Session) -> dict[int, dict]:
+    """Each account's details, by its number. One that can't be read is left out."""
+    found = {}
     for account in db.scalars(select(models.OnlineAccount)):
         try:
-            found.append(account.details)
+            found[account.id] = account.details
         except sealing.Unreadable as error:
             sealing.log_unreadable(error)
-    return work_out(found)
+    return found
+
+
+def latest(db: Session) -> int | None:
+    """This workspace's score as things are now."""
+    return work_out(read(db).values())

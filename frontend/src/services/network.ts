@@ -164,6 +164,8 @@ export interface NetworkScore {
     checks: { key: string; worth: number; points: number | null; done: number | null; of: number | null }[]
   }[]
   fixes: NetworkFix[]
+  /** The score once all of those are done. Null without a score. */
+  after: number | null
   /** When this server got the public list of known weaknesses. Null without one. */
   weakness_list: string | null
   trend: { change: number; same_checks: boolean } | null
