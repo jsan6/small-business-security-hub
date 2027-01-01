@@ -130,6 +130,7 @@ function Details({ device, devices, people, actions, giving }: {
       </div>
 
       <Doors device={device} actions={actions} />
+      <button type="button" aria-label={`Device passport of ${device.called}`} onClick={() => actions.passport(device.id)} className={linkButton}>Device passport: everything on one page, to read or print</button>
     </div>
   )
 }
