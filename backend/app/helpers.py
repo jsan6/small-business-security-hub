@@ -37,7 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import models, score
+from . import email_codes, models, score
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -229,6 +229,9 @@ def whom_i_help(db: Session = Depends(get_db), user: models.User = Depends(curre
 
 @router.post("/helping", status_code=201)
 def offer_help(payload: HelperCode, request: Request, db: Session = Depends(get_db), user: models.User = Depends(current_user)):
+    if problem := email_codes.why_not_proven(user):
+        # The home decides by this address whether it's really the person they asked.
+        raise HTTPException(409, problem)
     client = request.client.host if request.client else "unknown"
     if wait := code_limiter.retry_after(f"user:{user.id}", client):
         raise HTTPException(429, "Too many tries. Try again later.", headers={"Retry-After": str(wait)})

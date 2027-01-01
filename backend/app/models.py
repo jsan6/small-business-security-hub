@@ -363,6 +363,11 @@ class User(WorkspaceScoped, Base):
 
     # That code was caught on this computer instead of sent, so it only counts
     # while emails are still caught.
+    @property
+    def email_proven(self) -> bool:
+        """Confirmed with a code that was really sent there."""
+        return self.email_confirmed_at is not None and not self.email_confirmed_locally
+
     email_confirmed_locally: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false(), nullable=False
     )
@@ -375,7 +380,7 @@ class EmailCode(Base):
 
     id: Mapped[int] = mapped_column(Id, primary_key=True)
 
-    # "confirm", and later "reset" and "change".
+    # "confirm", "reset", "change" or "watch".
     purpose: Mapped[str] = mapped_column(String(10), nullable=False)
 
     # Empty if someone asked for a password reset for an email that has no account.
@@ -389,7 +394,8 @@ class EmailCode(Base):
     # SHA-256 of a random value in the cookie of the browser that asked. Empty if it was signed in.
     browser_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
 
-    # Where the code goes when someone is changing their email. Readable, like users.email.
+    # Where the code goes when someone is changing their email, or wants another address watched
+    # for data breaches. Readable, like users.email.
     new_address: Mapped[str | None] = mapped_column(String(254), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
@@ -1009,7 +1015,7 @@ class BreachWatch(WorkspaceScoped, Base):
     id: Mapped[int] = mapped_column(Id, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
 
-    # {address, breaches: [{name, title, domain, date, leaked, new}]}.
+    # {address, proven_at, breaches: [{name, title, domain, date, leaked, new}]}.
     # Read it as .details; the stored value is encrypted (sealing.py).
     details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
     details = sealed_property("details")

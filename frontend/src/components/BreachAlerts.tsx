@@ -2,8 +2,9 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { ShieldAlert } from 'lucide-react'
 
 import { apiErrorMessage } from '../services/api'
-import { getBreachWatches, markBreachesSeen, stopWatching, watchAddress, type Breach, type BreachWatch, type BreachWatches } from '../services/breachWatch'
+import { finishWatching, getBreachWatches, markBreachesSeen, stopWaiting, stopWatching, watchAddress, type Breach, type BreachWatch, type BreachWatches } from '../services/breachWatch'
 import { ago } from '../utils/dates'
+import { EmailedCode } from './EmailAddress'
 
 const SITE = 'https://haveibeenpwned.com'
 const link = 'text-sm font-medium text-cyan-300 hover:underline disabled:opacity-60'
@@ -80,29 +81,32 @@ export default function BreachAlerts({ email }: { email: string }) {
 
   if (!page || (!page.on && page.watches.length === 0)) return null
 
-  async function trying(work: () => Promise<BreachWatch[]>, done: string) {
+  async function trying(work: () => Promise<Partial<BreachWatches>>, done: string) {
     setBusy(true)
     setError('')
     try {
-      const watches = await work()
-      setPage((now) => now && { ...now, watches })
+      const changed = await work()
+      setPage((now) => now && { ...now, ...changed })
       setSaid(done)
     } catch (problem) {
       setError(apiErrorMessage(problem, 'That didn’t work. Try again.'))
+      getBreachWatches().then(setPage, () => {}) // how many tries are left
     } finally {
       setBusy(false)
     }
   }
-  const { watches } = page
+  const { watches, waiting } = page
+  const other = address.trim().toLowerCase() !== (page.proven ?? '').toLowerCase()
+  const WATCHING = 'We’ll tell you in the bell when it’s in a new breach.'
 
   function add(event: FormEvent) {
     event.preventDefault()
     void trying(async () => {
-      const added = await watchAddress(address.trim())
+      const now = await watchAddress(address.trim())
       setAgreed(false)
       setAddress('')
-      return [...watches, added]
-    }, 'We’ll tell you in the bell when it’s in a new breach.')
+      return now
+    }, other ? 'A code is on its way to that address.' : WATCHING)
   }
 
   return (
@@ -119,27 +123,41 @@ export default function BreachAlerts({ email }: { email: string }) {
             <Watched key={watch.id} watch={watch} on={page.on}
               onSeen={() => void trying(async () => {
                 const seen = await markBreachesSeen(watch.id)
-                return watches.map((one) => (one.id === seen.id ? seen : one))
+                return { watches: watches.map((one) => (one.id === seen.id ? seen : one)) }
               }, 'Good. The reminder is gone.')}
               onStop={() => void trying(async () => {
                 await stopWatching(watch.id)
-                return watches.filter((one) => one.id !== watch.id)
+                return { watches: watches.filter((one) => one.id !== watch.id) }
               }, 'Stopped. What we found for it is deleted.')} />
           ))}
         </ul>
       )}
-      {page.on && watches.length < page.most && (
+      {page.on && waiting && (
+        <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-4">
+          <EmailedCode key={waiting.reference} waiting={waiting} where={waiting.address} label="Watch this address" busy={busy}
+            onCode={(code) => void trying(() => finishWatching(code), WATCHING)}>
+            <button type="button" disabled={busy} onClick={() => void trying(stopWaiting, 'OK, that address isn’t watched.')} className={secondary}>Never mind</button>
+          </EmailedCode>
+        </div>
+      )}
+      {page.on && !waiting && watches.length < page.most && !page.can_send && !page.proven && (
+        <p>Only an address that’s confirmed can be watched, and this Security Hub can’t send email yet. Whoever runs it can set that up.</p>
+      )}
+      {page.on && !waiting && watches.length < page.most && (page.can_send || page.proven) && (
         <form onSubmit={add} aria-label="Watch an email address" className="space-y-3 rounded-xl border border-slate-800 bg-[#0d1524] p-4">
           <div>
             <label htmlFor={addressId} className="block font-medium text-slate-200">Your email address</label>
             <input id={addressId} type="email" required maxLength={254} value={address} onChange={(event) => setAddress(event.target.value)}
-              className="mt-1 block w-full max-w-md rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100" />
+              aria-describedby={`${addressId}-how`} className="mt-1 block w-full max-w-md rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100" />
+            <p id={`${addressId}-how`} className="mt-1 text-slate-400">
+              {page.can_send ? 'We email a code there first, to make sure that it’s yours. Your own confirmed address needs none.' : 'Only your own confirmed address, because this Security Hub can’t send email to others yet.'}
+            </p>
           </div>
           <label className="flex items-start gap-3">
             <input type="checkbox" required checked={agreed} onChange={(event) => setAgreed(event.target.checked)} className="mt-1 h-5 w-5 shrink-0" />
             <span>This address is mine, and it may be sent to <Source />, a service outside Security Hub, once a day until I stop it.</span>
           </label>
-          <button type="submit" disabled={busy || !agreed || !address.trim()} className={secondary}>Watch this address</button>
+          <button type="submit" disabled={busy || !agreed || !address.trim()} className={secondary}>{other ? 'Email me a code' : 'Watch this address'}</button>
         </form>
       )}
       <p className="text-xs leading-5 text-slate-400">

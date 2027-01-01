@@ -10,7 +10,8 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from sqlalchemy import select, text
 
-from app import breach_watch, database, models, sealing, web
+from app import breach_watch, database, email_codes, models, sealing, web
+from tests.test_email_codes import post  # noqa: F401  (a fixture: a mail server that keeps everything)
 from tests.test_network import PASSWORD, Place, places  # noqa: F401
 
 KEY = "0123456789abcdef0123456789abcdef"
@@ -74,8 +75,26 @@ def home(places, monkeypatch) -> Place:  # noqa: F811
     return place
 
 
-def watch(client, address="pat@example.com", **more):
+@pytest.fixture(autouse=True)
+def mailbox(post):  # noqa: F811
+    email_codes.reset()
+    watch.mail = post
+    yield post
+    watch.mail = None
+    email_codes.reset()
+
+
+def ask(client, address="pat@example.com", **more):
     return client.post("/breach-watch", json={"address": address, "agreed": True, **more})
+
+
+def watch(client, address="pat@example.com"):
+    """Ask, and type in the code that's emailed to it."""
+    email_codes.reset()  # the limit on emails has a test of its own
+    answer = ask(client, address)
+    if answer.status_code != 201 or answer.json()["waiting"] is None:
+        return answer
+    return client.post("/breach-watch/code", json={"code": watch.mail.code(answer.json()["waiting"]["address"])})
 
 
 def page(client):
@@ -99,7 +118,7 @@ def test_off_means_nothing_is_kept_or_sent(home, site, monkeypatch, settings):
     monkeypatch.delenv("HIBP_API_KEY")
     for name, value in settings.items():
         monkeypatch.setenv(name, value)
-    assert page(home.owner) == {"on": False, "most": 5, "watches": []}
+    assert page(home.owner) == {"on": False, "most": 5, "watches": [], "proven": None, "can_send": True, "waiting": None}
     assert watch(home.owner).status_code == 409
     assert breach_watch.run_due() == 0 and site.asked == []
     assert home.owner.get("/privacy").json()["breach_alerts"] is False
@@ -177,7 +196,8 @@ def test_at_most_once_a_day(home, site):
 def test_nobody_else_sees_it_also_not_an_owner(home, site):
     sam = home.member()
     site.breaches["sam@example.com"] = []
-    made = watch(sam, "sam@example.com").json()
+    assert watch(sam, "sam@example.com").status_code == 201
+    (made,) = page(sam)["watches"]
     a_day_later(home)
     site.breaches["sam@example.com"] = [SHOP]
     breach_watch.run_due()
@@ -191,9 +211,89 @@ def test_nobody_else_sees_it_also_not_an_owner(home, site):
     assert "MadeUpShop" in sam.post("/account/export", json={"password": PASSWORD}).text
 
 
+# -----------------------------------------
+# Only an address they showed is theirs
+# -----------------------------------------
+
+def confirm(home, client, locally=False):
+    me = client.get("/auth/me").json()
+    with home.db() as db:
+        person = db.get(models.User, me["id"])
+        person.email_confirmed_at, person.email_confirmed_locally = models.utc_now(), locally
+        db.commit()
+    return me["email"]
+
+
+def test_someone_elses_address_is_never_looked_up(home, site, mailbox):
+    """The attack: type a neighbour's address, to learn where they have accounts."""
+    site.breaches["neighbour@example.com"] = [SHOP]
+    asked = ask(home.owner, "neighbour@example.com")
+    assert asked.status_code == 201 and asked.json()["watches"] == [] and asked.json()["waiting"]["address"] == "neighbour@example.com"
+    real = mailbox.code("neighbour@example.com")
+    wrong = "00000000" if real != "00000000" else "11111111"
+    answers = [home.owner.post("/breach-watch/code", json={"code": wrong}) for _ in range(5)]
+    assert [one.status_code for one in answers] == [400] * 5
+    assert home.owner.post("/breach-watch/code", json={"code": real}).status_code == 400  # too late, even for the right one
+    breach_watch.run_due()
+    assert site.asked == [] and page(home.owner)["watches"] == []
+    assert real not in asked.text + "".join(one.text for one in answers)
+
+
+def test_one_that_was_never_proven_isnt_looked_up_either(home, site):
+    """Such as one from before this was asked."""
+    with home.db() as db:
+        db.add(models.BreachWatch(user_id=home.owner.get("/auth/me").json()["id"], details={"address": "neighbour@example.com", "breaches": []}))
+        db.commit()
+    assert breach_watch.run_due() == 0 and site.asked == []
+
+
+def test_your_own_confirmed_address_needs_no_second_code(home, site, mailbox):
+    address = confirm(home, home.owner)
+    assert page(home.owner)["proven"] == address
+    added = ask(home.owner, address.upper())
+    assert added.status_code == 201 and added.json()["waiting"] is None and added.json()["watches"][0]["address"] == address
+    assert mailbox.sent == [] and len(site.asked) == 1
+
+
+def test_a_code_that_was_only_kept_on_this_computer_shows_nothing(home, site, monkeypatch):
+    address = confirm(home, home.owner, locally=True)
+    monkeypatch.setenv("EMAIL_MODE", "catch")
+    monkeypatch.delenv("SECURITY_HUB_HOSTED", raising=False)
+    assert page(home.owner)["proven"] is None and page(home.owner)["can_send"] is False
+    for typed in (address, "neighbour@example.com"):
+        refused = ask(home.owner, typed)
+        assert refused.status_code == 409 and "confirmed" in refused.json()["detail"]
+    assert site.asked == []
+
+
+def test_nobody_else_can_type_the_code_and_it_can_be_stopped(home, site, mailbox):
+    sam = home.member()
+    ask(home.owner, "pat@example.com")
+    code = mailbox.code("pat@example.com")
+    assert sam.post("/breach-watch/code", json={"code": code}).status_code == 400
+    assert home.owner.delete("/breach-watch/code").json()["waiting"] is None
+    assert home.owner.post("/breach-watch/code", json={"code": code}).status_code == 400
+    assert site.asked == []
+
+
+def test_it_cant_be_used_to_flood_a_mailbox(home, site, mailbox):
+    email_codes.reset()  # signing up sent one already
+    got = [ask(home.owner, f"neighbour{number}@example.com").status_code for number in range(5)]
+    assert got == [201] * 4 + [429]
+
+
+def test_the_code_works_once_and_says_what_its_for(home, site, mailbox):
+    assert watch(home.owner).status_code == 201
+    said = mailbox.last("pat@example.com")
+    assert "data breach" in said and "Ignore this email" in said and "http" not in said
+    assert home.owner.post("/breach-watch/code", json={"code": mailbox.code("pat@example.com")}).status_code == 400
+    assert len(page(home.owner)["watches"]) == 1
+
+
 def test_it_goes_when_they_stop_or_leave(home, site):
     sam = home.member()
-    number = watch(sam, "sam@example.com").json()["id"]
+    watch(sam, "sam@example.com")
+    number = page(sam)["watches"][0]["id"]
     assert sam.delete(f"/breach-watch/{number}").status_code == 204 and page(sam)["watches"] == []
     watch(sam, "sam@example.com")
     assert home.owner.delete(f"/users/{sam.get('/auth/me').json()['id']}").status_code in (200, 204)

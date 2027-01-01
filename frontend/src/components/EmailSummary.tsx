@@ -123,7 +123,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
 
   const on = settings?.weekly_summary ?? false
   const available = settings?.available ?? false
-  const canTurnOn = available || on
+  const canTurnOn = (available && settings?.confirmed) || on
 
   return (
     <section aria-labelledby="email-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
@@ -165,6 +165,13 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
               </details>
             )}
           </div>
+        )}
+
+        {settings && available && !settings.confirmed && (
+          <p className="rounded-lg border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-50">
+            Confirm your email address first, higher on this page. Until then nothing is sent, in case there’s a typing
+            mistake in it and it’s someone else’s.
+          </p>
         )}
 
         {settings && (
@@ -256,7 +263,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
               <button
                 type="button"
                 onClick={() => void sendTest()}
-                disabled={!available || busy !== ''}
+                disabled={!available || !settings.confirmed || busy !== ''}
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send size={16} aria-hidden="true" />

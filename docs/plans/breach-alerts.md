@@ -4,7 +4,7 @@
 
 ## What it does
 
-Someone types their own email address and ticks a yes. Once a day the server asks [Have I Been Pwned](https://haveibeenpwned.com) whether that address is in a data breach. What was known before they started is shown. A newer breach rings the bell, with what leaked and what to do.
+Someone types their own email address and ticks a yes. If it isn't the confirmed address of their account, we email a code to it first. Once a day the server asks [Have I Been Pwned](https://haveibeenpwned.com) whether that address is in a data breach. What was known before they started is shown. A newer breach rings the bell, with what leaked and what to do.
 
 ## What's sent
 
@@ -30,7 +30,7 @@ Read on their [subscription page](https://haveibeenpwned.com/Subscription) on De
 | They say | Here |
 |---|---|
 | Allowed in a product you charge for, for your own users' addresses | That's what this is |
-| Not for looking up people who didn't ask | You have to say the address is yours. **We can't prove it is.** Sending a code to it first would, and is worth adding before strangers can sign up |
+| Not for looking up people who didn't ask | You have to show that the address is yours: it's your account's confirmed address, or you typed in a code that was emailed to it. Until then it's never looked up. This needs email to be set up on the server |
 | Name them, with a link, wherever results are shown | On the page, always |
 | Not a search engine for breaches | It only watches, and adds what to do next |
 | Don't share the key | It's read from a setting, and never logged or shown |

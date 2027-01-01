@@ -248,6 +248,15 @@ class UserRead(BaseModel):
     last_login_at: datetime | None
     # When two-step sign-in was turned on; empty when it's off.
     two_step_enabled_at: datetime | None = None
+    email_proven: bool = Field(default=False, exclude=True)
+
+    @computed_field
+    @property
+    def email_unconfirmed(self) -> bool:
+        """They typed this address, and nobody has shown yet that it's theirs. Only where that could be done: email is set up."""
+        from .email_sender import delivery
+
+        return not self.email_proven and delivery() == "sent"
 
 
 class MeRead(UserRead):
@@ -995,6 +1004,8 @@ class EmailSettingsRead(BaseModel):
     # Whether this server can send email at all (set up by whoever runs it).
     available: bool
     problem: str | None
+    # Whether this person's address is confirmed: nothing is sent before that.
+    confirmed: bool
     weekly_summary: bool
     time_zone: str
     last_sent_at: datetime | None

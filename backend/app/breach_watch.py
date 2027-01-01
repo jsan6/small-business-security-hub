@@ -1,7 +1,10 @@
 """Breach alerts: "your email appeared in a new data breach". Switched OFF unless whoever runs the server turns it on.
 
   GET    /breach-watch        your watched addresses, and whether this is on. Nobody else's, also for an owner
-  POST   /breach-watch        {address, agreed: true}: watch one. `agreed` is the yes to sending it out
+  POST   /breach-watch        {address, agreed: true}: watch one. `agreed` is the yes to sending it out.
+                              Your own confirmed address at once, any other after the code that's emailed to it
+  POST   /breach-watch/code   {code}: the code from that email
+  DELETE /breach-watch/code   never mind that other address
   PATCH  /breach-watch/{id}   {seen: true}: dealt with, so the bell stops
   DELETE /breach-watch/{id}   stop, and forget what was found
 
@@ -10,7 +13,7 @@ To be on it needs both BREACH_ALERTS=on and HIBP_API_KEY (a paid key: docs/plans
 What leaves this server: the watched address itself, over HTTPS, to Have I Been
 Pwned's API, once a day, and again an hour later only if there was no answer.
 Nothing says whose it is. Only addresses that someone agreed to, one by one, and
-said are theirs: Have I Been Pwned's terms don't allow looking up people who didn't ask.
+showed are theirs with a code sent there, so nobody can look up someone else's: Have I Been Pwned's terms don't allow looking up people who didn't ask.
 https://haveibeenpwned.com/API/v3 and https://haveibeenpwned.com/TermsOfUse
 
 What it found before you started is shown, but only newer breaches ring the
@@ -31,15 +34,16 @@ from http.client import HTTPConnection, HTTPSConnection
 from typing import Annotated, Literal
 from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import models, sealing, tenancy
+from . import data_key, email_codes, email_sender, models, sealing, tenancy
 from .audit import Audit
-from .auth import current_user, get_audit
+from .auth import _client_id, current_user, get_audit
 from .database import get_db
+from .security import plain_email
 
 logger = logging.getLogger("security_hub.breach_watch")
 
@@ -161,8 +165,8 @@ def check(watch_id: int, pause: Callable[[float], None] = time.sleep) -> bool:
     with SessionLocal() as db, tenancy.unscoped(db):
         watch = db.get(models.BreachWatch, watch_id)
         details = read(watch) if watch else None
-    if details is None or not enabled():
-        return False
+    if details is None or not details.get("proven_at") or not enabled():
+        return False  # nobody has shown that it's theirs
     with _one_at_a_time:
         wait = _last_asked + SPACING_SECONDS - time.monotonic()
         if _last_asked and wait > 0:
@@ -232,6 +236,11 @@ class WatchAdd(BaseModel):
     agreed: Literal[True]
 
 
+class WatchCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=1, max_length=40)
+
+
 class WatchChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     seen: Literal[True]
@@ -258,6 +267,37 @@ def _describe(watch: models.BreachWatch) -> dict:
     }
 
 
+def _page(db: Session, user: models.User) -> dict:
+    row = email_codes.waiting(db, user, email_codes.WATCH)
+    return {
+        "on": enabled(), "most": EACH, "watches": [_describe(watch) for watch in mine(db, user)],
+        # Your own address, if it can be watched without another code.
+        "proven": user.email if email_codes.proven(user) else None, "can_send": email_sender.delivery() == "sent",
+        "waiting": None if row is None else {
+            "address": row.new_address, "reference": email_codes.reference(row), "expires_at": row.expires_at,
+            "tries_left": row.tries_left, "not_sent": email_codes.was_not_sent(row)},
+    }
+
+
+def _room_for(db: Session, user: models.User, address: str) -> None:
+    watches = mine(db, user)
+    if len(watches) >= EACH:
+        raise HTTPException(409, f"You can watch {EACH} addresses. Take one off first.")
+    if any((read(watch) or {}).get("address") == address for watch in watches):
+        raise HTTPException(409, "You already watch that address.")
+
+
+def _start(db: Session, user: models.User, address: str, agreed_at, audit: Audit) -> int:
+    """The address is shown to be theirs."""
+    watch = models.BreachWatch(user_id=user.id, agreed_at=agreed_at, details={
+        "address": address, "proven_at": models.utc_now().isoformat(), "breaches": []})
+    db.add(watch)
+    db.flush()
+    audit.log("auth.breach_watch_on", "Agreed to check an email address of theirs for data breaches", entity_type="user", entity_id=user.id)
+    db.commit()
+    return watch.id
+
+
 def _get(db: Session, user: models.User, watch_id: int) -> models.BreachWatch:
     watch = db.scalar(select(models.BreachWatch).where(models.BreachWatch.id == watch_id, models.BreachWatch.user_id == user.id))
     if watch is None:
@@ -267,28 +307,62 @@ def _get(db: Session, user: models.User, watch_id: int) -> models.BreachWatch:
 
 @router.get("")
 def read_watches(db: Session = Depends(get_db), user: models.User = Depends(current_user)):
-    return {"on": enabled(), "most": EACH, "watches": [_describe(watch) for watch in mine(db, user)]}
+    return _page(db, user)
 
 
 @router.post("", status_code=201)
 def add_watch(
-    payload: WatchAdd, later: BackgroundTasks, db: Session = Depends(get_db),
+    payload: WatchAdd, request: Request, later: BackgroundTasks, db: Session = Depends(get_db),
     user: models.User = Depends(current_user), audit: Audit = Depends(get_audit),
 ):
     if not enabled():
         raise HTTPException(409, "Breach alerts aren't switched on here.")
-    watches = mine(db, user)
-    if len(watches) >= EACH:
-        raise HTTPException(409, f"You can watch {EACH} addresses. Take one off first.")
-    if any((read(watch) or {}).get("address") == payload.address for watch in watches):
-        raise HTTPException(409, "You already watch that address.")
-    watch = models.BreachWatch(user_id=user.id, details={"address": payload.address, "breaches": []}, agreed_at=models.utc_now())
-    db.add(watch)
-    db.flush()
-    audit.log("auth.breach_watch_on", "Agreed to check an email address of theirs for data breaches", entity_type="user", entity_id=user.id)
+    _room_for(db, user, payload.address)
+    if payload.address == user.email and email_codes.proven(user):
+        later.add_task(_check_soon, _start(db, user, payload.address, models.utc_now(), audit))
+        return _page(db, user)
+    if email_sender.delivery() != "sent":
+        # A code that's only kept on this computer shows nothing about who reads that mailbox.
+        raise HTTPException(409, email_codes.CANT_CONFIRM)
+    if not plain_email(payload.address):
+        raise HTTPException(422, "We can't send a code to that address.")
+    client = _client_id(request)
+    if wait := email_codes.retry_after(user, client):
+        raise HTTPException(429, "Too many emails for now. Try again later.", headers={"Retry-After": str(wait)})
+    email_codes.count(user, client)
+    row = email_codes.start(db, user, email_codes.WATCH, payload.address)
     db.commit()
-    later.add_task(_check_soon, watch.id)
-    return _describe(watch)
+    email_codes.send(row.id)
+    return _page(db, user)
+
+
+@router.post("/code", status_code=201)
+def finish_adding(
+    payload: WatchCode, later: BackgroundTasks, db: Session = Depends(get_db),
+    user: models.User = Depends(current_user), audit: Audit = Depends(get_audit),
+):
+    """The code from the email: now it's shown that they read that mailbox."""
+    if not enabled():
+        raise HTTPException(409, "Breach alerts aren't switched on here.")
+    row = email_codes.waiting(db, user, email_codes.WATCH)
+    address, agreed_at = (row.new_address, row.created_at) if row else ("", None)
+    if row:
+        _room_for(db, user, address)
+    try:
+        email_codes.spend(db, row, address, payload.code)
+    except email_codes.Wrong as error:
+        raise HTTPException(400, str(error)) from None
+    except data_key.DataKeyError:
+        raise HTTPException(503, "Codes can't be checked right now. Whoever runs this Security Hub can see why.") from None
+    later.add_task(_check_soon, _start(db, user, address, agreed_at, audit))
+    return _page(db, user)
+
+
+@router.delete("/code")
+def stop_adding(db: Session = Depends(get_db), user: models.User = Depends(current_user)):
+    email_codes.stop(db, user, email_codes.WATCH)
+    db.commit()
+    return _page(db, user)
 
 
 @router.patch("/{watch_id}")
