@@ -382,6 +382,7 @@ def _page(db: Session) -> dict:
         "answered_at": place.answered_at if on else None,
         "looking_again": on and network.looking_for_more(db, place, now),
         "devices": devices,
+        "changes": network.changes(db, devices) if on else None,
         "score": score,
         "people": _people(db) if on else [],
     }

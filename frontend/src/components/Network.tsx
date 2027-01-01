@@ -12,6 +12,7 @@ import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
 import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
+import Changes from './network/Changes'
 import Expected from './network/Expected'
 import Find from './network/Find'
 import NotMine from './network/NotMine'
@@ -189,6 +190,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     task.querySelector('summary')?.focus()
   }
 
+  /** Go to one device's row, wherever on the page it is. */
+  function show(device: NetworkDevice) {
+    // What isn't here now is in a closed list: finding it by name opens that.
+    setTyped(device.here ? '' : device.called)
+    focusSoon(`device-${device.id}`, `not-mine-${device.id}`, 'network-heading')
+  }
+
   function fix({ key, device }: NetworkFix) {
     setTyped('')  // the device may not be among the found ones
     if (key === 'looked') focusSoon('network-cameras', 'network-questions')
@@ -269,6 +277,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
           )}
           {!page.last_done ? devices.length > 0 && <LiveList devices={devices} /> : (
             <>
+              {page.changes && <Changes changes={page.changes} devices={devices} onShow={show} />}
               {!questions && page.score && <ScoreCard score={page.score} onFix={fix} onAnswer={showTask} />}
               {!questions && <Expected page={page} onEdit={edit} />}
               {router && (

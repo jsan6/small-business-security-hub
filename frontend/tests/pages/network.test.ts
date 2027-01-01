@@ -1225,3 +1225,40 @@ describe('Network, what an unknown device is', { concurrency: 4 }, () => {
     }))
   }
 })
+
+describe('Network, what changed since the last scan', { concurrency: 4 }, () => {
+  const before = new Date(Date.now() - 6 * 3600_000).toISOString()
+  const id = (network: Network, name: string) => device(network, name).id
+
+  test('after only one scan there’s no card', () => onNetwork(() => {}, async (page) => {
+    await page.shows('Garage camera')
+    assert.doesNotMatch(await page.text(), /What changed/)
+  }))
+
+  test('new, gone quiet and newly recognized, and each one leads to its row', () => onNetwork((network) => {
+    const quiet = device(network, 'Kitchen speaker')
+    Object.assign(quiet, { here: false, answer: 'mine', ask: false })
+    network.changes = { before, new: [id(network, 'Garage camera')], quiet: [quiet.id], quiet_carried: 2, recognized: [] }
+  }, async (page, _site, network) => {
+    await page.shows('The last scan, compared with the one before it, 6 hours ago.')
+    await page.shows('New (1)')
+    await page.shows('Gone quiet (1)')
+    await page.shows('2 other devices didn’t answer either')
+    assert.doesNotMatch(await page.text(), /Newly recognized/)
+    await page.run(`document.querySelector('[aria-label="Show Garage camera"]').click()`)
+    await page.until('the camera’s row', async () => (await focused(page)) === `device-${id(network, 'Garage camera')}`)
+    // This one is in the closed list of what isn't here now.
+    await page.run(`document.querySelector('[aria-label="Show Kitchen speaker"]').click()`)
+    await page.until('the speaker’s row', async () => (await focused(page)) === `device-${id(network, 'Kitchen speaker')}`)
+  }))
+
+  test('nothing changed: says so, and doesn’t call a missing phone nothing', () => onNetwork((network) => {
+    network.changes = { before, new: [], quiet: [], quiet_carried: 0, recognized: [] }
+  }, async (page, _site, network) => {
+    await page.shows('Nothing. The same devices answered.')
+    network.changes.quiet_carried = 1
+    await page.run(`window.comeBack = true; document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))`)
+    await page.shows('1 other device didn’t answer either')
+    assert.doesNotMatch(await page.text(), /The same devices answered/)
+  }))
+})

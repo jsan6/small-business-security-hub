@@ -165,6 +165,17 @@ export interface NetworkScore {
   trend: { change: number; same_checks: boolean } | null
 }
 
+/** What's different between the last two finished scans (backend/app/network.py). Lists of device numbers. */
+export interface NetworkChanges {
+  /** When the scan before the last one finished. */
+  before: string
+  new: number[]
+  quiet: number[]
+  /** Phones, laptops and the like: only how many, never which, because that says who's out. */
+  quiet_carried: number
+  recognized: number[]
+}
+
 export interface NetworkPage {
   agreed_at: string | null
   device_id: number | null
@@ -178,6 +189,8 @@ export interface NetworkPage {
   /** Fewer were found than you said, so the Mac looks more often today. */
   looking_again: boolean
   devices: NetworkDevice[]
+  /** Null until there have been two scans. */
+  changes: NetworkChanges | null
   /** Who a device can belong to. */
   people: NetworkPerson[]
   /** Null before the first scan. */
