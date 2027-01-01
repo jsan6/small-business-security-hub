@@ -602,13 +602,13 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
             <h2 id={headingId} className="text-lg font-semibold text-white">Security Wrapped</h2>
             <p className="text-sm text-slate-400">A look back at one month, from what's recorded.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
             <label htmlFor={monthId} className="text-sm text-slate-300">Month</label>
             <select
               id={monthId}
               value={month}
               onChange={(event) => pickMonth(event.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+              className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
             >
               {months.map((value) => (
                 <option key={value} value={value}>
@@ -620,7 +620,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Close Security Wrapped"
-              className="rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+              className="shrink-0 rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
             >
               <X size={18} aria-hidden="true" />
             </button>

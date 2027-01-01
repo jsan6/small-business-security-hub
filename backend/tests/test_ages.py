@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from sqlalchemy.orm import Session
 
-from app import ages, mobile_api, mobile_checks, models, reminders, score
+from app import ages, email_summaries, mobile_api, mobile_checks, models, reminders, score
 from tests.conftest import in_new_workspace
 from tests.databases import new_database
 
@@ -85,3 +85,59 @@ def test_devices_page_reminder_and_score_agree_about_a_phone(db, owner, monkeypa
 
     assert (page["recheck_due"], reminded) == (recheck, recheck)
     assert (page["stale"], result.self_checks_stale == 1) == (stale, stale)
+
+
+# -----------------------------------------
+# A shared server in UTC, in the evening in New York
+# -----------------------------------------
+
+def test_a_task_due_today_doesnt_lower_the_score_early_on_a_shared_server(db, owner, monkeypatch):
+    monkeypatch.setenv("SECURITY_HUB_HOSTED", "1")
+    db.add(models.ControlAssessment(control_key="AC-01", title="t", status="in_place"))
+    db.add(models.RemediationAction(title="Due today", priority="low", status="todo", due_date=LOCAL_DATE))
+    db.flush()
+    assert score.compute(db, now=EVENING).overdue_actions == 0
+    # The day has ended everywhere at noon UTC. Then it's overdue for everyone.
+    noon = datetime(2026, 12, 29, 12, tzinfo=timezone.utc)
+    assert score.compute(db, now=noon - timedelta(minutes=1)).overdue_actions == 0
+    assert score.compute(db, now=noon).overdue_actions == 1
+
+
+def test_at_home_the_computers_own_date_counts(monkeypatch):
+    monkeypatch.delenv("SECURITY_HUB_HOSTED", raising=False)
+    just_after_midnight = datetime(2026, 12, 29, 0, 1).astimezone()  # wherever this computer is
+    assert ages.shared_today(just_after_midnight) == date(2026, 12, 29)
+    assert ages.shared_today() in (date.today(), date.today() - timedelta(days=1))  # midnight may pass in between
+
+
+def test_the_months_last_evening_counts_for_that_month(db, owner):
+    """8:30 PM on December 31 in New York is already January in UTC."""
+    db.add(models.ScoreSnapshot(score=50, controls_points=1, risks_points=1, actions_points=1,
+                                recorded_at=datetime(2027, 1, 1, 1, 30, tzinfo=timezone.utc)))
+    db.flush()
+    new_year = date(2027, 1, 1)
+    morning = datetime(2027, 1, 1, 14, tzinfo=timezone.utc)
+
+    def ready(offset):
+        found = reminders.current(db, owner, new_year, morning, timedelta(hours=offset))
+        return any(item["kind"] == "wrapped" for item in found)
+
+    assert ready(-5)
+    assert not ready(0) and not ready(1)  # in London and Paris it was already January
+
+
+def test_the_weekly_email_uses_the_persons_clock_too(db, owner):
+    """Monday, February 1 in New York. The only history is from the evening before, their January."""
+    db.add(models.ScoreSnapshot(score=50, controls_points=1, risks_points=1, actions_points=1,
+                                recorded_at=datetime(2027, 2, 1, 1, 30, tzinfo=timezone.utc)))
+    db.flush()
+    morning = datetime(2027, 2, 1, 14, tzinfo=timezone.utc)
+
+    def says_so(zone):
+        pref = models.EmailPreference(user_id=owner.id, time_zone=zone)
+        label = email_summaries.KIND_LABELS["wrapped"][0]
+        summary = email_summaries.build(db, owner, pref, morning)
+        return any(line.label == label for section in summary.sections for line in section[3])
+
+    assert says_so("America/New_York")
+    assert not says_so("Europe/Paris")

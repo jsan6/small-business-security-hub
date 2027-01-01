@@ -1,8 +1,8 @@
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field, field_validator
 
 
 # -----------------------------------------
@@ -366,10 +366,20 @@ class UserCreate(BaseModel):
     temporary_password: str = Field(min_length=1, max_length=256)
 
 
+# Spaces around a name don't count, so a name can't be only spaces.
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class NameUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PersonName
+
+
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: PersonName | None = None
     role: UserRole | None = None
     is_active: bool | None = None
 
@@ -732,6 +742,8 @@ class ReminderKey(BaseModel):
 class ReminderSnooze(ReminderKey):
     # Show it again on this date (in the person's own calendar).
     until: date
+    # What date it is for them now. The server's own can be a day ahead in the evening.
+    today: date | None = None
 
 
 # -----------------------------------------

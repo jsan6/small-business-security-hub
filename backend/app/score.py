@@ -218,7 +218,7 @@ def compute(
     db: Session, today: date | None = None, profile: str | None = None, now: datetime | None = None,
 ) -> Score | None:
     """The score. `today` (the person's date) decides what's overdue; `now` decides how old checks are."""
-    today = today or date.today()
+    today = today or ages.shared_today(now)
     profile = profile or current_profile(db)
     baseline = BASELINES[profile]
     # Assessments of the other profile's checklist are kept, but don't count:

@@ -16,7 +16,8 @@ const TYPES: Record<string, string> = {
 
 // ----------------------------------------- the site
 
-export type Failure = 'error' | 'dropped' | 'silent'
+/** `detail`: refused, for this reason. */
+export type Failure = 'error' | 'dropped' | 'silent' | { status: number; detail: string }
 
 /** The built app, with made-up data recorded from a throwaway site (answers.json). */
 export async function startSite() {
@@ -37,6 +38,7 @@ export async function startSite() {
       request.on('end', () => { if (body) sent.push({ to: `${request.method} ${path}`, body: JSON.parse(body) }) })
       const failure = failing.get(path)
       if (failure === 'silent') return
+      if (typeof failure === 'object') return void response.writeHead(failure.status, { 'content-type': 'application/json' }).end(JSON.stringify(failure))
       if (failure === 'dropped') return void request.socket.destroy()
       if (failure === 'error') return void response.writeHead(500, { 'content-type': 'text/plain' }).end('Internal Server Error')
       // An answer to anything but a GET is recorded with its method: "POST /devices/pairing-codes".
@@ -166,6 +168,10 @@ export async function startBrowser() {
       run,
       until,
       open: (url: string) => send('Page.navigate', { url }, session),
+      /** No animations, as for someone who asked their computer for less motion. */
+      still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
+      /** A phone's screen, this many pixels wide. */
+      phone: (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }, session),
       /** Every text shown since the page opened. */
       seen: () => run<string[]>('[...window.seen]'),
       shows: (wanted: string, seconds?: number) => until(`“${wanted}”`, async () => (await text()).includes(wanted), seconds),
@@ -177,6 +183,8 @@ export async function startBrowser() {
         await until(`a “${name}” button`, () => run<boolean>(`Boolean(${button})`))
         await run(`${first}; ${button}.click()`)
       },
+      /** Put the browser in another time zone, such as Etc/GMT+12. */
+      zone: (timezoneId: string) => send('Emulation.setTimezoneOverride', { timezoneId }, session),
       close: () => send('Target.closeTarget', { targetId }),
     }
   }
