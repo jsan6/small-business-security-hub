@@ -3,7 +3,7 @@
 // The rules here, all checked by tests/scamCheck.test.ts:
 // - It never says that a message is safe or real: five questions can't know that.
 // - The advice is the same whatever was answered: check another way first.
-// - Nothing is typed in, saved or sent.
+// - Nothing is saved or sent. Pasting the message is a screen of its own (messageCheck.ts).
 
 export const QUESTIONS = {
   money: 'Does it ask for money, gift cards, crypto or a bank transfer?',
