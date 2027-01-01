@@ -1289,3 +1289,30 @@ describe('Network, the map', { concurrency: 4 }, () => {
     await page.until('the row', async () => (await focused(page)) === `device-${device(network, 'Garage camera').id}`)
   }))
 })
+
+describe('Network, the device passport', { concurrency: 4 }, () => {
+  const openIt = async (page: Page, name: string) => {
+    await page.shows(name)
+    await page.run(`document.querySelector(${JSON.stringify(`[aria-label="Details of ${name}"]`)}).click()`)
+    await page.run(`document.querySelector(${JSON.stringify(`[aria-label="Device passport of ${name}"]`)}).click()`)
+    await page.until('the passport', async () => (await focused(page)) === 'passport-heading')
+  }
+
+  test('everything known, what isn’t checked says so, and back to the same row', () => onNetwork(() => {}, async (page, _site, network) => {
+    await openIt(page, 'Garage camera')
+    const text = await page.text()
+    for (const part of ['Next step', 'Find out whether it’s yours', 'What it is', 'Whose it is', 'On your network', 'Checks', 'Not checked.', 'Not compared.', 'It isn’t a guarantee that this device is safe.']) assert.ok(text.includes(part), part)
+    await page.click('Back to Network')
+    await page.until('the same row', async () => (await focused(page)) === `device-${device(network, 'Garage camera').id}`)
+  }))
+
+  test('its addresses are on the screen, and printed only if you say so', () => onNetwork(() => {}, async (page, _site, network) => {
+    await openIt(page, 'Garage camera')
+    const address = device(network, 'Garage camera').hardware.toUpperCase()
+    const printed = () => page.run<boolean>(`!document.evaluate('//dd[text()="${address}"]', document, null, 9).singleNodeValue.closest('dl').className.includes('print:hidden')`)
+    await page.shows(address)
+    assert.equal(await printed(), false)
+    await page.run(`document.querySelector('main input[type=checkbox]').click()`)
+    await page.until('the addresses on paper', printed)
+  }))
+})

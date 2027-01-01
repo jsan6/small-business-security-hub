@@ -17,6 +17,7 @@ import Expected from './network/Expected'
 import Find from './network/Find'
 import NetworkMap from './network/NetworkMap'
 import NotMine from './network/NotMine'
+import Passport from './network/Passport'
 import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
 import ScanStatus from './network/ScanStatus'
@@ -114,6 +115,8 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const agreedHere = useRef(false)
   // The device whose steps are open.
   const [protecting, setProtecting] = useState<number | null>(null)
+  // The device whose own page is open.
+  const [passport, setPassport] = useState<number | null>(null)
   // What was typed to find a device.
   const [typed, setTyped] = useState('')
   // Going through the questions again.
@@ -133,6 +136,12 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     change,
     say: (text, more) => setNotice({ text, ...more }),
     protect: setProtecting,
+    passport: (id) => {
+      setNotice(null)
+      setPassport(id)
+      window.scrollTo(0, 0)
+      focusSoon('passport-heading')
+    },
     addAsset: (device) => onAddAsset(device.add_as, async (assetId) => {
       const saved = await change(() => changeDevice(device.id, { asset_id: assetId }), 'It was added, but not linked to this device.')
       if (saved) setNotice({ text: `${device.called} is in Asset Inventory, and linked.` })
@@ -231,6 +240,15 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const others = waiting.filter((device) => !isCamera(device))
   const mine = rest.filter((device) => device.answer === 'mine')
   const shared = { people: page?.people ?? [], actions, onAnswer: answer }
+
+  const shown = devices.find((device) => device.id === passport)
+  if (shown) {
+    const back = () => {
+      setPassport(null)
+      show(shown)
+    }
+    return <Passport device={shown} devices={devices} people={page?.people ?? []} onBack={back} onShow={back} />
+  }
 
   return (
     <div className="space-y-6 wrap-anywhere">
