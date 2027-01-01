@@ -1,7 +1,7 @@
-"""Public lists kept as files on this server, next to the database's folder (never in the repository).
+"""Public lists kept as files on this server, next to its data key: outside the folder with the code.
 
 A whole list is downloaded and searched here, so nothing about anyone's devices
-is ever sent out. Each download is OFF unless its own setting is "on".
+is ever sent out. Each list has a setting that turns its download "on" or "off".
 """
 
 import logging
@@ -13,8 +13,9 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from .database import BACKEND_DIR
+from . import data_key
 
 logger = logging.getLogger("security_hub")
 
@@ -23,12 +24,16 @@ MOST_BYTES = 20 * 1024 * 1024
 
 
 def folder() -> Path:
-    return Path(os.getenv("SECURITY_HUB_LISTS_DIR", BACKEND_DIR / "lists"))
+    chosen = os.getenv("SECURITY_HUB_LISTS_DIR", "").strip()
+    return Path(chosen).expanduser().absolute() if chosen else data_key.key_path().parent / "lists"
 
 
 def _fetch(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "SecurityHub"})
     with urllib.request.urlopen(request, timeout=60) as answer:
+        # Only from the site it was asked from, over https: a redirect elsewhere isn't the list.
+        if urlsplit(answer.url)[:2] != urlsplit(url)[:2]:
+            raise ValueError("sent elsewhere")
         body = answer.read(MOST_BYTES + 1)
     if len(body) > MOST_BYTES:
         raise ValueError("too big")
@@ -39,11 +44,12 @@ def _fetch(url: str) -> bytes:
 class PublicList:
     file: str
     url: str
-    setting: str  # the environment variable that turns downloading on
+    setting: str  # the environment variable that turns downloading on or off
     every: int  # seconds
     fewest: int  # fewer entries than this is an error page, or cut short
     parse: Callable[[str], dict | list]
     called: str  # in the log
+    normally: bool = False  # downloaded when the setting is missing
     _loaded: tuple | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -77,7 +83,8 @@ class PublicList:
         self._loaded = None
 
     def downloading(self) -> bool:
-        return os.getenv(self.setting, "").strip().lower() == "on"
+        chosen = os.getenv(self.setting, "").strip().lower()
+        return chosen == "on" if chosen else self.normally  # a misspelled setting is "off"
 
     def update(self, fetch=None, now: float | None = None) -> bool:
         """Download it if that's on and it's old enough. Never raises: an old list, or none, still works."""
@@ -91,7 +98,8 @@ class PublicList:
                 return False
             if tried.exists() and now - tried.stat().st_mtime < TRY_AGAIN_AFTER:
                 return False
-            path.parent.mkdir(parents=True, exist_ok=True)
+            path.parent.parent.mkdir(mode=0o700, parents=True, exist_ok=True)  # the data key's folder
+            path.parent.mkdir(exist_ok=True)
             tried.touch()
             os.utime(tried, (now, now))
             body = (fetch or _fetch)(self.url)

@@ -26,7 +26,7 @@ export default function Weakness({ device, actions }: { device: NetworkDevice; a
         This model may be affected by a known weakness
       </h4>
       <p className="mt-1">
-        {device.model} is on a public list of weaknesses that attackers have used somewhere. The list doesn’t say which
+        {device.model} is on CISA’s public list of weaknesses that attackers have used somewhere. The list doesn’t say which
         versions, so yours may be fixed already. Installing the latest update is what helps.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -56,6 +56,7 @@ export default function Weakness({ device, actions }: { device: NetworkDevice; a
                 </li>
               ))}
             </ul>
+            <p className="mt-2 text-slate-400">CISA, a US government agency, publishes this list for everyone. It isn’t involved in Security Hub and doesn’t endorse it.</p>
             {known.count > known.found.length && <p className="mt-1 text-slate-400">And {known.count - known.found.length} older.</p>}
           </>
         )}

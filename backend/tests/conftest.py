@@ -15,6 +15,8 @@ os.environ["PASSWORD_BREACH_CHECK"] = "off"
 # Never email anyone, or keep a caught email. The tests about email turn it on, with a fake sender or a
 # mail server on this machine.
 os.environ["EMAIL_MODE"] = "off"
+# Nothing is downloaded by the tests either.
+os.environ["SECURITY_HUB_WEAKNESS_LIST"] = "off"
 # Never read or make this computer's real data key. Each run gets a folder of its own.
 os.environ.pop("SECURITY_HUB_DATA_KEY", None)
 _key_folder = tempfile.TemporaryDirectory(prefix="security-hub-test-key-")

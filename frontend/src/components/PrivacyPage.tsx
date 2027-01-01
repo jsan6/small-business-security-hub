@@ -238,6 +238,7 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
                 facts.downloads_weakness_list && 'CISA’s public list of known weaknesses',
               ].filter(Boolean).join(' and ')}
               . Your devices are compared here, and nothing about them is sent.
+              {facts.downloads_weakness_list && ' CISA isn’t involved in Security Hub and doesn’t endorse it.'}
             </li>
           )}
           {facts.hosted && <li>The company that runs our server stores the database for us.</li>}

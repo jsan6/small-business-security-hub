@@ -333,6 +333,15 @@ def turn_off(db: Session) -> None:
     db.execute(update(models.NetworkMac).values(stop=True).execution_options(synchronize_session="fetch"))
 
 
+def anyone_agreed() -> bool:
+    """For the hourly job: does anyone on this server use the Network page?"""
+    from .database import SessionLocal
+    from .tenancy import unscoped
+
+    with SessionLocal() as db, unscoped(db):
+        return db.scalar(select(models.NetworkHome.id).where(models.NetworkHome.agreed_at.is_not(None)).limit(1)) is not None
+
+
 def forget_old_everywhere() -> None:
     """For the hourly job: also when no Mac scans any more."""
     from .database import SessionLocal
