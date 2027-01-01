@@ -6,7 +6,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 
 ## Before you start
 
-- [ ] The server's data key is set and backed up (section 5). A database can't be created without it, and the site won't start without it. **Blocker: the command that makes a shared server's key isn't built yet.**
+- [ ] The server's data key is set and backed up (section 5). A database can't be created without it, and the site won't start without it. To make it, on your Mac: `python -m app.manage key for-server`.
 - [ ] `SIGNUP_MODE=invite` is set, so only people with a sign-up link from the admin can create an account. If it's missing or misspelled, sign-up is closed, and the server warns at startup.
 - [ ] Your own account is the admin (`python -m app.manage make-admin you@example.com`), so you can create sign-up links on the Admin page.
 - [ ] The privacy page (`/privacy`) matches what the server stores, and `PRIVACY_CONTACT_EMAIL` is set.
@@ -36,7 +36,7 @@ Security Hub was built to run on your own computer first. Putting it on the inte
 
 - [ ] Use a managed PostgreSQL service with **automatic daily backups and point-in-time recovery** turned on, kept for at least 7 days.
 - [ ] **Match PostgreSQL versions.** CI ([ci.yml](../.github/workflows/ci.yml)) and local testing use PostgreSQL 17 for now (18 and 19 are also out). They must use the same major version as the hosting provider, so update them when the provider is chosen, and again before any major upgrade there.
-- [ ] Install the driver (`pip install -r requirements-postgres.txt`, from `backend/`) and set `DATABASE_URL` to the address the provider gives you (`postgres://…` or `postgresql://…`), with TLS required by the provider (for example `?sslmode=require`).
+- [ ] Install the exact versions that were tested, with the driver (`pip install --require-hashes -r requirements.lock -r requirements-postgres.lock`, from `backend/`), and set `DATABASE_URL` to the address the provider gives you (`postgres://…` or `postgresql://…`), with TLS required by the provider (for example `?sslmode=require`).
 - [ ] Give the app a database user that owns only Security Hub's database. Don't use the provider's admin account.
 - [ ] Make sure the database accepts connections only from the app server (private network or IP allow-list), never from the whole internet.
 - [ ] Check that the database knows every alphabet, so searches ignore capitals like É as they do on SQLite: `SELECT lower('É')` must give `é`. If it doesn't, the database was made with the `C` locale: make it again with a UTF-8 one, such as `en_US.UTF-8`.
@@ -74,11 +74,11 @@ If step 5 goes wrong, stop the site, restore the snapshot, and go back to the pr
 - [ ] Give each secret only to the service that needs it, and keep a private list of where each one lives and how to rotate it.
 - [ ] Use separate secrets for development and production. Development data should be synthetic only.
 
-## 5. The encryption key **(partly built)**
+## 5. The encryption key
 
 The key that encrypts sensitive data (`SECURITY_HUB_DATA_KEY`) has to survive anything that happens to the database, and must never travel with it.
 
-- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). The command for it isn't built yet, and is needed before the first deploy.
+- [ ] Make a key for this server only, never the one from your Mac (a shared server refuses that one). Run `python -m app.manage key for-server` on your Mac, from `backend/` with its environment active. It hands you a new key on the clipboard for your password manager, then checks the copy you saved. The key is never shown, and your Mac doesn't keep it. To replace a server's key later, add `--version 2` (one higher than the one in use).
 - [ ] Store it in the platform's secret store for the app.
 - [ ] **Back it up separately from the database**, for example in a password manager, plus a printed copy kept somewhere safe. Database backups are useless without it.
 - [ ] Never put it in the database, its backups, logs, the repository or Sentry.

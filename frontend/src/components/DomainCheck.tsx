@@ -356,7 +356,7 @@ function Verification({
   }
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-sm">
-      <h3 className="font-semibold text-white">Verify that you control {domain.name}</h3>
+      <h3 className="font-semibold text-white">Show that {domain.name} is yours</h3>
       <p className="mt-1 text-slate-400">
         The full check requests a few sensitive addresses (like /.env and /.git) to make sure they aren’t public,
         so it only runs on a domain you’ve proved is yours. Add this TXT record at {domain.name} in your DNS
