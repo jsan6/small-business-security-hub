@@ -30,7 +30,7 @@ import {
 } from 'lucide-react'
 
 import {
-  getAssets,
+  getAllAssets,
   getDashboard,
   createAsset,
   updateAsset,
@@ -63,6 +63,7 @@ import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './workspace'
 import LoadError from './components/LoadError'
 import { useLoading } from './utils/useLoading'
+import { useStartAtTop } from './utils/useStartAtTop'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -125,16 +126,21 @@ function StatusBadge({ value }: { value: string }) {
   )
 }
 
+/** How many of the newest assets the Overview shows. */
+const RECENT_ASSETS = 5
+
 interface AssetTableProps {
   assets: Asset[]
   onEdit: (asset: Asset) => void
   onDelete: (asset: Asset) => void
+  /** With nothing on the list yet: opens the form to add the first one. */
+  onAddFirst?: () => void
 }
 
-function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
+function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+    <div className="@container relative overflow-x-auto">
+      <table className="@max-2xl:stacked-table w-full text-left text-sm">
         <thead className="bg-slate-900/60 text-xs text-slate-400">
           <tr>
             <th className="px-5 py-4 font-medium">Asset</th>
@@ -161,15 +167,15 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   </div>
                 </div>
               </td>
-              <td className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
-              <td className="px-5 py-4 text-slate-400">
+              <td data-label="Type" className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
+              <td data-label="Manufacturer / Model" className="px-5 py-4 text-slate-400">
                 {asset.manufacturer || '—'}
                 {asset.model ? ` / ${asset.model}` : ''}
               </td>
-              <td className="px-5 py-4">
+              <td data-label="Criticality" className="px-5 py-4">
                 <CriticalityBadge value={asset.criticality} />
               </td>
-              <td className="px-5 py-4">
+              <td data-label="Status" className="px-5 py-4">
                 <StatusBadge value={asset.status} />
               </td>
               <td className="px-5 py-4">
@@ -177,6 +183,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   <button
                     onClick={() => onEdit(asset)}
                     title="Edit asset"
+                    aria-label={`Edit ${asset.name}`}
                     className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-cyan-500/50 hover:text-cyan-400"
                   >
                     <Pencil size={15} />
@@ -184,6 +191,7 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
                   <button
                     onClick={() => onDelete(asset)}
                     title="Delete asset"
+                    aria-label={`Delete ${asset.name}`}
                     className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-red-500/50 hover:text-red-400"
                   >
                     <Trash2 size={15} />
@@ -196,7 +204,16 @@ function AssetTable({ assets, onEdit, onDelete }: AssetTableProps) {
           {assets.length === 0 && (
             <tr>
               <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
-                No matching assets found.
+                {onAddFirst ? (
+                  <>
+                    Nothing here yet.{' '}
+                    <button type="button" onClick={onAddFirst} className="font-semibold text-cyan-300 hover:underline">
+                      Add your first device
+                    </button>
+                  </>
+                ) : (
+                  'Nothing matches your search or filters.'
+                )}
               </td>
             </tr>
           )}
@@ -251,6 +268,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
 
+  useStartAtTop(activePage)
+
   // Open the Account page and move focus to one of its sections, once it has rendered.
   function openAccountSection(headingId: string) {
     setActivePage('Account')
@@ -297,11 +316,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   useEffect(() => {
     let ignore = false
 
-    Promise.all([getDashboard(), getAssets()])
+    Promise.all([getDashboard(), getAllAssets()])
       .then(([dashboardData, assetData]) => {
         if (ignore) return
         setDashboard(dashboardData)
-        setAssets(assetData.items)
+        setAssets(assetData)
         loaded()
       })
       .catch((err) => {
@@ -573,7 +592,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
-                className="text-slate-400 lg:hidden"
+                className="-m-2 p-2 text-slate-400 lg:hidden"
               >
                 <Menu size={22} aria-hidden="true" />
               </button>
@@ -725,9 +744,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       </button>
                     </div>
                     <AssetTable
-                      assets={filteredAssets}
+                      assets={assets.slice(-RECENT_ASSETS).reverse()}
                       onEdit={openEditAsset}
                       onDelete={(asset) => void handleDelete(asset)}
+                      onAddFirst={assets.length ? undefined : () => {
+                        setActivePage('Asset Inventory')
+                        openNewAsset()
+                      }}
                     />
                   </div>
 
@@ -858,6 +881,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     assets={filteredAssets}
                     onEdit={openEditAsset}
                     onDelete={(asset) => void handleDelete(asset)}
+                    onAddFirst={assets.length ? undefined : openNewAsset}
                   />
                 </section>
                 </>

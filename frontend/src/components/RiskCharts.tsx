@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react'
-import { ArrowRight, CheckCircle2, Grid3x3, Hourglass } from 'lucide-react'
+import { ArrowRight, Grid3x3, Hourglass } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 
 import type { Risk } from '../services/api'
@@ -303,9 +303,8 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
       <p id={summaryId} className="mt-1 text-sm text-slate-400">{summary}</p>
 
       {count === 0 ? (
-        <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
-          <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
-          Nothing to age. Open risks show up here by how long since they were updated.
+        <p className="mt-4 text-sm text-slate-300">
+          Open risks show up here by how long since they were updated.
         </p>
       ) : (
         <>
