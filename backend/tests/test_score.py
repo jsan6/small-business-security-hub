@@ -259,9 +259,10 @@ def test_changes_through_the_api_are_recorded_automatically(client):
 def test_overview_returns_score_and_history(client):
     body = client.get("/overview").json()
     current = body["score"]
-    assert current["controls_max"] + current["devices_max"] + current["risks_max"] + current["actions_max"] == 100
+    parts = ("controls", "devices", "network", "risks", "actions")
+    assert sum(current[f"{part}_max"] for part in parts) == 100
     assert current["score"] == (
-        current["controls_points"] + (current["devices_points"] or 0)
+        current["controls_points"] + (current["devices_points"] or 0) + (current["network_points"] or 0)
         + current["risks_points"] + current["actions_points"]
     )
     assert body["history"][-1]["score"] == current["score"]

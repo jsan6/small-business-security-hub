@@ -26,6 +26,10 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Re-check a phone  never checked, or last checked over 90 days ago; same people
     Certificate       owners only: a checked domain's HTTPS certificate expires
                       within 21 days (urgent within 7), from its latest check
+    New on the Wi-Fi  owners only: a device found after the first day that nobody
+                      has answered for yet, one reminder each, ever. Not for one
+                      behind an extender without a name: only its address is
+                      known, and that moves from device to device
     Two-step off      anyone who hasn't turned on two-step sign-in
     Two-step alert    urgent: someone entered this person's password correctly
                       but not their two-step code, in the last 7 days. Keyed
@@ -50,7 +54,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, schemas, score, sealing, tenancy
+from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, schemas, score, sealing, tenancy
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -336,6 +340,29 @@ def _outdated_checkers(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+def _new_on_the_network(db: Session, user: models.User, offset: timedelta) -> list[dict]:
+    if user.role != "owner" or network.agreed(db) is None:
+        return []
+    where = "your Wi-Fi" if score.current_profile(db) == "personal" else "the office network"
+    found = []
+    new = select(models.NetworkDevice).where(
+        models.NetworkDevice.answer.is_(None), models.NetworkDevice.starting.is_(False),
+        models.NetworkDevice.is_router.is_(False), models.NetworkDevice.computer_id.is_(None),
+    )
+    for row in db.scalars(new.order_by(models.NetworkDevice.id)):
+        device = network.describe(row)
+        if device["through"] and not device["name"]:
+            continue
+        first_seen = (row.first_seen_at + offset).date()
+        found.append(_reminder(
+            f"network:device:{row.id}:new", "network_new", "warning",
+            f"New device on {where}: do you recognize it?",
+            f"{device['called']}, first seen {_format(first_seen)}. Open Network to say whether it's yours.",
+            "Network", first_seen,
+        ))
+    return found
+
+
 def _wrapped(db: Session, today: date, offset: timedelta = timedelta()) -> list[dict]:
     if today.day > WRAPPED_DAYS:
         return []
@@ -593,6 +620,7 @@ def current(
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
+        + _new_on_the_network(db, user, offset)
         + _wrapped(db, today, offset)
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
