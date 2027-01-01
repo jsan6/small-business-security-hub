@@ -487,6 +487,7 @@ The **Network** page shows what's connected to your home or office network, asks
 5. **Protect it.** Each device that's yours has one next step. A computer: install the checker on it. A phone or tablet: run the phone check. A camera, TV, speaker, plug or printer: a short checklist, such as updating it and giving its account a password of its own. Security Hub shows the way; you do the steps on the device or in its app, and mark them as done.
 6. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
 7. **What changed.** After the second scan, a card says what's new, what's gone quiet and what you newly recognized. It compares the last two scans and nothing older: a longer history would be a diary of who was home. For the same reason, phones, computers and devices it can't name are only counted when they're gone, never named.
+8. **Map of your network.** Near the bottom: the internet, your router, any extenders, and what's behind each, by type or by person. Choose a device to go to its row. Some extenders and mesh systems don't show what's behind them, so the map can't either.
 
 | | |
 |---|---|

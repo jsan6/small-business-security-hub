@@ -1262,3 +1262,30 @@ describe('Network, what changed since the last scan', { concurrency: 4 }, () => 
     assert.doesNotMatch(await page.text(), /The same devices answered/)
   }))
 })
+
+describe('Network, the map', { concurrency: 4 }, () => {
+  const inMap = (page: Page) => page.run<string>(`document.querySelector('[aria-labelledby="network-map"]').innerText`)
+
+  test('closed until asked for; then router, extender and devices as nested lists', () => onNetwork((network) => {
+    const extender = network.devices.find((item: Network) => !item.is_router && !item.computer && item.hardware && item.name !== 'Garage camera')
+    Object.assign(extender, { kind: 'extender', here: true })
+    Object.assign(device(network, 'Garage camera'), { through: extender.hardware, here: true })
+  }, async (page) => {
+    await page.shows('Map of your network')
+    assert.doesNotMatch(await inMap(page), /The internet/)
+    await page.click('Map of your network')
+    await page.shows('The internet')
+    assert.match(await inMap(page), /Behind it:[\s\S]*Garage camera[\s\S]*Everything else/)
+    assert.equal(await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] li li li li li button')].some((item) => item.innerText.startsWith('Garage camera'))`), true)
+    // Not only the dashed border: it's said too.
+    assert.match(await page.run<string>(`[...document.querySelectorAll('[aria-labelledby="network-map"] button')].find((item) => item.innerText.startsWith('Garage camera')).textContent`), /not recognized yet/)
+  }))
+
+  test('a device leads to its row, and it can be by person', () => onNetwork(() => {}, async (page, _site, network) => {
+    await page.click('Map of your network')
+    await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] input')][1].click()`)
+    await page.shows('Nobody in particular (')
+    await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] button')].find((item) => item.innerText.startsWith('Garage camera')).click()`)
+    await page.until('the row', async () => (await focused(page)) === `device-${device(network, 'Garage camera').id}`)
+  }))
+})

@@ -15,6 +15,7 @@ import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
 import Changes from './network/Changes'
 import Expected from './network/Expected'
 import Find from './network/Find'
+import NetworkMap from './network/NetworkMap'
 import NotMine from './network/NotMine'
 import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
@@ -305,6 +306,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                 all={devices} {...shared}
               />
               <Group id="network-not-yours" title="Not yours" devices={rest.filter((device) => device.answer === 'not_mine')} all={devices} {...shared} />
+              <NetworkMap devices={devices} people={page.people} onShow={show} />
               <Missing onEdit={edit} />
             </>
           )}
