@@ -1,8 +1,8 @@
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field, field_validator
 
 
 # -----------------------------------------
@@ -366,10 +366,20 @@ class UserCreate(BaseModel):
     temporary_password: str = Field(min_length=1, max_length=256)
 
 
+# Spaces around a name don't count, so a name can't be only spaces.
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class NameUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: PersonName
+
+
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str | None = Field(default=None, min_length=1, max_length=120)
+    name: PersonName | None = None
     role: UserRole | None = None
     is_active: bool | None = None
 
@@ -707,7 +717,7 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "email_unconfirmed"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str

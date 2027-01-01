@@ -274,6 +274,12 @@ export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
 }
 
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -933,6 +939,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'new_sign_in'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
