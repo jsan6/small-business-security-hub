@@ -45,7 +45,8 @@ from .devices import device_from_token
 State = Literal["home", "no_home_yet", "not_home", "vpn", "offline", "router_unknown"]
 Problem = Literal["not_home", "vpn", "offline", "router_unknown", "no_permission", "too_soon", "moved"]
 DoorProblem = Literal[
-    "not_home", "vpn", "offline", "router_unknown", "no_permission", "moved", "doors_too_soon", "gone", "not_by_itself"]
+    "not_home", "vpn", "offline", "router_unknown", "no_permission", "moved", "doors_too_soon", "gone", "not_by_itself",
+    "failed"]
 Door = Literal[tuple(network_doors.DOORS)]
 DoorKind = Literal[tuple(dict.fromkeys(network_doors.DOORS.values()))]
 Answer = Literal["mine", "not_mine", "not_sure"]

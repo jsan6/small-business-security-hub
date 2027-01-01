@@ -67,7 +67,7 @@ function Details({ device, devices, people, actions, giving }: {
           </Fact>
         )}
         {device.announced_names.length > 0 && <Fact label="Calls itself">{device.announced_names.join(', ')}</Fact>}
-        <Fact label="Address on your network">{device.addresses.join(', ') || 'Unknown'}</Fact>
+        <Fact label="Address on your network">{device.addresses.join(', ') || (device.stands_for ? 'Not known. It answers for the devices behind it, so theirs are listed with them.' : 'Unknown')}</Fact>
         <Fact label="Hardware address">
           {device.hardware ? (
             <>

@@ -68,6 +68,26 @@ def test_names_devices_often_have(name, kind):
 
 
 @pytest.mark.parametrize("name", [
+    "RE6300 DD1", "Linksys RE7000", "RE450", "TP-Link RE605X", "EX6120", "NETGEAR_EX8000", "EAX15", "WN3000RPv3", "DAP-1610", "RP-AC1900",
+])
+def test_extenders_that_only_say_their_model(name):
+    for found in (guess(seen(name)), guess(seen(model=name))):
+        assert (found.kind, found.sure) == ("extender", False)
+
+
+def test_every_type_reads_well_in_a_sentence():
+    said = {kind: network_types._a(kind) for kind in network_types.KINDS if kind not in ("unknown", "other")}
+    assert said == {
+        "router": "a router", "extender": "a Wi-Fi extender", "computer": "a computer", "phone": "a phone", "tablet": "a tablet",
+        "watch": "a watch", "tv": "a TV", "streaming": "a streaming box", "speaker": "a speaker", "camera": "a camera",
+        "doorbell": "a doorbell", "printer": "a printer", "console": "a game console", "plug": "a smart plug", "light": "a light",
+        "hub": "a smart home hub", "lock": "a smart lock", "thermostat": "a thermostat", "appliance": "an appliance",
+        "storage": "a storage device",
+    }
+
+
+@pytest.mark.parametrize("name", [
+    "Epson EX3280", "RE12", "More600", "Rex6000", "EX12345", "Fire500",
     "Kim's thing", "Brother", "Quest", "Motorhome", "Moto", "SM", "Oneplusone", "Conquest", "Epson", "NPI", "Webos", "Ring", "Androids",
     "Spring door", "Wemos D1", "Plugin", "Bridge", "Lightning", "Phoenix", "Cambridge", "Hs1", "Stvincent",
 ])

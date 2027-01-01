@@ -362,7 +362,11 @@ def check_doors(
     except FetchFailed:
         raise refuse(422, f"{name} has no address to check.") from None
 
-    results = server_doors.look(network, address)
+    try:
+        results = server_doors.look(network, address)
+    except server_doors.CouldntConnect:
+        raise HTTPException(
+            503, f"Security Hub's own connection had a problem, so this says nothing about {name}. Try again in an hour.") from None
     check = server_doors.of(db, domain_id)
     if check is None:
         raise HTTPException(404, "Domain not found")  # removed in the meantime

@@ -194,6 +194,26 @@ def test_your_answer_about_the_router_and_this_mac_is_kept(home):  # noqa: F811
     assert {item["id"]: item["answered_at"] for item in page["devices"]} == before
 
 
+def test_an_extender_never_shows_the_address_of_a_device_behind_it(home):  # noqa: F811
+    hidden = [{"address": f"192.168.7.{n}", "names": [], "services": [], "details": {}} for n in (50, 51, 52)]
+    addresses = [item["address"] for item in hidden]
+    page = home.scan(ROUTER, thing(50, addresses=addresses, behind=hidden))
+    shown = [address for item in page["devices"] for address in item["addresses"]]
+    assert sorted(shown) == sorted(set(shown)) and set(addresses) <= set(shown)  # each once, none lost
+    extender = next(item for item in page["devices"] if item["stands_for"])
+    assert extender["addresses"] == [] and extender["stands_for"] == 3 and extender["kind"] == "extender"
+    # The same devices the next time, not new ones.
+    assert [item["id"] for item in home.scan(ROUTER, thing(50, addresses=addresses, behind=hidden))["devices"]] == [
+        item["id"] for item in page["devices"]]
+
+
+def test_a_router_that_stands_for_others_keeps_its_own_address(home):  # noqa: F811
+    hidden = [{"address": f"192.168.7.{n}", "names": [], "services": [], "details": {}} for n in (51, 52, 53)]
+    router = {**ROUTER, "addresses": [*ROUTER["addresses"], *(item["address"] for item in hidden)], "behind": hidden}
+    page = home.scan(router)
+    assert next(item for item in page["devices"] if item["is_router"])["addresses"] == ROUTER["addresses"]
+
+
 def test_two_with_the_same_name_behind_an_extender_stay_two(home):  # noqa: F811
     lamp = lambda address: {"address": f"192.168.7.{address}", "names": ["Lamp"], "services": [], "details": {}}  # noqa: E731
     extender = lambda *behind: thing(50, names=["HomeWiFi extender"], behind=[lamp(address) for address in behind])  # noqa: E731

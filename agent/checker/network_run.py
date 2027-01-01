@@ -35,7 +35,7 @@ _SAYABLE = {
 }
 # The same, when it can't check a device's doors.
 _SAYABLE_ABOUT_DOORS = (_SAYABLE - {network_scan.TOO_SOON}) | {
-    network_doors.DOORS_TOO_SOON, network_doors.GONE, network_doors.NOT_BY_ITSELF,
+    network_doors.DOORS_TOO_SOON, network_doors.GONE, network_doors.NOT_BY_ITSELF, network_doors.FAILED,
 }
 
 

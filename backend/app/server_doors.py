@@ -17,6 +17,7 @@ Everything open that you didn't say should be is worth a look: a server on the
 internet is often found within hours by people trying every door.
 """
 
+import errno
 import ipaddress
 import socket
 import time
@@ -53,6 +54,10 @@ class NotProved(Exception):
     """This address isn't shown to be yours. The message says why, and nothing was checked."""
 
 
+class CouldntConnect(Exception):
+    """Something went wrong here, not at the server."""
+
+
 class ServerNetwork(DomainNetwork):
     """The network for domain checks, and one connection to one door."""
 
@@ -65,10 +70,12 @@ class ServerNetwork(DomainNetwork):
     def _connect(self, address: str, door: int) -> str:
         try:
             socket.create_connection((address, door), timeout=DOOR_SECONDS).close()
-        except ConnectionRefusedError:
+        except (ConnectionRefusedError, ConnectionResetError):
             return "closed"
-        except OSError:
-            return "silent"
+        except OSError as error:
+            if isinstance(error, TimeoutError) or error.errno in (errno.EHOSTUNREACH, errno.EHOSTDOWN):
+                return "silent"
+            raise CouldntConnect() from None  # our own connection: it says nothing about the server
         return "open"
 
     def pause(self) -> None:
