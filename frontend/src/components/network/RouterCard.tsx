@@ -35,7 +35,7 @@ export function RouterHelp({ brand }: { brand: string | undefined }) {
 const TASKS = [
   { key: 'admin', answer: 'admin_password', title: 'Change its admin password', ask: 'Have you changed it?', why: 'Whoever knows it can change everything on your network. The factory one is often printed in the manual, for anyone to read.' },
   { key: 'update', answer: 'updates', title: 'Update it', ask: 'Is it up to date, and does it update by itself?', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
-  { key: 'security', answer: 'wifi_security', title: 'Check your Wi-Fi’s security', ask: 'Is it WPA2 or WPA3?', why: 'It keeps people nearby from listening in or joining. Older kinds (WEP and the first WPA) can be broken in minutes.' },
+  { key: 'security', answer: 'wifi_security', title: 'Check your Wi-Fi’s security', ask: 'Is it WPA2 or WPA3?', why: 'It keeps people nearby from listening in or joining. Older kinds (WEP and the first WPA) have known holes.' },
   { key: 'guest', answer: 'guest', title: 'Turn on a guest network', ask: 'Do you have one?', why: 'Visitors and smart devices stay away from your computers and phones.' },
   { key: 'list', answer: null, title: 'See its own list of devices', ask: '', why: 'It also knows devices that were asleep during our scan. Compare the two.' },
 ] as const

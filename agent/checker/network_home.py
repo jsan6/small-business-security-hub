@@ -90,11 +90,12 @@ class Memory:
 
     def forget(self) -> bool:
         """Forget every network. True if there was something to forget."""
-        if self.homes and (self.wait() or any(self.wait_for_doors(key) for key in self.doors)):
-            # Turning it off and on again mustn't get around the limits.
-            self.homes = []
+        if self.wait() or any(self.wait_for_doors(key) for key in self.doors):
+            # Turning it off and on again mustn't get around the limits, nor turning it off twice
+            # (which it does by itself: once when told to stop, once when removing the job).
+            was_on, self.homes = bool(self.homes), []
             self._save()
-            return True
+            return was_on
         self.homes, self.last_scan_at, self.doors = [], 0, {}
         try:
             self.file.unlink()
