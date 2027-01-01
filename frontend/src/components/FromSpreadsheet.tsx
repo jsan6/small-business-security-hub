@@ -8,7 +8,7 @@ import Modal from './Modal'
 const quiet = 'rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800'
 
 /** Add a list of devices from a CSV file: choose it, look at what was read, then add it. */
-export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: string[]; onClose: () => void; onAdded: () => void }) {
+export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: string[]; onClose: () => void; onAdded: (many: number) => void }) {
   const { say } = useWorkspace()
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [withRepeated, setWithRepeated] = useState(false)
@@ -36,7 +36,7 @@ export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: 
     setError('')
     try {
       await importAssets(chosen.map((row) => row.asset))
-      onAdded()
+      onAdded(chosen.length)
       onClose()
     } catch (reason) {
       setError(apiErrorMessage(reason, 'Unable to add them. Nothing was added.'))

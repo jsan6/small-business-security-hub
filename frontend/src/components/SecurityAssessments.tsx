@@ -205,6 +205,9 @@ function categoryLabel(category: string, say: Say) {
 /** Option descriptions that depend on who the workspace is for. */
 function describe(value: string, fallback: string, wording: Wording) {
   if (value === 'in_place') return wording.inPlace
+  if (value === 'needs_improvement') return wording.partly
+  if (value === 'not_in_place') return wording.notInPlace
+  if (value === 'not_assessed') return wording.notAssessed
   if (value === 'not_applicable') return wording.notApplicable
   if (value === 'customer_reported') return wording.selfReported
   if (value === 'not_provided') return wording.notChecked
@@ -843,7 +846,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-sm text-slate-400">Questionnaire progress</p>
+            <p className="text-sm text-slate-400">{say('Assessment progress', 'How far you are')}</p>
             <p className="mt-1 text-lg font-semibold text-white">
               {summary.assessed} of {summary.total} {say('controls assessed', 'answered')}
             </p>
@@ -871,28 +874,28 @@ export default function SecurityAssessments({ user }: { user: User }) {
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label="In Place"
+          label="In place"
           value={summary.inPlace}
           icon={CheckCircle2}
           description={say('Controls fully implemented', 'Done')}
         />
 
         <SummaryCard
-          label="Needs Attention"
+          label="Needs attention"
           value={summary.attention}
           icon={AlertTriangle}
           description="Needs improvement or not in place"
         />
 
         <SummaryCard
-          label={say('Not Assessed', 'Not answered')}
+          label={say('Not assessed', 'Not answered')}
           value={summary.total - summary.assessed}
           icon={ClipboardCheck}
           description="Still to be answered"
         />
 
         <SummaryCard
-          label={say('Evidence Reviewed', 'Checked by someone')}
+          label={say('Evidence reviewed', 'Checked by someone')}
           value={`${summary.reviewed}/${summary.assessed}`}
           icon={FileSearch}
           description={say('Assessed controls with reviewed evidence', 'Answers that someone looked at')}

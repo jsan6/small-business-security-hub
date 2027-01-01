@@ -961,7 +961,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setSpreadsheetOpen(true)}
+                        onClick={() => {
+                          setSuccess('')
+                          setSpreadsheetOpen(true)
+                        }}
                         className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-3 text-sm font-medium text-slate-200 hover:bg-slate-800"
                       >
                         <FileSpreadsheet size={17} aria-hidden="true" /> Add from a spreadsheet
@@ -1134,7 +1137,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <FromSpreadsheet
               listed={assets.map((asset) => asset.name)}
               onClose={() => setSpreadsheetOpen(false)}
-              onAdded={() => void loadData()}
+              onAdded={(many) => {
+                setJustAdded(null)
+                setSuccess(`Added ${many} from your spreadsheet.`)
+                void loadData()
+              }}
             />
           </Later>
         )}
