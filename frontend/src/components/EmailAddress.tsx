@@ -22,8 +22,10 @@ const secondary =
   'inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60'
 
 /** Which email to look for, and the box for the code in it. */
-function EmailedCode({ waiting, where, label, busy, onCode, children }: {
+function EmailedCode({ waiting, caught, where, label, busy, onCode, children }: {
   waiting: WaitingCode
+  /** Email isn't set up: the code waits on the computer that runs this. */
+  caught: boolean
   where?: string
   label: string
   busy: boolean
@@ -45,10 +47,10 @@ function EmailedCode({ waiting, where, label, busy, onCode, children }: {
         </p>
       ) : (
         <p className="break-words text-sm text-slate-300">
-          {where && <>We sent an email to <strong className="text-white">{where}</strong>. </>}
+          {where && !caught && <>We sent an email to <strong className="text-white">{where}</strong>. </>}
           Look for the email marked <strong className="text-white">{waiting.reference}</strong>. The code in it works
-          until {new Date(waiting.expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}. If it isn’t
-          there in a minute or two, look in your junk or spam folder.
+          until {new Date(waiting.expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}.
+          {!caught && ' If it isn’t there in a minute or two, look in your junk or spam folder.'}
         </p>
       )}
       <CodeField
@@ -210,6 +212,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
             <EmailedCode
               key={waiting.reference}
               waiting={waiting}
+              caught={state.delivery === 'caught'}
               label="Confirm"
               busy={busy}
               onCode={(code) => void run(() => confirmEmail(code), 'Your email address is confirmed.', 'Unable to check that code.')}
@@ -227,6 +230,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
           <EmailedCode
             key={changing.reference}
             waiting={changing}
+            caught={state?.delivery === 'caught'}
             where={changing.new_email}
             label="Change my address"
             busy={busy}

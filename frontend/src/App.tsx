@@ -60,7 +60,7 @@ import PasswordBreachBanner from './components/PasswordBreachBanner'
 import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
-import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Workspace } from './workspace'
+import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Say, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
 import {
@@ -125,6 +125,16 @@ function hasMoreDetails(asset: Asset | null) {
   return Boolean(asset && (asset.manufacturer || asset.model || asset.operating_system || asset.os_version || asset.owner))
 }
 
+function assetStatuses(say: Say): { value: AssetPayload['status']; label: string }[] {
+  return [
+    { value: 'active', label: say('Active', 'In use') },
+    { value: 'inactive', label: say('Inactive', 'Not in use') },
+    { value: 'maintenance', label: say('Maintenance', 'Being repaired') },
+    { value: 'retired', label: say('Retired', 'No longer have it') },
+    { value: 'lost', label: 'Lost' },
+  ]
+}
+
 function CriticalityBadge({ value }: { value: string }) {
   const styles: Record<string, string> = {
     high: 'bg-red-500/10 text-red-400',
@@ -134,12 +144,13 @@ function CriticalityBadge({ value }: { value: string }) {
 
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
-      {value}
+      {value.charAt(0).toUpperCase() + value.slice(1)}
     </span>
   )
 }
 
 function StatusBadge({ value }: { value: string }) {
+  const { say } = useWorkspace()
   const styles: Record<string, string> = {
     active: 'bg-emerald-500/10 text-emerald-400',
     inactive: 'bg-slate-700 text-slate-300',
@@ -150,7 +161,7 @@ function StatusBadge({ value }: { value: string }) {
 
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
-      {value}
+      {assetStatuses(say).find((one) => one.value === value)?.label ?? value}
     </span>
   )
 }
@@ -303,7 +314,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const { open: mobileMenuOpen, setOpen: setMobileMenuOpen, closeButton: closeMenuButton, away: menuAway } = useSideMenu()
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
-  const [activePage, setActivePage] = useState('Overview')
+  const [activePage, setPage] = useState('Overview')
   // `opened` counts up, so choosing it again from an alert starts from that alert.
   const [badDay, setBadDay] = useState<{ opened: number; startWith?: Answers }>({ opened: 0 })
   // Null until it has loaded: the wrong wording or checklist would be worse than waiting.
@@ -399,6 +410,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }
   const loading = useLoading(LOAD_FAILED)
   const { attempt, loaded, failed } = loading
+
+  function setActivePage(page: string) {
+    // Its numbers may have changed on the page someone comes from.
+    if (page === 'Overview' && activePage !== 'Overview') loading.reload()
+    setPage(page)
+  }
+
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -742,7 +760,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <Menu size={22} aria-hidden="true" />
               </button>
               <div>
-                <p className="text-xs text-slate-400">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
+                {/* A phone has no room for both, and the title says it. */}
+                <p className="hidden text-xs text-slate-400 sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
                 <PageTitle className="text-lg font-semibold text-white">{pageName(activePage, workspace.profile)}</PageTitle>
               </div>
             </div>
@@ -818,12 +837,6 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </button>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
-                    <div className="mb-2 flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                      <span className="text-xs font-medium text-emerald-400">
-                        Security workspace active
-                      </span>
-                    </div>
                     <h1 className="text-2xl font-bold tracking-tight text-white md:text-3xl">
                       Security Overview
                     </h1>
@@ -1040,11 +1053,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
                       >
                         <option value="all">All statuses</option>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="maintenance">Maintenance</option>
-                        <option value="retired">Retired</option>
-                        <option value="lost">Lost</option>
+                        {assetStatuses(say).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     </div>
                   </div>
@@ -1226,11 +1235,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     onChange={(event) => setFormData({ ...formData, status: event.target.value as AssetPayload['status'] })}
                     className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
                   >
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="maintenance">Maintenance</option>
-                    <option value="retired">Retired</option>
-                    <option value="lost">Lost</option>
+                    {assetStatuses(say).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
 

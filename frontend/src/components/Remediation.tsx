@@ -856,13 +856,7 @@ export default function Remediation() {
       {/* Page heading */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <span>Security</span>
-            <span>/</span>
-            <span className="text-slate-200">{say('Remediation', 'To do')}</span>
-          </div>
-
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
+          <h1 className="text-3xl font-semibold tracking-tight text-white">
             {say('Remediation', 'To do')}
           </h1>
 
@@ -941,7 +935,7 @@ export default function Remediation() {
               <h2 className="font-semibold text-white">Needs a plan</h2>
               <p className="mt-1 text-sm text-slate-400">
                 {suggestions.length} open{' '}
-                {suggestions.length === 1 ? 'item has' : 'items have'} no
+                {suggestions.length === 1 ? 'item has' : 'items have'} no{' '}
                 {say('remediation action yet.', 'plan yet.')}
               </p>
             </div>
@@ -953,7 +947,7 @@ export default function Remediation() {
                 key={suggestion.id}
                 className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center"
               >
-                <div className="rounded-lg bg-slate-800 p-2 text-slate-400">
+                <div className="self-start rounded-lg bg-slate-800 p-2 text-slate-400 sm:self-center">
                   {suggestion.kind === 'risk' ? (
                     <ShieldAlert size={17} />
                   ) : (

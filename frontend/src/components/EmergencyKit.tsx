@@ -4,6 +4,7 @@ import { ArrowLeft, Printer } from 'lucide-react'
 import { LINES, LONGEST_LINE, looksSecret, type Line } from '../data/emergencyKit'
 import { getOnlineAccounts } from '../services/onlineAccounts'
 import { todayISO } from '../utils/dates'
+import { formatDate } from '../utils/report'
 
 const quiet = 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-5 py-2.5 text-slate-100 hover:bg-slate-800'
 
@@ -84,7 +85,7 @@ export default function EmergencyKit({ userId, onBack }: { userId: number; onBac
       <article aria-label="The page that’s printed" className="space-y-5 rounded-xl bg-white p-6 text-sm leading-6 text-slate-800 sm:p-8 print:rounded-none print:p-0">
         <header>
           <h2 className="text-2xl font-semibold text-slate-950">Emergency kit</h2>
-          <p>Made on {todayISO()}. Look once a year whether it’s still right.</p>
+          <p>Made on {formatDate(todayISO())}. Look once a year whether it’s still right.</p>
           <p className="mt-2 border-l-4 border-slate-400 pl-3 font-medium">Never write a password, a PIN or a code on this page.</p>
         </header>
         {LINES.map((group) => (
