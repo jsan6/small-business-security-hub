@@ -338,3 +338,25 @@ def test_many_failing_checks_are_summarised(db, sam):
     mac = device(db, "Busy Mac", 0)
     report(db, mac, [(f"check_{n}", f"Check {n}", "fail") for n in range(5)])
     assert failing(db, sam)[0]["title"] == "Busy Mac: 5 things to fix (Check 0, Check 1, Check 2 and 2 more)"
+
+
+@pytest.mark.parametrize("named", ["name", "email"])
+def test_asking_someone_reaches_their_bell_and_nobody_elses(client, named):
+    """What "Ask someone" on the checklist sends (AskSomeone.tsx)."""
+    kim = {"email": f"kim.{named}@example.com", "name": f"Kim {named.title()}"}
+    assert client.post("/users", json={**kim, "temporary_password": "temporary pass 123"}).status_code == 201
+    asked = client.post("/remediation", json={
+        "title": "Check: Turn on two-step sign-in", "description": "The owner asked you to look at this.", "owner": kim[named],
+        "due_date": (TODAY + timedelta(days=7)).isoformat(), "priority": "medium", "status": "todo",
+    })
+    assert asked.status_code == 201, asked.text
+
+    def bell(someone):
+        items = someone.get("/reminders", params={"today": TODAY.isoformat()}).json()["items"]
+        return [item["title"] for item in items if item["kind"] == "task_due_soon"]
+
+    with make_client() as member:
+        member.post("/auth/login", json={"email": kim["email"], "password": "temporary pass 123"})
+        member.post("/auth/change-password", json={"current_password": "temporary pass 123", "new_password": "member own passphrase"})
+        assert bell(member) == ["Due in 7 days: Check: Turn on two-step sign-in"]
+    assert bell(client) == []

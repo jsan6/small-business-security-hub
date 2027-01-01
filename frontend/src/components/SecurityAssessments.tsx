@@ -22,10 +22,12 @@ import {
   createAssessment,
   deleteAssessment,
   getAssessments,
+  getUsers,
   updateAssessment,
   type Assessment,
   type AssessmentStatus,
   type EvidenceStatus,
+  type User,
   requestErrorMessage,
 } from '../services/api'
 
@@ -40,6 +42,7 @@ import {
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Say, type Wording } from '../workspace'
 import LoadError from './LoadError'
+import AskSomeone from './AskSomeone'
 import ShowMeHow from './ShowMeHow'
 import { useLoading } from '../utils/useLoading'
 
@@ -569,7 +572,20 @@ function AssessmentModal({
 // Page
 // -----------------------------------------
 
-export default function SecurityAssessments() {
+export default function SecurityAssessments({ user }: { user: User }) {
+  // Who an owner can ask. If it can't be loaded, the button just isn't there.
+  const [people, setPeople] = useState<User[]>([])
+  useEffect(() => {
+    if (user.role !== 'owner') return
+    let ignore = false
+    getUsers()
+      .then((all) => !ignore && setPeople(all.filter((one) => one.is_active && one.id !== user.id)))
+      .catch(() => {})
+    return () => {
+      ignore = true
+    }
+  }, [user.id, user.role])
+
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const loading = useLoading('Unable to load assessments.')
   const { attempt, loaded, failed } = loading
@@ -989,6 +1005,7 @@ export default function SecurityAssessments() {
                             </p>
                           ) : null}
                           <ShowMeHow controlKey={row.key} title={row.title} />
+                          <AskSomeone title={row.title} me={user} people={people} key={people.length} />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 lg:w-[22rem] lg:flex-nowrap lg:justify-end">
