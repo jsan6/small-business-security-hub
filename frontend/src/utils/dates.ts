@@ -10,6 +10,13 @@ export function todayISO() {
   return localDateISO(new Date())
 }
 
+/** The date this many days from today in the browser's time zone, as YYYY-MM-DD. */
+export function daysAheadISO(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return localDateISO(date)
+}
+
 function count(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
