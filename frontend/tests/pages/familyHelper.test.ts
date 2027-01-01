@@ -112,6 +112,7 @@ describe('Family helper', { concurrency: 4 }, () => {
     site.answers['/helping/7'] = look
     await page.click('Look at Made-up home')
     await page.shows('And 2 more.')
+    await page.shows('Here it is. They can see that you looked.')  // the list was read again by now
     site.answers['DELETE /helping/7'] = null
     site.answers['/helping'] = { available: true, homes: [] }
     await page.click('Stop helping Made-up home')
