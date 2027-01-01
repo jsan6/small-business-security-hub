@@ -11,7 +11,9 @@ import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
 import { Group, ToLookAt } from './network/DeviceGroups'
+import Expected from './network/Expected'
 import NotMine from './network/NotMine'
+import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
 import ScanStatus from './network/ScanStatus'
 import Start from './network/Start'
@@ -39,7 +41,7 @@ function LiveList({ devices }: { devices: NetworkDevice[] }) {
   )
 }
 
-function Missing() {
+function Missing({ onEdit }: { onEdit: () => void }) {
   return (
     <details className={`${card} text-sm text-slate-300`}>
       <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">Something missing, or listed twice?</summary>
@@ -50,6 +52,7 @@ function Missing() {
         <li><strong className="text-white">No connection of its own.</strong> Bluetooth headphones and many sensors talk to a hub, not to your Wi-Fi.</li>
       </ul>
       <p className="mt-3 max-w-2xl leading-6">Your router’s own list is the best second opinion. A scan can’t promise to find everything.</p>
+      <button type="button" onClick={onEdit} className={`mt-3 ${linkButton}`}>Change what you told us about your network</button>
     </details>
   )
 }
@@ -103,6 +106,8 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const agreedHere = useRef(false)
+  // Going through the questions again.
+  const [editing, setEditing] = useState(false)
 
   const change = useCallback(async (work: () => Promise<NetworkPage>, failed: string) => {
     setError('')
@@ -157,22 +162,29 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   async function doing(work: () => Promise<NetworkPage>, failed: string) {
     setBusy(true)
     setNotice(null)
-    await change(work, failed)
+    const saved = await change(work, failed)
     setBusy(false)
+    return saved
+  }
+
+  function edit() {
+    setEditing(true)
+    focusSoon('network-question')
   }
 
   // The first scan just finished: say so where a keyboard or screen reader is.
   const firstDone = Boolean(page?.last_done)
   useEffect(() => {
-    if (firstDone && agreedHere.current) {
-      agreedHere.current = false
+    // Not someone who's still answering the questions.
+    if (firstDone && agreedHere.current && !document.getElementById('network-question')?.closest('section')?.contains(document.activeElement)) {
       document.getElementById('network-heading')?.focus()
     }
+    if (firstDone) agreedHere.current = false
   }, [firstDone])
 
   const devices = page?.devices ?? []
   const router = devices.find((device) => device.is_router)
-  const brand = page?.answers.router
+  const questions = Boolean(page?.agreed_at && (!page.answers.asked || editing))
   const toDo = devices.filter((device) => device.answer === 'not_mine' && !finished(device))
   const waiting = devices.filter((device) => device.ask)
   const rest = devices.filter((device) => !device.ask && !toDo.includes(device))
@@ -197,7 +209,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
           onAddByHand={() => onAddAsset()}
           onAgree={(deviceId) => {
             agreedHere.current = true
-            void doing(() => agreeToScan(deviceId), 'The scan couldn’t be started. Try again.').then(() => focusSoon('network-heading'))
+            void doing(() => agreeToScan(deviceId), 'The scan couldn’t be started. Try again.').then(() => focusSoon('network-question', 'network-heading'))
           }}
         />
       )}
@@ -211,19 +223,31 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
             onScan={(home) => void doing(() => scanNow(home), 'The scan couldn’t be started. Try again.')}
             onChooseMac={(deviceId) => void doing(() => saveNetwork({ device_id: deviceId }), 'That Mac couldn’t be chosen. Try again.')}
           />
+          {questions && (
+            <Questions
+              answers={page.answers}
+              busy={busy}
+              onDone={(answers) => void doing(() => saveNetwork({ answers }), 'Your answers couldn’t be saved. Try again.').then((saved) => {
+                if (!saved) return
+                setEditing(false)
+                focusSoon('network-expected', 'network-heading')
+              })}
+            />
+          )}
           {!page.last_done ? devices.length > 0 && <LiveList devices={devices} /> : (
             <>
+              {!questions && <Expected page={page} onEdit={edit} />}
               {router && (
                 <RouterCard
                   router={router}
-                  brand={brand}
+                  answers={page.answers}
                   busy={busy}
                   onBrand={(chosen) => void doing(() => saveNetwork({ answers: { router: chosen } }), 'That couldn’t be saved. Try again.')
                     .then(() => focusSoon('network-router'))}
                 />
               )}
               {toDo.map((device) => (
-                <NotMine key={device.id} device={device} brand={brand} actions={actions} onUndo={() => void answer([device], null)} />
+                <NotMine key={device.id} device={device} answers={page.answers} actions={actions} onUndo={() => void answer([device], null)} />
               ))}
               {waiting.length > 0 && <ToLookAt waiting={waiting} {...group} devices={devices} />}
               <Group id="network-yours" title="Yours" devices={rest.filter((device) => device.answer === 'mine' && device.here)} {...group} />
@@ -243,7 +267,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                 folded
                 {...group}
               />
-              <Missing />
+              <Missing onEdit={edit} />
             </>
           )}
           <TurnOff
