@@ -55,6 +55,44 @@ def test_guesses(what, kind, sure):
     assert (found.kind, found.sure) == (kind, sure), found
 
 
+@pytest.mark.parametrize("name, kind", [
+    ("android 1a2b3c4d", "phone"), ("Galaxy S23", "phone"), ("SM-S911U", "phone"), ("Galaxy Z Flip", "phone"), ("moto g power", "phone"),
+    ("SM-X200", "tablet"), ("[LG] webOS TV", "tv"), ("LGwebOSTV", "tv"), ("LGTV_2", "tv"), ("Living_Room-TV", "tv"), ("NPI1A2B3C", "printer"),
+    ("EPSON1A2B3C", "printer"), ("Nursery baby monitor", "camera"), ("RingDoorbell", "doorbell"), ("steamdeck", "console"),
+    ("Meta Quest 3", "console"), ("raspberrypi", "computer"), ("Pixelbook", "computer"), ("HS103", "plug"), ("SmartPlug1", "plug"),
+    ("Hue Bridge", "hub"), ("Roborock S7", "appliance"),
+])
+def test_names_devices_often_have(name, kind):
+    found = guess(seen(name))
+    assert (found.kind, found.sure) == (kind, False)  # a name is a hint: "Probably a..."
+
+
+@pytest.mark.parametrize("name", [
+    "Kim's thing", "Brother", "Quest", "Motorhome", "Moto", "SM", "Oneplusone", "Conquest", "Epson", "NPI", "Webos", "Ring", "Androids",
+    "Spring door", "Wemos D1", "Plugin", "Bridge", "Lightning", "Phoenix", "Cambridge", "Hs1", "Stvincent",
+])
+def test_names_that_say_nothing(name):
+    assert guess(seen(name)).kind == "unknown"
+
+
+@pytest.mark.parametrize("services, maker, kind", [
+    (["_rtsp._tcp"], None, "camera"), (["_xbmc-jsonrpc-h._tcp"], None, "streaming"), (["_plexmediasvr._tcp"], None, "storage"),
+    (["_spotify-connect._tcp"], None, "speaker"), ([], "Espressif Inc.", "other"), ([], "Tuya Smart Inc.", "other"),
+    ([], "Axis Communications AB", "camera"), ([], "Brother industries, LTD.", "printer"), ([], "Vizio, Inc", "tv"), ([], "Dell Inc.", "computer"),
+    ([], "Example Networks", "unknown"),
+])
+def test_weaker_hints_are_never_sure(services, maker, kind):
+    found = guess(seen(services=services), maker)
+    assert (found.kind, found.sure) == (kind, False)
+    # What it's called says more.
+    assert guess(seen("Front doorbell", services=services), maker).kind == "doorbell"
+
+
+def test_reasons_read_well():
+    assert guess(seen(), "Vizio, Inc").reason == "Its maker mostly makes things like this: TVs"
+    assert guess(seen(), "Axis Communications AB").reason == "Its maker mostly makes things like this: cameras"
+
+
 def test_the_router_and_extenders():
     assert guess(seen("Some TV"), router=True).kind == "router"
     found = guess(seen(), behind=5)
