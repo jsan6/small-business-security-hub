@@ -28,7 +28,7 @@ from pathlib import Path  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from checker import client, network_run, network_scan  # noqa: E402
+from checker import client, network_doors, network_run, network_scan  # noqa: E402
 from checker.network_home import Memory  # noqa: E402
 from checker.report import build_report  # noqa: E402
 
@@ -95,6 +95,13 @@ def made_up_scan(count):
     return scan
 
 
+def made_up_doors(memory, hardware, last_address, run=None):
+    """Something different for each device. Connects to nothing."""
+    time.sleep(3)
+    number = int(str(hardware)[-2:], 16)
+    return {"open": [[80, 443], [23, 80], [], [445, 554], [5900]][number % 5], "answered": number % 5 != 2}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Try the Network page with a test copy of Security Hub.")
     parser.add_argument("--server", required=True)
@@ -113,13 +120,14 @@ def main(argv=None):
         return 1
     print(f'Paired as "{answer["name"]}", in memory only. Now open the Network page. Ctrl+C to stop.')
     scan = made_up_scan(args.made_up) if args.made_up else network_scan.scan
+    doors = made_up_doors if args.made_up else network_doors.check
     said = None
     with tempfile.TemporaryDirectory(prefix="try-network-") as folder:
         memory = Memory(Path(folder) / "network.json")
         try:
             while True:
                 try:
-                    done = network_run.check_in((server, answer["token"]), memory, scan=scan)
+                    done = network_run.check_in((server, answer["token"]), memory, scan=scan, doors=doors)
                 except client.ClientError as error:
                     done = str(error)
                 if done != said:
