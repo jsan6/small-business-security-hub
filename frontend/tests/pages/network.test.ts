@@ -20,7 +20,7 @@ async function onNetwork(prepare: (page: Network, site: Site) => void, check: (p
   site.answers['/workspace'].profile = 'personal'
   prepare(network, site)
   // Every change answers with the whole page.
-  for (const change of ['POST /network/agree', 'POST /network/scans', 'PATCH /network', 'POST /network/devices/answers', 'POST /network/devices/assets',
+  for (const change of ['POST /network/agree', 'POST /network/scans', 'PATCH /network', 'POST /network/devices/answers', 'POST /network/devices/assets', 'POST /network/devices/people', 'POST /network/people', 'PATCH /network/people/7', 'DELETE /network/people/7',
     ...network.devices.flatMap((device: Network) => [`PATCH /network/devices/${device.id}`, `POST /network/devices/${device.id}/join`])]) {
     site.answers[change] ??= network
   }
@@ -259,7 +259,9 @@ describe('Network, each device', { concurrency: 4 }, () => {
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { block: true } }])
   }))
 
-  test('several at once', () => onNetwork(() => {}, async (page, site, network) => {
+  test('several at once', () => onNetwork((network) => {
+    device(network, 'Garage camera').kind = 'tv' // cameras have their own question
+  }, async (page, site, network) => {
     await page.click('Choose several')
     await page.click('Choose all 4')
     await page.shows('4 chosen')
@@ -434,5 +436,121 @@ describe('Network, the questions', { concurrency: 4 }, () => {
       await page.shows(next)
     }
     assert.equal(await page.run(`document.querySelector('main input[type=number]').value`), '25')
+  }))
+})
+
+describe('Network, people and cameras', { concurrency: 4 }, () => {
+  const section = (page: Page, id: string) => page.run<string>(`document.querySelector('[aria-labelledby="${id}"]')?.innerText ?? ''`)
+  const choose = (page: Page, name: string, value: string) => page.run(`{ const list = ${row(name)}.querySelector('select')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, ${JSON.stringify(value)})
+    list.dispatchEvent(new Event('change', { bubbles: true })) }`)
+  const view = (page: Page, label: string) =>
+    page.run(`[...document.querySelectorAll('main fieldset label')].find((item) => item.innerText.trim() === ${JSON.stringify(label)}).control.click()`)
+  const parts = (page: Page) => page.run<string[]>(`[...document.querySelectorAll('[aria-labelledby="network-yours"] h3[id^=part-]')].map((item) => item.innerText)`)
+  const allMine = (network: Network) => network.devices.forEach((item: Network) => Object.assign(item, { answer: 'mine', ask: false }))
+  const KIDS = { kind: 'name', id: 7, name: 'Kids' }
+
+  test('cameras have a question of their own, with the doorbell and nothing else', () => onNetwork((network) => {
+    Object.assign(device(network, 'Den printer'), { kind: 'doorbell', called: 'Front door', name: 'Front door' })
+  }, async (page, site, network) => {
+    await page.shows('Do you recognize all of these 2 cameras?')
+    await page.shows('Do you recognize these 2 other devices?')
+    const cameras = await section(page, 'network-cameras')
+    assert.match(cameras, /Garage camera/)
+    assert.match(cameras, /Front door/)
+    assert.doesNotMatch(cameras, /Kitchen speaker/)
+    assert.match(cameras, /This list can miss some/)
+    assert.doesNotMatch(await section(page, 'network-questions'), /Garage camera|Front door/)
+    for (const number of [3, 5]) Object.assign(network.devices[number], { answer: 'mine', ask: false })
+    await page.click('Yes, all 2 are mine')
+    await page.until('the card is gone', async () => (await section(page, 'network-cameras')) === '')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [4, 6], answer: 'mine' }])
+    await page.until('focus on the next question', async () => (await focused(page)) === 'device-3')
+  }))
+
+  test('one camera: this one, and No leads to the steps', () => onNetwork(() => {}, async (page, _site, network) => {
+    await page.shows('Do you recognize this camera?')
+    assert.doesNotMatch(await page.text(), /are mine/)
+    Object.assign(device(network, 'Garage camera'), { answer: 'not_mine', ask: false })
+    await inRow(page, 'Garage camera', 'No')
+    await page.shows('Get “Garage camera” off your network')
+  }))
+
+  test('whose is it: a member, nobody, or a new name', () => onNetwork(allMine, async (page, site, network) => {
+    await page.shows('Yours (6)')
+    await view(page, 'By person')
+    await page.shows('Nobody in particular (6)')
+    device(network, 'Den printer').whose = { kind: 'member', id: 1 }
+    await choose(page, 'Den printer', 'member:1')
+    await page.until('the part', async () => (await parts(page))[0] === 'Pat Example (1)')
+    await page.until('focus on it', async () => (await focused(page)) === 'device-6')
+    device(network, 'Den printer').whose = null
+    await choose(page, 'Den printer', '')
+    await page.shows('Nobody in particular (6)')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/people'), [
+      { ids: [6], whose: { kind: 'member', id: 1 } }, { ids: [6], whose: null },
+    ])
+    await choose(page, 'Kitchen speaker', 'new')
+    await page.shows('A name, like “Kids” or “Guests”')
+    await page.until('focus on it', async () => page.run<boolean>(`document.activeElement === ${row('Kitchen speaker')}.querySelector('input')`))
+    await page.run(`{ const box = document.activeElement
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, ' Kids ')
+      box.dispatchEvent(new Event('input', { bubbles: true })) }`)
+    // The same number as a member's: they're two lists.
+    network.people.push({ ...KIDS, id: 1 })
+    device(network, 'Kitchen speaker').whose = { kind: 'name', id: 1 }
+    await inRow(page, 'Kitchen speaker', 'Save')
+    await page.until('the part', async () => (await parts(page)).join() === 'Kids (1),Nobody in particular (5)')
+    assert.deepEqual(sentTo(site, 'POST /network/people'), [{ name: 'Kids', ids: [3] }])
+    // In the plain list it says whose.
+    await view(page, 'All')
+    await page.until('the name', async () => /Kids/.test(await page.run(`${row('Kitchen speaker')}.innerText`)))
+    assert.doesNotMatch(await page.run(`${row('Den printer')}.innerText`), /Kids|Pat/)
+    assert.doesNotMatch(await page.run(`${row('Kitchen speaker')}.innerText`), /Pat/)
+  }))
+
+  test('a name can be changed, and removing it asks first', () => onNetwork((network) => {
+    allMine(network)
+    network.people.push(KIDS)
+    device(network, 'Kitchen speaker').whose = { kind: 'name', id: 7 }
+  }, async (page, site, network) => {
+    await page.shows('Yours (6)')
+    await view(page, 'By person')
+    await page.shows('Kids (1)')
+    // Someone who signs in here is changed on the Account page, not here.
+    assert.equal(await page.run(`document.querySelectorAll('main button[aria-label^=Rename]').length`), 1)
+    await page.click('Rename')
+    network.people[1] = { ...KIDS, name: 'Children' }
+    await page.run(`{ const box = document.querySelector('[aria-labelledby="network-yours"] input[maxlength]')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Children')
+      box.dispatchEvent(new Event('input', { bubbles: true })) }`)
+    await page.click('Save')
+    await page.shows('Children (1)')
+    assert.deepEqual(sentTo(site, 'PATCH /network/people/7'), [{ name: 'Children' }])
+    await page.click('Remove')
+    await page.shows('Remove Children? 1 device will belong to nobody in particular.')
+    assert.ok(!site.asked.includes('DELETE /network/people/7') && !site.sent.some((item) => item.to.startsWith('DELETE')))
+    network.people.pop()
+    device(network, 'Kitchen speaker').whose = null
+    await page.run(`[...document.querySelectorAll('main button')].filter((item) => item.innerText.trim() === 'Remove').at(-1).click()`)
+    await page.shows('Nobody in particular (6)')
+    await page.shows('Children is off the list. The devices are still here.')
+  }))
+
+  test('by type and by connection, with what isn’t here now', () => onNetwork((network) => {
+    allMine(network)
+    Object.assign(device(network, 'Kitchen speaker'), { kind: 'extender', called: 'HomeWiFi extender', name: 'HomeWiFi extender' })
+    Object.assign(device(network, 'Den printer'), { through: '00:00:5e:00:53:03', here: false })
+  }, async (page) => {
+    await page.shows('Yours (5)')
+    await page.shows('Yours, but not here now (1)')
+    assert.doesNotMatch(await page.text(), /Den printer/)
+    await view(page, 'By type')
+    await page.until('the parts', async () => (await parts(page)).join() === 'Router (1),Wi-Fi extender (1),Computer (1),Camera (1),Printer (1),Unknown (1)')
+    assert.match(await page.run(`${row('Den printer')}.innerText`), /Not here now/)
+    assert.doesNotMatch(await page.run(`${row('Garage camera')}.innerText`), /Not here now/)
+    await view(page, 'By connection')
+    await page.until('the parts', async () => (await parts(page)).join() === 'Through HomeWiFi extender (1),Everything else (5)')
+    await page.shows('Some extenders and mesh systems don’t show what’s behind them.')
   }))
 })

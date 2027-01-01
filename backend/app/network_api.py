@@ -9,6 +9,10 @@
            POST   /network/devices/assets     add several to Asset Inventory
            PATCH  /network/devices/{id}       name, type, links, steps
            POST   /network/devices/{id}/join  "Same device as..."
+           POST   /network/devices/people     "Whose is it?", for one or several
+           POST   /network/people             a simple name ("Kids") to give devices to
+           PATCH  /network/people/{id}        change it
+           DELETE /network/people/{id}        take it away; its devices stay
 
   A Mac    POST   /network/check-in           with its own token, every 2 minutes
            POST   /network/scans/{id}         what it found, or why it couldn't scan
@@ -25,10 +29,10 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, network, network_steps, network_types, schemas, usage
+from . import checker_download, models, network, network_steps, network_types, schemas, sealing, usage
 from .audit import Audit
 from .auth import get_audit, require_owner
 from .database import get_db
@@ -234,6 +238,27 @@ class _Elsewhere:
         return None
 
 
+def _person_name(person: models.NetworkPerson) -> str | None:
+    try:
+        return person.name
+    except sealing.Unreadable as error:
+        sealing.log_unreadable(error)
+        return None
+
+
+def _people(db: Session) -> list[dict]:
+    """Who a device can belong to: the people who sign in here, and simple names."""
+    members = [
+        {"kind": "member", "id": number, "name": name}
+        for number, name in db.execute(select(models.User.id, models.User.name).order_by(models.User.id))
+    ]
+    names = [
+        {"kind": "name", "id": person.id, "name": _person_name(person)}
+        for person in db.scalars(select(models.NetworkPerson).order_by(models.NetworkPerson.id))
+    ]
+    return members + names
+
+
 def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dict]:
     rows = list(db.scalars(select(models.NetworkDevice).order_by(models.NetworkDevice.id)))
     elsewhere = _Elsewhere(db)
@@ -252,6 +277,8 @@ def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dic
             first_seen_at=row.first_seen_at, last_seen_at=row.last_seen_at,
             here=since is None or row.last_seen_at >= since,
             starting=row.starting, steps=sorted(row.steps or {}),
+            whose={"kind": "member", "id": row.user_id} if row.user_id
+            else {"kind": "name", "id": row.person_id} if row.person_id else None,
             **linked,
             maybe=None if any(linked.values()) else elsewhere.like(item["announced_names"], taken),
             maybe_same=None,
@@ -288,6 +315,7 @@ def _page(db: Session) -> dict:
         "answered_at": place.answered_at if on else None,
         "looking_again": on and network.looking_for_more(db, place, now),
         "devices": _devices(db, last_done, now) if on else [],
+        "people": _people(db) if on else [],
     }
 
 
@@ -445,6 +473,32 @@ class NetworkDeviceUpdate(_Strict):
     steps: dict[str, bool] | None = Field(default=None, max_length=20)
 
 
+class NetworkWhose(_Strict):
+    kind: Literal["member", "name"]
+    id: int
+
+
+class NetworkDevicePeople(NetworkDeviceIds):
+    whose: NetworkWhose | None  # None: nobody in particular
+
+
+class NetworkPersonName(_Strict):
+    name: Name
+
+    @field_validator("name")
+    @classmethod
+    def tidy(cls, name: str) -> str:
+        name = " ".join(name.split())
+        if not name:
+            raise ValueError("Type a name.")
+        return name
+
+
+class NetworkPersonAdd(NetworkPersonName):
+    # Give these to the new name straight away.
+    ids: list[int] = Field(default=[], max_length=500)
+
+
 class NetworkJoin(_Strict):
     into: int
 
@@ -579,6 +633,90 @@ def join_devices(
         raise HTTPException(409, "One of these devices can't be read, so they can't be joined.")
     network.join(db, device, into)
     audit.log("network.join", "Joined two network devices that are the same one", entity_type="network_device", entity_id=into.id)
+    db.commit()
+    return _page(db)
+
+
+# -----------------------------------------
+# Whose is it?
+# -----------------------------------------
+
+def _name_is_free(db: Session, name: str, but: int | None = None) -> None:
+    for person in _people(db):
+        if person["kind"] == "name" and person["id"] == but:
+            continue
+        if (person["name"] or "").casefold() == name.casefold():
+            raise HTTPException(409, f"{person['name']} is on the list already.")
+
+
+def _person(db: Session, number: int) -> models.NetworkPerson:
+    person = db.get(models.NetworkPerson, number)
+    if person is None:
+        raise HTTPException(404, "That name isn't on the list any more.")
+    return person
+
+
+def _give(devices: list[models.NetworkDevice], user_id: int | None, person_id: int | None) -> None:
+    for device in devices:
+        device.user_id, device.person_id = user_id, person_id
+
+
+@router.post("/devices/people")
+def give_devices(
+    payload: NetworkDevicePeople, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner),
+):
+    _place(db)
+    devices = [_device(db, number) for number in dict.fromkeys(payload.ids)]
+    whose = payload.whose
+    if whose is None:
+        _give(devices, None, None)
+    elif whose.kind == "name":
+        _give(devices, None, _person(db, whose.id).id)
+    else:
+        # db.get only finds this workspace's (tenancy.py)
+        if db.get(models.User, whose.id) is None:
+            raise HTTPException(404, "That person isn't here any more.")
+        _give(devices, whose.id, None)
+    db.commit()
+    return _page(db)
+
+
+@router.post("/people")
+def add_person(
+    payload: NetworkPersonAdd, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner),
+):
+    _place(db)
+    devices = [_device(db, number) for number in dict.fromkeys(payload.ids)]
+    if (db.scalar(select(func.count()).select_from(models.NetworkPerson)) or 0) >= network.MOST_NAMES:
+        raise HTTPException(409, f"That's {network.MOST_NAMES} names, the most there can be. Take one away first.")
+    _name_is_free(db, payload.name)
+    person = models.NetworkPerson(name=payload.name)
+    db.add(person)
+    db.flush()
+    _give(devices, None, person.id)
+    db.commit()
+    return _page(db)
+
+
+@router.patch("/people/{number}")
+def rename_person(
+    number: int, payload: NetworkPersonName, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner),
+):
+    _place(db)
+    person = _person(db, number)
+    _name_is_free(db, payload.name, but=person.id)
+    person.name = payload.name
+    db.commit()
+    return _page(db)
+
+
+@router.delete("/people/{number}")
+def remove_person(number: int, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner)):
+    _place(db)
+    person = _person(db, number)
+    _give(list(db.scalars(select(models.NetworkDevice).where(models.NetworkDevice.person_id == person.id))), None, None)
+    db.flush()
+    db.delete(person)
     db.commit()
     return _page(db)
 

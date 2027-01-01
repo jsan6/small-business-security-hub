@@ -10,15 +10,16 @@ import { NETWORK_WORDS } from '../data/networkWords'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
-import { Group, ToLookAt } from './network/DeviceGroups'
+import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
 import Expected from './network/Expected'
 import NotMine from './network/NotMine'
 import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
 import ScanStatus from './network/ScanStatus'
 import Start from './network/Start'
+import Yours from './network/Yours'
 import { useNetwork } from './network/useNetwork'
-import { card, focusSoon, linkButton, secondaryButton, type Actions, type AddAsset } from './network/ui'
+import { card, focusSoon, isCamera, linkButton, secondaryButton, type Actions, type AddAsset } from './network/ui'
 
 /** The first scan, as it happens. */
 function LiveList({ devices }: { devices: NetworkDevice[] }) {
@@ -131,7 +132,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const answer = useCallback(async (devices: NetworkDevice[], given: Answer | null) => {
     const ids = devices.map((device) => device.id)
     // The next question, in the order on the screen: that's where the keyboard goes.
-    const asked = [...document.querySelectorAll('[aria-labelledby="network-questions"] h3')].map((item) => item.id)
+    const asked = [...document.querySelectorAll('[aria-labelledby="network-cameras"] h3, [aria-labelledby="network-questions"] h3')].map((item) => item.id)
     const after = asked.findIndex((id) => id === `device-${ids.at(-1)}`)
     const next = [...asked.slice(after + 1), ...asked.slice(0, after + 1).reverse()].find((id) => !ids.some((done) => id === `device-${done}`))
     const saved = await change(() => answerDevices(ids, given), 'Your answer couldn’t be saved. Try again.')
@@ -188,7 +189,10 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const toDo = devices.filter((device) => device.answer === 'not_mine' && !finished(device))
   const waiting = devices.filter((device) => device.ask)
   const rest = devices.filter((device) => !device.ask && !toDo.includes(device))
-  const group = { all: devices, actions, onAnswer: answer }
+  const cameras = waiting.filter(isCamera)
+  const others = waiting.filter((device) => !isCamera(device))
+  const mine = rest.filter((device) => device.answer === 'mine')
+  const shared = { people: page?.people ?? [], actions, onAnswer: answer }
 
   return (
     <div className="space-y-6 wrap-anywhere">
@@ -249,24 +253,17 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
               {toDo.map((device) => (
                 <NotMine key={device.id} device={device} answers={page.answers} actions={actions} onUndo={() => void answer([device], null)} />
               ))}
-              {waiting.length > 0 && <ToLookAt waiting={waiting} {...group} devices={devices} />}
-              <Group id="network-yours" title="Yours" devices={rest.filter((device) => device.answer === 'mine' && device.here)} {...group} />
+              {cameras.length > 0 && <Cameras waiting={cameras} devices={devices} {...shared} />}
+              {others.length > 0 && <ToLookAt waiting={others} devices={devices} {...shared} others={cameras.length > 0} />}
+              <Yours here={mine.filter((device) => device.here)} away={mine.filter((device) => !device.here)} all={devices} {...shared} />
               <Group
                 id="network-not-sure"
                 title="Not sure yet"
                 note="We’ll ask again in a week. To find out sooner: turn something off, scan again, and see what’s gone."
                 devices={rest.filter((device) => device.answer === 'not_sure')}
-                {...group}
+                all={devices} {...shared}
               />
-              <Group id="network-not-yours" title="Not yours" devices={rest.filter((device) => device.answer === 'not_mine')} {...group} />
-              <Group
-                id="network-away"
-                title="Yours, but not here now"
-                note="Asleep, switched off or out of the house. What isn’t seen for 90 days is removed."
-                devices={rest.filter((device) => device.answer === 'mine' && !device.here)}
-                folded
-                {...group}
-              />
+              <Group id="network-not-yours" title="Not yours" devices={rest.filter((device) => device.answer === 'not_mine')} all={devices} {...shared} />
               <Missing onEdit={edit} />
             </>
           )}
