@@ -173,3 +173,16 @@ button:focus-visible {
     margin-bottom: 8pt;
   }
 }
+
+/* A table too wide for its space (a phone, mostly) shows each row as a card.
+   Used as "@max-2xl:stacked-table" inside a "@container". A cell's data-label
+   is its column's name; the first cell has none and works as the card's title. */
+@utility stacked-table {
+  display: block;
+  & thead { display: none; }
+  & tbody { display: block; }
+  & tr { display: block; padding-block: 0.75rem; }
+  & td, & th { display: block; max-width: none; padding-block: 0.375rem; text-align: start; overflow-wrap: anywhere; }
+  & td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 1rem; text-align: end; }
+  & td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; font-weight: 400; color: var(--stacked-label, #94a3b8); text-transform: none; }
+}

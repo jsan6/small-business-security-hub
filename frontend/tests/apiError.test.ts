@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import axios, { AxiosError, CanceledError } from 'axios'
-import { errorText, messageUnlessUnreachable } from '../src/utils/apiError.ts'
+import { errorText, messageUnlessUnreachable, wasRefused } from '../src/utils/apiError.ts'
 
 const FRIENDLY = 'Couldn’t reach Security Hub. Check your connection and try again.'
 const DEVELOPER = 'Unable to reach the API. Check that the backend is running.'
@@ -63,4 +63,11 @@ test('pages with their own wording say it for answered errors, and the shared me
   assert.equal(messageUnlessUnreachable(noAnswer, 'Unable to load risks.', false), FRIENDLY)
   assert.equal(messageUnlessUnreachable(noAnswer, 'Unable to load risks.', true), DEVELOPER)
   assert.equal(messageUnlessUnreachable(answered(422, { detail: 'x' }), 'Unable to load risks.', false), 'Unable to load risks.')
+})
+
+test('only a real no counts as refused', () => {
+  for (const status of [400, 403, 404, 409, 410, 422]) assert.ok(wasRefused(answered(status, { detail: 'x' })), String(status))
+  for (const status of [429, 500, 502, 503]) assert.ok(!wasRefused(answered(status, { detail: 'x' })), String(status))
+  assert.ok(!wasRefused(new AxiosError('Network Error', 'ERR_NETWORK')))
+  assert.ok(!wasRefused(new Error('bug')))
 })
