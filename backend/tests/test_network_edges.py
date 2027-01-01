@@ -470,6 +470,8 @@ def test_no_trend_since_a_time_without_a_score(home):  # noqa: F811
 # -----------------------------------------
 
 class Answer(io.BytesIO):
+    url = "https://lists.example.com/fits"
+
     def __enter__(self):
         return self
 
@@ -484,6 +486,15 @@ def test_a_download_that_never_ends_is_cut_off(monkeypatch):
     assert public_lists._fetch("https://lists.example.com/fits") == bodies["fits"]
     with pytest.raises(ValueError, match="too big"):
         public_lists._fetch("https://lists.example.com/too-big")
+
+
+@pytest.mark.parametrize("sent_to", ["https://elsewhere.example.com/fits", "http://lists.example.com/fits"])
+def test_a_download_thats_sent_elsewhere_isnt_used(monkeypatch, sent_to):
+    answer = Answer(b"x")
+    answer.url = sent_to
+    monkeypatch.setattr(public_lists.urllib.request, "urlopen", lambda request, timeout: answer)
+    with pytest.raises(ValueError, match="elsewhere"):
+        public_lists._fetch("https://lists.example.com/fits")
 
 
 def test_only_whole_lines_of_the_right_list_name_a_maker():

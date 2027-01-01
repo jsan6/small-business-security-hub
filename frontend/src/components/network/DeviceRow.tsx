@@ -62,7 +62,7 @@ function Details({ device, devices, people, actions, giving }: {
         {device.model && <Fact label="Model">{device.model}</Fact>}
         {device.weaknesses && (
           <Fact label="Known weaknesses">
-            {!device.weaknesses.count ? 'Nothing on the public list for this model'
+            {!device.weaknesses.count ? 'The public list doesn’t name this model. Some of its entries don’t say which models they mean'
               : device.weaknesses.settled ? 'On the public list, and you updated it since' : 'This model may be affected'}
           </Fact>
         )}

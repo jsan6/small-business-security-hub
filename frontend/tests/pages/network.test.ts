@@ -779,6 +779,8 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
     assert.match(await note(page), /doesn’t say which versions, so yours may be fixed already/)
     await page.click('How, and what the list says')
     await page.shows('And 5 older.')
+    // CISA's terms: no hint that it stands behind Security Hub.
+    assert.match(await note(page), /It isn’t involved in Security Hub and doesn’t endorse it\./)
     const links = await page.run<{ to: string; rel: string }[]>(`[...document.getElementById('weakness-4').closest('section').querySelectorAll('a')].map((item) => ({ to: item.href, rel: item.rel }))`)
     // The number only: no maker or model, and not where the visitor came from.
     assert.deepEqual(links, LISTED.map(({ id }) => ({ to: `https://nvd.nist.gov/vuln/detail/${id}`, rel: 'noopener noreferrer' })))
@@ -819,7 +821,7 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
   }, async (page) => {
     await page.shows('Yours (4)')
     await page.click('Details of Garage camera')
-    await page.shows('Nothing on the public list for this model')
+    await page.shows('The public list doesn’t name this model. Some of its entries don’t say which models they mean')
     await page.click('Details of Den printer')
     await page.until('its details', () => page.run(`${row('Den printer')}.innerText.includes('Why we think so')`))
     assert.doesNotMatch(await page.run<string>(`${row('Den printer')}.innerText`), /weakness/i)

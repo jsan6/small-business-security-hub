@@ -3,13 +3,15 @@
 A small made-up list in the shape of the public one. No real makers or models.
 """
 
+import asyncio
 import json
 import os
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from app import email_summaries, network_score, weaknesses
+from app import data_key, email_summaries, models, network, network_score, tenancy, weaknesses, web
+from app.database import BACKEND_DIR
 from tests.test_network import ROUTER, THIS_MAC, by_name, home, places, thing  # noqa: F401
 from tests.test_network_alerts import TODAY, summary_for
 from tests.test_network_score import device, part
@@ -101,18 +103,60 @@ def test_odd_entries_are_left_out_and_text_is_tidied(folder):
 # Getting the list
 # -----------------------------------------
 
-def test_downloading_is_off_unless_its_turned_on(folder, monkeypatch):
+def test_its_downloaded_unless_its_turned_off_or_misspelled(folder, monkeypatch):
     asked = []  # counted, because update() never lets an error out
     fetch = lambda url: asked.append(url) or b""  # noqa: E731
 
-    for setting in (None, "", "off", "1", "true"):
+    monkeypatch.setenv("SECURITY_HUB_MAKER_LIST", "on")  # the other list's setting
+    for setting in ("off", " OFF ", "no", "0", "of"):
+        monkeypatch.setenv("SECURITY_HUB_WEAKNESS_LIST", setting)
+        assert weaknesses.LIST.downloading() is False and weaknesses.update(fetch) is False
+    assert asked == []
+    for setting in (None, "", "on", " On "):
+        monkeypatch.delenv("SECURITY_HUB_WEAKNESS_LIST", raising=False)
         if setting is not None:
             monkeypatch.setenv("SECURITY_HUB_WEAKNESS_LIST", setting)
-        assert weaknesses.update(fetch) is False
-    monkeypatch.delenv("SECURITY_HUB_WEAKNESS_LIST")
-    monkeypatch.setenv("SECURITY_HUB_MAKER_LIST", "on")  # the other list's setting
-    assert weaknesses.update(fetch) is False
-    assert asked == []
+        assert weaknesses.LIST.downloading() is True
+    weaknesses.update(fetch)
+    assert asked == [weaknesses.LIST_URL]
+
+
+@pytest.mark.parametrize("agreed, downloads", [(True, 1), (False, 0)])
+def test_only_when_someone_here_uses_the_network_page(monkeypatch, agreed, downloads):
+    asked = []
+    monkeypatch.setattr(web.weaknesses, "update", lambda: asked.append(1))
+    monkeypatch.setattr(web.network, "anyone_agreed", lambda: agreed)
+
+    async def one_hour():
+        task = asyncio.create_task(web._hourly_tasks(False))
+        for _ in range(200):
+            await asyncio.sleep(0.02)
+            if done:
+                break
+        task.cancel()
+
+    done = []
+    monkeypatch.setattr(web.email_summaries, "send_due", lambda: done.append(1))  # the last thing each hour
+    asyncio.run(one_hour())
+    assert done and len(asked) == downloads
+
+
+def test_anyone_agreed_counts_every_workspace_but_only_those_that_agreed(home, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("app.database.SessionLocal", home.Session)
+    assert network.anyone_agreed() is False
+    home.agree()
+    assert network.anyone_agreed() is True
+    with home.Session() as db, tenancy.unscoped(db):
+        db.execute(models.NetworkHome.__table__.update().values(agreed_at=None))
+        db.commit()
+    assert network.anyone_agreed() is False
+
+
+def test_its_kept_outside_the_folder_with_the_code(monkeypatch):
+    monkeypatch.delenv("SECURITY_HUB_LISTS_DIR", raising=False)
+    monkeypatch.delenv(data_key.FILE_VARIABLE, raising=False)
+    assert weaknesses.LIST.path.name == "weaknesses.json" and weaknesses.LIST.path.parent.parent == data_key.key_path().parent
+    assert BACKEND_DIR.parent not in weaknesses.LIST.path.parents
 
 
 def test_at_most_once_a_day_and_nothing_about_you_is_sent(folder, monkeypatch):

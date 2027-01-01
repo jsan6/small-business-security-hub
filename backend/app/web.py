@@ -68,8 +68,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
 
         # The public list of device makers, once a month. Off unless it's switched on (makers.py). Never raises.
         await run_in_threadpool(makers.update)
-        # The same for the list of known weaknesses, once a day (weaknesses.py).
-        await run_in_threadpool(weaknesses.update)
+        try:
+            # The list of known weaknesses, once a day, if anyone here uses the Network page (weaknesses.py).
+            if await run_in_threadpool(network.anyone_agreed):
+                await run_in_threadpool(weaknesses.update)
+        except Exception:
+            logger.exception("Updating the list of known weaknesses failed")
 
         try:
             # Two-step setups abandoned for over 15 minutes lose their unused secret.

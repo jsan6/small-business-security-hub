@@ -401,13 +401,18 @@ def test_privacy_facts_are_public_and_come_from_the_code(monkeypatch):
 ])
 def test_the_privacy_page_says_which_public_lists_are_downloaded(monkeypatch, setting, fact):
     monkeypatch.delenv("SECURITY_HUB_MAKER_LIST", raising=False)
-    monkeypatch.delenv("SECURITY_HUB_WEAKNESS_LIST", raising=False)
+    monkeypatch.setenv("SECURITY_HUB_WEAKNESS_LIST", "off")
     with new_client() as visitor:
         facts = visitor.get("/privacy").json()
         assert facts["downloads_maker_list"] is False and facts["downloads_weakness_list"] is False
         monkeypatch.setenv(setting, "on")
         facts = visitor.get("/privacy").json()
         assert [name for name in ("downloads_maker_list", "downloads_weakness_list") if facts[name]] == [fact]
+        # Without any settings: only the one whose terms allow it.
+        monkeypatch.delenv("SECURITY_HUB_MAKER_LIST", raising=False)
+        monkeypatch.delenv("SECURITY_HUB_WEAKNESS_LIST")
+        facts = visitor.get("/privacy").json()
+        assert facts["downloads_maker_list"] is False and facts["downloads_weakness_list"] is True
 
 
 def test_the_privacy_address_serves_the_app(tmp_path):
