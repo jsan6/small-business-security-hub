@@ -86,7 +86,7 @@ describe('The next step', { concurrency: 4 }, () => {
     assert.equal(await page.run('document.activeElement.id'), 'next-step')
     only({ key: 'step:control:AC-01' })(site)
     await page.click('Undo')
-    await page.shows('Made-up step')
+    await page.until('it to be back', async () => !(await page.text()).includes('Put away for a week') && (await card(page)).includes('Made-up step'))
     assert.deepEqual(site.sent.filter((one) => one.to === 'POST /reminders/restore').map((one) => one.body), [{ key: 'step:control:AC-01' }])
   }))
 
