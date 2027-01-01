@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -39,6 +39,7 @@ import { getOnlineAccounts } from '../services/onlineAccounts'
 import { useLoading } from '../utils/useLoading'
 import { BackToOneLine, PassingDevice } from './PassingDevice'
 import { hasWords } from '../utils/find'
+import { isHandheld, thisDevice, type DeviceStart } from '../utils/thisDevice'
 import Find from './network/Find'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
@@ -70,11 +71,14 @@ function KindIcon({ kind }: { kind: MobileKind }) {
 export function CheckWalkthrough({
   device,
   checks,
+  save: keep = (answers, osVersion) => saveMobileCheck(device.id, answers, osVersion),
   onClose,
   onSaved,
 }: {
-  device: MobileDevice
+  device: Pick<MobileDevice, 'id' | 'name' | 'kind'>
   checks: MobileCheckDefinition[]
+  /** For one that isn't on the list yet. */
+  save?: (answers: Record<string, MobileAnswer>, osVersion: string) => Promise<MobileDevice>
   onClose: () => void
   onSaved: (updated: MobileDevice) => void
 }) {
@@ -86,6 +90,7 @@ export function CheckWalkthrough({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const headingId = useId()
+  const questionId = useId()
   const osId = useId()
 
   const total = checks.length
@@ -111,7 +116,7 @@ export function CheckWalkthrough({
     setSaving(true)
     setError('')
     try {
-      onSaved(await saveMobileCheck(device.id, answers, osVersion))
+      onSaved(await keep(answers, osVersion))
     } catch (caught) {
       setError(apiErrorMessage(caught, 'The check could not be saved.'))
       setSaving(false)
@@ -160,32 +165,31 @@ export function CheckWalkthrough({
               <p className="font-semibold text-cyan-300">How to check</p>
               <p className="mt-1">{current.how}</p>
             </div>
-            <fieldset className="mt-5">
-              <legend className="text-sm font-medium text-slate-200">Is this done on {device.name}?</legend>
+            <div role="group" aria-labelledby={questionId} className="mt-5">
+              <p id={questionId} className="text-sm font-medium text-slate-200">Is this done on {device.name}?</p>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {(Object.keys(ANSWER_LABELS) as MobileAnswer[]).map((answer) => (
-                  <label
+                  // One press answers and goes on. Back is there for a slip.
+                  <button
                     key={answer}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${
+                    type="button"
+                    aria-pressed={answers[current.id] === answer}
+                    onClick={() => {
+                      setAnswers((previous) => ({ ...previous, [current.id]: answer }))
+                      setStep((value) => value + 1)
+                    }}
+                    className={`min-h-12 rounded-lg border px-3 py-2.5 text-sm font-medium ${
                       answers[current.id] === answer
                         ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                        : 'border-slate-700 text-slate-200 hover:border-slate-500'
+                        : 'border-slate-600 text-slate-100 hover:border-cyan-400'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name={`answer-${current.id}`}
-                      value={answer}
-                      checked={answers[current.id] === answer}
-                      onChange={() => setAnswers((previous) => ({ ...previous, [current.id]: answer }))}
-                      className="accent-cyan-500"
-                    />
                     {ANSWER_LABELS[answer]}
-                  </label>
+                  </button>
                 ))}
               </div>
               <p className="mt-2 text-xs text-slate-400">“Not sure” counts as not done; the steps above show how to find out.</p>
-            </fieldset>
+            </div>
           </div>
         )}
 
@@ -243,13 +247,8 @@ export function CheckWalkthrough({
               <ClipboardCheck size={16} aria-hidden="true" />
               {saving ? 'Saving…' : 'Save this check'}
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setStep((value) => value + 1)}
-              disabled={!current || !answers[current.id]}
-              className={primaryButton}
-            >
+          ) : answers[current.id] && (
+            <button type="button" onClick={() => setStep((value) => value + 1)} className={secondaryButton}>
               Next <ChevronRight size={16} aria-hidden="true" />
             </button>
           )}
@@ -271,6 +270,7 @@ function allDone(device: MobileDevice, checks: MobileCheckDefinition[], lockNumb
 }
 
 function PhoneCard({
+  justChecked,
   lockNumber,
   device,
   checks,
@@ -281,6 +281,8 @@ function PhoneCard({
   onError,
 }: {
   device: MobileDevice
+  /** They come straight from the questions: show what came out of them, with the first thing to fix open. */
+  justChecked: boolean
   /** Nobody has said yet that the phone company locked the numbers. */
   lockNumber: boolean
   checks: MobileCheckDefinition[]
@@ -319,8 +321,16 @@ function PhoneCard({
     setRenaming(false)
   }
 
+  const title = useRef<HTMLHeadingElement>(null)
+  const result = latest?.id
+  useEffect(() => {
+    if (!justChecked || !result) return
+    title.current?.scrollIntoView({ block: 'start' })
+    title.current?.focus({ preventScroll: true })
+  }, [justChecked, result])
+
   const passes = allDone(device, checks, lockNumber)
-  if (passes && !open) {
+  if (passes && !(open ?? justChecked)) {
     return (
       <PassingDevice
         icon={<KindIcon kind={device.kind} />}
@@ -350,7 +360,7 @@ function PhoneCard({
               </button>
             </form>
           ) : (
-            <h3 className="flex items-center gap-2 font-semibold text-white">
+            <h3 ref={title} tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 font-semibold text-white focus:outline-none">
               <KindIcon kind={device.kind} />
               <span className="truncate">{device.name}</span>
             </h3>
@@ -396,9 +406,9 @@ function PhoneCard({
           </p>
           {notDone.length > 0 && (
             <ul className="mt-3 space-y-2">
-              {notDone.map((item) => (
+              {notDone.map((item, index) => (
                 <li key={item.id}>
-                  <details className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm">
+                  <details open={justChecked && index === 0 ? true : undefined} className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm">
                     <summary className="flex cursor-pointer items-start gap-2 text-slate-100">
                       {latest.answers[item.id] === 'not_sure' ? (
                         <HelpCircle size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
@@ -574,12 +584,24 @@ function AddPhoneForm({
   )
 }
 
-export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
+/** "Check this iPhone": who it's for and what it is are known, so it's only saved once the questions are answered. */
+function draftOf(user: Pick<User, 'name'>, kind: MobileKind) {
+  const first = user.name.trim().split(/\s+/)[0]
+  return { id: 0, kind, name: first ? `${first}’s ${kind === 'android' ? 'phone' : KIND_LABELS[kind]}` : KIND_LABELS[kind] }
+}
+
+export default function Phones({ user, start = null }: { user: Pick<User, 'id' | 'role' | 'name'>; start?: DeviceStart | null }) {
   const isOwner = user.role === 'owner'
   const [devices, setDevices] = useState<MobileDevice[] | null>(null)
   const [checks, setChecks] = useState<Definitions | null>(null)
   const [people, setPeople] = useState<User[] | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(start === 'phone')
+  const [draft, setDraft] = useState(() => {
+    const kind = thisDevice()
+    return start === 'this-phone' && isHandheld(kind) ? draftOf(user, kind) : null
+  })
+  const added = useRef<MobileDevice | null>(null)
+  const [justChecked, setJustChecked] = useState<number | null>(null)
   const [typed, setTyped] = useState('')
   const [checking, setChecking] = useState<MobileDevice | null>(null)
   const [error, setError] = useState('')
@@ -617,6 +639,12 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
       current = false
     }
   }, [])
+
+  const saveDraft = useCallback(async (answers: Record<string, MobileAnswer>, osVersion: string) => {
+    // Kept when only the second half fails, so trying again doesn't add it twice.
+    added.current ??= await addMobileDevice({ name: draft!.name, kind: draft!.kind })
+    return saveMobileCheck(added.current.id, answers, osVersion)
+  }, [draft])
 
   async function changed(text: string) {
     setMessage(text)
@@ -698,6 +726,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
               <PhoneCard
                 key={device.id}
                 device={device}
+                justChecked={justChecked === device.id}
                 lockNumber={lockNumbers}
                 checks={checks[device.kind]}
                 people={people}
@@ -711,6 +740,23 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
         </>
       )}
 
+      {draft && checks && (
+        <CheckWalkthrough
+          device={draft}
+          checks={checks[draft.kind]}
+          save={saveDraft}
+          onClose={() => {
+            setDraft(null)
+            if (added.current) void changed(`${added.current.name} added.`)
+          }}
+          onSaved={(updated) => {
+            setDraft(null)
+            setJustChecked(updated.id)
+            void changed(`Check saved for ${updated.name}: ${updated.latest_check?.done ?? 0} of ${checks[updated.kind].length} done.`)
+          }}
+        />
+      )}
+
       {checking && checks && (
         <CheckWalkthrough
           device={checking}
@@ -718,6 +764,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
           onClose={() => setChecking(null)}
           onSaved={(updated) => {
             setChecking(null)
+            setJustChecked(updated.id)
             void changed(`Check saved for ${updated.name}: ${updated.latest_check?.done ?? 0} of ${checks[updated.kind].length} done.`)
           }}
         />

@@ -225,6 +225,8 @@ export async function startBrowser() {
       window: (width: number, height: number) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, session),
       /** A phone's screen, this many pixels wide. */
       phone: (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }, session),
+      /** Say that it's another browser, before opening a page. */
+      agent: (userAgent: string) => send('Emulation.setUserAgentOverride', { userAgent }, session),
       /** Every text shown since the page opened. */
       seen: () => run<string[]>('[...window.seen]'),
       shows: (wanted: string, seconds?: number) => until(`“${wanted}”`, async () => (await text()).includes(wanted), seconds),

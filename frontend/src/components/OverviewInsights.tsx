@@ -44,6 +44,7 @@ import { RiskAging, RiskMatrix } from './RiskCharts'
 import LoadError from './LoadError'
 import { ScoreChart, fetchPagesAhead } from '../utils/parts'
 import { useLoading } from '../utils/useLoading'
+import type { DeviceStart } from '../utils/thisDevice'
 
 const RANGES = [
   { days: 30, label: '30 days' },
@@ -806,18 +807,21 @@ export default function OverviewInsights({
   onChanged,
   onOpenWrapped,
   onOpenStep,
+  onCheck,
   onHacked,
   children,
 }: {
   refreshKey: number
   onNavigate: (page: Page) => void
-  user: Pick<User, 'name' | 'email'>
+  user: Pick<User, 'name' | 'email' | 'role'>
   /** Called after a change made here (marking a task done), to reload. */
   onChanged: () => void
   /** Opens Security Wrapped, the look back at a month. */
   onOpenWrapped?: () => void
   /** Opens what the next step is about. */
   onOpenStep: (page: ReminderPage) => void
+  /** Straight into checking a first device. */
+  onCheck: (start: DeviceStart) => void
   onHacked: () => void
   /** What else belongs on the Overview, folded away with the rest. */
   children?: ReactNode
@@ -849,7 +853,7 @@ export default function OverviewInsights({
   const score = result?.overview.score
   return (
     <div className="space-y-5">
-      <NextStep refreshKey={refreshKey} onOpen={onOpenStep} onHacked={onHacked} onChanged={onChanged} />
+      <NextStep refreshKey={refreshKey} owner={user.role === 'owner'} onOpen={onOpenStep} onCheck={onCheck} onHacked={onHacked} onChanged={onChanged} />
       <LoadError loading={loading} />
       {!result && !loading.error && <p role="status" className="text-sm text-slate-400">Loading your security score…</p>}
 
