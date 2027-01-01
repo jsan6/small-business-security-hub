@@ -236,6 +236,20 @@ def tell_password_changed(user: models.User) -> None:
         "Then tell whoever runs your Security Hub.\n")))
 
 
+def tell_signed_out_others(user: models.User) -> None:
+    """After it was done. Needs no password, so the person should hear about it."""
+    if not confirmed(user) or not plain_email(user.email):
+        return
+    to, when = user.email, _now()
+    outbox.outbox.put(lambda: _message(to, "Your Security Hub account was signed out on other devices", (
+        f"Someone who is signed in to your Security Hub account signed out every other device on {when.day} "
+        f"{when:%B %Y} at {when:%H:%M} UTC.\n\n"
+        "If that was you, there's nothing to do.\n\n"
+        "If it wasn't: open Security Hub the way you always do, sign in, and change your password. "
+        "That signs out every other device too.\n\n"
+        "We will never ask for your password.\n")))
+
+
 def tell_address_changed(old: str) -> None:
     """After it was saved, to the address that was replaced, confirmed or not: it's the only one that
     can warn the person if this wasn't them. It says nothing about the account or the new address."""

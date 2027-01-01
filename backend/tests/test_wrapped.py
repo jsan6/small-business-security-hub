@@ -278,8 +278,13 @@ def test_the_reminder_shows_in_the_first_week_once_there_is_history(db):
 # The route
 # -----------------------------------------
 
+def server_today() -> date:
+    # The server's date (UTC), unless it's told otherwise. Here it can already be tomorrow, or next month.
+    return datetime.now(timezone.utc).date()
+
+
 def this_month() -> str:
-    return date.today().strftime("%Y-%m")
+    return server_today().strftime("%Y-%m")
 
 
 def test_wrapped_needs_sign_in():
@@ -290,7 +295,7 @@ def test_wrapped_needs_sign_in():
 def test_wrapped_input_is_checked(client):
     for month in ("2026-13", "2026-1", "nov", "", "2026-11-01"):
         assert client.get("/wrapped", params={"month": month}).status_code == 422, month
-    next_year = f"{date.today().year + 1}-01"
+    next_year = f"{server_today().year + 1}-01"
     assert client.get("/wrapped", params={"month": next_year}).status_code == 422
     assert client.get("/wrapped", params={"month": this_month(), "utc_offset_minutes": 15 * 60}).status_code == 422
     assert client.get("/wrapped").status_code == 422

@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 
-import App from '../../App'
-import PrivacyPage from '../PrivacyPage'
+import { App, PrivacyPage } from '../../utils/parts'
+import Later, { PageProblem } from '../Later'
 import {
   AUTH_EXPIRED_EVENT,
   apiErrorMessage,
@@ -35,6 +35,27 @@ type State =
   | { phase: 'login'; notice?: string }
   | { phase: 'forgot'; email: string }
   | { phase: 'signed-in'; user: User }
+
+function Starting() {
+  return (
+    <div
+      role="status"
+      className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300"
+    >
+      Loading Security Hub…
+    </div>
+  )
+}
+
+/** For what fills the window, so the wait and any problem do too. */
+export function WholePage({ children }: { children: ReactNode }) {
+  const problem = (
+    <main className="flex min-h-screen items-center justify-center bg-[#080d18] px-4">
+      <PageProblem />
+    </main>
+  )
+  return <Later waiting={<Starting />} problem={problem}>{children}</Later>
+}
 
 /** Shows first-run setup, sign-in, or the app, depending on the session. */
 export default function AuthGate() {
@@ -70,6 +91,8 @@ export default function AuthGate() {
   // promise callbacks, and late responses are ignored.
   useEffect(() => {
     let ignore = false
+    // Most visits are signed in already, so don't wait for the answer to start fetching the app.
+    App.fetch().catch(() => {})
 
     getAuthStatus()
       .then((status) => {
@@ -122,7 +145,7 @@ export default function AuthGate() {
   }
 
   // Public: shows the same to everyone, signed in or not.
-  if (window.location.pathname === PRIVACY_PATH) return <PrivacyPage />
+  if (window.location.pathname === PRIVACY_PATH) return <WholePage><PrivacyPage /></WholePage>
 
   // Needs no session, so it shows whatever the sign-in state is.
   if (unsubscribeToken) {
@@ -177,14 +200,7 @@ export default function AuthGate() {
 
   switch (state.phase) {
     case 'loading':
-      return (
-        <div
-          role="status"
-          className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300"
-        >
-          Loading Security Hub…
-        </div>
-      )
+      return <Starting />
 
     case 'unreachable':
       return (
@@ -249,6 +265,6 @@ export default function AuthGate() {
         )
       }
 
-      return <App user={state.user} onUserChange={signedIn} onSignedOut={signedOut} />
+      return <WholePage><App user={state.user} onUserChange={signedIn} onSignedOut={signedOut} /></WholePage>
   }
 }
