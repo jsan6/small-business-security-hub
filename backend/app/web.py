@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import backup, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
+from .guards import ONE_ADDRESS
 
 logger = logging.getLogger("security_hub")
 
@@ -33,6 +34,9 @@ CONTENT_SECURITY_POLICY = "; ".join([
     "form-action 'self'",
     "frame-ancestors 'none'",
 ])
+
+# Things the pages never use, so nothing that gets into a page can either.
+PERMISSIONS_POLICY = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 
 HOURLY_SECONDS = 60 * 60
 
@@ -122,11 +126,16 @@ def create_app(
         if is_docs and not api_docs:
             return JSONResponse({"detail": "Not Found"}, status_code=404)
 
+        request.scope[ONE_ADDRESS] = True
         response = await call_next(request)
         headers = response.headers
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
         headers.setdefault("Referrer-Policy", "same-origin")
+        headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
+        # Other sites can't load anything from here, or keep hold of its window.
+        headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         if not is_docs:
             # The interactive API docs load scripts from a CDN, so they're exempt.
             headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
