@@ -3,7 +3,7 @@
 from datetime import date
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app import account_score, models, online_accounts, score
 from tests.conftest import owner_db
@@ -80,6 +80,9 @@ def test_a_tenth_counts_and_only_controls_makes_room(home):
 
 
 def test_each_change_is_in_the_history_without_anyone_opening_the_overview(client):
+    with owner_db() as session:  # other tests share this workspace
+        session.execute(delete(models.ScoreSnapshot))
+        session.commit()
     client.post("/assessments", json={"control_key": "DV-01", "title": "Updates", "status": "in_place"})
     for _ in range(3):
         number = add(client, two_step="app", recovery="yes", codes_saved="yes")
