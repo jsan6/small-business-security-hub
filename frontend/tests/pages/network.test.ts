@@ -1344,3 +1344,41 @@ describe('Network, the router’s checklist', { concurrency: 4 }, () => {
     assert.ok(site.asked.length)
   }))
 })
+
+describe('“Set it up safely”', { concurrency: 4 }, () => {
+  test('a new device of yours: its guide, and steps it shares with “Protect it” are saved there', () => onNetwork((network) => {
+    Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false, starting: false, first_seen_at: new Date().toISOString(), steps: ['password'], checklist: ['update', 'password', 'two_step', 'guest'] })
+  }, async (page, site) => {
+    await page.click('Set up Garage camera safely')
+    await page.shows('1 of 5 done. About 5 minutes.')
+    const tick = (title: string) => page.run(`[...document.querySelectorAll('dialog label')].find((item) => item.innerText.includes(${JSON.stringify(title)})).querySelector('input').click()`)
+    await tick('Update it before you use it')
+    await tick('Choose what it sees')
+    await page.shows('3 of 5 done')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { update: true } }])
+    await page.click('Close', 'dialog')
+    await page.until('back at its row', async () => (await focused(page)) === 'device-4')
+  }))
+
+  test('not for what was there from the start', () => onNetwork((network) => {
+    Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false, starting: true, first_seen_at: new Date().toISOString() })
+  }, async (page) => {
+    await page.shows('Garage camera')
+    assert.doesNotMatch(await page.text(), /Did you just buy it/)
+  }))
+
+  test('from Asset Inventory: for what was just added, or anything', () => onNetwork(() => {}, async (page, site) => {
+    site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 78 }
+    await page.click('Asset Inventory', 'aside')
+    await page.click('Just bought something?')
+    await page.shows('What is it?')
+    assert.doesNotMatch(await page.text(), /of 5 done/)
+    await page.click('Close', 'dialog')
+    await page.click('Add New Asset')
+    await page.run(`{ const box = document.querySelector('form input[placeholder^="e.g. Office"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Lounge TV'); box.dispatchEvent(new Event('input', { bubbles: true })) }`)
+    await page.click('Register Asset')
+    await page.click('Is it new? Set it up safely')
+    await page.shows('Set up Lounge TV safely')
+    await page.shows('0 of 5 done')
+  }))
+})

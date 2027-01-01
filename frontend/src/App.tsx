@@ -64,6 +64,8 @@ import ReminderBell from './components/ReminderBell'
 import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, type Workspace } from './workspace'
 import LoadError from './components/LoadError'
+import SetupGuide from './components/SetupGuide'
+import { guideForAsset } from './data/setupGuides'
 import { useLoading } from './utils/useLoading'
 import { useStartAtTop } from './utils/useStartAtTop'
 
@@ -271,6 +273,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
 
+  // "Just bought something": what was added a moment ago, and the steps when they're open.
+  const [justAdded, setJustAdded] = useState<{ name: string; guide: string } | null>(null)
+  const [settingUp, setSettingUp] = useState<{ name?: string; guide: string | null } | null>(null)
+
   useStartAtTop(activePage)
 
   // Open the Account page and move focus to one of its sections, once it has rendered.
@@ -388,6 +394,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     setSaving(true)
     setError('')
     setSuccess('')
+    setJustAdded(null)
 
     try {
       const payload: AssetPayload = {
@@ -409,7 +416,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         const created = await createAsset(payload)
         // Another page that opened the form says so itself, once it has linked the two.
         if (afterCreate.current) await afterCreate.current(created.id)
-        else setSuccess('Asset created successfully.')
+        else {
+          const guide = guideForAsset(payload.name, payload.asset_type)
+          setJustAdded(guide ? { name: payload.name, guide } : null)
+          setSuccess('Asset created successfully.')
+        }
       }
 
       setModalOpen(false)
@@ -433,6 +444,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       setError('')
       setSuccess('')
       await deleteAsset(asset.id)
+      setJustAdded(null)
       setSuccess(`${asset.name} was deleted.`)
       loadData()
     } catch (err) {
@@ -657,7 +669,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {success && (
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
                 {success}
-                <button onClick={() => setSuccess('')} className="ml-3 underline">
+                {justAdded && (
+                  <button type="button" onClick={() => setSettingUp(justAdded)} className="ml-3 font-medium underline">Is it new? Set it up safely</button>
+                )}
+                <button onClick={() => { setSuccess(''); setJustAdded(null) }} className="ml-3 underline">
                   Dismiss
                 </button>
               </div>
@@ -850,6 +865,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       <p className="mt-1 text-xs text-slate-400">
                         {filteredAssets.length} of {assets.length} assets displayed
                       </p>
+                      <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-cyan-300 hover:underline">
+                        Just bought something?
+                      </button>
                     </div>
                     <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:justify-end">
                       <div className="relative flex-1 lg:max-w-xs">
@@ -961,6 +979,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       </div>
 
       {/* Add / Edit Asset Modal */}
+      {settingUp && <SetupGuide guide={settingUp.guide} name={settingUp.name} onClose={() => setSettingUp(null)} />}
+
       {modalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
           <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-[#0d1524] shadow-2xl">

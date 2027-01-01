@@ -6,6 +6,7 @@ import {
 } from '../../services/network'
 import { KINDS, kindOf, kindText } from '../../data/deviceKinds'
 import { nextFor } from '../../data/networkSteps'
+import { justBought } from '../../data/setupGuides'
 import Doors, { DoorsNote } from './Doors'
 import Weakness from './Weakness'
 import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type Actions } from './ui'
@@ -281,6 +282,13 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
             </>
           )}
         </div>
+      )}
+
+      {!onChoose && !giving && justBought(device) && (
+        <p className="mt-2 text-sm text-slate-300 md:ml-[3.25rem]">
+          New here. Did you just buy it?{' '}
+          <button type="button" aria-label={`Set up ${device.called} safely`} onClick={() => actions.setUp(device)} className={linkButton}>Set it up safely</button>
+        </p>
       )}
 
       {!onChoose && <Weakness device={device} actions={actions} />}
