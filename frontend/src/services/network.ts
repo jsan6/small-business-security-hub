@@ -53,7 +53,10 @@ export interface NetworkDevice {
   /** The latest finished scan saw it. */
   here: boolean
   starting: boolean
+  /** Steps that are done. */
   steps: string[]
+  /** What to do for this type of device, in this order (backend/app/network_steps.py). */
+  checklist: string[]
   whose: Whose | null
   asset: Link | null
   computer: Link | null

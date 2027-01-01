@@ -873,3 +873,29 @@ def test_what_the_checker_can_say_is_what_the_server_accepts():
     assert details == set(typing.get_args(network_api.Detail))
     assert set(network_scan.DEVICE_FIELDS) == set(network_api.NetworkFound.model_fields)
     assert set(network_scan.BEHIND_FIELDS) == set(network_api.NetworkBehind.model_fields)
+
+
+# -----------------------------------------
+# One next step for each device
+# -----------------------------------------
+
+def test_steps_by_type(home):
+    page = home.scan(ROUTER, THIS_MAC, thing(30, names=["Den TV"]), thing(31))
+    assert by_name(page, "HomeWiFi router")["checklist"] == []
+    assert by_name(page, "Den TV")["checklist"] == ["update", "password", "guest"]
+    tv, unknown = by_name(page, "Den TV")["id"], page["devices"][3]["id"]
+    assert page["devices"][3]["checklist"] == [] == page["devices"][1]["checklist"]
+    page = home.owner.patch(f"/network/devices/{unknown}", json={"kind": "camera"}).json()
+    assert page["devices"][3]["checklist"] == ["update", "password", "two_step", "guest"]
+    page = home.owner.patch(f"/network/devices/{tv}", json={"steps": {"update": True, "guest": True}}).json()
+    assert by_name(page, "Den TV")["steps"] == ["guest", "update"]
+    page = home.owner.patch(f"/network/devices/{tv}", json={"steps": {"guest": False}}).json()
+    assert by_name(page, "Den TV")["steps"] == ["update"]
+
+
+def test_every_type_of_device_has_a_place():
+    from app import network_steps, network_types
+    elsewhere = {"router", "computer", "phone", "tablet", "watch", "other", "unknown"}
+    assert set(network_steps.CHECKLISTS) | elsewhere == set(network_types.KINDS)
+    assert not set(network_steps.CHECKLISTS) & elsewhere
+    assert network_steps.checklist("camera", is_router=True) == ()
