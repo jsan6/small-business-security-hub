@@ -1,12 +1,15 @@
 """Talking to Security Hub: pairing this device, sending reports, and keeping its token.
 
-Only two kinds of request are made, both POSTs to the address given when
-pairing: /api/devices/pair and /api/devices/reports. Nothing else is sent, and
-what's sent is exactly the report the checker prints without --pretty.
+Requests only ever go to the address given when pairing. Without network
+scanning there are two kinds, both POSTs: /api/devices/pair and
+/api/devices/reports, and what's sent is exactly the report the checker prints
+without --pretty. Turning on network scanning adds two more, which
+network_run.py describes.
 
 The device token lives in the macOS Keychain, as one generic password item
 (service "Security Hub device checker", account = the server address). That
-item is the only thing the checker ever stores, and only when you pair.
+item is the only thing the checker stores unless you turn on network scanning
+(network_home.py), and only when you pair.
 """
 
 from __future__ import annotations
@@ -127,6 +130,8 @@ def _error_message(error: urllib.error.HTTPError) -> str:
 
 Run = Callable[..., subprocess.CompletedProcess]
 
+NOT_IN_KEYCHAIN = 44  # what `security` exits with when there's no such item
+
 
 def _security(args, run: Run, stdin: Optional[str] = None) -> subprocess.CompletedProcess:
     return run(
@@ -167,6 +172,11 @@ def load_pairing(run: Run = subprocess.run) -> Optional[Tuple[str, str]]:
     if not server or token.returncode != 0 or not token.stdout.strip():
         return None
     return server, token.stdout.strip()
+
+
+def is_unpaired(run: Run = subprocess.run) -> bool:
+    """True only if macOS says there's no pairing. A Keychain that's locked, or busy, isn't the same thing."""
+    return _security(["find-generic-password", "-s", KEYCHAIN_SERVICE], run).returncode == NOT_IN_KEYCHAIN
 
 
 def forget_pairing(run: Run = subprocess.run) -> bool:

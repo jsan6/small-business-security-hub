@@ -117,7 +117,7 @@ def _fill(client: TestClient, letter: str) -> dict:
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
     "POST /audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
-    "/domains", "/mobile-devices",
+    "/domains", "/mobile-devices", "/network",
 ]
 
 

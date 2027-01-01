@@ -55,6 +55,7 @@ COUNTED = (
     ("computers", "Computers with the checker", models.Device),
     ("phones", "Phones and tablets", models.MobileDevice),
     ("domains", "Domains", models.Domain),
+    ("network_devices", "Devices on the Network page", models.NetworkDevice),
     ("assessments", "Checklist answers", models.ControlAssessment),
     ("risks", "Risks", models.Risk),
     ("tasks", "Remediation tasks", models.RemediationAction),
@@ -136,12 +137,17 @@ def _rows(db: Session, table, *where) -> list[dict]:
     return [{key: _plain(value) for key, value in row.items()} for row in opened]
 
 
+# Each person's own: not in the workspace's download, only in their account's. An owner mustn't
+# learn from a download that someone started "I think I got hacked", or what they answered.
+PRIVATE = {models.BadDay}
+
+
 def export_workspace(db: Session, workspace_id: int) -> dict:
-    """Everything in the workspace, table by table, without passwords or tokens."""
+    """Everything in the workspace, table by table, without passwords, tokens or what's PRIVATE."""
     with tenancy.unscoped(db):
         tables = {
             model.__table__.name: _rows(db, model.__table__, model.__table__.c.workspace_id == workspace_id)
-            for model in sorted(tenancy.SCOPED_MODELS, key=lambda m: m.__table__.name)
+            for model in sorted(set(tenancy.SCOPED_MODELS) - PRIVATE, key=lambda m: m.__table__.name)
         }
         tables["feedback"] = _rows(db, models.Feedback.__table__, models.Feedback.workspace_id == workspace_id)
     return {"format": EXPORT_FORMAT, "exported_at": models.utc_now().isoformat(), "workspace_id": workspace_id,
@@ -158,6 +164,7 @@ def export_account(db: Session, user: models.User) -> dict:
             "email_preferences": _rows(db, models.EmailPreference.__table__, models.EmailPreference.user_id == user.id),
             "reminder_states": _rows(db, models.ReminderState.__table__, models.ReminderState.user_id == user.id),
             "mobile_devices": _rows(db, models.MobileDevice.__table__, models.MobileDevice.owner_user_id == user.id),
+            "bad_days": _rows(db, models.BadDay.__table__, models.BadDay.user_id == user.id),
         }
     return {"format": EXPORT_FORMAT, "exported_at": models.utc_now().isoformat(), "tables": tables}
 

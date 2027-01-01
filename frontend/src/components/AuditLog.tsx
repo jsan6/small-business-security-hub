@@ -13,6 +13,7 @@ import {
 } from '../services/api'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import { useWorkspace } from '../workspace'
 import PasswordToDownload from './PasswordToDownload'
 
 const PAGE_SIZE = 50
@@ -25,6 +26,7 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   risk: 'Risks',
   remediation: 'Remediation',
   device: 'Devices',
+  network: 'Network scans',
   domain: 'Domain checks',
   backup: 'Backups and restores',
   audit: 'Audit log exports',
@@ -39,6 +41,7 @@ const CATEGORY_BADGES: Record<string, string> = {
   assessment: 'bg-emerald-500/10 text-emerald-300',
   risk: 'bg-amber-500/10 text-amber-300',
   remediation: 'bg-blue-500/10 text-blue-300',
+  network: 'bg-lime-500/10 text-lime-300',
   device: 'bg-teal-500/10 text-teal-300',
   domain: 'bg-indigo-500/10 text-indigo-300',
   backup: 'bg-rose-500/10 text-rose-300',
@@ -55,12 +58,16 @@ const SHORT_CATEGORY: Record<string, string> = {
   risk: 'Risk',
   remediation: 'Remediation',
   device: 'Device',
+  network: 'Network',
   domain: 'Domain',
   backup: 'Backup',
   audit: 'Audit',
   email: 'Email',
   admin: 'Admin',
 }
+
+// What a household reads instead.
+const HOME_LABELS: Record<string, string> = { asset: 'Things you own', assessment: 'Checklist', remediation: 'To do' }
 
 const inputClass =
   'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500'
@@ -138,6 +145,7 @@ function ChangesTable({ event }: { event: AuditEvent }) {
 }
 
 function EventRow({ event }: { event: AuditEvent }) {
+  const { say } = useWorkspace()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const category = event.action.split('.')[0]
@@ -152,7 +160,7 @@ function EventRow({ event }: { event: AuditEvent }) {
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_BADGES[category] ?? CATEGORY_BADGES.audit}`}
             >
-              {SHORT_CATEGORY[category] ?? category}
+              {say(SHORT_CATEGORY[category] ?? category, HOME_LABELS[category] ?? SHORT_CATEGORY[category] ?? category)}
             </span>
             <time dateTime={event.occurred_at} className="text-xs text-slate-400">
               {formatDateTime(event.occurred_at)}
@@ -206,6 +214,7 @@ interface Loaded {
 }
 
 export default function AuditLog({ twoStep }: { twoStep: boolean }) {
+  const { say } = useWorkspace()
   const [category, setCategory] = useState('')
   const [person, setPerson] = useState('')
   const [from, setFrom] = useState('')
@@ -376,7 +385,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
             >
               <option value="">All activity</option>
               {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{say(label, HOME_LABELS[value] ?? label)}</option>
               ))}
             </select>
           </div>

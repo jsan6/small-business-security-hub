@@ -498,16 +498,22 @@ def test_the_site_wont_start_with_a_wrong_or_missing_key(on, key, monkeypatch, t
 # Every text column has to be listed, so a new one can't be added without
 # deciding: encrypt it (sealing.py), hash it, or leave it readable (docs/decisions.md, 3).
 ENCRYPTED = {"users.two_step_secret", "device_reports.checks", "mobile_checks.answers", "domain_scans.results",
-             "audit_events.changes"}  # of changes, only phone answers
+             "bad_days.answers", "audit_events.changes"}  # of changes, only phone answers
 HASHED = {"users.password_hash", "recovery_codes.code_hash", "user_sessions.id", "invites.token_hash",
           "signup_links.token_hash", "devices.token_hash", "device_pairing_codes.code_hash",
           "email_preferences.unsubscribe_hashes", "email_codes.code_hash", "email_codes.browser_hash"}
+ENCRYPTED |= {"network_devices.seen", "network_people.name", "network_door_checks.results", "server_door_checks.results"}
 READABLE = {
     "assets": "name asset_type manufacturer model operating_system os_version owner criticality status notes",
     "control_assessments": "control_key title status evidence_status notes",
     "risks": "title description likelihood impact status action",
     "remediation_actions": "title description owner priority status control_key",
     "users": "email name role",
+    "network_homes": "answers",  # the router's brand, how many devices and of which types
+    "network_macs": "state checker_version",
+    "network_scans": "state problem",
+    "network_door_checks": "state problem",
+    "network_devices": "kind answer steps",
     "audit_events": "actor_email action entity_type entity_id summary ip_address user_agent",
     "login_events": "outcome ip_address browser os device_type city country",
     "workspace_settings": "profile name",

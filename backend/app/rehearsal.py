@@ -143,7 +143,7 @@ def _settings(folder: Path, database: Path, mail_port: int) -> dict[str, str]:
     (web / "index.html").write_text("<title>Rehearsal</title>")
     return kept | {
         "DATABASE_URL": f"sqlite:///{database}", "BACKUP_DIR": str(folder / "backups"), "FRONTEND_DIST": str(web),
-        "PASSWORD_BREACH_CHECK": "off", "EMAIL_MODE": "smtp", "SMTP_HOST": "127.0.0.1", "SMTP_PORT": str(mail_port),
+        "PASSWORD_BREACH_CHECK": "off", "SECURITY_HUB_WEAKNESS_LIST": "off", "EMAIL_MODE": "smtp", "SMTP_HOST": "127.0.0.1", "SMTP_PORT": str(mail_port),
         "SMTP_SECURITY": "none", "SMTP_FROM": "rehearsal@example.com", "SECURITY_HUB_URL": "http://127.0.0.1",
     }
 

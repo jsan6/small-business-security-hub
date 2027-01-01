@@ -14,8 +14,10 @@ import os
 
 from fastapi import APIRouter
 
-from . import backup, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
+from . import backup, bad_day, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
+from . import makers, network_score, weaknesses
+from .network import FORGET_AFTER, SCANS_KEPT
 from .security import SESSION_LIFETIME
 
 router = APIRouter(tags=["privacy"])
@@ -29,11 +31,18 @@ def privacy_facts() -> dict:
         "hosted": tenancy.hosted(),
         "sign_in_records_days": login_events.RETENTION.days,
         "unknown_sign_in_days": login_events.UNKNOWN_ACCOUNT_RETENTION.days,
+        "bad_day_days": bad_day.KEPT.days,
         "session_days": SESSION_LIFETIME.days,
         "invite_days": INVITE_LIFETIME.days,
         "signup_link_days": signup_links.LIFETIME.days,
         "reports_kept_per_computer": devices.REPORTS_KEPT_PER_DEVICE,
         "checks_kept_per_phone": mobile_api.CHECKS_KEPT_PER_DEVICE,
+        "network_device_days": FORGET_AFTER.days,
+        "network_scans_kept": SCANS_KEPT,
+        "network_score_days": network_score.KEEP.days,
+        # Whole public lists this server downloads. Nothing about anyone is sent for them.
+        "downloads_maker_list": makers.LIST.downloading(),
+        "downloads_weakness_list": weaknesses.LIST.downloading(),
         "backups": {
             # Built-in backups are SQLite only; a hosted PostgreSQL server uses its provider's.
             "built_in": backup.supported(),

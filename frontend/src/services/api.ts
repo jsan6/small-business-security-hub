@@ -1,5 +1,7 @@
 
 import axios from 'axios'
+
+import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
 import { todayISO } from '../utils/dates'
 
@@ -274,6 +276,12 @@ export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
 }
 
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -365,6 +373,78 @@ export interface WorkspaceLoginEvents {
 /** Your own recent sign-ins (everyone). */
 export async function getMySignIns(): Promise<LoginEvent[]> {
   const response = await api.get<LoginEvent[]>('/auth/sign-ins')
+  return response.data
+}
+
+/** End your other sessions; this browser stays signed in. */
+export async function signOutOthers(): Promise<number> {
+  const response = await api.post<{ signed_out: number }>('/auth/sign-out-others')
+  return response.data.signed_out
+}
+
+/** What Security Hub knows about your last 30 days (see backend/app/bad_day.py). */
+export interface Noticed {
+  days: number
+  new_devices: LoginEvent[]
+  wrong_passwords: number
+  wrong_codes: number
+  changes: { action: string; occurred_at: string; by_you: boolean }[]
+  devices: { name: string; kind: 'computer' | 'phone'; to_fix: number | null; checked_at: string | null }[]
+}
+
+/** Where you were in "I think I got hacked". Only you can see it. */
+export interface BadDayProgress {
+  started_at: string
+  changed_at: string
+  finished_at: string | null
+  owner_told: boolean
+  /** null with `unreadable` when the data key it needs isn't here. */
+  answers: {
+    happened: Happened[]
+    accounts: Account[]
+    can_sign_in: CanSignIn | null
+    in_us: boolean
+    marks: Record<string, { as: 'done' | 'skipped'; at: string }>
+  } | null
+  unreadable: boolean
+}
+
+export async function getBadDay(): Promise<BadDayProgress | null> {
+  const response = await api.get<BadDayProgress | null>('/bad-day')
+  return response.data
+}
+
+/** Which owners would see that you started, and whether that's up to you. */
+export interface WhoKnows {
+  names: string[]
+  choice: 'always' | 'ask' | 'nobody'
+}
+
+export async function getWhoKnows(): Promise<WhoKnows> {
+  const response = await api.get<WhoKnows>('/bad-day/who-knows')
+  return response.data
+}
+
+export async function saveBadDay(progress: {
+  happened: Happened[]
+  accounts: Account[]
+  can_sign_in: CanSignIn | null
+  in_us: boolean
+  marks: Record<string, 'done' | 'skipped'>
+  finished: boolean
+  /** At home, whether the other owners may know. Only counts the first time. */
+  tell_owner: boolean | null
+}): Promise<BadDayProgress> {
+  const response = await api.put<BadDayProgress>('/bad-day', progress)
+  return response.data
+}
+
+export async function forgetBadDay(): Promise<void> {
+  await api.delete('/bad-day')
+}
+
+export async function getNoticed(): Promise<Noticed> {
+  const response = await api.get<Noticed>('/bad-day/noticed')
   return response.data
 }
 
@@ -521,6 +601,12 @@ export interface AssetPayload {
 
 export async function createAsset(data: AssetPayload): Promise<Asset> {
   const response = await api.post('/assets', data)
+  return response.data
+}
+
+/** Adds the whole list, or none of it. */
+export async function importAssets(assets: AssetPayload[]): Promise<Asset[]> {
+  const response = await api.post('/assets/import', { assets })
   return response.data
 }
 
@@ -703,6 +789,7 @@ export type AuditCategory =
   | 'audit'
   | 'email'
   | 'admin'
+  | 'network'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
 export type AuditChanges = Record<string, [unknown, unknown]>
@@ -877,6 +964,11 @@ export interface SecurityScore {
   self_checks_not_done?: number
   /** Phones and tablets whose latest check is too old to count. */
   self_checks_stale?: number
+  /** null while the Network page has no score (network_max is then 0). */
+  network_points: number | null
+  network_max: number
+  /** The network score itself, out of 100. */
+  network_score: number | null
 }
 
 export interface ScorePoint {
@@ -924,14 +1016,15 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Network' | 'Overview'
 
 export interface Reminder {
   key: string
   kind:
-    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -972,7 +1065,7 @@ export async function restoreAllReminders(): Promise<void> {
 // Security Wrapped (a month in summary; backend/app/wrapped.py)
 // -----------------------------------------
 
-export type ScorePart = 'controls' | 'devices' | 'risks' | 'actions'
+export type ScorePart = 'controls' | 'devices' | 'network' | 'risks' | 'actions'
 
 export interface WrappedParts {
   score: number
@@ -980,10 +1073,12 @@ export interface WrappedParts {
   risks_points: number
   actions_points: number
   devices_points: number | null
+  network_points: number | null
   controls_max: number
   risks_max: number
   actions_max: number
   devices_max: number
+  network_max: number
 }
 
 export type WrappedWin =
@@ -1002,6 +1097,7 @@ export interface Wrapped {
   score_end: number | null
   end_parts: WrappedParts | null
   devices_joined_on: string | null
+  network_joined_on: string | null
   actions_completed: number
   risks_mitigated: number
   controls_in_place: number
@@ -1176,6 +1272,28 @@ export async function addDomain(name: string): Promise<Domain> {
 export async function removeDomain(id: number): Promise<void> {
   await api.delete(`/domains/${id}`)
 }
+
+/** Which doors are open on a verified domain's server (backend/app/server_doors.py). */
+export interface ServerDoors {
+  /** Where the file with your code has to be, to show that the server is yours. */
+  file: string
+  /** Seconds until it may be checked again. */
+  again_in: number
+  /** Everything that's checked. */
+  doors: { number: number; door: string }[]
+  should_be_open: number[]
+  /** `answered` false: silence, which isn't "all closed". */
+  found: { at: string; address: string; answered: boolean; open: number[]; unexpected: number[] } | null
+}
+
+export const getServerDoors = (id: number) => api.get<ServerDoors>(`/domains/${id}/doors`).then((answer) => answer.data)
+
+/** "This server is mine." Shown again by the DNS record and the file, before every check. */
+export const checkServerDoors = (id: number) =>
+  api.post<ServerDoors>(`/domains/${id}/doors`, { this_server_is_mine: true }, { timeout: DOMAIN_CHECK_TIMEOUT_MS }).then((answer) => answer.data)
+
+export const setServerDoors = (id: number, shouldBeOpen: number[]) =>
+  api.patch<ServerDoors>(`/domains/${id}/doors`, { should_be_open: shouldBeOpen }).then((answer) => answer.data)
 
 /** Owners only. Looks for this workspace's TXT record at the domain. */
 export async function verifyDomain(id: number): Promise<Domain> {
@@ -1532,6 +1650,8 @@ export interface PrivacyFacts {
   contact_email: string | null
   hosted: boolean
   sign_in_records_days: number
+  /** Progress in "I think I got hacked", after the last change. */
+  bad_day_days: number
   /** Failed sign-ins with an email that has no account: kept this long, without what was typed. */
   unknown_sign_in_days: number
   session_days: number
@@ -1539,6 +1659,11 @@ export interface PrivacyFacts {
   signup_link_days: number
   reports_kept_per_computer: number
   checks_kept_per_phone: number
+  network_device_days: number
+  network_scans_kept: number
+  network_score_days: number
+  downloads_maker_list: boolean
+  downloads_weakness_list: boolean
   backups: {
     built_in: boolean
     daily_kept: number
@@ -1557,3 +1682,4 @@ export async function getPrivacyFacts(): Promise<PrivacyFacts> {
 }
 
 export const PRIVACY_PATH = '/privacy'
+export const BAD_DAY_PATH = '/hacked'
