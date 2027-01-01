@@ -198,7 +198,7 @@ def test_only_owners(home):
         ("GET", "/network", None), ("POST", "/network/agree", {"this_is_mine": True, "device_id": home.device_id}),
         ("POST", "/network/scans", {}), ("PATCH", "/network", {}), ("DELETE", "/network", None),
         ("POST", "/network/devices/answers", {"ids": [1], "answer": "mine"}), ("PATCH", "/network/devices/1", {}),
-        ("POST", "/network/devices/1/join", {"into": 2}),
+        ("POST", "/network/devices/1/join", {"into": 2}), ("POST", "/network/devices/assets", {"ids": [1]}),
     ):
         assert member.request(method, path, json=body).status_code == 403, path
         assert TestClient(app, headers=CSRF_HEADERS).request(method, path, json=body).status_code == 401, path
@@ -207,6 +207,21 @@ def test_only_owners(home):
 # -----------------------------------------
 # Scan now
 # -----------------------------------------
+
+def test_every_route_is_for_owners_or_a_paired_mac():
+    """Also the ones that don't exist yet."""
+    def needs(dependant):
+        yield dependant.call
+        for item in dependant.dependencies:
+            yield from needs(item)
+
+    for_a_mac = {"/network/check-in", "/network/scans/{scan_id}"}
+    routes = {(next(iter(route.methods)), route.path): set(needs(route.dependant)) for route in network_api.router.routes}
+    assert len(routes) >= 11 and for_a_mac <= {path for _, path in routes}
+    for (method, path), calls in routes.items():
+        wanted = devices.device_from_token if path in for_a_mac else auth.require_owner
+        assert wanted in calls, f"{method} {path}"
+
 
 def test_a_macs_routes_need_its_token(home):
     scan = home.agree()["scan"]["id"]
@@ -432,11 +447,12 @@ def test_another_workspace_sees_and_changes_nothing(places):
         ("PATCH", f"/network/devices/{theirs}", {"name": "taken"}), ("PATCH", f"/network/devices/{mine}", {"computer_id": b.device_id}),
         ("POST", "/network/devices/answers", {"ids": [mine, theirs], "answer": "not_mine"}),
         ("POST", f"/network/devices/{theirs}/join", {"into": mine}), ("POST", f"/network/devices/{mine}/join", {"into": theirs}),
-        ("PATCH", "/network", {"device_id": b.device_id}),
+        ("PATCH", "/network", {"device_id": b.device_id}), ("POST", "/network/devices/assets", {"ids": [mine, theirs]}),
     ):
         assert a.owner.request(method, path, json=body).status_code == 404, (method, path)
     assert by_name(b.page(), "secret-B printer")["answer"] is None
     assert by_name(a.page(), "A printer")["answer"] is None  # all or nothing
+    assert a.owner.get("/assets").json()["total"] == 0
 
     # A's Mac can't answer for B's scan.
     b.later(minutes=6)
@@ -612,6 +628,46 @@ def test_adding_it_to_your_devices_links_both(home):
     # Deleting the asset only removes the link.
     home.owner.delete(f"/assets/{asset['id']}")
     assert by_name(home.page(), "Den printer")["asset"] is None
+
+
+def test_adding_several_at_once(home):
+    """What can't be told apart from something that's there is left for a person, and nothing is added twice."""
+    home.owner.post("/assets", json={"name": "Den printer", "asset_type": "Printer"})
+    page = home.scan(
+        ROUTER, THIS_MAC, thing(30, names=["Den printer"], services=["_ipp._tcp"]), thing(31, names=["Kitchen TV"]),
+        thing(32, details={"maker": "Arlo Technologies, Inc."}), thing(33, details={"maker": "Arlo Technologies, Inc."}), thing(34),
+    )
+    ids = [item["id"] for item in page["devices"]]
+    page = home.owner.post("/network/devices/assets", json={"ids": ids}).json()
+    assert {item["answer"] for item in page["devices"]} == {"mine"}
+    assert {item["called"]: (item["asset"] or {}).get("name") for item in page["devices"]} == {
+        "HomeWiFi router": "HomeWiFi router", "Study Mac": None, "Den printer": None, "Kitchen TV": "Kitchen TV",
+        "Arlo camera": "Arlo camera 2", "Unknown device": None,
+    }
+    assets = {item["name"]: item["asset_type"] for item in home.owner.get("/assets").json()["items"]}
+    assert assets == {
+        "Den printer": "Printer", "HomeWiFi router": "Network Equipment", "Kitchen TV": "Other",
+        "Arlo camera": "Other", "Arlo camera 2": "Other",
+    }
+    # Again adds nothing.
+    assert home.owner.post("/network/devices/assets", json={"ids": ids}).status_code == 200
+    assert home.owner.get("/assets").json()["total"] == 5
+    assert home.owner.post("/network/devices/assets", json={"ids": [9999]}).status_code == 404
+    actions = [item["action"] for item in home.owner.get("/audit", params={"category": "network"}).json()["items"]]
+    assert actions[:2] == ["network.add", "network.add"]
+
+
+def test_not_sure_is_asked_again_after_a_week(home):
+    page = home.scan(ROUTER, thing(30))
+    device = page["devices"][1]["id"]
+    assert [item["ask"] for item in page["devices"]] == [False, True]
+    page = home.owner.post("/network/devices/answers", json={"ids": [device], "answer": "not_sure"}).json()
+    assert page["devices"][1]["ask"] is False
+    with home.db() as db:
+        db.execute(update(models.NetworkDevice).where(models.NetworkDevice.id == device).values(
+            answered_at=models.utc_now() - timedelta(days=7, minutes=1)))
+        db.commit()
+    assert home.page()["devices"][1]["ask"] is True
 
 
 @pytest.mark.parametrize("body, status", [

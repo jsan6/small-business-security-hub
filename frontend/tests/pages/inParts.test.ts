@@ -6,7 +6,7 @@ import { after, before, describe, test } from 'node:test'
 import { startBrowser, startSite, type Page, type Site } from './browser.ts'
 
 const PAGES = [
-  'Account', 'Admin', 'AdminFeedback', 'BadDayInside', 'Devices', 'DomainCheck', 'Remediation', 'Reports', 'RiskRegister',
+  'Account', 'Admin', 'AdminFeedback', 'BadDayInside', 'Devices', 'DomainCheck', 'Network', 'Remediation', 'Reports', 'RiskRegister',
   'SecurityAssessments', 'SignIns', 'Wrapped',
 ]
 /** A name in the menu, its file, and something only that page says. */

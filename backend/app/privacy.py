@@ -16,6 +16,7 @@ from fastapi import APIRouter
 
 from . import backup, bad_day, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
+from .network import FORGET_AFTER, SCANS_KEPT
 from .security import SESSION_LIFETIME
 
 router = APIRouter(tags=["privacy"])
@@ -35,6 +36,8 @@ def privacy_facts() -> dict:
         "signup_link_days": signup_links.LIFETIME.days,
         "reports_kept_per_computer": devices.REPORTS_KEPT_PER_DEVICE,
         "checks_kept_per_phone": mobile_api.CHECKS_KEPT_PER_DEVICE,
+        "network_device_days": FORGET_AFTER.days,
+        "network_scans_kept": SCANS_KEPT,
         "backups": {
             # Built-in backups are SQLite only; a hosted PostgreSQL server uses its provider's.
             "built_in": backup.supported(),
