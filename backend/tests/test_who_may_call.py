@@ -48,6 +48,7 @@ OWNERS = {
     "POST /network/devices/{number}/doors", "PATCH /network/devices/{number}/doors",
     "POST /network/people", "PATCH /network/people/{number}", "DELETE /network/people/{number}",
     "GET /helpers", "POST /helpers", "POST /helpers/{link_id}/confirm", "DELETE /helpers/{link_id}",
+    "GET /leaving", "POST /leaving", "PATCH /leaving/{number}", "DELETE /leaving/{number}",
     "GET /calendar", "POST /calendar", "PATCH /calendar/{key}", "DELETE /calendar",
 }
 ADMINS = {

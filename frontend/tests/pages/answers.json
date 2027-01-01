@@ -1066,6 +1066,7 @@
  },
  "/guides": [],
  "/calendar": {"on": false, "items": []},
+ "/leaving": {"items": [], "people": [{"id": 2, "name": "Sam Example"}]},
  "/helpers": {"available": true, "most": 5, "helpers": []},
  "/helping": {"available": true, "homes": []},
  "/breach-watch": {"on": false, "most": 5, "watches": []},

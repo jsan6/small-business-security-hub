@@ -77,6 +77,7 @@ Progress is saved as you go, encrypted, so you can carry on later or on another 
 │   │   ├── network_score.py   # The network score and what would raise it
 │   │   ├── network_doors.py   # Which doors are open on a device that's yours
 │   │   ├── makers.py          # Who made a device, from a list kept on this server
+│   │   ├── leaving.py         # Leaving checklists, for businesses
 │   │   ├── app_watch.py       # Which apps on a Mac may need an update
 │   │   ├── weaknesses.py      # Known weaknesses by model, from a list kept on this server
 │   │   ├── public_lists.py    # Downloads those lists, only when switched on
@@ -607,6 +608,8 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 - **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
 
 **Emergency kit** (Guides page): one page to print that says where things are and who to call. What you type is only used to print it: nothing is saved or sent. Something that looks like a password or code is left off the page. It can miss one, so read the page before you print it.
+
+**Someone is leaving** (Guides page, owners of a business): a list of what to take back from a person who leaves, such as work email, shared passwords, the bank and keys. It can turn off their sign-in to Security Hub; everything else is done by hand, and ticked there. It can only be finished once nothing is open. Everyone may read the audit log, so the log says what was done but not for whom.
 
 **Security calendar** (Guides page, owners): four things worth doing again. Check your backup every month, update your router and the devices that don't update themselves every three months, and go through who has access every year. It's off until you turn it on. The bell and the weekly email remind you, you can snooze, and after a month the bell stops by itself.
 

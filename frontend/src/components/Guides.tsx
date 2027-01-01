@@ -7,7 +7,9 @@ import { apiErrorMessage } from '../services/api'
 import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } from '../services/guides'
 import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
+import { useWorkspace } from '../workspace'
 import EmergencyKit from './EmergencyKit'
+import LeavingChecklist from './LeavingChecklist'
 import LoadError from './LoadError'
 import SecurityCalendar from './SecurityCalendar'
 
@@ -160,6 +162,7 @@ function Footprint(props: GuideProps) {
 
 /** Longer things to do once. What you tick is saved, and only you see it. */
 export default function Guides({ owner, userId }: { owner: boolean; userId: number }) {
+  const { profile } = useWorkspace()
   const [kit, setKit] = useState(false)
   const [all, setAll] = useState<GuideProgress[]>([])
   const loading = useLoading('We couldn’t load how far you got.')
@@ -190,6 +193,7 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
       </div>
       {owner && <SecurityCalendar />}
+      {owner && profile === 'business' && <LeavingChecklist />}
       <section aria-labelledby="kit-heading" className={card}>
         <div>
           <h2 id="kit-heading" className="text-lg font-semibold text-white">Emergency kit to print</h2>

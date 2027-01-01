@@ -779,6 +779,7 @@ export async function deleteRemediationAction(id: number): Promise<void> {
 export type AuditCategory =
   | 'auth'
   | 'online_account'
+  | 'leaving'
   | 'user'
   | 'asset'
   | 'assessment'
