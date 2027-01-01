@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
   AlertTriangle,
@@ -54,6 +54,8 @@ import Admin from './components/Admin'
 import AdminFeedback from './components/AdminFeedback'
 import SendFeedback from './components/SendFeedback'
 import { ActivityPage } from './components/SignIns'
+import Modal from './components/Modal'
+import { useSideMenu } from './utils/useSideMenu'
 import Devices from './components/Devices'
 import DomainCheck from './components/DomainCheck'
 import { BackupReminder } from './components/Backups'
@@ -97,6 +99,12 @@ const emptyForm: AssetPayload = {
   status: 'active',
   notes: '',
 }
+
+/** These pages have their own big heading, so the bar above isn't a second one. */
+const OWN_HEADING = new Set([
+  'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
+  'I think I got hacked',
+])
 
 function hasMoreDetails(asset: Asset | null) {
   return Boolean(asset && (asset.manufacturer || asset.model || asset.operating_system || asset.os_version || asset.owner))
@@ -243,6 +251,8 @@ interface AppProps {
 }
 
 function App({ user, onUserChange, onSignedOut }: AppProps) {
+  const mainRef = useRef<HTMLElement>(null)
+  const { open: mobileMenuOpen, setOpen: setMobileMenuOpen, closeButton: closeMenuButton, away: menuAway } = useSideMenu()
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
@@ -253,6 +263,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const { attempt: workspaceAttempt, loaded: workspaceLoaded, failed: workspaceFailed } = workspaceLoading
   const wording = WORDING[workspace.profile]
   const say = sayFor(workspace.profile)
+  const PageTitle = OWN_HEADING.has(activePage) ? 'p' : 'h1'
+  useEffect(() => {
+    const copy = import.meta.env.VITE_TEST_COPY === '1' ? 'TEST COPY · ' : ''
+    document.title = `${copy}${pageName(activePage, workspace.profile)} · Security Hub`
+  }, [activePage, workspace.profile])
   const workspaceName = workspace.name || wording.defaultName
 
   // Who this copy is for: picks the checklist and wording everywhere.
@@ -323,7 +338,6 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const [search, setSearch] = useState('')
   const [criticalityFilter, setCriticalityFilter] = useState('all')
@@ -507,6 +521,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   return (
     <WorkspaceContext.Provider value={workspace}>
     <div className="min-h-screen bg-[#080d18] text-slate-200 print:min-h-0 print:bg-white">
+      <a
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault()
+          mainRef.current?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-3 focus:font-semibold focus:text-slate-950"
+      >
+        Skip to the page
+      </a>
       <div className="flex min-h-screen print:block print:min-h-0">
 
         {/* Sidebar */}
@@ -514,20 +538,22 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-y-auto overscroll-contain border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 lg:overflow-visible print:hidden ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
+          inert={menuAway}
         >
           <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
               <Shield size={23} />
             </div>
             <div>
-              <h1 className="text-sm font-bold tracking-wide text-white">SECURITY HUB</h1>
+              <p className="text-sm font-bold tracking-wide text-white">SECURITY HUB</p>
               <p className="text-xs text-slate-400">{savedWorkspace && wording.tagline}</p>
             </div>
             <button
               type="button"
+              ref={closeMenuButton}
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close menu"
-              className="ml-auto text-slate-400 lg:hidden"
+              className="-m-2 ml-auto p-2 text-slate-400 lg:hidden"
             >
               <X size={20} aria-hidden="true" />
             </button>
@@ -546,7 +572,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               .filter((group) => group.items.length > 0)
               .map((group, index) => (
                 <div key={group.heading} className={index > 0 ? 'mt-6' : undefined}>
-                  <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                  <p className="mb-3 px-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
                     {group.heading}
                   </p>
                   <nav aria-label={group.heading} className="space-y-1">
@@ -616,7 +642,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         </aside>
 
         {/* Main content */}
-        <main className="min-w-0 flex-1">
+        <main id="main" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 outline-none">
           <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8 print:hidden">
             <div className="flex items-center gap-3">
               <button
@@ -629,7 +655,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               </button>
               <div>
                 <p className="text-xs text-slate-400">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
-                <h2 className="text-lg font-semibold text-white">{pageName(activePage, workspace.profile)}</h2>
+                <PageTitle className="text-lg font-semibold text-white">{pageName(activePage, workspace.profile)}</PageTitle>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -638,6 +664,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 onClick={loadData}
                 className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
                 title="Refresh data"
+                aria-label="Refresh data"
               >
                 <RefreshCw size={17} />
               </button>
@@ -669,7 +696,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             <PasswordBreachBanner user={user} onChangePassword={openPasswordForm} />
 
-            {error && (
+            {error && !modalOpen && (
               <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
                 {error}
               </div>
@@ -767,7 +794,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   <div className="rounded-xl border border-slate-800 bg-[#0d1524] xl:col-span-2">
                     <div className="flex items-center justify-between border-b border-slate-800 p-5">
                       <div>
-                        <h3 className="font-semibold text-white">{say('Asset Inventory', 'Things you own')}</h3>
+                        <h2 className="font-semibold text-white">{say('Asset Inventory', 'Things you own')}</h2>
                         <p className="mt-1 text-xs text-slate-400">{say('Recently registered assets', 'Added most recently')}</p>
                       </div>
                       <button
@@ -792,7 +819,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
                       <div className="flex items-center gap-2">
                         <ShieldCheck size={18} className="text-cyan-400" />
-                        <h3 className="font-semibold text-white">{say('Assessment Status', 'Your checklist')}</h3>
+                        <h2 className="font-semibold text-white">{say('Assessment Status', 'Your checklist')}</h2>
                       </div>
                       <p className="mt-5 text-3xl font-bold text-white">
                         {dashboard?.controls_assessed ?? '—'}
@@ -806,7 +833,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
                       <div className="flex items-center gap-2">
                         <AlertTriangle size={18} className="text-amber-400" />
-                        <h3 className="font-semibold text-white">Risk Monitoring</h3>
+                        <h2 className="font-semibold text-white">Risk Monitoring</h2>
                       </div>
                       <p className="mt-5 text-3xl font-bold text-white">
                         {dashboard?.open_risks ?? '—'}
@@ -872,7 +899,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0d1524]">
                   <div className="flex flex-col gap-4 border-b border-slate-800 p-5 lg:flex-row lg:items-center">
                     <div>
-                      <h3 className="font-semibold text-white">{say('All Assets', 'Your list')}</h3>
+                      <h2 className="font-semibold text-white">{say('All Assets', 'Your list')}</h2>
                       <p className="mt-1 text-xs text-slate-400">
                         {filteredAssets.length} of {assets.length} {say('assets displayed', 'shown')}
                       </p>
@@ -884,6 +911,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                           value={search}
                           onChange={(event) => setSearch(event.target.value)}
                           placeholder={say('Search assets...', 'Search your list...')}
+                          aria-label={say('Search assets', 'Search your list')}
                           className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-cyan-500"
                         />
                       </div>
@@ -987,8 +1015,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
       {/* Add / Edit Asset Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-          <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-[#0d1524] shadow-2xl">
+        <Modal onClose={closeModal} error={error}>
             <div className="flex items-center justify-between border-b border-slate-800 p-5">
               <div>
                 <h2 className="text-lg font-semibold text-white">
@@ -1159,8 +1186,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
     </WorkspaceContext.Provider>

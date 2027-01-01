@@ -43,6 +43,7 @@ import { latestForProfile } from '../utils/assessments'
 import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
 import LoadError from './LoadError'
+import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
@@ -342,6 +343,7 @@ function ActionModal({
   risks,
   controlOptions,
   saving,
+  error,
   onClose,
   onSave,
   onDelete,
@@ -350,6 +352,7 @@ function ActionModal({
   risks: Risk[]
   controlOptions: { key: string; title: string }[]
   saving: boolean
+  error: string
   onClose: () => void
   onSave: (form: FormState) => void
   onDelete: (action: RemediationAction) => void
@@ -376,9 +379,7 @@ function ActionModal({
       : controlOptions
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-      <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-
+    <Modal onClose={onClose} error={error}>
         <div className="flex items-center justify-between border-b border-slate-800 p-6">
           <div>
             <h2 className="text-xl font-semibold text-white">
@@ -569,8 +570,7 @@ function ActionModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -870,7 +870,7 @@ export default function Remediation() {
       </div>
 
       {/* Error message */}
-      {error && (
+      {error && !editing && (
         <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
           <AlertTriangle size={18} />
           {error}
@@ -1005,6 +1005,7 @@ export default function Remediation() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search actions or owners..."
+                aria-label="Search actions or owners"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-64"
               />
             </div>
@@ -1192,6 +1193,7 @@ export default function Remediation() {
           risks={risks}
           controlOptions={controlOptions}
           saving={saving}
+          error={error}
           onClose={() => {
             if (!saving) setEditing(null)
           }}
