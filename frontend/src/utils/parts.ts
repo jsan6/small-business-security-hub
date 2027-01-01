@@ -34,7 +34,7 @@ export const FromSpreadsheet = part(() => import('../components/FromSpreadsheet'
 export const Devices = part(() => import('../components/Devices'))
 export const DomainCheck = part(() => import('../components/DomainCheck'))
 export const OnlineAccounts = part(() => import('../components/OnlineAccounts'))
-export const Guides = part<{ owner: boolean }>(() => import('../components/Guides'))
+export const Guides = part<{ owner: boolean; userId: number }>(() => import('../components/Guides'))
 export const Network = part(() => import('../components/Network'))
 export const Remediation = part(() => import('../components/Remediation'))
 export const Reports = part(() => import('../components/Reports'))

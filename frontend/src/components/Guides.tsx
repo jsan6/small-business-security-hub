@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../services/api'
 import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } from '../services/guides'
 import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
+import EmergencyKit from './EmergencyKit'
 import LoadError from './LoadError'
 import SecurityCalendar from './SecurityCalendar'
 
@@ -158,7 +159,8 @@ function Footprint(props: GuideProps) {
 }
 
 /** Longer things to do once. What you tick is saved, and only you see it. */
-export default function Guides({ owner }: { owner: boolean }) {
+export default function Guides({ owner, userId }: { owner: boolean; userId: number }) {
+  const [kit, setKit] = useState(false)
   const [all, setAll] = useState<GuideProgress[]>([])
   const loading = useLoading('We couldn’t load how far you got.')
   const { attempt, ready, loaded, failed } = loading
@@ -180,6 +182,7 @@ export default function Guides({ owner }: { owner: boolean }) {
     onChange: (next) => setAll((now) => [...now.filter((one) => one.guide !== key), ...(next ? [next] : [])]),
   })
 
+  if (kit) return <EmergencyKit userId={userId} onBack={() => setKit(false)} />
   return (
     <div className="space-y-8 text-slate-100">
       <div>
@@ -187,6 +190,13 @@ export default function Guides({ owner }: { owner: boolean }) {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
       </div>
       {owner && <SecurityCalendar />}
+      <section aria-labelledby="kit-heading" className={card}>
+        <div>
+          <h2 id="kit-heading" className="text-lg font-semibold text-white">Emergency kit to print</h2>
+          <p className="mt-1 max-w-3xl">One page that says where things are and who to call, for a day without your phone. Never the passwords themselves.</p>
+        </div>
+        <button type="button" onClick={() => setKit(true)} className={quiet}>Make the page</button>
+      </section>
       <LoadError loading={loading} />
       {ready && (
         <>

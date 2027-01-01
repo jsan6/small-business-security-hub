@@ -595,6 +595,8 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 - **On a bad day:** signed in, "I think I got hacked" shows your accounts' names under "Which account?", and lists them, money first, at the steps about other accounts. Only your own and nobody's, also for an owner. If the list can't be loaded, the steps are the same without it.
 - **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
 
+**Emergency kit** (Guides page): one page to print that says where things are and who to call. What you type is only used to print it: nothing is saved or sent. Something that looks like a password or code is left off the page. It can miss one, so read the page before you print it.
+
 **Security calendar** (Guides page, owners): four things worth doing again. Check your backup every month, update your router and the devices that don't update themselves every three months, and go through who has access every year. It's off until you turn it on. The bell and the weekly email remind you, you can snooze, and after a month the bell stops by itself.
 
 **Guides** are longer things worth doing once. **Freeze your credit** (US) links to the official page of each of the three credit companies, keeps your ticks, and can remind you when to lift the freeze. Security Hub never contacts them for you, and there's no place to type your Social Security number or a password. **Make yourself harder to find** (US) is a checklist for getting off people-search sites, with a reminder to look again. It links only to pages we've read: the FTC, Google, California and the Do Not Call Registry. Only you see your ticks.
