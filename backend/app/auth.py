@@ -39,7 +39,14 @@ _SIGNUP_KEY = "signup"
 # Without it, someone at a computer that was left signed in could keep guessing.
 current_password_limiter = LoginLimiter()
 
-EMAIL_TAKEN = "An account with that email already exists. Sign in instead."
+# Never says that an email has an account: whoever holds a link could be asking about anyone.
+EMAIL_TAKEN = ("This email can't be used for a new account. If you already have an account, sign in instead. "
+               "If not, try another email.")
+TAKEN_WHEN_ADDING = "This email can't be used for a new account. Ask them for another one."
+
+# Being refused is still a hint, so there are few tries: 3 an hour with one link (or by one
+# owner), and 5 from one address. A new link doesn't give more of them from the same place.
+taken_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=3, max_per_client=5)
 
 # -----------------------------------------
 # Dependencies
@@ -146,6 +153,17 @@ def _email_taken(db: Session, email: str) -> bool:
     # Emails are unique across all workspaces: one account is one workspace.
     with unscoped(db):
         return db.scalar(select(models.User.id).where(models.User.email == email)) is not None
+
+
+def refuse_if_taken(db: Session, email: str, asking: str, client: str, taken: str = EMAIL_TAKEN) -> None:
+    """Before making an account. `asking`: the link that's used, or the owner who's adding someone."""
+    with taken_limiter.trying(asking, client) as attempt:
+        if attempt.wait:  # also for an email that's free, so this says nothing either
+            raise HTTPException(429, "Too many tries with emails that can't be used. Try again later.",
+                                headers={"Retry-After": str(attempt.wait)})
+        if _email_taken(db, email):
+            attempt.wrong()
+            raise HTTPException(409, taken)
 
 
 def add_account(db: Session, user: models.User, taken: str = EMAIL_TAKEN) -> None:
@@ -321,8 +339,7 @@ def signup(
 
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
-    if _email_taken(db, email):
-        raise HTTPException(409, EMAIL_TAKEN)
+    refuse_if_taken(db, email, f"link:{link.id}" if link is not None else f"open:{network_of(client)}", client)
 
     if link is not None:
         signup_links.claim(db, link)
@@ -730,15 +747,17 @@ def list_users(db: Session = Depends(get_db)):
 @users_router.post("", response_model=schemas.UserRead, status_code=201)
 def create_user(
     payload: schemas.UserCreate,
+    request: Request,
     db: Session = Depends(get_db),
     audit: Audit = Depends(get_audit),
 ):
     """Add someone with a temporary password they must change at first sign-in."""
     email = _clean_email(payload.email)
 
-    taken = "An account with that email already exists."
-    if _email_taken(db, email):
-        raise HTTPException(409, taken)
+    # Someone in this workspace is on the owner's own list, so that can be said.
+    if db.scalar(select(models.User.id).where(models.User.email == email)) is not None:
+        raise HTTPException(409, "Someone here already has this email.")
+    refuse_if_taken(db, email, f"user:{audit.actor.id}", _client_id(request), TAKEN_WHEN_ADDING)
 
     _check_password(payload.temporary_password, email)
 
@@ -749,7 +768,7 @@ def create_user(
         role=payload.role,
         must_change_password=True,
     )
-    add_account(db, user, taken)
+    add_account(db, user, TAKEN_WHEN_ADDING)
     audit.created("user", user)
     db.commit()
     db.refresh(user)
