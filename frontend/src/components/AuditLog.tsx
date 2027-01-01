@@ -13,6 +13,7 @@ import {
 } from '../services/api'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import PasswordToDownload from './PasswordToDownload'
 
 const PAGE_SIZE = 50
 
@@ -204,7 +205,7 @@ interface Loaded {
   error: string
 }
 
-export default function AuditLog() {
+export default function AuditLog({ twoStep }: { twoStep: boolean }) {
   const [category, setCategory] = useState('')
   const [person, setPerson] = useState('')
   const [from, setFrom] = useState('')
@@ -217,8 +218,8 @@ export default function AuditLog() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState('')
+  /** The password form is open. */
   const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
 
   const rangeError = from && to && from > to ? 'The start date must be on or before the end date.' : ''
   const filters = toFilters({ category, person, from, to, q })
@@ -285,20 +286,6 @@ export default function AuditLog() {
     }
   }
 
-  async function exportCsv() {
-    try {
-      setExporting(true)
-      setExportError('')
-      await downloadAuditCsv(filters)
-      // The export is logged too; refresh so it shows up.
-      setReloads((value) => value + 1)
-    } catch (err) {
-      setExportError(apiErrorMessage(err, 'Unable to export the audit log.'))
-    } finally {
-      setExporting(false)
-    }
-  }
-
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setQ(searchText)
@@ -314,6 +301,7 @@ export default function AuditLog() {
   }
 
   const filtered = Boolean(category || person || from || to || q)
+  const exportLabel = filtered ? 'Export matching events (CSV)' : 'Export all events (CSV)'
   const items = loaded && !loading ? loaded.items : []
   // Kept on screen while trying again.
   const error = rangeError ? '' : loaded?.error ?? ''
@@ -345,16 +333,33 @@ export default function AuditLog() {
         </div>
         <button
           type="button"
-          onClick={() => void exportCsv()}
+          onClick={() => setExporting(true)}
           disabled={exporting || Boolean(rangeError)}
           className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
           <Download size={16} aria-hidden="true" />
-          {exporting ? 'Exporting…' : filtered ? 'Export matching events (CSV)' : 'Export all events (CSV)'}
+          {exportLabel}
         </button>
       </div>
 
-      <FormError message={exportError} />
+      {exporting && !rangeError && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+          <PasswordToDownload
+            name="the audit log"
+            hint="The log holds everyone’s emails and addresses, so your password is needed to export it."
+            button="Export"
+            failed="Unable to export the audit log."
+            twoStep={twoStep}
+            download={(password, code) => downloadAuditCsv(filters, password, code)}
+            onDone={() => {
+              setExporting(false)
+              // The export is logged too; refresh so it shows up.
+              setReloads((value) => value + 1)
+            }}
+            onCancel={() => setExporting(false)}
+          />
+        </div>
+      )}
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
         <h3 className="sr-only">Filters</h3>

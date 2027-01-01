@@ -918,7 +918,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Audit Log (owners only) */}
             {activePage === 'Audit Log' && user.role === 'owner' && (
-              <ActivityPage />
+              <ActivityPage twoStep={Boolean(user.two_step_enabled_at)} />
             )}
 
             {/* Account */}

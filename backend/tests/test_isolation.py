@@ -116,7 +116,7 @@ def _fill(client: TestClient, letter: str) -> dict:
 
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
-    "/audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
+    "POST /audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
     "/domains", "/mobile-devices",
 ]
 
@@ -127,11 +127,16 @@ LISTS = [
 
 @pytest.mark.parametrize("path", LISTS)
 def test_lists_show_only_your_own_workspace(world, path):
-    a = world["a"].get(path)
+    def ask(client):
+        if path.startswith("POST "):  # a download, which asks for the password again
+            return client.post(path[5:], json={"password": PASSWORD})
+        return client.get(path)
+
+    a = ask(world["a"])
     assert a.status_code == 200, a.text
     # Case-insensitive: domain names are stored in lower case.
     assert "secret-b" not in a.text.lower()
-    b = world["b"].get(path)
+    b = ask(world["b"])
     assert "secret-a" not in b.text.lower()
 
     # Not vacuous: each side does see its own data where the page shows text.

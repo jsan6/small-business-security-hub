@@ -14,14 +14,13 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from . import backup, models, schemas, sealing, tenancy
 from .audit import Audit, request_details
 from .auth import get_audit, require_owner
 from .database import SessionLocal, get_db
-from .deletion import _confirm_password
+from .deletion import PasswordAgain, _confirm_password
 from .reminders import backup_api_allowed
 from .security import _token_id as hash_token
 
@@ -44,13 +43,6 @@ router = APIRouter(
     tags=["backups"],
     dependencies=[Depends(require_owner), Depends(_only_for_a_single_workspace)],
 )
-
-
-class PasswordAgain(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    password: str = Field(max_length=1000)
-    code: str | None = Field(default=None, max_length=40)  # when two-step sign-in is on
 
 
 # -----------------------------------------

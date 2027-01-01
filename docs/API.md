@@ -81,15 +81,15 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/feedback` | Anyone signed in: `{message, page}`. The message is trimmed, must not be empty and is at most 2,000 characters (422 otherwise). The page is kept without anything after `?` or `#`, so link tokens are never saved. 10 messages an hour per person (429 after). Returns `{received: true}` |
 | GET | `/privacy` | Public, no sign-in: the facts the privacy page shows. Retention in days (`sign_in_records_days`, `session_days`, `invite_days`, `signup_link_days`), reports and checks kept per device, `backups` (whether built in, and how many of each kind are kept), `email_sending`, `sign_in_location`, `hosted`, and `contact_email` (from `PRIVACY_CONTACT_EMAIL`, or null) |
 | GET | `/workspace/deletion` | Owners only: what deleting would remove. `{confirm_name, you_are_admin, members: [{name, email, role}], counts: [{key, label, count}]}` |
-| GET | `/workspace/export` | Owners only: the whole workspace as JSON (`format: "security-hub-export/1"`), without password hashes or token hashes. Recorded in the audit log |
+| POST | `/workspace/export` | `{password, code}`, owners only: the whole workspace as JSON (`format: "security-hub-export/1"`), without password hashes or token hashes. Recorded in the audit log |
 | POST | `/workspace/delete` | Owners only: `{confirm_name, password}`. The name must match exactly (422) and the password must be right (400; 429 after 5 wrong in 15 minutes). Deletes the workspace, every account in it and all its data, signs everyone in it out, and keeps only `{workspace number, time, method}` in `deleted_workspaces`. Returns 204 and clears the cookie. There's no route for deleting someone else's workspace |
-| GET | `/account/export` | Anyone signed in: their own account as JSON (account, sign-in records, feedback, email settings, phones they own) |
+| POST | `/account/export` | `{password, code}`, anyone signed in: their own account as JSON (account, sign-in records, feedback, email settings, phones they own) |
 | POST | `/account/leave` | Members (not owners, 403): `{password}`. Deletes their account, sign-in records, feedback and sessions; the workspace stays. Returns 204 and clears the cookie |
 | GET / POST | `/backups` | Backup status and saved backups, or make a backup now (owners only) |
 | POST | `/backups/{name}/download` | Download a saved backup (owners only). Needs `password`, and `code` when two-step sign-in is on |
 | POST | `/backups/restore/permission` | Before restoring (owners only): `password`, and `code` when two-step sign-in is on. Returns `{permission}`, good for one restore within 10 minutes |
 | POST | `/backups/restore` | Replace all data with the uploaded backup file (request body; owners only). Needs the permission above in an `X-Restore-Permission` header. Signs everyone out |
-| GET | `/audit/export.csv` | The filtered audit log as CSV, up to 50,000 rows (owners only; the export is itself logged) |
+| POST | `/audit/export.csv` | `{password, code}`, with the filters in the address: the filtered audit log as CSV, up to 50,000 rows (owners only; the export is itself logged) |
 
 All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and response schemas are at `/docs` while the API is running. Every route not marked public needs a session cookie, and every POST, PATCH or DELETE needs the `X-Requested-With: SecurityHub` header.
 

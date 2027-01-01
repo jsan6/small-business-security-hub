@@ -15,6 +15,7 @@ import {
   type User,
 } from '../services/api'
 import { CodeField, FormError, PasswordField, TextField } from './auth/fields'
+import PasswordToDownload from './PasswordToDownload'
 
 const card = 'rounded-xl border border-red-500/30 bg-slate-900/70 p-5 sm:p-6'
 const dangerButton =
@@ -22,29 +23,34 @@ const dangerButton =
 const secondaryButton =
   'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800'
 
-function DownloadButton({ label, download }: { label: string; download: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function run() {
-    try {
-      setBusy(true)
-      setError('')
-      await download()
-    } catch (err) {
-      setError(apiErrorMessage(err, 'The download didn’t work. Try again.'))
-    } finally {
-      setBusy(false)
-    }
-  }
+function DownloadButton({ label, twoStep, download }: {
+  label: string
+  twoStep: boolean
+  download: (password: string, code?: string) => Promise<void>
+}) {
+  const [open, setOpen] = useState(false)
+  const [done, setDone] = useState(false)
 
   return (
     <div>
-      <button type="button" onClick={() => void run()} disabled={busy} className={secondaryButton}>
-        <Download size={16} aria-hidden="true" />
-        {busy ? 'Preparing…' : label}
-      </button>
-      <FormError message={error} />
+      {open ? (
+        <PasswordToDownload
+          name="your data"
+          hint="So nobody else can take your data from a computer where you’re signed in."
+          button="Download"
+          failed="The download didn’t work. Try again."
+          twoStep={twoStep}
+          download={download}
+          onDone={() => { setOpen(false); setDone(true) }}
+          onCancel={() => setOpen(false)}
+        />
+      ) : (
+        <button type="button" onClick={() => { setDone(false); setOpen(true) }} className={secondaryButton}>
+          <Download size={16} aria-hidden="true" />
+          {label}
+        </button>
+      )}
+      <p role="status" className="mt-2 text-sm text-emerald-200 empty:hidden">{done && 'Downloaded.'}</p>
     </div>
   )
 }
@@ -144,7 +150,7 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
       </p>
 
       <div>
-        <DownloadButton label="Download my data (JSON)" download={downloadWorkspaceData} />
+        <DownloadButton label="Download my data (JSON)" twoStep={twoStep} download={downloadWorkspaceData} />
         <p className="mt-2 text-xs text-slate-400">
           Anyone who opens this file can read it, including check results that are stored encrypted here. Your two-step
           secret is left out.
@@ -248,7 +254,7 @@ function MemberSection({ twoStep }: { twoStep: boolean }) {
         records stay, and its audit history still shows what you did, with your name. This can’t be undone.
       </p>
       <div className="mt-4">
-        <DownloadButton label="Download my data (JSON)" download={downloadAccountData} />
+        <DownloadButton label="Download my data (JSON)" twoStep={twoStep} download={downloadAccountData} />
         <p className="mt-2 text-xs text-slate-400">
           Anyone who opens this file can read it. Your two-step
           secret is left out.

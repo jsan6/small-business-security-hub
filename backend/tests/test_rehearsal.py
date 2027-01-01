@@ -167,8 +167,8 @@ def test_it_notices(mine, monkeypatch, problem, says):
     else:
         original = rehearsal._look_around
 
-        def and_then(browser, person, contents, catcher, say):
-            original(browser, person, contents, catcher, say)
+        def and_then(*everything):
+            original(*everything)
             folder = next(Path(tempfile.gettempdir()).iterdir())
             if problem == "a file holds a value":
                 (folder / "backups" / "left.txt").write_text(f"it is {SECRET}")
