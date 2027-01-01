@@ -16,10 +16,12 @@ File names say what made them and when (UTC):
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import sqlite3
 import tempfile
 import threading
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -29,7 +31,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, delete, inspect
 
-from . import data_key, models, postgresql, sealing
+from . import data_key, db_lock, models, postgresql, sealing
 from .database import BACKEND_DIR, SessionLocal, engine
 
 KINDS = ("auto", "manual", "pre-upgrade", "pre-restore")
@@ -86,9 +88,14 @@ def database_path() -> Path:
     return Path(engine.url.database).resolve()
 
 
-def backup_dir() -> Path:
+def _backup_folder() -> Path:
+    """Where backups go. It may not be there yet."""
     configured = os.getenv("BACKUP_DIR")
-    path = Path(configured).expanduser() if configured else database_path().parent / "backups"
+    return Path(configured).expanduser() if configured else database_path().parent / "backups"
+
+
+def backup_dir() -> Path:
+    path = _backup_folder()
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path.resolve()
 
@@ -124,8 +131,11 @@ def _sort_key(info: BackupInfo):
 
 
 def list_backups() -> list[BackupInfo]:
-    """All backups, newest first."""
-    found = (_info(path) for path in backup_dir().iterdir())
+    """All backups, newest first. Only looks: a folder that isn't there isn't made."""
+    folder = _backup_folder()
+    if not folder.is_dir():
+        return []
+    found = (_info(path) for path in folder.resolve().iterdir())
     return sorted((info for info in found if info), key=_sort_key, reverse=True)
 
 
@@ -152,9 +162,37 @@ def _sqlite_uri(path: Path, mode: str) -> str:
     return f"{path.resolve().as_uri()}?mode={mode}"
 
 
+def _open_to_read(path: Path) -> sqlite3.Connection:
+    """Open a database without changing it, unless a save was cut off halfway.
+
+    After a power cut or a crash, SQLite leaves a journal next to the file,
+    and has to put the half-written part back before anyone can read it. It
+    can't do that on a read-only connection, so this gives it one chance to.
+    It never does so while another program is in the middle of saving.
+    """
+    for last in (False, True):
+        connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
+        try:
+            connection.execute("PRAGMA schema_version").fetchone()
+            return connection
+        except sqlite3.OperationalError as error:
+            connection.close()
+            if last or getattr(error, "sqlite_errorcode", None) != sqlite3.SQLITE_READONLY_ROLLBACK:
+                raise
+        except BaseException:
+            connection.close()
+            raise
+        repair = sqlite3.connect(_sqlite_uri(path, "rw"), uri=True)
+        try:
+            repair.execute("PRAGMA schema_version").fetchone()
+        finally:
+            repair.close()
+    raise AssertionError("not reached")
+
+
 def _copy_database(source: Path, destination: Path) -> None:
     """Copy a SQLite database consistently, even while it is in use."""
-    src = sqlite3.connect(_sqlite_uri(source, "ro"), uri=True)
+    src = _open_to_read(source)
     dst = sqlite3.connect(destination)
     try:
         src.backup(dst)
@@ -250,6 +288,54 @@ def ensure_recent_backup() -> BackupInfo | None:
 
 
 # -----------------------------------------
+# When the database itself is broken
+# -----------------------------------------
+
+def is_damage(error: BaseException) -> bool:
+    """SQLite says the file isn't a database, or is damaged. Not when it's only in use, or the disk is full."""
+    code = getattr(error, "sqlite_errorcode", None)
+    return code is not None and code & 0xFF in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT)
+
+
+def _put_back() -> str:
+    """How to get the data back, with the newest backup's name."""
+    newest = latest()
+    if newest is None:
+        return f"There's no backup in {backup_dir()}. If you have a copy somewhere else: python -m app.manage restore <file>"
+    when = newest.created_at.astimezone().strftime("%Y-%m-%d %H:%M")
+    return f'Put your newest backup back, from {when}: python -m app.manage restore "{newest.path}"'
+
+
+def _lost(path: Path) -> str | None:
+    """No data, but backups of it: something happened to the file.
+
+    Starting empty would look as if everything is gone, and after a week its
+    own daily backups would have pushed out the good ones.
+    """
+    if not list_backups():
+        return None
+    return (f"There's no data in {path}, but there are backups of it in {backup_dir()}. {_put_back()}\n"
+            "To really start again with nothing, move that folder somewhere else first.")
+
+
+def _set_aside(path: Path) -> BackupInfo | None:
+    """Make room for a restore when the database is gone or too damaged to copy. The damaged file is kept."""
+    with _lock:
+        kept = None
+        if path.exists():
+            now = datetime.now(timezone.utc)
+            stamp = now.strftime("%Y%m%d-%H%M%S")
+            kept = backup_dir() / f"damaged-{stamp}-{secrets.token_hex(2)}.db"  # not a name that's listed or cleared out
+            shutil.copyfile(path, kept)
+            os.chmod(kept, 0o600)
+            path.unlink()
+        for extra in ("-journal", "-wal", "-shm"):  # they belong to the old file, and would spoil the new one
+            path.with_name(path.name + extra).unlink(missing_ok=True)
+        path.touch(mode=0o600)
+        return BackupInfo(kept.name, "damaged", now, kept.stat().st_size, kept) if kept else None
+
+
+# -----------------------------------------
 # Schema versions (Alembic)
 # -----------------------------------------
 
@@ -326,12 +412,14 @@ def _migrate(path: Path, change, revision: str) -> None:
 
 def existing_revision(path: Path) -> str | None:
     """An existing database's version (None if it's empty), or BackupError if it can't be upgraded."""
-    connection = sqlite3.connect(_sqlite_uri(path, "ro"), uri=True)
     try:
-        revision = _read_revision(connection)
-        has_tables = bool(_tables(connection))
-    finally:
-        connection.close()
+        with closing(_open_to_read(path)) as connection:
+            revision = _read_revision(connection)
+            has_tables = bool(_tables(connection))
+    except sqlite3.DatabaseError as error:
+        if not is_damage(error):
+            raise
+        raise BackupError(f"{path} is damaged and can't be read. Nothing was changed. {_put_back()}") from None
 
     if revision is None and has_tables:
         raise BackupError(
@@ -395,7 +483,7 @@ def version_problem() -> str | None:
     path = database_path()
     try:
         if _is_new(path):
-            return f"There is no database at {path} yet. Starting Security Hub (python -m app.serve) creates it."
+            return _lost(path) or f"There is no database at {path} yet. Starting Security Hub (python -m app.serve) creates it."
         revision = existing_revision(path)
     except BackupError as error:
         return str(error)
@@ -430,6 +518,8 @@ def prepare_database() -> list[str]:
 
     path = database_path()
     if _is_new(path):
+        if problem := _lost(path):
+            raise BackupError(problem)
         notes = _key_for_new_database()
         path.parent.mkdir(parents=True, exist_ok=True)
         # Create it readable only by this account: it holds password hashes.
@@ -535,8 +625,36 @@ def _cant_encrypt_a_restore() -> str | None:
     return problem and f"Nothing was changed. {problem}"
 
 
-def restore_backup(source: Path) -> BackupInfo:
+def _copy_into_database(work: Path) -> None:
+    engine.dispose()
+    src = sqlite3.connect(_sqlite_uri(work, "ro"), uri=True)
+    dst = sqlite3.connect(database_path())
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    engine.dispose()
+
+
+def _replace_broken(work: Path) -> BackupInfo | None:
+    """The file itself is replaced, so a running site would go on with the old one: it has to be stopped."""
+    path = database_path()
+    try:
+        with db_lock.hold(path, share_in_process=False):
+            db_lock.refuse_if_open_elsewhere(path)
+            kept = _set_aside(path)
+            _copy_into_database(work)
+            return kept
+    except db_lock.DatabaseInUse as error:
+        raise BackupError(f"The database can't be read, so its file has to be replaced. {error} Nothing was changed.") from None
+
+
+def restore_backup(source: Path) -> BackupInfo | None:
     """Replace all data with a backup. Returns the backup made of the data it replaced.
+
+    If the database is too damaged to copy, returns where the damaged file is
+    kept, or None if there was no file at all. Then the site must be stopped.
 
     The backup is checked and brought up to the current schema on a copy
     first, so a bad file never touches the live database. One from before
@@ -571,19 +689,19 @@ def restore_backup(source: Path) -> BackupInfo:
                     "manage Security Hub after restoring it."
                 )
 
-            safety = create_backup("pre-restore")
-
-            # Copy into the live file rather than swapping files, so open
-            # connections and file permissions stay valid.
-            engine.dispose()
-            src = sqlite3.connect(_sqlite_uri(work, "ro"), uri=True)
-            dst = sqlite3.connect(database_path())
             try:
-                src.backup(dst)
-            finally:
-                dst.close()
-                src.close()
-            engine.dispose()
+                safety = create_backup("pre-restore") if database_path().exists() else None
+                broken = safety is None
+            except sqlite3.DatabaseError as error:
+                if not is_damage(error):
+                    raise
+                broken = True
+            if broken:
+                safety = _replace_broken(work)
+            else:
+                # Copy into the live file rather than swapping files, so open
+                # connections and file permissions stay valid.
+                _copy_into_database(work)
 
             with SessionLocal() as db:
                 db.execute(delete(models.UserSession))
