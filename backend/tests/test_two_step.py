@@ -525,8 +525,13 @@ def test_the_secret_and_codes_appear_nowhere_after_setup(server, caplog, monkeyp
     owner = server["owner"]
     seen = []
     for path in ("/auth/me", "/auth/two-step", "/users", "/audit", "/sign-ins", "/auth/sign-ins",
-                 "/account/export", "/workspace/export", "/reminders", "/auth/status"):
+                 "/reminders", "/auth/status"):
         seen.append(owner.get(path).text)
+    for path in ("/account/export", "/workspace/export", "/audit/export.csv"):  # these ask for the password and a code
+        downloaded = owner.post(path, json={"password": PASSWORD, "code": server["clock"].code(secret)})
+        assert downloaded.status_code == 200, downloaded.text
+        server["clock"].tick()
+        seen.append(downloaded.text)
     seen.append(owner.post("/auth/two-step/enable", json={"code": "000000"}).text)
     seen.append(owner.post("/auth/change-password", json={"current_password": PASSWORD,
                                                           "new_password": NEW_PASSWORD, "code": "999999"}).text)

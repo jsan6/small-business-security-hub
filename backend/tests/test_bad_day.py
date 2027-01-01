@@ -212,15 +212,21 @@ def test_nobody_else_sees_it_owners_included(olive, sam):  # noqa: F811
     assert olive.delete("/bad-day").status_code == 204  # only ever their own
     assert sam.get("/bad-day").json()["answers"] is not None
 
-    everything = olive.get("/workspace/export").text
+    def download(who, path):
+        got = who.post(path, json={"password": PASSWORD})
+        assert got.status_code == 200, path  # a refusal would say nothing about what's in it
+        return got.text
+
+    everything = download(olive, "/workspace/export")
     assert "bad_day" not in everything and "bank-call" not in everything
-    for path in ("/audit", "/audit/export.csv", "/account/export", "/overview", "/users"):
-        found = olive.get(path).text
+    found_at = {path: olive.get(path).text for path in ("/audit", "/overview", "/users")}
+    found_at |= {path: download(olive, path) for path in ("/audit/export.csv", "/account/export")}
+    for path, found in found_at.items():
         assert "bank-call" not in found and "bad_day" not in found.replace('"bad_days": []', ""), path
 
     assert "bank-call" not in olive.get("/reminders").text  # what it may say is tested below
 
-    assert "bank-call" in sam.get("/account/export").text  # it is in their own download
+    assert "bank-call" in download(sam, "/account/export")  # it is in their own download
 
 
 def test_starting_isnt_in_the_audit_log(olive):  # noqa: F811

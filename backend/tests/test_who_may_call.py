@@ -37,7 +37,7 @@ OWNERS = {
     "GET /users", "POST /users", "PATCH /users/{user_id}", "DELETE /users/{user_id}",
     "POST /users/{user_id}/reset-password", "POST /users/{user_id}/two-step/disable",
     "GET /invites", "POST /invites", "DELETE /invites/{invite_id}",
-    "GET /audit", "GET /audit/export.csv", "GET /sign-ins", "PATCH /workspace",
+    "GET /audit", "POST /audit/export.csv", "GET /sign-ins", "PATCH /workspace",
     "GET /backups", "POST /backups", "POST /backups/{name}/download",
     "POST /backups/restore/permission", "POST /backups/restore",
     "POST /devices/pairing-codes", "GET /devices/install-command", "PATCH /devices/{device_id}",
