@@ -5,6 +5,10 @@
   DELETE /domains/{id}            Remove it and its results (owners)
   POST   /domains/{id}/verify     Look for this workspace's TXT record (owners)
   POST   /domains/{id}/scans      Run a basic or verified check (owners)
+  GET    /domains/{id}/doors      Which doors are open on its server (owners, like the next two)
+  POST   /domains/{id}/doors      Check them, after proving the server is yours again (server_doors.py)
+  PATCH  /domains/{id}/doors      Which ones should be open
+  PUT    /domains/{id}/certificate-watch   {on}: look at its certificate by itself (owners, certificate_watch.py)
 
 Verification belongs to the workspace that did it: each workspace has its own
 code for a domain, and another workspace's record doesn't count. A verified
@@ -13,17 +17,20 @@ check looks for the record again first, and drops verification if it's gone.
 
 import secrets
 from datetime import timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import models, schemas, sealing
+from . import certificate_watch, models, schemas, sealing, server_doors
 from .audit import Audit
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
 from .domain_checks import as_dicts, run_scan, score
-from .domain_network import DomainNetwork, DomainRefused, LookupFailed, validate_domain
+from .domain_network import DomainNetwork, DomainRefused, FetchFailed, LookupFailed, validate_domain
 from .security import LoginLimiter
 
 MAX_DOMAINS = 20
@@ -42,6 +49,11 @@ router = APIRouter(prefix="/domains", tags=["domains"])
 def get_domain_network() -> DomainNetwork:
     """The real network. Tests override this dependency with a fake."""
     return DomainNetwork()
+
+
+def get_server_network() -> server_doors.ServerNetwork:
+    """The real network. Tests override this dependency with a fake."""
+    return server_doors.ServerNetwork()
 
 
 def _get(db: Session, domain_id: int) -> models.Domain:
@@ -91,6 +103,7 @@ def _read(db: Session, domain: models.Domain) -> dict:
         "next_verified_scan_at": next_allowed if next_allowed and next_allowed > models.utc_now() else None,
         "latest_scan": _read_scan(scans[0]) if scans else None,
         "history": list(reversed(scans)),
+        "certificate_watch": certificate_watch.describe(certificate_watch.of(db, domain.id)),
     }
 
 
@@ -110,6 +123,7 @@ def _has_record(network: DomainNetwork, domain: models.Domain) -> bool:
 
 def _lose_verification(db: Session, domain: models.Domain, audit: Audit) -> None:
     domain.verified_at = None
+    db.execute(delete(models.CertificateWatch).where(models.CertificateWatch.domain_id == domain.id))
     audit.log(
         "domain.verification_lost",
         f"Verification removed for {domain.name}: its TXT record is gone",
@@ -267,3 +281,130 @@ def run_check(
     db.commit()
     db.refresh(scan)
     return _read_scan(scan)
+
+
+class CertificateWatchChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+
+
+@router.put("/{domain_id}/certificate-watch", response_model=schemas.DomainRead)
+def watch_certificate(
+    domain_id: int, payload: CertificateWatchChange,
+    db: Session = Depends(get_db), _owner: models.User = Depends(require_owner), audit: Audit = Depends(get_audit),
+):
+    """On: the hourly job looks, the first time within an hour."""
+    domain = db.scalar(select(models.Domain).where(models.Domain.id == domain_id).with_for_update())  # two at once: one after the other
+    if domain is None:
+        raise HTTPException(404, "Domain not found")
+    if payload.on and domain.verified_at is None:
+        raise HTTPException(403, f"Verify {domain.name} first.")
+    watch = certificate_watch.of(db, domain_id)
+    if payload.on and watch is None:
+        db.add(models.CertificateWatch(domain_id=domain_id))
+    elif not payload.on and watch is not None:
+        db.delete(watch)
+    if payload.on == (watch is None):
+        said = "Started" if payload.on else "Stopped"
+        audit.log("domain.certificate_watch", f"{said} watching the certificate of {domain.name}", entity_type="domain", entity_id=domain.id)
+    try:
+        db.commit()
+    except IntegrityError:  # two owners at once: it's on either way
+        db.rollback()
+    return _read(db, _get(db, domain_id))
+
+
+# -----------------------------------------
+# Open doors on its server (owners)
+# -----------------------------------------
+
+class ServerDoorsAgree(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # "This server is mine, or I'm allowed to check it." There's no other value.
+    this_server_is_mine: Literal[True]
+
+
+class ServerDoorsPolicy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    should_be_open: list[Literal[tuple(server_doors.DOORS)]] = Field(max_length=len(server_doors.DOORS))
+
+
+@router.get("/{domain_id}/doors")
+def read_doors(domain_id: int, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner)):
+    return server_doors.describe(server_doors.of(db, _get(db, domain_id).id), models.utc_now())
+
+
+@router.patch("/{domain_id}/doors")
+def set_doors(
+    domain_id: int, payload: ServerDoorsPolicy, db: Session = Depends(get_db), _owner: models.User = Depends(require_owner),
+):
+    check = server_doors.of(db, _get(db, domain_id).id)
+    if check is None or check.results_at is None:
+        raise HTTPException(409, "Check the server first.")
+    if server_doors.read(check) is None:
+        raise HTTPException(409, "These results can't be read, so they can't be changed.")
+    server_doors.should_be_open(check, payload.should_be_open)
+    db.commit()
+    return server_doors.describe(check, models.utc_now())
+
+
+@router.post("/{domain_id}/doors")
+def check_doors(
+    domain_id: int,
+    payload: ServerDoorsAgree,
+    db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner),
+    audit: Audit = Depends(get_audit),
+    network: server_doors.ServerNetwork = Depends(get_server_network),
+):
+    domain = _get(db, domain_id)
+    name, record, key = domain.name, _record(domain), f"workspace:{owner.workspace_id}"
+    if domain.verified_at is None:
+        raise HTTPException(403, f"Verify {name} first.")
+    now = models.utc_now()
+    if (wait := server_doors.describe(server_doors.of(db, domain_id), now)["again_in"]):
+        raise _wait(wait, "A server's doors can be checked at most once an hour.")
+    if wait := verify_limiter.retry_after(key, key):
+        raise _wait(wait, "Too many attempts.")
+    verify_limiter.record_failure(key, key)  # counts every attempt
+    if not server_doors.claim(db, domain_id, owner.id, now):
+        raise _wait(60 * 60, "A server's doors can be checked at most once an hour.")
+    audit.log(
+        "domain.doors", f"Said the server of {name} is theirs, and agreed to check which doors are open",
+        entity_type="domain", entity_id=domain_id,
+    )
+    db.commit()  # nobody else has to wait while the server is asked
+
+    def refuse(status: int, message: str) -> HTTPException:
+        """Not one door was tried, so trying again needn't wait an hour."""
+        if check := server_doors.of(db, domain_id):
+            check.started_at = None
+            db.commit()
+        return HTTPException(status, message)
+
+    try:
+        if not _has_record(network, domain):
+            _lose_verification(db, domain, audit)
+            raise refuse(409, f"The verification record is no longer at {name}, so it isn't verified any more. Add it back and verify again.")
+        db.commit()
+        address = server_doors.proved_address(network, name, record)
+    except LookupFailed:
+        raise refuse(503, f"Couldn't confirm {name}'s verification record just now. Try again in a minute.") from None
+    except (server_doors.NotProved, DomainRefused) as error:
+        raise refuse(422, str(error)) from None
+    except FetchFailed:
+        raise refuse(422, f"{name} has no address to check.") from None
+
+    try:
+        results = server_doors.look(network, address)
+    except server_doors.CouldntConnect:
+        raise HTTPException(
+            503, f"Security Hub's own connection had a problem, so this says nothing about {name}. Try again in an hour.") from None
+    check = server_doors.of(db, domain_id)
+    if check is None:
+        raise HTTPException(404, "Domain not found")  # removed in the meantime
+    server_doors.keep(check, results, models.utc_now())
+    db.commit()
+    return server_doors.describe(check, models.utc_now())

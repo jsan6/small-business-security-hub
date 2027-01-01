@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import auth, devices, domains_api, invites, models, tenancy
+from app import app_watch, auth, devices, domains_api, invites, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
@@ -96,12 +96,13 @@ def _fill(client: TestClient, letter: str) -> dict:
     }).json()
 
     code = client.post("/devices/pairing-codes").json()["code"]
-    report = {**REPORT, "device": {**REPORT["device"], "model": f"{mark} MacBook"}}
+    report = {**REPORT, "device": {**REPORT["device"], "model": f"{mark} MacBook"}, "apps": [{"key": "chrome", "version": f"1-{mark}"}]}
     paired = TestClient(app, headers=CSRF_HEADERS).post("/devices/pair", json={"code": code, "report": report}).json()
     unused_code = client.post("/devices/pairing-codes").json()["code"]
     invite = client.post("/invites", json={"label": f"{mark} invite"}).json()
     domain = client.post("/domains", json={"name": f"{mark}.example-shop.com"}).json()
     phone = client.post("/mobile-devices", json={"name": f"{mark} iPhone", "kind": "iphone"}).json()
+    online = client.post("/online-accounts", json={"kind": "bank", "name": f"{mark} bank"}).json()
 
     for item in (asset, assessment, risk, action, member, paired):
         assert "id" in item or "device_id" in item, item
@@ -110,14 +111,14 @@ def _fill(client: TestClient, letter: str) -> dict:
         "user": member["id"], "member_email": member_email, "device": paired["device_id"],
         "token": paired["token"], "unused_code": unused_code, "mark": mark,
         "invite": invite["id"], "invite_token": invite["token"], "domain": domain["id"],
-        "phone": phone["id"],
+        "phone": phone["id"], "online": online["id"],
     }
 
 
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
-    "/audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
-    "/domains", "/mobile-devices",
+    "POST /audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
+    "/domains", "/mobile-devices", "/network", "/online-accounts",
 ]
 
 
@@ -127,11 +128,16 @@ LISTS = [
 
 @pytest.mark.parametrize("path", LISTS)
 def test_lists_show_only_your_own_workspace(world, path):
-    a = world["a"].get(path)
+    def ask(client):
+        if path.startswith("POST "):  # a download, which asks for the password again
+            return client.post(path[5:], json={"password": PASSWORD})
+        return client.get(path)
+
+    a = ask(world["a"])
     assert a.status_code == 200, a.text
     # Case-insensitive: domain names are stored in lower case.
     assert "secret-b" not in a.text.lower()
-    b = world["b"].get(path)
+    b = ask(world["b"])
     assert "secret-a" not in b.text.lower()
 
     # Not vacuous: each side does see its own data where the page shows text.
@@ -202,6 +208,8 @@ def _attempts(b: dict) -> list[tuple[str, str, dict | None]]:
         ("PATCH", f"/mobile-devices/{b['phone']}", {"name": "taken over"}),
         ("POST", f"/mobile-devices/{b['phone']}/checks", {"answers": {"passcode": "done"}}),
         ("DELETE", f"/mobile-devices/{b['phone']}", None),
+        ("PATCH", f"/online-accounts/{b['online']}", {"name": "taken over"}),
+        ("DELETE", f"/online-accounts/{b['online']}", None),
     ]
 
 
@@ -266,6 +274,14 @@ def test_failed_sign_in_shows_only_in_that_accounts_workspace(world):
     a_events = world["a"].get("/audit", params={"category": "auth"}).json()["items"]
     assert any(e["action"] == "auth.login_failed" and e["actor_email"] == "owner.b@example.com" for e in b_events)
     assert not any(e["actor_email"] == "owner.b@example.com" for e in a_events)
+
+
+def test_the_app_bell_is_only_about_your_own_macs(world, monkeypatch):
+    listed = {"id": "CVE-2026-20001", "name": "Made up", "added": date.today() - timedelta(days=5)}
+    monkeypatch.setattr(app_watch, "_newest_since", lambda *_: listed)
+    for mine, theirs in (("a", "b"), ("b", "a")):
+        apps = [item for item in world[mine].get("/reminders").json()["items"] if item["kind"] == "app_weakness"]
+        assert len(apps) == 1 and f"secret-{mine}" in apps[0]["title"].lower() and f"secret-{theirs}" not in str(apps).lower()
 
 
 def test_reminders_are_per_workspace(world):

@@ -17,6 +17,7 @@ import {
   createPairingCode,
   getInstallCommand,
   getUpdateCommand,
+  createAsset,
   getDevices,
   removeDevice,
   renameDevice,
@@ -27,11 +28,14 @@ import {
   type User,
 } from '../services/api'
 import CopyButton from './CopyButton'
+import DeviceApps from './DeviceApps'
 import { FormError } from './auth/fields'
+import Find from './network/Find'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
+import { hasWords } from '../utils/find'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const POLL_WHILE_PAIRING_MS = 4000
@@ -47,6 +51,9 @@ const STATUS: Record<DeviceCheckStatus, { label: string; Icon: typeof CheckCircl
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
+
+/** From this many computers, the phones below them are far down the page. */
+const MANY = 5
 
 function daysSince(iso: string) {
   return (Date.now() - new Date(iso).getTime()) / 86_400_000
@@ -102,7 +109,7 @@ function CommandBox({ command }: { command: string }) {
   )
 }
 
-function PairingPanel({
+export function PairingPanel({
   pairing,
   paired,
   onClose,
@@ -153,7 +160,7 @@ function PairingPanel({
         <div role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-200">
           <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <p>
-            <strong className="font-semibold">{paired.name}</strong> is paired and its first report is below.
+            <strong className="font-semibold">{paired.name}</strong> is paired and has sent its first report.
             {daily
               ? ' If you used the command above, it also set it to send a report every day at 12:30.'
               : ' To have it send results every day, run this on it: '}
@@ -165,7 +172,7 @@ function PairingPanel({
       ) : (
         <>
           <p className="mt-1 text-sm text-slate-400">
-            The checker runs on the device and only reads its settings. It never changes anything.
+            The checker runs on the device and only reads its settings{platform === 'macos' && ' and the versions of a few well-known apps'}. It never changes anything.
           </p>
 
           <div role="group" aria-label="Kind of device" className="mt-3 inline-flex rounded-lg border border-slate-700 p-0.5">
@@ -191,6 +198,15 @@ function PairingPanel({
             </p>
           )}
 
+          <div className="mt-4 rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs leading-5 text-slate-300">
+            <p className="font-medium text-slate-100">Pasting a command is also what scammers ask for. Before you do:</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>You opened this page yourself. Nobody called, wrote or sent you here.</li>
+              <li>The command only mentions this address: <span className="font-mono">{window.location.origin}</span></li>
+              <li>It never asks for your password. The checker reads settings and never changes them.</li>
+            </ul>
+          </div>
+
           <ol className="mt-4 space-y-4 text-sm text-slate-200">
             <li>
               <p className="font-medium text-white">1. {checker.open}</p>
@@ -215,8 +231,7 @@ function PairingPanel({
                     It downloads checker {install.version} from this Security Hub, makes sure the download is complete
                     and is exactly the one shown here (fingerprint{' '}
                     <span className="font-mono">{install.sha256.slice(0, 12)}…</span>), then pairs and sends a first
-                    report. Pairing code <strong className="font-mono text-sm tracking-wider text-white">{pairing.code}</strong>{' '}
-                    works once, until {expires}.
+                    report.
                   </p>
                 </>
               ) : installError ? (
@@ -224,6 +239,15 @@ function PairingPanel({
               ) : (
                 <p className="mt-2 text-xs text-slate-400" aria-live="polite">Preparing the command…</p>
               )}
+              {/* On its own, so nobody has to pick it out of the long command. */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-700 px-4 py-3">
+                <p className="min-w-0 flex-1 basis-48 text-xs text-slate-400">
+                  Pairing code:{' '}
+                  <strong className="block select-all font-mono text-lg tracking-widest text-white">{pairing.code}</strong>
+                  Already in the command above. Use it alone only if a program on your own computer asks for it, and don’t give it to anyone. It works once, until {expires}.
+                </p>
+                <CopyButton text={pairing.code} label="Copy only the code" />
+              </div>
               <details className="mt-3 text-xs text-slate-400" open={!!installError}>
                 <summary className="cursor-pointer hover:text-slate-200">This computer already has the Security Hub folder?</summary>
                 <p className="mt-2">Open {platform === 'windows' ? 'PowerShell' : 'Terminal'} in that folder and run:</p>
@@ -344,13 +368,24 @@ function CheckerUpdate({ device, canManage }: { device: Device; canManage: boole
 // One device
 // -----------------------------------------
 
+/** Laptop or desktop when the model says so. A guess for the rest would be wrong half the time. */
+function typeOf(model: string) {
+  if (/book/i.test(model)) return 'Laptop'
+  return /imac|mac (mini|studio|pro)/i.test(model) ? 'Desktop' : 'Other'
+}
+
 function DeviceCard({
   device,
   canManage,
+  unlisted,
+  onListed,
   onChanged,
 }: {
   device: Device
   canManage: boolean
+  /** It isn't in the inventory, by name. */
+  unlisted: boolean
+  onListed: () => void
   onChanged: (message: string) => void
 }) {
   const report = device.latest_report
@@ -385,6 +420,23 @@ function DeviceCard({
       onChanged(`Removed ${device.name}.`)
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to remove this device.'))
+      setBusy(false)
+    }
+  }
+
+  async function list() {
+    setBusy(true)
+    setError('')
+    try {
+      await createAsset({
+        name: device.name, asset_type: typeOf(device.model), model: device.model, operating_system: device.os_name,
+        os_version: device.os_version, criticality: 'medium', status: 'active',
+      })
+      onListed()
+      onChanged(`Added ${device.name} to the inventory.`)
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to add this device to the inventory.'))
+    } finally {
       setBusy(false)
     }
   }
@@ -429,6 +481,17 @@ function DeviceCard({
                   ? `No report for a while (the last was ${ago(device.last_report_at)})`
                   : `Last report ${ago(device.last_report_at)}`}
             </p>
+            {unlisted && !editing && (
+              <button
+                type="button"
+                onClick={() => void list()}
+                disabled={busy}
+                aria-label={`Add ${device.name} to the inventory`}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500 disabled:opacity-60"
+              >
+                <Plus size={13} aria-hidden="true" /> Add to the inventory
+              </button>
+            )}
             {stale && (
               <p className="mt-1 text-xs text-slate-300">
                 It may be switched off, or not scheduled. To send a report every day, run{' '}
@@ -489,7 +552,7 @@ function DeviceCard({
               return (
                 <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2.5 py-1 text-slate-200">
                   <Icon size={14} className={className} aria-hidden="true" />
-                  {count} {label.toLowerCase()}
+                  {count} {status === 'fail' && count !== 1 ? 'need fixing' : label.toLowerCase()}
                 </li>
               )
             })}
@@ -518,6 +581,8 @@ function DeviceCard({
               </ul>
             </div>
           )}
+
+          {device.apps && <DeviceApps list={device.apps} device={device.name} />}
 
           <details className="group mt-4 text-sm" hidden={report.unreadable}>
             <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-cyan-300 hover:underline">
@@ -559,7 +624,13 @@ function DeviceCard({
 // Page
 // -----------------------------------------
 
-export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
+export default function Devices({ user, listed, onListed }: {
+  user: Pick<User, 'id' | 'role'>
+  /** The names in the inventory. Null hides "Add to the inventory": not loaded yet, or a household, whose list shows these anyway. */
+  listed: string[] | null
+  onListed: () => void
+}) {
+  const names = listed && new Set(listed.map((name) => name.trim().toLowerCase()))
   const canManage = user.role === 'owner'
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [error, setError] = useState('')
@@ -569,6 +640,7 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
   const [pairing, setPairing] = useState<PairingCode | null>(null)
   const [paired, setPaired] = useState<Device | null>(null)
   const [creating, setCreating] = useState(false)
+  const [typed, setTyped] = useState('')
   const knownIds = useRef<Set<number> | null>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -619,6 +691,7 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
     try {
       knownIds.current = new Set(devices?.map((device) => device.id))
       setPaired(null)
+      setTyped('')  // the new one may not be among the found ones
       setPairing(await createPairingCode())
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to create a pairing code.'))
@@ -639,14 +712,17 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
     await load()
   }
 
+  const found = (devices ?? []).filter((device) => hasWords(typed, device.name, device.model, device.os_name, device.os_version))
+
   return (
     <div className="space-y-5">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
           <p className="text-sm leading-6 text-slate-300">
             Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
-            antivirus, updates, screen lock and more) and sends the results here. It only reads: it never changes
-            settings, runs commands sent to it, or looks at files, browsing, messages or location.
+            antivirus, updates, screen lock and more) and sends the results here. On a Mac it also reads the versions of a few
+            well-known apps, such as Chrome and Word. It only reads: it never changes settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
+            page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.
           </p>
           <p className="mt-2 text-xs text-slate-400">
             The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
@@ -684,13 +760,35 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
           </p>
         </section>
       ) : (
-        <section aria-labelledby="devices-heading">
-          <h2 id="devices-heading" className="mb-3 font-semibold text-white">
-            {plural(devices.length, 'device')}
-          </h2>
+        <section aria-labelledby="devices-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h2 id="devices-heading" className="font-semibold text-white">
+              {plural(devices.length, 'device')}
+            </h2>
+            {devices.length >= MANY && (
+              <button
+                type="button"
+                onClick={() => document.getElementById('phones-heading')?.focus()}
+                className="min-h-11 text-sm font-medium text-cyan-300 hover:underline"
+              >
+                Go to phones and tablets
+              </button>
+            )}
+          </div>
+          <Find
+            typed={typed} onType={setTyped} found={found.length} of={devices.length} one="computer" several="computers"
+            by="By name, model or system" none="No computer matches. Try fewer letters."
+          />
           <ul className="grid gap-4 xl:grid-cols-2">
-            {devices.map((device) => (
-              <DeviceCard key={device.id} device={device} canManage={canManage} onChanged={changed} />
+            {found.map((device) => (
+              <DeviceCard
+                key={device.id}
+                device={device}
+                canManage={canManage}
+                unlisted={names ? !names.has(device.name.trim().toLowerCase()) : false}
+                onListed={onListed}
+                onChanged={changed}
+              />
             ))}
           </ul>
         </section>

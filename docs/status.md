@@ -128,7 +128,7 @@ Found 2026-12-30 by reading the code. "This step" is email and "Forgot your pass
 | Anyone can keep a person from signing in, by typing 5 wrong passwords for their email every 15 minutes | `login_limiter` in `security.py` | **Not yet.** In this step, a password reset clears it once |
 | Limits count every IPv6 address separately, and one person can have billions of them. They should count each /64 as one | `_client_id` in `auth.py`, and its copies | **Fixed:** every limit counts a /64 as one place |
 | Rate limits never forget an email or address they've seen, so a flood of made-up ones slowly uses up memory until a restart | `LoginLimiter` in `security.py` | **Fixed:** what has run out is forgotten, at least every 15 minutes while there are failed tries |
-| Creating an account says when an email is already taken. Fine with invites, but it should change before open sign-up | `EMAIL_TAKEN` in `auth.py` | **Not yet** |
+| Creating an account says when an email is already taken | `refuse_if_taken` in `auth.py` | **Partly:** it no longer says so, and there are only a few tries. Being refused is still a hint. Before open sign-up, a code must go to the address first: [the plan](plans/sign-up-with-a-code.md) |
 | `manage reset-password` also reactivates a deactivated account. Its help says so, but it doesn't when it runs | `reset_password` in `manage.py` | **Fixed:** it says so before it asks for the password, and afterwards |
 
 ### Clear out the old database copies and backups

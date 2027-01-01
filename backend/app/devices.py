@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, schemas, sealing, usage
+from . import app_watch, checker_download, models, newest, schemas, sealing, usage
 from .audit import Audit, request_details, snapshot
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -89,6 +89,7 @@ def _save_report(db: Session, device: models.Device, report: schemas.DeviceRepor
     device.os_name = report.device.os_name
     device.os_version = report.device.os_version
     device.last_report_at = now
+    app_watch.save(db, device, report.apps)
     db.flush()
 
     keep = select(models.DeviceReport.id).where(models.DeviceReport.device_id == device.id) \
@@ -122,13 +123,17 @@ def _read_report(report: models.DeviceReport) -> dict:
 
 
 def _read(db: Session, device: models.Device) -> dict:
-    latest = _latest(db, device.id)
+    return _describe(device, _latest(db, device.id), app_watch.of(db, device))
+
+
+def _describe(device: models.Device, latest: models.DeviceReport | None, apps: models.DeviceApps | None) -> dict:
     return {
         **{field: getattr(device, field) for field in (
             "id", "name", "platform", "model", "os_name", "os_version", "paired_at", "last_report_at",
         )},
         "latest_report": _read_report(latest) if latest else None,
         "checker_update": checker_download.available_update(device.platform, latest.checker_version if latest else None),
+        "apps": app_watch.describe(apps),
     }
 
 
@@ -149,7 +154,9 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 @router.get("", response_model=list[schemas.DeviceRead])
 def list_devices(db: Session = Depends(get_db), _user: models.User = Depends(current_user)):
     devices = db.scalars(select(models.Device).order_by(models.Device.name, models.Device.id))
-    return [_read(db, device) for device in devices]
+    reports = newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at)
+    apps = app_watch.of_all(db)
+    return [_describe(device, reports.get(device.id), apps.get(device.id)) for device in devices]
 
 
 @router.post("/pairing-codes", response_model=schemas.PairingCodeCreated, status_code=201)

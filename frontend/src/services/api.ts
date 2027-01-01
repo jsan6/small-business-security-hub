@@ -1,6 +1,9 @@
 
 import axios from 'axios'
+
+import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
+import { todayISO } from '../utils/dates'
 
 export const api = axios.create({
   // Same-origin by default (Vite proxies /api to FastAPI; see vite.config.ts).
@@ -273,6 +276,12 @@ export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
 }
 
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -364,6 +373,78 @@ export interface WorkspaceLoginEvents {
 /** Your own recent sign-ins (everyone). */
 export async function getMySignIns(): Promise<LoginEvent[]> {
   const response = await api.get<LoginEvent[]>('/auth/sign-ins')
+  return response.data
+}
+
+/** End your other sessions; this browser stays signed in. */
+export async function signOutOthers(): Promise<number> {
+  const response = await api.post<{ signed_out: number }>('/auth/sign-out-others')
+  return response.data.signed_out
+}
+
+/** What Security Hub knows about your last 30 days (see backend/app/bad_day.py). */
+export interface Noticed {
+  days: number
+  new_devices: LoginEvent[]
+  wrong_passwords: number
+  wrong_codes: number
+  changes: { action: string; occurred_at: string; by_you: boolean }[]
+  devices: { name: string; kind: 'computer' | 'phone'; to_fix: number | null; checked_at: string | null }[]
+}
+
+/** Where you were in "I think I got hacked". Only you can see it. */
+export interface BadDayProgress {
+  started_at: string
+  changed_at: string
+  finished_at: string | null
+  owner_told: boolean
+  /** null with `unreadable` when the data key it needs isn't here. */
+  answers: {
+    happened: Happened[]
+    accounts: Account[]
+    can_sign_in: CanSignIn | null
+    in_us: boolean
+    marks: Record<string, { as: 'done' | 'skipped'; at: string }>
+  } | null
+  unreadable: boolean
+}
+
+export async function getBadDay(): Promise<BadDayProgress | null> {
+  const response = await api.get<BadDayProgress | null>('/bad-day')
+  return response.data
+}
+
+/** Which owners would see that you started, and whether that's up to you. */
+export interface WhoKnows {
+  names: string[]
+  choice: 'always' | 'ask' | 'nobody'
+}
+
+export async function getWhoKnows(): Promise<WhoKnows> {
+  const response = await api.get<WhoKnows>('/bad-day/who-knows')
+  return response.data
+}
+
+export async function saveBadDay(progress: {
+  happened: Happened[]
+  accounts: Account[]
+  can_sign_in: CanSignIn | null
+  in_us: boolean
+  marks: Record<string, 'done' | 'skipped'>
+  finished: boolean
+  /** At home, whether the other owners may know. Only counts the first time. */
+  tell_owner: boolean | null
+}): Promise<BadDayProgress> {
+  const response = await api.put<BadDayProgress>('/bad-day', progress)
+  return response.data
+}
+
+export async function forgetBadDay(): Promise<void> {
+  await api.delete('/bad-day')
+}
+
+export async function getNoticed(): Promise<Noticed> {
+  const response = await api.get<Noticed>('/bad-day/noticed')
   return response.data
 }
 
@@ -520,6 +601,12 @@ export interface AssetPayload {
 
 export async function createAsset(data: AssetPayload): Promise<Asset> {
   const response = await api.post('/assets', data)
+  return response.data
+}
+
+/** Adds the whole list, or none of it. */
+export async function importAssets(assets: AssetPayload[]): Promise<Asset[]> {
+  const response = await api.post('/assets/import', { assets })
   return response.data
 }
 
@@ -691,6 +778,8 @@ export async function deleteRemediationAction(id: number): Promise<void> {
 
 export type AuditCategory =
   | 'auth'
+  | 'online_account'
+  | 'leaving'
   | 'user'
   | 'asset'
   | 'assessment'
@@ -702,6 +791,7 @@ export type AuditCategory =
   | 'audit'
   | 'email'
   | 'admin'
+  | 'network'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
 export type AuditChanges = Record<string, [unknown, unknown]>
@@ -745,15 +835,23 @@ export async function getAuditEvents(
   return response.data
 }
 
-/** Downloads the filtered log as a CSV file. The export is itself recorded in the log. */
-export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
-  const response = await api.get<Blob>('/audit/export.csv', {
-    params: filters,
-    responseType: 'blob',
-    timeout: 60000,
+/** A file that needs the password again, and `code` when two-step sign-in is on. */
+function askForFile(path: string, password: string, code?: string, options: { params?: object; timeout?: number } = {}) {
+  return api.post<Blob>(path, { password, code }, { ...options, responseType: 'blob' }).catch(async (error: unknown) => {
+    // A file was expected, so the reason ("That password isn't right.") arrives as one too.
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
+    }
+    throw error
   })
+}
 
-  saveDownload(response.data, response.headers['content-disposition'], 'audit-log.csv')
+/** Downloads the filtered log as a CSV file. The export is itself recorded in the log. */
+export async function downloadAuditCsv(filters: AuditFilters, password: string, code?: string): Promise<void> {
+  const response = await askForFile('/audit/export.csv', password, code, { params: filters, timeout: 60000 })
+
+  // Named by the person's own date: the server's can already be tomorrow.
+  saveDownload(response.data, null, `audit-log-${todayISO()}.csv`)
 }
 
 /** Save a downloaded file, using the server's file name when it sent one. */
@@ -808,19 +906,23 @@ export async function createBackup(): Promise<BackupFile> {
   return response.data
 }
 
-export async function downloadBackup(name: string): Promise<void> {
-  const response = await api.get<Blob>(`/backups/${encodeURIComponent(name)}`, {
-    responseType: 'blob',
-    timeout: 300000,
-  })
+/** `code`: when two-step sign-in is on. */
+export async function downloadBackup(name: string, password: string, code?: string): Promise<void> {
+  const response = await askForFile(`/backups/${encodeURIComponent(name)}/download`, password, code, { timeout: 300000 })
   saveDownload(response.data, response.headers['content-disposition'], name)
 }
 
+/** The password again (and the two-step code when it's on). The answer is good for one restore, for 10 minutes. */
+export async function allowRestore(password: string, code?: string): Promise<string> {
+  const response = await api.post<{ permission: string }>('/backups/restore/permission', { password, code })
+  return response.data.permission
+}
+
 /** Replaces ALL data with the backup. Everyone is signed out afterwards. */
-export async function restoreBackup(file: File): Promise<{ previous_data_backup: string }> {
+export async function restoreBackup(file: File, permission: string): Promise<{ previous_data_backup: string }> {
   const response = await api.post<{ previous_data_backup: string }>('/backups/restore', file, {
     params: { filename: file.name },
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Restore-Permission': permission },
     timeout: 600000,
   })
   return response.data
@@ -864,6 +966,14 @@ export interface SecurityScore {
   self_checks_not_done?: number
   /** Phones and tablets whose latest check is too old to count. */
   self_checks_stale?: number
+  /** null while the Network page has no score (network_max is then 0). */
+  network_points: number | null
+  network_max: number
+  /** The network score itself, out of 100. */
+  network_score: number | null
+  /** null until enough online accounts are listed (accounts_max is then 0). */
+  accounts_points: number | null
+  accounts_max: number
 }
 
 export interface ScorePoint {
@@ -911,14 +1021,16 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Network' | 'Online accounts' | 'Family helper'
+  | 'Guides' | 'Overview'
 
 export interface Reminder {
   key: string
   kind:
-    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day' | 'breach' | 'helper_waiting' | 'guide' | 'calendar' | 'app_weakness'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -934,7 +1046,7 @@ export interface Reminders {
 
 /** today is the browser's own date (YYYY-MM-DD), so due dates follow local time. */
 export async function getReminders(today: string): Promise<Reminders> {
-  const response = await api.get<Reminders>('/reminders', { params: { today } })
+  const response = await api.get<Reminders>('/reminders', { params: { today, utc_offset_minutes: -new Date().getTimezoneOffset() } })
   return response.data
 }
 
@@ -944,7 +1056,7 @@ export async function dismissReminder(key: string): Promise<void> {
 
 /** Hide until the given date (YYYY-MM-DD), in the browser's own calendar. */
 export async function snoozeReminder(key: string, until: string): Promise<void> {
-  await api.post('/reminders/snooze', { key, until })
+  await api.post('/reminders/snooze', { key, until, today: todayISO() })
 }
 
 export async function restoreReminder(key: string): Promise<void> {
@@ -959,7 +1071,7 @@ export async function restoreAllReminders(): Promise<void> {
 // Security Wrapped (a month in summary; backend/app/wrapped.py)
 // -----------------------------------------
 
-export type ScorePart = 'controls' | 'devices' | 'risks' | 'actions'
+export type ScorePart = 'controls' | 'devices' | 'network' | 'accounts' | 'risks' | 'actions'
 
 export interface WrappedParts {
   score: number
@@ -967,10 +1079,14 @@ export interface WrappedParts {
   risks_points: number
   actions_points: number
   devices_points: number | null
+  network_points: number | null
+  accounts_points: number | null
   controls_max: number
   risks_max: number
   actions_max: number
   devices_max: number
+  network_max: number
+  accounts_max: number
 }
 
 export type WrappedWin =
@@ -989,6 +1105,8 @@ export interface Wrapped {
   score_end: number | null
   end_parts: WrappedParts | null
   devices_joined_on: string | null
+  network_joined_on: string | null
+  accounts_joined_on: string | null
   actions_completed: number
   risks_mitigated: number
   controls_in_place: number
@@ -1033,6 +1151,22 @@ export interface DeviceReport {
   unreadable: boolean
 }
 
+export interface DeviceApp {
+  key: string
+  name: string
+  version: string
+  /** Since when this version is there, as far as the server knows. */
+  since: string
+  /** Listed after that: it may be affected. */
+  may: { id: string; name: string; added: string } | null
+}
+
+export interface DeviceAppList {
+  /** Null: the server has no public list, so nothing was compared. */
+  list_date: string | null
+  apps: DeviceApp[]
+}
+
 export interface Device {
   id: number
   name: string
@@ -1045,6 +1179,8 @@ export interface Device {
   latest_report: DeviceReport | null
   /** A newer checker version this Security Hub offers, if the device's is older. */
   checker_update: string | null
+  /** Null: its checker doesn't look at apps yet. */
+  apps?: DeviceAppList | null
 }
 
 export interface PairingCode {
@@ -1143,6 +1279,8 @@ export interface Domain {
   latest_scan: DomainScan | null
   /** Oldest first, up to 100. */
   history: DomainScanSummary[]
+  /** While an owner has its certificate watched. */
+  certificate_watch?: { checked_at: string | null; expires_at: string | null; problem: 'not_valid' | 'no_answer' | 'refused' | null } | null
 }
 
 // A check can take up to about 25 seconds (several lookups and requests run side by side).
@@ -1164,9 +1302,37 @@ export async function removeDomain(id: number): Promise<void> {
   await api.delete(`/domains/${id}`)
 }
 
+/** Which doors are open on a verified domain's server (backend/app/server_doors.py). */
+export interface ServerDoors {
+  /** Where the file with your code has to be, to show that the server is yours. */
+  file: string
+  /** Seconds until it may be checked again. */
+  again_in: number
+  /** Everything that's checked. */
+  doors: { number: number; door: string }[]
+  should_be_open: number[]
+  /** `answered` false: silence, which isn't "all closed". */
+  found: { at: string; address: string; answered: boolean; open: number[]; unexpected: number[] } | null
+}
+
+export const getServerDoors = (id: number) => api.get<ServerDoors>(`/domains/${id}/doors`).then((answer) => answer.data)
+
+/** "This server is mine." Shown again by the DNS record and the file, before every check. */
+export const checkServerDoors = (id: number) =>
+  api.post<ServerDoors>(`/domains/${id}/doors`, { this_server_is_mine: true }, { timeout: DOMAIN_CHECK_TIMEOUT_MS }).then((answer) => answer.data)
+
+export const setServerDoors = (id: number, shouldBeOpen: number[]) =>
+  api.patch<ServerDoors>(`/domains/${id}/doors`, { should_be_open: shouldBeOpen }).then((answer) => answer.data)
+
 /** Owners only. Looks for this workspace's TXT record at the domain. */
 export async function verifyDomain(id: number): Promise<Domain> {
   const response = await api.post<Domain>(`/domains/${id}/verify`, undefined, { timeout: DOMAIN_CHECK_TIMEOUT_MS })
+  return response.data
+}
+
+/** Owners only, for a verified domain: look at its certificate by itself. */
+export async function watchCertificate(id: number, on: boolean): Promise<Domain> {
+  const response = await api.put<Domain>(`/domains/${id}/certificate-watch`, { on })
   return response.data
 }
 
@@ -1491,28 +1657,14 @@ export async function getDeletionSummary(): Promise<DeletionSummary> {
   return response.data
 }
 
-async function saveJson(path: string, filename: string): Promise<void> {
-  const response = await api.get(path, { responseType: 'blob' })
-  const url = URL.createObjectURL(response.data as Blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
-/** Owners: everything in the workspace, as a JSON file. */
-export function downloadWorkspaceData(): Promise<void> {
-  return saveJson('/workspace/export', `security-hub-workspace-${today()}.json`)
+/** Owners: everything in the workspace, as a JSON file. Named by the person's own date. */
+export async function downloadWorkspaceData(password: string, code?: string): Promise<void> {
+  saveDownload((await askForFile('/workspace/export', password, code)).data, null, `security-hub-workspace-${todayISO()}.json`)
 }
 
 /** Anyone: their own account's data, as a JSON file. */
-export function downloadAccountData(): Promise<void> {
-  return saveJson('/account/export', `security-hub-account-${today()}.json`)
+export async function downloadAccountData(password: string, code?: string): Promise<void> {
+  saveDownload((await askForFile('/account/export', password, code)).data, null, `security-hub-account-${todayISO()}.json`)
 }
 
 /** Signs the browser out: the server clears the cookie. */
@@ -1533,6 +1685,8 @@ export interface PrivacyFacts {
   contact_email: string | null
   hosted: boolean
   sign_in_records_days: number
+  /** Progress in "I think I got hacked", after the last change. */
+  bad_day_days: number
   /** Failed sign-ins with an email that has no account: kept this long, without what was typed. */
   unknown_sign_in_days: number
   session_days: number
@@ -1540,6 +1694,11 @@ export interface PrivacyFacts {
   signup_link_days: number
   reports_kept_per_computer: number
   checks_kept_per_phone: number
+  network_device_days: number
+  network_scans_kept: number
+  network_score_days: number
+  downloads_maker_list: boolean
+  downloads_weakness_list: boolean
   backups: {
     built_in: boolean
     daily_kept: number
@@ -1550,6 +1709,7 @@ export interface PrivacyFacts {
   email_sending: boolean
   sign_in_location: boolean
   password_breach_check: boolean
+  breach_alerts: boolean
 }
 
 export async function getPrivacyFacts(): Promise<PrivacyFacts> {
@@ -1558,3 +1718,4 @@ export async function getPrivacyFacts(): Promise<PrivacyFacts> {
 }
 
 export const PRIVACY_PATH = '/privacy'
+export const BAD_DAY_PATH = '/hacked'

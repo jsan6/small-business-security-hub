@@ -59,8 +59,8 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Computers you pair',
       holds:
-        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found (the report’s details are stored encrypted). Its key is stored only as a hash.',
-      why: 'To show each computer’s security and count it in your score.',
+        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found (the report’s details are stored encrypted). From a Mac, also which of 16 well-known apps are on it, such as Chrome or Word, and their versions (stored encrypted). No other app is looked at. Its key is stored only as a hash.',
+      why: 'To show each computer’s security, count it in your score, and say when an app may need an update.',
       kept: `The newest ${facts.reports_kept_per_computer} reports per computer; the computer until you remove it`,
     },
     {
@@ -68,6 +68,43 @@ function rows(facts: PrivacyFacts): Row[] {
       holds: 'Each phone’s name and type, and your answers to its checklist (stored encrypted), with the system version if you typed it.',
       why: 'To show each phone’s security.',
       kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
+    },
+    {
+      what: 'Online accounts you list',
+      holds:
+        'What kind each one is, your name for it, the email address it uses, how important it is, and your answers about its two-step sign-in, recovery and, for a phone company, number lock (all stored encrypted). Also whose it is, and when it was added and last looked at. Never a password, PIN, recovery code or security answer. Owners see everyone’s in the same workspace; others see only their own.',
+      why: 'To show which accounts need protecting first.',
+      kept: 'Until you take it off the list',
+    },
+    {
+      what: 'Leaving checklists (businesses)',
+      holds: 'The name of someone who leaves, and which steps an owner did and when (stored encrypted). Also whose account here it is, and when the list was started and finished. Only owners see it.',
+      why: 'So that nobody keeps access by accident after they leave.',
+      kept: 'Until an owner removes the list, even after the person’s account is gone',
+    },
+    {
+      what: 'Guides you follow',
+      holds: 'Which steps you ticked and when (stored encrypted), and the day you want a reminder. Only you see it, not even owners.',
+      why: 'So you can stop and carry on later.',
+      kept: 'Until you clear it',
+    },
+    ...(facts.hosted ? [{
+      what: 'Someone you let help you, or a home you help',
+      holds: 'Whose account helps, when the home said yes, and when they last looked. The home’s owners see the helper’s name and email address. The helper sees the home’s name, its score and the score’s parts, and the title, date and priority of its open to-dos. Nothing else, and every look is in the home’s audit log.',
+      why: 'So someone you trust can tell you what to do next.',
+      kept: 'Until either of you ends it',
+    }] : []),
+    ...(facts.breach_alerts ? [{
+      what: 'Email addresses you watch for data breaches',
+      holds: 'The address, and which breaches it was found in (both stored encrypted), when you agreed, and when it was last checked. Only you see them: owners don’t, not even in the workspace’s download.',
+      why: 'To tell you when it appears in a new breach.',
+      kept: 'Until you stop watching it',
+    }] : []),
+    {
+      what: 'If you use “I think I got hacked” while signed in',
+      holds: 'What you chose, and which steps you did and when (stored encrypted). Only you can see it in Security Hub. The page for people who aren’t signed in keeps nothing.',
+      why: 'So you can stop and carry on later, and show your bank or the police what you did.',
+      kept: `${facts.bad_day_days} days after your last change, or until you delete it`,
     },
     {
       what: 'Sign-in records',
@@ -93,6 +130,26 @@ function rows(facts: PrivacyFacts): Row[] {
       holds: 'When you asked for one, the new address if you’re changing yours, and a scrambled copy that can check a code but not show it. Never the code itself.',
       why: 'To confirm that your email address is yours, and to let you back in if you forget your password.',
       kept: 'Each works for 15 minutes, and is removed within about an hour after that',
+    },
+    {
+      what: 'Your network, if you turn on scanning',
+      holds:
+        'The devices found on your home or office network: names, makers, models, network and hardware addresses, and names you give them or their users (all stored encrypted). Also each one’s type, your answer, the days it was first and last seen, and which steps you finished. Never your Wi-Fi password, or what anyone does online.',
+      why: 'So you can recognize each device and protect it.',
+      kept: `${facts.network_device_days} days after a device was last seen, or until you turn scanning off`,
+    },
+    {
+      what: 'About the network itself',
+      holds: `Who agreed to scanning and when, what you told us about your router and how many devices you have, how the newest ${facts.network_scans_kept} scans went, and the network score each time it changed (kept for ${facts.network_score_days} days).`,
+      why: 'To know what a scan may have missed, and to show how the score moved.',
+      kept: 'Until you turn scanning off',
+    },
+    {
+      what: 'Open doors, if you ask for a check',
+      holds:
+        'For a device on your network, or a server you proved is yours: which doors (ports) on a short list were open, which should be, and a server’s address (all stored encrypted). Also who agreed to the check and when.',
+      why: 'To show what others could connect to.',
+      kept: 'As long as the device or the domain is kept here',
     },
     {
       what: 'Audit log',
@@ -196,10 +253,33 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
               sent, never the password itself, and their reply doesn’t tell them whether it matched.
             </li>
           )}
+          {facts.breach_alerts && (
+            <li>
+              If you ask for breach alerts, the email address you choose is sent to{' '}
+              <a href="https://haveibeenpwned.com/Privacy" className="text-cyan-300 underline">Have I Been Pwned</a> (servers in the
+              United States), at most once a day, until you stop it. Nothing says whose it is. Without your yes, no address is sent.
+            </li>
+          )}
           <li>
             The domain check looks up the domain you type, the way any browser would: it asks the internet’s address
-            book (DNS) and connects to that website.
+            book (DNS) and connects to that website. If an owner has a verified domain’s certificate watched, our server does
+            that by itself: once a week, and every day in the certificate’s last month.
           </li>
+          <li>
+            If you ask for a door check of your server, we read the small file there that shows it’s yours, then
+            connect to a short list of doors. Nothing is sent through them.
+          </li>
+          {(facts.downloads_maker_list || facts.downloads_weakness_list) && (
+            <li>
+              {facts.downloads_weakness_list ? 'For the Network page and the app versions of your Macs' : 'For the Network page'}, our server downloads{' '}
+              {[
+                facts.downloads_maker_list && 'the IEEE’s public list of device makers',
+                facts.downloads_weakness_list && 'CISA’s public list of known weaknesses',
+              ].filter(Boolean).join(' and ')}
+              . Your devices{facts.downloads_weakness_list && ' and apps'} are compared here, and nothing about them is sent.
+              {facts.downloads_weakness_list && ' CISA isn’t involved in Security Hub and doesn’t endorse it.'}
+            </li>
+          )}
           {facts.hosted && <li>The company that runs our server stores the database for us.</li>}
           <li>We plan to add error reporting (Sentry) later. This page will say so before it’s switched on.</li>
         </ul>
@@ -207,13 +287,13 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
 
       <Section id="privacy-encryption" title="What’s encrypted">
         <p>
-          Two-step sign-in secrets, computer reports, phone checklist answers and domain check results are encrypted in
-          our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
+          Two-step sign-in secrets, computer reports and app versions, phone checklist answers, domain check results, what a
+          network scan finds and which doors are open are encrypted in our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
           them. Someone who controlled the running server could still read them, because the server needs the key.
         </p>
         <p>
-          Everything else can be read by whoever holds the database: names, emails, device names and models, tasks,
-          risks, notes and the audit log. Backups made before encryption was switched on aren’t encrypted.
+          Everything else can be read by whoever holds the database: names, emails, the names and models of
+          computers and phones you add, tasks, risks, notes and the audit log. Backups made before encryption was switched on aren’t encrypted.
         </p>
       </Section>
 

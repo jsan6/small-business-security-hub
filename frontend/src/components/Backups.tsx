@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, DatabaseBackup, Download, RotateCcw } from
 import axios from 'axios'
 
 import {
+  allowRestore,
   apiErrorMessage,
   createBackup,
   downloadBackup,
@@ -12,8 +13,9 @@ import {
   type BackupKind,
   type BackupStatus,
 } from '../services/api'
-import { FormError } from './auth/fields'
+import { CodeField, FormError, PasswordField } from './auth/fields'
 import LoadError from './LoadError'
+import PasswordToDownload from './PasswordToDownload'
 
 const KIND_LABELS: Record<BackupKind, string> = {
   auto: 'Automatic',
@@ -141,7 +143,11 @@ export function BackupReminder({ onOpenBackups }: { onOpenBackups: () => void })
 // Restore form
 // -----------------------------------------
 
-function RestoreForm() {
+function RestoreForm({ twoStep }: { twoStep: boolean }) {
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  /** After the right password: good for one restore, so choosing the wrong file doesn't mean typing it again. */
+  const [permission, setPermission] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -159,17 +165,34 @@ function RestoreForm() {
       setError('Tick the box to confirm that all current data will be replaced.')
       return
     }
+    if (!permission && !password) {
+      setError('Enter your password.')
+      return
+    }
+    if (!permission && twoStep && !code.trim()) {
+      setError('Enter your two-step code.')
+      return
+    }
 
     try {
       setBusy(true)
       setError('')
-      const result = await restoreBackup(file)
+      let allowed = permission
+      if (!allowed) {
+        allowed = await allowRestore(password, twoStep ? code.trim() : undefined)
+        setPermission(allowed)
+        setPassword('')
+      }
+      const result = await restoreBackup(file, allowed)
       endSession(
         `All data was restored from ${file.name}, and everyone was signed out. ` +
           `Sign in with an account from that backup. The data it replaced was saved as ${result.previous_data_backup}.`,
       )
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to restore this backup.'))
+      // Used, or older than 10 minutes: the password is asked for again.
+      if (axios.isAxiosError(err) && err.response?.status === 409) setPermission('')
+      setCode('')
       setBusy(false)
     }
   }
@@ -230,6 +253,19 @@ function RestoreForm() {
         </label>
       )}
 
+      {file && !permission && (
+        <div className="max-w-md space-y-4">
+          <PasswordField
+            label="Your password"
+            autoComplete="current-password"
+            disabled={busy}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {twoStep && <CodeField disabled={busy} value={code} onChange={(event) => setCode(event.target.value)} />}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
@@ -253,13 +289,15 @@ function RestoreForm() {
 // Backups section (Account page, owners)
 // -----------------------------------------
 
-export default function Backups() {
+export default function Backups({ twoStep }: { twoStep: boolean }) {
   const [reload, setReload] = useState(0)
   const { loading, status, error: loadError, unavailable } = useBackupStatus(reload)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [showAll, setShowAll] = useState(false)
+  /** The backup whose password form is open. */
+  const [downloading, setDownloading] = useState('')
 
   async function backUpNow() {
     try {
@@ -268,23 +306,12 @@ export default function Backups() {
       setMessage('')
       const made = await createBackup()
       setReload((value) => value + 1)
-      await downloadBackup(made.name)
-      setMessage(`Backup made and downloaded as ${made.name}. Keep a copy somewhere other than this computer.`)
+      setDownloading(made.name)
+      setMessage(`Backup made: ${made.name}. Enter your password below to download it, and keep a copy somewhere other than this computer.`)
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to make a backup.'))
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function download(name: string) {
-    try {
-      setError('')
-      setMessage('')
-      await downloadBackup(name)
-      setMessage(`Downloaded ${name}.`)
-    } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to download this backup.'))
     }
   }
 
@@ -380,7 +407,8 @@ export default function Backups() {
                 <h3 className="sr-only">Saved backups</h3>
                 <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
                   {shown.map((item) => (
-                    <li key={item.name} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+                    <li key={item.name} className="p-4">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-white">{formatDateTime(item.created_at)}</p>
                         <p className="mt-0.5 text-xs text-slate-400">
@@ -393,13 +421,34 @@ export default function Backups() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => void download(item.name)}
+                        aria-expanded={downloading === item.name}
+                        onClick={() => {
+                          setError('')
+                          setMessage('')
+                          setDownloading(item.name)
+                        }}
                         aria-label={`Download backup from ${formatDateTime(item.created_at)} (${KIND_LABELS[item.kind]})`}
                         className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800 sm:self-auto"
                       >
                         <Download size={14} aria-hidden="true" />
                         Download
                       </button>
+                      </div>
+                      {downloading === item.name && (
+                        <PasswordToDownload
+                          name={item.name}
+                          hint="A backup holds everything in Security Hub, so your password is needed to download one."
+                          button="Download this backup"
+                          failed="Unable to download this backup."
+                          twoStep={twoStep}
+                          download={(password, code) => downloadBackup(item.name, password, code)}
+                          onCancel={() => setDownloading('')}
+                          onDone={() => {
+                            setDownloading('')
+                            setMessage(`Downloaded ${item.name}. Keep a copy somewhere other than this computer.`)
+                          }}
+                        />
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -416,7 +465,7 @@ export default function Backups() {
               </div>
             )}
 
-            <RestoreForm />
+            <RestoreForm twoStep={twoStep} />
           </>
         )}
       </div>

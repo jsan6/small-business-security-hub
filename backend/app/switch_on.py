@@ -30,8 +30,11 @@ CODE_BEFORE = "254ec08"
 
 # What the migrations after it have added: whole tables, and columns of older ones.
 # Undoing encryption takes these away first, and checks that nothing else went with them.
-TABLES_SINCE = {"email_codes"}
-COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}}
+TABLES_SINCE = {"email_codes", "bad_days", "online_accounts", "breach_watches", "helper_links", "guide_progress", "calendar_items", "device_apps", "leavings", "certificate_watches"}
+COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}, "score_snapshots": {"network_points", "accounts_points"}}
+
+NETWORK_TABLES = {"network_devices", "network_door_checks", "network_homes", "network_macs", "network_people", "network_scans", "network_scores"}
+TABLES_SINCE |= NETWORK_TABLES | {"server_door_checks"}
 
 
 class NotProven(RuntimeError):
@@ -146,7 +149,8 @@ def without_later_additions(contents: Contents) -> Contents:
         if table not in TABLES_SINCE:
             added = COLUMNS_SINCE.get(table, set())
             rest[table] = [{name: value for name, value in row.items() if name not in added} for row in rows]
-    return Contents(contents.values, rest)
+    values = {place: value for place, value in contents.values.items() if place[0] not in TABLES_SINCE}
+    return Contents(values, rest)
 
 
 # -----------------------------------------
@@ -340,9 +344,31 @@ def undo(ask=input, say=print) -> int:
             say(f"If a key is missing, put it back first: {data_key.FOUND_COMMAND}")
             return 1
 
+        old.values = without_later_additions(old).values
+        if any(old.rest.get(table) for table in NETWORK_TABLES):
+            say("The older code has no Network page. The devices it found and your answers there are lost. You could scan again later.")
+        if old.rest.get("server_door_checks"):
+            say("The older code can't check which doors are open on a server. Those results are lost.")
         say(f"This stores {len(old.values):,} values readable again, for going back to the code from before encryption.")
+        if old.rest.get("helper_links"):
+            say("The older code has no family helpers. Nobody can look at another home's score any more.")
+        if old.rest.get("device_apps"):
+            say("The older code doesn't look at app versions. They're lost here, and come back with a computer's next report after an update.")
+        if old.rest.get("certificate_watches"):
+            say("The older code can't watch certificates. Which ones to watch is lost.")
+        if old.rest.get("leavings"):
+            say("The older code has no leaving checklists. They're lost.")
+        if old.rest.get("calendar_items"):
+            say("The older code has no security calendar. Its dates are lost.")
+        if old.rest.get("guide_progress"):
+            say("The older code has no Guides page. Which steps people did there is lost.")
+        if old.rest.get("breach_watches"):
+            say("The older code has no breach alerts. The addresses people watched are lost; nothing is sent out for them any more.")
+        if old.rest.get("online_accounts"):
+            say("The older code has no Accounts page. The list of accounts there is lost. The accounts themselves aren't touched.")
         if TABLES_SINCE & old.rest.keys():
-            say("Newer versions also remember who has confirmed their email address. That's lost: people would confirm again.")
+            say("Newer versions also remember who has confirmed their email address. That's lost: people would confirm again. "
+                "So is anyone's saved progress in \"I think I got hacked\".")
         say("Nothing else you've added since is lost. Security Hub won't start again until you've switched to that code.")
         if ask("Type UNDO to go on: ").strip() != "UNDO":
             say("Nothing was changed.")

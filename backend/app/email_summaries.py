@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import email_sender, models, reminders, score, tenancy
+from . import email_sender, models, network_score, reminders, score, tenancy
 from .audit import Audit
 from .database import SessionLocal
 
@@ -45,6 +45,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "risk_stale": ("risk to review", "risks to review"),
     "checklist_review": ("checklist area to review", "checklist areas to review"),
     "backup": ("backup to make", "backups to make"),
+    "backup_copy": ("question about where your backups are kept", "questions about where your backups are kept"),
     "device_quiet": ("computer that hasn't reported in", "computers that haven't reported in"),
     "device_failing": ("computer with settings to fix", "computers with settings to fix"),
     "device_outdated": ("device checker to update", "device checkers to update"),
@@ -52,6 +53,16 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "domain_certificate": ("website certificate expiring soon", "website certificates expiring soon"),
     "phone_to_fix": ("phone or tablet with settings to fix", "phones or tablets with settings to fix"),
     "phone_recheck": ("phone or tablet to check", "phones or tablets to check"),
+    "bad_day": ("person who may need your help", "people who may need your help"),
+    "helper_waiting": ("helper waiting for your yes", "helpers waiting for your yes"),
+    "app_weakness": ("computer with an app to update", "computers with apps to update"),
+    "calendar": ("thing on your security calendar", "things on your security calendar"),
+    "guide": ("reminder you asked for", "reminders you asked for"),
+    "breach": ("email address in a new data breach", "email addresses in new data breaches"),
+    "new_sign_in": ("new sign-in to check", "new sign-ins to check"),
+    "network_new": ("new device on your network", "new devices on your network"),
+    "network_weakness": ("device on your network to update", "devices on your network to update"),
+    "network_door": ("open door to look at", "open doors to look at"),
     "email_unconfirmed": ("email address to confirm", "email addresses to confirm"),
 }
 OTHER_LABEL = ("other reminder", "other reminders")
@@ -114,6 +125,10 @@ class Summary:
     total: int = 0
     score: int | None = None
     change: int | None = None  # since a week ago; None if there's no score a week back
+    # The network score and its change, for owners: only they see the Network page.
+    network: int | None = None
+    network_change: int | None = None
+    unanswered: int = 0  # checklist items with no answer yet: then nothing may say "all clear"
     all_clear: bool = False  # nothing to say, and it's the first week of the month
 
     @property
@@ -128,7 +143,7 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
     settings = db.scalar(select(models.WorkspaceSettings))
     summary = Summary(monday, (settings.name if settings and settings.name else "") or "Your workspace")
 
-    shown, _hidden = reminders.visible(db, user, today, now)
+    shown, _hidden = reminders.visible(db, user, today, now, local.utcoffset())
     counts: dict[tuple[str, str], int] = {}
     for item in shown:
         counts[(item["severity"], item["kind"])] = counts.get((item["severity"], item["kind"]), 0) + 1
@@ -144,6 +159,10 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
     summary.all_clear = summary.total == 0 and monday.day <= 7
 
     current = score.compute(db, today, now=now)
+    # There's no score until something is answered, so then it's the whole checklist.
+    summary.unanswered = (
+        len(score.BASELINES[score.current_profile(db)]) if current is None else current.controls_not_assessed
+    )
     if current is not None:
         summary.score = current.score
         week_ago = db.scalar(
@@ -153,10 +172,18 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
             .limit(1)
         )
         summary.change = None if week_ago is None else current.score - week_ago
+    if user.role == "owner":
+        latest = network_score.latest(db)
+        if latest is not None and latest.score is not None:
+            summary.network = latest.score
+            trend = network_score.trend(db, latest.score, latest.checked, now)
+            summary.network_change = trend["change"] if trend else None
     return summary
 
 
 def subject_for(summary: Summary) -> str:
+    if summary.total == 0 and summary.unanswered:
+        return "No reminders, but your checklist isn't finished"
     if summary.total == 0:
         return "All clear: nothing needs your attention"
     if summary.total == 1:
@@ -202,6 +229,9 @@ def _text(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
     if summary.score is not None:
         change = _change_text(summary.change)
         out += [f"Security score: {summary.score} / 100 ({band(summary.score)})" + (f". {change}." if change else ""), ""]
+    if summary.network is not None:
+        change = _change_text(summary.network_change)
+        out += [f"Network score: {summary.network} / 100" + (f". {change}." if change else ""), ""]
     if intro:
         out += [intro, ""]
     for _severity, heading, _colour, lines in summary.sections:
@@ -239,6 +269,13 @@ def _html(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
                 {f'<div style="margin-top:4px;font-size:13px;color:{colour};">{e(change)}</div>' if change else ''}
               </td></tr>
             </table>
+          </td></tr>''')
+
+    if summary.network is not None:
+        change = _change_text(summary.network_change)
+        rows.append(f'''
+          <tr><td style="padding:4px 40px 8px 40px;font-size:15px;line-height:24px;color:{INK};">
+            Network score: <strong>{summary.network}</strong> / 100{f'<span style="color:{MUTED};">. {e(change)}.</span>' if change else ''}
           </td></tr>''')
 
     if intro:
@@ -314,6 +351,14 @@ def _html(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
 
 def _words(summary: Summary) -> tuple[str, str, str]:
     """(title, intro, preheader)."""
+    if summary.total == 0 and summary.unanswered:
+        items = "1 checklist item has" if summary.unanswered == 1 else f"{summary.unanswered} checklist items have"
+        return (
+            "Your checklist isn't finished",
+            f"There are no reminders right now, but {items} no answer yet, so this isn't an all-clear. "
+            "This note comes once a month when there are no reminders, so you know the summary is still on.",
+            f"There are no reminders, but {items} no answer yet.",
+        )
     if summary.total == 0:
         return (
             "All clear",
@@ -331,7 +376,7 @@ def compose(
 ) -> EmailMessage:
     title, intro, preheader = _words(summary)
     if test and summary.total == 0:
-        intro = "Nothing needs your attention right now. This is a test: your weekly summary arrives on Mondays when something does."
+        intro = preheader + " This is a test: your weekly summary arrives on Mondays when something needs your attention."
     unsubscribe_url = f"{settings.base_url}/#unsubscribe={unsubscribe_token}"
     message = EmailMessage()
     message["Subject"] = ("Test: " if test else "") + subject_for(summary)

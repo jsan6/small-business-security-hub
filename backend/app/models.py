@@ -602,6 +602,10 @@ class ScoreSnapshot(WorkspaceScoped, Base):
     actions_points: Mapped[int] = mapped_column(Integer, nullable=False)
     # None while no device's checks count towards the score.
     devices_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # None while the Network page has no score.
+    network_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # None while too few online accounts are listed.
+    accounts_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class WorkspaceSettings(WorkspaceScoped, Base):
@@ -723,6 +727,19 @@ class DeviceReport(WorkspaceScoped, Base):
     checks = sealed_property("checks")
 
 
+class DeviceApps(WorkspaceScoped, Base):
+    """The versions of a few well-known apps on a paired Mac (see app_watch.py). One row for each Mac that sent them."""
+
+    __tablename__ = "device_apps"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), index=True, unique=True, nullable=False)
+
+    # {app: {version, since}}. Read it as .apps; the stored value is encrypted (sealing.py).
+    apps_stored: Mapped[dict | str] = mapped_column("apps", JSON, nullable=False)
+    apps = sealed_property("apps")
+
+
 class DevicePairingCode(WorkspaceScoped, Base):
     """A one-time code an owner creates so a device can pair. Only its hash is stored."""
 
@@ -805,6 +822,21 @@ class Domain(WorkspaceScoped, Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
 
 
+class CertificateWatch(WorkspaceScoped, Base):
+    """An owner asked to keep an eye on this domain's certificate (see certificate_watch.py)."""
+
+    __tablename__ = "certificate_watches"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id", ondelete="CASCADE"), index=True, unique=True, nullable=False)
+
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # "not_valid", "no_answer" or "refused": how the last look went wrong.
+    problem: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    next_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class DomainScan(WorkspaceScoped, Base):
     """One check of a domain. Holds results only: never response bodies."""
 
@@ -834,6 +866,31 @@ class DomainScan(WorkspaceScoped, Base):
     run_by_user_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class ServerDoorCheck(WorkspaceScoped, Base):
+    """Which doors are open on the server a domain points to: one row for each domain (server_doors.py)."""
+
+    __tablename__ = "server_door_checks"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    domain_id: Mapped[int] = mapped_column(
+        ForeignKey("domains.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+
+    # Every check is agreed to by itself: this is the latest one.
+    agreed_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # When the server was last touched: at most once an hour.
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # {address, open, answered, should_be_open}. Read it as .results; it's stored encrypted (sealing.py).
+    results_stored: Mapped[dict | str] = mapped_column("results", JSON, nullable=False)
+    results = sealed_property("results")
+    results_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class MobileDevice(WorkspaceScoped, Base):
@@ -895,6 +952,141 @@ class MobileCheck(WorkspaceScoped, Base):
     answers = sealed_property("answers")
 
 
+class BadDay(WorkspaceScoped, Base):
+    """Someone's progress through "I think I got hacked" (see bad_day.py). At most one each, kept 30 days.
+
+    Only that person may see the answers. Owners aren't shown this row, not even in the workspace's download.
+    """
+
+    __tablename__ = "bad_days"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, unique=True, nullable=False
+    )
+
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    owner_told: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+
+    # {happened, accounts, can_sign_in, in_us, marks: {step: {as, at}}}, checked against schemas.BadDaySave.
+    # Read it as .answers; the stored value is encrypted (sealing.py).
+    answers_stored: Mapped[dict | str] = mapped_column("answers", JSON, nullable=False)
+    answers = sealed_property("answers")
+
+
+class HelperLink(WorkspaceScoped, Base):
+    """Someone in another home who may see this home's score and to-dos (see helpers.py).
+
+    First only a code, then who typed it, and then an owner's yes. Ending it deletes the row.
+    """
+
+    __tablename__ = "helper_links"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # SHA-256 of the one-time code. Empty once it's used.
+    code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    code_expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    # Belongs to another workspace. Nothing is shown to them before confirmed_at.
+    helper_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    looked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
+class BreachWatch(WorkspaceScoped, Base):
+    """An email address someone agreed to have checked for data breaches (see breach_watch.py).
+
+    Only that person sees it. Owners aren't shown this row, not even in the workspace's download.
+    """
+
+    __tablename__ = "breach_watches"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+
+    # {address, breaches: [{name, title, domain, date, leaked, new}]}.
+    # Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    # When they said yes to sending this address to Have I Been Pwned.
+    agreed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    # Empty until the first answer.
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class GuideProgress(WorkspaceScoped, Base):
+    """How far someone got with a guide, like freezing their credit (see guides.py). Only that person sees it."""
+
+    __tablename__ = "guide_progress"
+    __table_args__ = (UniqueConstraint("user_id", "guide", name="uq_guide_progress_user_guide"),)
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    guide: Mapped[str] = mapped_column(String(40), nullable=False)
+
+    # {done: {step: day}}. Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    # When they asked to be reminded.
+    remind_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
+class CalendarItem(WorkspaceScoped, Base):
+    """When something on the security calendar is next (see calendar_api.py). No rows: the calendar is off."""
+
+    __tablename__ = "calendar_items"
+    __table_args__ = (UniqueConstraint("workspace_id", "key", name="uq_calendar_items_workspace_key"),)
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    key: Mapped[str] = mapped_column(String(20), nullable=False)
+    next_on: Mapped[date] = mapped_column(Date, nullable=False)
+    done_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class Leaving(WorkspaceScoped, Base):
+    """What to take back from someone who leaves the business (see leaving.py)."""
+
+    __tablename__ = "leavings"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    # Their account here, if they have one.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+
+    # {name, had_sign_in, steps: {step: {state, on}}}. Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class OnlineAccount(WorkspaceScoped, Base):
+    """An online account someone wants to keep an eye on (see online_accounts.py). Never its password or codes."""
+
+    __tablename__ = "online_accounts"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # Whose it is, if that's someone who signs in here.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+
+    # {kind, name, sign_in, importance, two_step, recovery, codes_saved}, checked against online_accounts.OnlineAccountAdd.
+    # Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    reviewed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
 class EmailPreference(WorkspaceScoped, Base):
     """One person's weekly email summary setting (see email_summaries.py). Off until they turn it on."""
 
@@ -928,6 +1120,208 @@ class EmailPreference(WorkspaceScoped, Base):
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
     )
+
+
+class NetworkHome(WorkspaceScoped, Base):
+    """That someone agreed to scan their home (or office) network, and their answers about it.
+
+    At most one row per workspace. No row, or no agreed_at: nothing is ever scanned.
+    """
+
+    __tablename__ = "network_homes"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    workspace_id: Mapped[int] = mapped_column(
+        _workspace_fk("network_homes"), unique=True, index=True, nullable=False
+    )
+
+    agreed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    agreed_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # The Mac that scans. The others may be ready, but are never asked.
+    device_id: Mapped[int | None] = mapped_column(
+        ForeignKey("devices.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+    # When the first scan finished. What's found within a day of it is the starting list.
+    first_scan_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # When a scan was last asked for by a person: at most one every five minutes.
+    asked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # {router, extenders, guest, count, types}, checked against schemas.NetworkAnswers.
+    answers: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class NetworkMac(WorkspaceScoped, Base):
+    """A paired Mac where someone turned on network scanning, and what it last said."""
+
+    __tablename__ = "network_macs"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("devices.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+
+    checked_in_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    # One word: "home", "not_home", "vpn"... Never where it is.
+    state: Mapped[str] = mapped_column(String(20), nullable=False)
+    checker_version: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    # Tell it to stop, and to forget the network, the next time it asks.
+    stop: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class NetworkScan(WorkspaceScoped, Base):
+    """One scan: asked for, running, done, or why it didn't happen. The newest are kept."""
+
+    __tablename__ = "network_scans"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    device_id: Mapped[int | None] = mapped_column(
+        ForeignKey("devices.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+    asked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    # Empty: a scan by itself, every few hours.
+    asked_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+    # The person just said "This is my home network" (counts for ten minutes).
+    this_is_home: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # waiting, running, done or problem
+    state: Mapped[str] = mapped_column(String(10), default="waiting", nullable=False)
+    problem: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    found: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    new: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class NetworkPerson(WorkspaceScoped, Base):
+    """A simple name to give devices to ("Kids", "Guests"), or a member of the workspace."""
+
+    __tablename__ = "network_people"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # Read it as .name; it's stored encrypted (sealing.py).
+    name_stored: Mapped[str] = mapped_column("name", JSON, nullable=False)
+    name = sealed_property("name")
+
+
+class NetworkDevice(WorkspaceScoped, Base):
+    """Something seen on the home network. Its address, names and announcements are encrypted.
+
+    Only the first and last time it was seen are kept: when it comes and goes
+    would show who's at home.
+    """
+
+    __tablename__ = "network_devices"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # {name, hardware, through, addresses, names, services, details, ipv6, also}: what the scan
+    # found, and the name you gave it (network.py).
+    # Read it as .seen; it's stored encrypted (sealing.py).
+    seen_stored: Mapped[dict | str] = mapped_column("seen", JSON, nullable=False)
+    seen = sealed_property("seen")
+
+    # The type you chose, if the guess was wrong or missing (network_types.KINDS).
+    kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    is_router: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    # Found on the first day: part of the starting list, so never called new.
+    starting: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    first_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+    # "Do you recognize this device?": mine, not_mine or not_sure. Empty: not answered.
+    answer: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # Steps ticked off, for "Not mine" and for the type's checklist (network_steps.py): {key: date}.
+    steps: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+    # The same device elsewhere in Security Hub.
+    asset_id: Mapped[int | None] = mapped_column(
+        ForeignKey("assets.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    computer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("devices.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    phone_id: Mapped[int | None] = mapped_column(
+        ForeignKey("mobile_devices.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+    # Whose it is: a member, or a simple name. At most one of the two.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    person_id: Mapped[int | None] = mapped_column(
+        ForeignKey("network_people.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+
+
+class NetworkDoorCheck(WorkspaceScoped, Base):
+    """Which doors are open on one of your devices: one row for each device someone agreed to check.
+
+    The last results stay while a new check is on its way (network_doors.py).
+    """
+
+    __tablename__ = "network_door_checks"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("network_devices.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+
+    # Every check is agreed to by itself: this is the latest one.
+    agreed_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    asked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+    # waiting, running, done or problem
+    state: Mapped[str] = mapped_column(String(10), default="waiting", nullable=False)
+    problem: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    # When the device was last touched: at most once an hour.
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # {open, answered, allowed}. Read it as .results; it's stored encrypted (sealing.py).
+    results_stored: Mapped[dict | str] = mapped_column("results", JSON, nullable=False)
+    results = sealed_property("results")
+    results_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class NetworkScore(WorkspaceScoped, Base):
+    """The network score at a point in time (network_score.py). A row only when it changes."""
+
+    __tablename__ = "network_scores"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+    # Empty: too little was checked for a number.
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # How many checks it's based on.
+    checked: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class SignupLink(Base):

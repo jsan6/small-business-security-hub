@@ -274,6 +274,41 @@ def test_leftover_asset_defaults_go_and_nothing_else_changes():
         new_engine.dispose()
 
 
+def test_adding_bad_days_changes_no_other_table():
+    from sqlalchemy import inspect, text
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("f3b7a91d5c28")
+        before = tables()
+        migrate("a4d9e6b17c35")
+        after = tables()
+        assert set(after.pop("bad_days")) == {
+            "id", "workspace_id", "user_id", "started_at", "changed_at", "finished_at", "owner_told", "answers"}
+        assert after == before
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01 00:00:00')"))
+            connection.execute(text(
+                "INSERT INTO users (id, workspace_id, email, name, password_hash, role, is_active, must_change_password, "
+                "is_admin, created_at) VALUES (1, 1, 'sam@example.com', 'Sam', 'hash', 'owner', true, false, true, "
+                "'2026-12-01 00:00:00')"
+            ))
+            connection.execute(text("INSERT INTO bad_days (workspace_id, user_id, started_at, changed_at, answers) VALUES "
+                                    "(1, 1, '2026-12-31 00:00:00', '2026-12-31 00:00:00', '\"shd1.x\"')"))
+            assert not connection.execute(text("SELECT owner_told FROM bad_days")).scalar()
+
+        migrate("f3b7a91d5c28", down=True)
+        assert tables() == before
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
+    finally:
+        file_engine.dispose()
+
+
 def test_adding_email_codes_leaves_every_account_as_it_was_and_not_confirmed():
     from sqlalchemy import inspect, text
 
@@ -308,5 +343,182 @@ def test_adding_email_codes_leaves_every_account_as_it_was_and_not_confirmed():
         migrate("e8a4c2d97f16", down=True)
         assert everything() == before
         assert "email_codes" not in inspect(file_engine).get_table_names()
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_online_accounts_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("e4a8c1f6d273")
+        before = tables()
+        migrate("d8b3f6a1c940")
+        after = tables()
+        assert set(after.pop("online_accounts")) == {"id", "workspace_id", "user_id", "details", "created_at", "reviewed_at"}
+        assert after == before
+        migrate("e4a8c1f6d273", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_the_accounts_points_column_leaves_every_score_as_it_was():
+    from sqlalchemy import text
+
+    file_engine, migrate = _own_database()
+    try:
+        migrate("d8b3f6a1c940")
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-31 00:00:00')"))
+            connection.execute(text("INSERT INTO score_snapshots (workspace_id, recorded_at, score, controls_points, risks_points, actions_points, "
+                                    "network_points) VALUES (1, '2026-12-31 00:00:00', 70, 30, 20, 15, 5)"))
+
+        def rows():
+            with file_engine.connect() as connection:
+                return [dict(row) for row in connection.execute(text("SELECT * FROM score_snapshots")).mappings()]
+
+        before = rows()
+        migrate("b5d2f9a7c314")
+        assert rows() == [{**row, "accounts_points": None} for row in before]
+        migrate("d8b3f6a1c940", down=True)
+        assert rows() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_helper_links_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("c9e4a7b2d583")
+        before = tables()
+        migrate("f2a6c8d1e475")
+        after = tables()
+        assert set(after.pop("helper_links")) == {
+            "id", "workspace_id", "code_hash", "code_expires_at", "helper_user_id", "confirmed_at", "looked_at", "created_at"}
+        assert after == before
+        migrate("c9e4a7b2d583", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_guide_progress_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("f2a6c8d1e475")
+        before = tables()
+        migrate("a7d4b1e9c528")
+        after = tables()
+        assert set(after.pop("guide_progress")) == {
+            "id", "workspace_id", "user_id", "guide", "details", "remind_on", "changed_at"}
+        assert after == before
+        migrate("f2a6c8d1e475", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_calendar_items_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("a7d4b1e9c528")
+        before = tables()
+        migrate("c4f8a2e6d139")
+        after = tables()
+        assert set(after.pop("calendar_items")) == {
+            "id", "workspace_id", "key", "next_on", "done_on"}
+        assert after == before
+        migrate("a7d4b1e9c528", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_device_apps_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("c4f8a2e6d139")
+        before = tables()
+        migrate("e6b3d9f1a742")
+        after = tables()
+        assert set(after.pop("device_apps")) == {
+            "id", "workspace_id", "device_id", "apps"}
+        assert after == before
+        migrate("c4f8a2e6d139", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_leavings_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("e6b3d9f1a742")
+        before = tables()
+        migrate("b9e2c7a5d148")
+        after = tables()
+        assert set(after.pop("leavings")) == {
+            "id", "workspace_id", "user_id", "details", "started_at", "finished_at"}
+        assert after == before
+        migrate("e6b3d9f1a742", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()
+
+
+def test_adding_certificate_watches_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("b9e2c7a5d148")
+        before = tables()
+        migrate("d7c1f4b8e362")
+        after = tables()
+        assert set(after.pop("certificate_watches")) == {
+            "id", "workspace_id", "domain_id", "checked_at", "expires_at", "problem", "next_at"}
+        assert after == before
+        migrate("b9e2c7a5d148", down=True)
+        assert tables() == before
     finally:
         file_engine.dispose()

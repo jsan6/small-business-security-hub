@@ -6,7 +6,8 @@ If that table ever names no key, something is wrong, so nothing is saved
 readable instead: the site won't start, and saving one of these values fails.
 
 What's covered: two-step secrets, device reports' checks, phone check answers
-(and their copies in the audit log), and domain check results.
+(and their copies in the audit log), domain check results, and what someone
+answered in "I think I got hacked".
 
 How: AES-256-GCM from the `cryptography` package, with a new random 96-bit nonce
 every time. A stored value looks like this:
@@ -289,9 +290,9 @@ def open_changes(connection, action: str, changes: dict | None, record: int) -> 
 # Dismissed reminders
 # -----------------------------------------
 
-# Named after a hash of which checks failed. There are few enough checks that
+# Named after a hash of which checks failed, which breaches are new, or which apps may have a weakness. There are few enough that
 # someone with the database could try every combination, so the key is mixed in.
-_NAMES_CHECKS = re.compile(r"(device:\d+:failing|phone:\d+:fix):([0-9a-f]{16})")
+_NAMES_CHECKS = re.compile(r"(device:\d+:failing|phone:\d+:fix|breach:\d+:new|apps:\d+:may):([0-9a-f]{16})")
 
 
 def hide_reminder(key: data_key.DataKey, name: str) -> str:
@@ -302,12 +303,21 @@ def hide_reminder(key: data_key.DataKey, name: str) -> str:
     return f"{match[1]}:{mixed.hexdigest()[:16]}"
 
 
-def reminder_name(connection, name: str) -> str:
-    row = in_use(connection)
-    key = keys(connection).get(row.version) if row else None
-    if key is None or key.fingerprint != row.fingerprint:
-        raise SealingError("The data key isn't here.")
-    return hide_reminder(key, name)
+def reminder_names(connection):
+    """Hides the names of one list of reminders. The key is looked up once, and only if there's a name to hide."""
+    key = None
+
+    def hide(name: str) -> str:
+        nonlocal key
+        if key is None:
+            row = in_use(connection)
+            found = keys(connection).get(row.version) if row else None
+            if found is None or found.fingerprint != row.fingerprint:
+                raise SealingError("The data key isn't here.")
+            key = found
+        return hide_reminder(key, name)
+
+    return hide
 
 
 # -----------------------------------------
@@ -316,9 +326,19 @@ def reminder_name(connection, name: str) -> str:
 
 SEALED_COLUMNS = {
     "users": ("two_step_secret",),
+    "network_devices": ("seen",),  # what a scan found: hardware addresses, names, announcements
+    "network_people": ("name",),
+    "server_door_checks": ("results",),
+    "network_door_checks": ("results",),  # which doors are open
     "device_reports": ("checks",),
     "mobile_checks": ("answers",),
     "domain_scans": ("results",),
+    "bad_days": ("answers",),
+    "online_accounts": ("details",),
+    "breach_watches": ("details",),
+    "guide_progress": ("details",),
+    "device_apps": ("apps",),
+    "leavings": ("details",),
 }
 
 
@@ -395,8 +415,18 @@ def _seal_when_saved(model, column: str, only_part: str | None = None, only_when
 
 def register(models) -> None:
     """Called at the end of models.py."""
+    _seal_when_saved(models.NetworkDevice, "seen")
+    _seal_when_saved(models.NetworkPerson, "name")
+    _seal_when_saved(models.NetworkDoorCheck, "results")
+    _seal_when_saved(models.ServerDoorCheck, "results")
     _seal_when_saved(models.User, "two_step_secret")
     _seal_when_saved(models.DeviceReport, "checks")
     _seal_when_saved(models.MobileCheck, "answers")
     _seal_when_saved(models.DomainScan, "results")
+    _seal_when_saved(models.BadDay, "answers")
+    _seal_when_saved(models.OnlineAccount, "details")
+    _seal_when_saved(models.BreachWatch, "details")
+    _seal_when_saved(models.GuideProgress, "details")
+    _seal_when_saved(models.DeviceApps, "apps")
+    _seal_when_saved(models.Leaving, "details")
     _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)

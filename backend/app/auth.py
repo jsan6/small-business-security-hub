@@ -39,7 +39,14 @@ _SIGNUP_KEY = "signup"
 # Without it, someone at a computer that was left signed in could keep guessing.
 current_password_limiter = LoginLimiter()
 
-EMAIL_TAKEN = "An account with that email already exists. Sign in instead."
+# Never says that an email has an account: whoever holds a link could be asking about anyone.
+EMAIL_TAKEN = ("This email can't be used for a new account. If you already have an account, sign in instead. "
+               "If not, try another email.")
+TAKEN_WHEN_ADDING = "This email can't be used for a new account. Ask them for another one."
+
+# Being refused is still a hint, so there are few tries: 3 an hour with one link (or by one
+# owner), and 5 from one address. A new link doesn't give more of them from the same place.
+taken_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=3, max_per_client=5)
 
 # -----------------------------------------
 # Dependencies
@@ -58,6 +65,8 @@ def _authenticated_user(
 
     # Everything else in this request sees only the user's own workspace.
     use_workspace(db, user.workspace_id)
+    # When this browser signed in, for the "new sign-in" reminder (reminders.py).
+    db.info["signed_in_at"] = session.created_at
     return user
 
 
@@ -144,6 +153,17 @@ def _email_taken(db: Session, email: str) -> bool:
     # Emails are unique across all workspaces: one account is one workspace.
     with unscoped(db):
         return db.scalar(select(models.User.id).where(models.User.email == email)) is not None
+
+
+def refuse_if_taken(db: Session, email: str, asking: str, client: str, taken: str = EMAIL_TAKEN) -> None:
+    """Before making an account. `asking`: the link that's used, or the owner who's adding someone."""
+    with taken_limiter.trying(asking, client) as attempt:
+        if attempt.wait:  # also for an email that's free, so this says nothing either
+            raise HTTPException(429, "Too many tries with emails that can't be used. Try again later.",
+                                headers={"Retry-After": str(attempt.wait)})
+        if _email_taken(db, email):
+            attempt.wrong()
+            raise HTTPException(409, taken)
 
 
 def add_account(db: Session, user: models.User, taken: str = EMAIL_TAKEN) -> None:
@@ -319,8 +339,7 @@ def signup(
 
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
-    if _email_taken(db, email):
-        raise HTTPException(409, EMAIL_TAKEN)
+    refuse_if_taken(db, email, f"link:{link.id}" if link is not None else f"open:{network_of(client)}", client)
 
     if link is not None:
         signup_links.claim(db, link)
@@ -384,8 +403,17 @@ def login(
     email = normalize_email(payload.email)
     client = _client_id(request)
 
-    wait = login_limiter.retry_after(email, client)
-    if wait:
+    # The try counts before the password is checked, so many at the same moment get no extra ones.
+    with login_limiter.trying(email, client) as attempt:
+        if not attempt.wait:
+            with unscoped(db):  # sign-in is by email, across all workspaces
+                user = db.scalar(select(models.User).where(models.User.email == email))
+            # Always run a hash check so timing does not reveal whether the email exists.
+            valid = verify_password(user.password_hash if user else None, payload.password)
+            if not valid or user is None or not user.is_active:
+                attempt.wrong()
+
+    if wait := attempt.wait:
         with unscoped(db):
             locked = db.scalar(select(models.User).where(models.User.email == email))
         if locked is not None:
@@ -401,17 +429,11 @@ def login(
             headers={"Retry-After": str(wait)},
         )
 
-    with unscoped(db):  # sign-in is by email, across all workspaces
-        user = db.scalar(select(models.User).where(models.User.email == email))
     if user is not None:
         # Failed attempts on an account show in its own workspace's log.
         use_workspace(db, user.workspace_id)
 
-    # Always run a hash check so timing does not reveal whether the email exists.
-    valid = verify_password(user.password_hash if user else None, payload.password)
-
-    if not valid or user is None or not user.is_active:
-        login_limiter.record_failure(email, client)
+    if attempt.was_wrong:
         # Blocked attempts (429 above) are not logged, so the rate limit also
         # caps how fast failures can add rows. An unknown email belongs to no
         # workspace, so that event is shown to no one and deleted after
@@ -511,18 +533,22 @@ def finish_two_step(
         raise HTTPException(401, "Enter your email and password again.")
     use_workspace(db, user.workspace_id)
 
-    key = f"user:{user.id}"
-    wait = two_step.wrong_code_limiter.email_retry_after(key)
-    if wait:
-        raise HTTPException(429, two_step.TOO_MANY, headers={"Retry-After": str(wait)})
-
-    how = two_step.check_code(db, user, payload.code)
+    how = None
+    with two_step.wrong_code_limiter.trying(f"user:{user.id}") as attempt:
+        if attempt.wait:
+            raise HTTPException(429, two_step.TOO_MANY, headers={"Retry-After": str(attempt.wait)})
+        # Taken before the code is checked, so many at the same moment get no more than 5.
+        left = two_step.take_try(ticket_token)
+        if left is not None:
+            how = two_step.check_code(db, user, payload.code)
+            if how is None:
+                attempt.wrong()
+    if left is None:
+        raise HTTPException(401, "Too many wrong codes. Enter your email and password again.")
     if how is None:
         # The password was right and the code wasn't: someone may know it.
         # Recorded in sign-in history and the audit log; the bell tells the
         # person (reminders.py).
-        two_step.wrong_code_limiter.record_failure(key, _client_id(request))
-        left = two_step.spend_try(ticket_token)
         audit.actor = user
         audit.log(
             "auth.two_step_failed",
@@ -567,14 +593,50 @@ def me(user: models.User = Depends(_authenticated_user)):
     return user
 
 
+@router.patch("/me", response_model=schemas.MeRead)
+def change_my_name(
+    payload: schemas.NameUpdate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+    audit: Audit = Depends(get_audit),
+):
+    """Your own name, and nothing else about your account."""
+    before = snapshot("user", user)
+    rename(db, user, payload.name, audit)
+    audit.updated("user", user, before)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def rename(db: Session, user: models.User, name: str, audit: Audit) -> None:
+    """Change someone's name, and the tasks that say it. The caller audits the account and commits.
+
+    A task's owner is typed text that has to match the person's name. Left
+    alone, their tasks would drop out of My tasks and their reminders. If two
+    people share the old name, nobody can tell whose tasks they are, so those stay.
+    """
+    old = user.name.strip().lower()
+    user.name = name
+    others = db.scalars(select(models.User).where(models.User.id != user.id)).all()
+    if any(old == other.name.strip().lower() for other in others):
+        return
+    for task in db.scalars(select(models.RemediationAction)).all():
+        if (task.owner or "").strip().lower() == old and task.owner != name:
+            before = snapshot("remediation", task)
+            task.owner = name
+            audit.updated("remediation", task, before)
+
+
 def check_current_password(user: models.User, password: str, request: Request) -> None:
     """Before changing how someone signs in. Wrong guesses are limited."""
     key, client = f"user:{user.id}", network_of(_client_id(request))
-    if wait := current_password_limiter.retry_after(key, client):
-        raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(wait)})
-    if not verify_password(user.password_hash, password):
-        current_password_limiter.record_failure(key, client)
-        raise HTTPException(400, "Your current password is incorrect.")
+    with current_password_limiter.trying(key, client) as attempt:
+        if attempt.wait:
+            raise HTTPException(429, "Too many wrong passwords. Try again later.", headers={"Retry-After": str(attempt.wait)})
+        if not verify_password(user.password_hash, password):
+            attempt.wrong()
+            raise HTTPException(400, "Your current password is incorrect.")
 
 
 @router.post("/change-password", response_model=schemas.MeRead)
@@ -685,15 +747,17 @@ def list_users(db: Session = Depends(get_db)):
 @users_router.post("", response_model=schemas.UserRead, status_code=201)
 def create_user(
     payload: schemas.UserCreate,
+    request: Request,
     db: Session = Depends(get_db),
     audit: Audit = Depends(get_audit),
 ):
     """Add someone with a temporary password they must change at first sign-in."""
     email = _clean_email(payload.email)
 
-    taken = "An account with that email already exists."
-    if _email_taken(db, email):
-        raise HTTPException(409, taken)
+    # Someone in this workspace is on the owner's own list, so that can be said.
+    if db.scalar(select(models.User.id).where(models.User.email == email)) is not None:
+        raise HTTPException(409, "Someone here already has this email.")
+    refuse_if_taken(db, email, f"user:{audit.actor.id}", _client_id(request), TAKEN_WHEN_ADDING)
 
     _check_password(payload.temporary_password, email)
 
@@ -704,7 +768,7 @@ def create_user(
         role=payload.role,
         must_change_password=True,
     )
-    add_account(db, user, taken)
+    add_account(db, user, TAKEN_WHEN_ADDING)
     audit.created("user", user)
     db.commit()
     db.refresh(user)
@@ -741,8 +805,8 @@ def update_user(
     if losing_owner and _active_owner_count(db) <= 1:
         raise HTTPException(422, "There must be at least one active owner.")
 
-    if "name" in changes and changes["name"] is not None:
-        changes["name"] = changes["name"].strip()
+    if name := changes.pop("name", None):
+        rename(db, user, name, audit)
 
     for field, value in changes.items():
         if value is not None:
@@ -817,6 +881,8 @@ def remove_account(db: Session, user: models.User) -> None:
     )
     # No more emails, and their unsubscribe links stop mattering.
     db.execute(delete(models.EmailPreference).where(models.EmailPreference.user_id == user.id))
+    # Their progress in "I think I got hacked".
+    db.execute(delete(models.BadDay).where(models.BadDay.user_id == user.id))
     # Their dismissed and snoozed reminders.
     db.execute(delete(models.ReminderState).where(models.ReminderState.user_id == user.id))
     # Sign-up links they made or used stay listed, without them.

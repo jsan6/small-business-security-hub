@@ -24,6 +24,18 @@ it (Controls 45, Devices 20, Open risks 20, Follow-through 15):
                             checked one, and only while their latest check is
                             under 180 days old.
 
+Once the Network page has a score of its own (network_score.py), it becomes a
+part too. Controls makes room for it (35 with devices, 50 without) and nothing
+else moves:
+
+    Network       up to 10  A tenth of the network score.
+
+The online accounts do the same once three of them say whether two-step
+sign-in is on (account_score.py). Controls makes room for these as well, so
+with everything it's up to 25:
+
+    Accounts      up to 10  A tenth of the accounts' score.
+
 There's no score until at least one control has been assessed, so an empty
 workspace doesn't look partly secure.
 
@@ -41,7 +53,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
-from . import ages, mobile_checks, models, tenancy
+from . import account_score, ages, mobile_checks, models, network_score, tenancy
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
@@ -65,6 +77,14 @@ PERSONAL_CONTROL_KEYS = (
 )
 
 # The checklist for each workspace profile (see workspace.py).
+# Answers that go out of date by themselves, so the check-up asks about them again.
+# Repeated in frontend/src/data/controls.ts; tests/test_score.py checks they match.
+CHECK_UP_DAYS = 90
+CHECK_UP_KEYS = (
+    "AC-03", "AC-04", "DV-01", "DV-02", "DV-03", "DP-01", "DP-02", "DP-03", "NW-01", "IR-01", "VC-01", "VC-02",
+    "PA-04", "PD-01", "PD-02", "PD-04", "PB-01", "PB-02", "PB-03", "PS-02", "PH-03", "PR-02",
+)
+
 BASELINES = {"business": BUSINESS_CONTROL_KEYS, "personal": PERSONAL_CONTROL_KEYS}
 
 CONTROLS_MAX = 60
@@ -73,6 +93,19 @@ ACTIONS_MAX = 15
 
 # The parts' maximums once device checks count (see the docstring).
 WITH_DEVICES_MAX = {"controls": 45, "devices": 20, "risks": 20, "actions": 15}
+
+# What the network score and the accounts' score are worth here. Controls gives it up.
+NETWORK_MAX = 10
+ACCOUNTS_MAX = 10
+
+
+def maxes(devices: bool, network: bool, accounts: bool) -> dict[str, int]:
+    """What each part can be worth, by which of the three extra parts count."""
+    base = WITH_DEVICES_MAX if devices else {
+        "controls": CONTROLS_MAX, "devices": 0, "risks": RISKS_MAX, "actions": ACTIONS_MAX,
+    }
+    extra = {"network": NETWORK_MAX if network else 0, "accounts": ACCOUNTS_MAX if accounts else 0}
+    return {**base, **extra, "controls": base["controls"] - sum(extra.values())}
 
 CONTROL_CREDIT = {"in_place": 1.0, "needs_improvement": 0.5}
 RISK_COST = {"critical": 10, "high": 10, "medium": 5, "low": 2}
@@ -93,6 +126,8 @@ _SCORED_MODELS = (
     models.DeviceReport,
     models.MobileDevice,
     models.MobileCheck,
+    models.NetworkScore,
+    models.OnlineAccount,
 )
 
 
@@ -137,6 +172,13 @@ class Score:
     self_checks_not_done: int = 0
     # Phones and tablets whose latest check is too old to count.
     self_checks_stale: int = 0
+    # None while the Network page has no score.
+    network_points: int | None = None
+    network_max: int = 0
+    network_score: int | None = None
+    # None until enough accounts are listed with an answer. No counts: a member sees only their own accounts.
+    accounts_points: int | None = None
+    accounts_max: int = 0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -209,6 +251,12 @@ def _self_checks(db: Session, now: datetime | None) -> tuple[int, int, int, int]
     )
 
 
+def _network(db: Session) -> int | None:
+    """The network score as last worked out, or None while there's too little for one."""
+    latest = network_score.latest(db)
+    return latest.score if latest else None
+
+
 def current_profile(db: Session) -> str:
     settings = db.scalar(select(models.WorkspaceSettings))
     return settings.profile if settings else "business"
@@ -218,7 +266,7 @@ def compute(
     db: Session, today: date | None = None, profile: str | None = None, now: datetime | None = None,
 ) -> Score | None:
     """The score. `today` (the person's date) decides what's overdue; `now` decides how old checks are."""
-    today = today or date.today()
+    today = today or ages.shared_today(now)
     profile = profile or current_profile(db)
     baseline = BASELINES[profile]
     # Assessments of the other profile's checklist are kept, but don't count:
@@ -242,17 +290,20 @@ def compute(
     devices_reporting, checks_passed, checks_failed = _device_checks(db)
     self_devices, self_done, self_not_done, self_stale = _self_checks(db, now)
     counted_weight = checks_passed + checks_failed + SELF_CHECK_WEIGHT * (self_done + self_not_done)
+    network = _network(db)
+    accounts = account_score.latest(db)
+    most = maxes(devices=bool(counted_weight), network=network is not None, accounts=accounts is not None)
+    accounts_points = None if accounts is None else round(most["accounts"] * accounts / 100)
+    network_points = None if network is None else round(most["network"] * network / 100)
     if counted_weight:
-        maxes = WITH_DEVICES_MAX
         passed_weight = checks_passed + SELF_CHECK_WEIGHT * self_done
-        devices_points = round(maxes["devices"] * passed_weight / counted_weight)
+        devices_points = round(most["devices"] * passed_weight / counted_weight)
     else:
-        maxes = {"controls": CONTROLS_MAX, "devices": 0, "risks": RISKS_MAX, "actions": ACTIONS_MAX}
         devices_points = None
 
     counted = [status for status in status_of.values() if status != "not_applicable"]
     credit = sum(CONTROL_CREDIT.get(status, 0.0) for status in counted)
-    controls_points = round(maxes["controls"] * credit / len(counted)) if counted else maxes["controls"]
+    controls_points = round(most["controls"] * credit / len(counted)) if counted else most["controls"]
 
     open_risks = {"critical": 0, "high": 0, "medium": 0, "low": 0}
     for likelihood, impact in db.execute(
@@ -262,7 +313,7 @@ def compute(
     ):
         open_risks[risk_level(likelihood, impact)] += 1
     risk_cost = sum(RISK_COST[level] * count for level, count in open_risks.items())
-    risks_points = max(0, maxes["risks"] - risk_cost)
+    risks_points = max(0, most["risks"] - risk_cost)
 
     overdue = db.scalar(
         select(func.count())
@@ -270,10 +321,10 @@ def compute(
         .where(models.RemediationAction.status != "done")
         .where(models.RemediationAction.due_date < today)
     ) or 0
-    actions_points = max(0, maxes["actions"] - OVERDUE_COST * overdue)
+    actions_points = max(0, most["actions"] - OVERDUE_COST * overdue)
 
     return Score(
-        score=controls_points + (devices_points or 0) + risks_points + actions_points,
+        score=controls_points + (devices_points or 0) + (network_points or 0) + (accounts_points or 0) + risks_points + actions_points,
         controls_points=controls_points,
         risks_points=risks_points,
         actions_points=actions_points,
@@ -285,11 +336,11 @@ def compute(
         controls_not_applicable=len(status_of) - len(counted),
         open_risks=open_risks,
         overdue_actions=overdue,
-        controls_max=maxes["controls"],
-        risks_max=maxes["risks"],
-        actions_max=maxes["actions"],
+        controls_max=most["controls"],
+        risks_max=most["risks"],
+        actions_max=most["actions"],
         devices_points=devices_points,
-        devices_max=maxes["devices"],
+        devices_max=most["devices"],
         devices_reporting=devices_reporting,
         device_checks_passed=checks_passed,
         device_checks_failed=checks_failed,
@@ -297,6 +348,11 @@ def compute(
         self_checks_done=self_done,
         self_checks_not_done=self_not_done,
         self_checks_stale=self_stale,
+        network_points=network_points,
+        network_max=most["network"],
+        network_score=network,
+        accounts_points=accounts_points,
+        accounts_max=most["accounts"],
     )
 
 
@@ -313,11 +369,11 @@ def record(db: Session, today: date | None = None) -> Score | None:
     ).first()
     parts = (
         current.score, current.controls_points, current.risks_points,
-        current.actions_points, current.devices_points,
+        current.actions_points, current.devices_points, current.network_points, current.accounts_points,
     )
     if last and (
         last.score, last.controls_points, last.risks_points,
-        last.actions_points, last.devices_points,
+        last.actions_points, last.devices_points, last.network_points, last.accounts_points,
     ) == parts:
         return current
 
@@ -327,6 +383,8 @@ def record(db: Session, today: date | None = None) -> Score | None:
         risks_points=current.risks_points,
         actions_points=current.actions_points,
         devices_points=current.devices_points,
+        network_points=current.network_points,
+        accounts_points=current.accounts_points,
     ))
     return current
 
@@ -364,6 +422,11 @@ def record_now() -> None:
 # -----------------------------------------
 
 _FLAG = "security_score_changed"
+
+
+def changed(session: Session) -> None:
+    """For a delete that goes straight to the database, which the check below can't see."""
+    session.info[_FLAG] = True
 
 
 @event.listens_for(SessionLocal, "after_flush")

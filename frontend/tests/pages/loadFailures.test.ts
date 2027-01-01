@@ -43,6 +43,8 @@ interface Case {
   never: string[]
   /** What shows once it has. */
   then: string[]
+  /** How often it has been asked for once it's on screen, if that's more than once. */
+  loads?: number
   /** Clicks needed to get there from the page. */
   clicks?: string[]
 }
@@ -94,7 +96,7 @@ const CASES: Case[] = [
   {
     name: 'Asset Inventory', menu: 'Asset Inventory', paths: ['/assets', '/dashboard'],
     error: 'Your data couldn’t be loaded. Try again.',
-    never: ['Total Assets', 'No matching assets found', 'assets displayed'],
+    never: ['Total Assets', 'Nothing here yet', 'Nothing matches', 'assets displayed'],
     then: ['Total Assets\n\n2', '2 of 2 assets displayed', 'Front desk laptop'],
   },
   {
@@ -111,7 +113,7 @@ const CASES: Case[] = [
   {
     name: 'Overview, assets and counts', menu: 'Overview', paths: ['/dashboard', '/assets'],
     error: 'Your data couldn’t be loaded. Try again.',
-    never: ['Assets Tracked', 'No matching assets found', 'Open security risks', '—'],
+    never: ['Assets Tracked', 'Nothing here yet', 'Nothing matches', 'Open security risks', '—'],
     then: ['Assets Tracked\n\n2', 'Front desk laptop', 'Getting started'],
   },
   {
@@ -160,7 +162,8 @@ const CASES: Case[] = [
   },
   {
     name: 'Reminders', menu: 'Overview', clicks: ['Reminders, couldn’t be loaded'], paths: ['/reminders'],
-    error: 'Unable to load reminders.', never: ['You\'re all caught up.'], then: ['Dismiss'],
+    loads: 2,  // with the page, and again when the bell opens
+    error: 'Unable to load reminders.', never: ['No reminders right now.'], then: ['Dismiss'],
   },
   {
     name: 'Security Wrapped', menu: 'Overview', clicks: ['Your month in security'], paths: ['/wrapped'],
@@ -188,6 +191,8 @@ describe('pages that couldn’t load', { concurrency: 6 }, () => {
         }
 
         // Trying again while it still fails: it asks, and the error stays.
+        // The ones before have to be in first, or one of them passes for the second try.
+        await page.until('the first tries', async () => tries(site, path) >= (item.loads ?? 1))
         const before = tries(site, path)
         await page.click('Try again')
         await page.until('another try', async () => tries(site, path) > before)

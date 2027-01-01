@@ -8,6 +8,7 @@ import {
   type User,
 } from '../services/api'
 import { formatDate, type Report } from '../utils/report'
+import { pageName, useWorkspace } from '../workspace'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const SHOWN = 6
@@ -46,7 +47,10 @@ export default function MyTasks({
   onChanged: () => void
   onOpenRemediation: () => void
 }) {
+  const { profile } = useWorkspace()
   const [busyId, setBusyId] = useState<number | null>(null)
+  // The task just marked as done, as it was before, so it can be put back.
+  const [justDone, setJustDone] = useState<RemediationAction | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -63,11 +67,28 @@ export default function MyTasks({
     try {
       await updateRemediationAction(action.id, { status: 'done' })
       setMessage(`Marked "${action.title}" as done.`)
+      setJustDone(action)
       // The task leaves the list, so keep focus somewhere sensible.
       headingRef.current?.focus()
       onChanged()
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to update that task.'))
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function undo(action: RemediationAction) {
+    setBusyId(action.id)
+    setError('')
+    try {
+      await updateRemediationAction(action.id, { status: action.status })
+      setMessage(`"${action.title}" is back on the list.`)
+      setJustDone(null)
+      headingRef.current?.focus()
+      onChanged()
+    } catch (err) {
+      setError(apiErrorMessage(err, `Unable to put that task back. You can reopen it on the ${pageName('Remediation', profile)} page.`))
     } finally {
       setBusyId(null)
     }
@@ -95,7 +116,7 @@ export default function MyTasks({
           onClick={onOpenRemediation}
           className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
         >
-          Remediation <ArrowRight size={14} aria-hidden="true" />
+          {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
@@ -104,11 +125,27 @@ export default function MyTasks({
       </p>
 
       <p role="status" className="sr-only">{message}</p>
+      {justDone && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+          <p className="min-w-0 break-words" aria-hidden="true">{message}</p>
+          <button
+            type="button"
+            onClick={() => undo(justDone)}
+            disabled={busyId !== null}
+            aria-label={`Undo: put "${justDone.title}" back on the list`}
+            className="font-semibold underline underline-offset-2 hover:text-white disabled:opacity-50"
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>
       )}
 
-      {tasks.length === 0 ? (
+      {report.actions.open.length + report.actions.done === 0 ? (
+        <p className="mt-4 text-sm text-slate-300">No tasks yet. They appear here when you plan a fix.</p>
+      ) : tasks.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
           <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
           {report.actions.open.length
@@ -160,7 +197,7 @@ export default function MyTasks({
           </ul>
           {tasks.length > SHOWN && (
             <p className="mt-3 text-xs text-slate-400">
-              And {tasks.length - SHOWN} more on the Remediation page.
+              And {tasks.length - SHOWN} more on the {pageName('Remediation', profile)} page.
             </p>
           )}
         </>

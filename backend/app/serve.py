@@ -135,7 +135,7 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
 
     import uvicorn
 
-    from . import backup, data_key, models, sealing, signup_links
+    from . import backup, data_key, models, sealing, security, signup_links
     from .database import SessionLocal
     from .tenancy import unscoped
     from .web import create_app
@@ -181,6 +181,8 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
         print(f"  Other devices on your network can connect to this computer on port {args.port}.")
         if not args.certfile:
             print("  WARNING: without --certfile and --keyfile, passwords and data cross the network unencrypted.")
+    if args.forwarded_allow_ips and not security.COOKIE_SECURE:
+        print("  WARNING: behind an HTTPS proxy, also set COOKIE_SECURE=true, or browsers may send the sign-in cookie unencrypted.")
     print("  Press Ctrl+C to stop.")
     print()
     sys.stdout.flush()  # show the banner now, even when output is piped to a file
@@ -202,6 +204,7 @@ def _run(args: argparse.Namespace, frontend_dir: Path) -> int:
         ssl_keyfile=args.keyfile,
         log_level="info" if args.verbose else "warning",
         access_log=args.verbose,
+        server_header=False,
     )
     return 0
 

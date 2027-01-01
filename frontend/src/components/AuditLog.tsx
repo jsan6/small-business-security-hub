@@ -13,17 +13,22 @@ import {
 } from '../services/api'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import { useWorkspace } from '../workspace'
+import PasswordToDownload from './PasswordToDownload'
 
 const PAGE_SIZE = 50
 
 const CATEGORY_LABELS: Record<AuditCategory, string> = {
   auth: 'Sign-in and passwords',
   user: 'People',
+  online_account: 'Online accounts',
+  leaving: 'Leaving checklists',
   asset: 'Assets',
   assessment: 'Assessments',
   risk: 'Risks',
   remediation: 'Remediation',
   device: 'Devices',
+  network: 'Network scans',
   domain: 'Domain checks',
   backup: 'Backups and restores',
   audit: 'Audit log exports',
@@ -34,10 +39,13 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
 const CATEGORY_BADGES: Record<string, string> = {
   auth: 'bg-sky-500/10 text-sky-300',
   user: 'bg-violet-500/10 text-violet-300',
+  online_account: 'bg-pink-500/10 text-pink-300',
+  leaving: 'bg-violet-500/10 text-violet-300',
   asset: 'bg-cyan-500/10 text-cyan-300',
   assessment: 'bg-emerald-500/10 text-emerald-300',
   risk: 'bg-amber-500/10 text-amber-300',
   remediation: 'bg-blue-500/10 text-blue-300',
+  network: 'bg-lime-500/10 text-lime-300',
   device: 'bg-teal-500/10 text-teal-300',
   domain: 'bg-indigo-500/10 text-indigo-300',
   backup: 'bg-rose-500/10 text-rose-300',
@@ -49,17 +57,23 @@ const CATEGORY_BADGES: Record<string, string> = {
 const SHORT_CATEGORY: Record<string, string> = {
   auth: 'Sign-in',
   user: 'People',
+  online_account: 'Account list',
+  leaving: 'Leaving',
   asset: 'Asset',
   assessment: 'Assessment',
   risk: 'Risk',
   remediation: 'Remediation',
   device: 'Device',
+  network: 'Network',
   domain: 'Domain',
   backup: 'Backup',
   audit: 'Audit',
   email: 'Email',
   admin: 'Admin',
 }
+
+// What a household reads instead.
+const HOME_LABELS: Record<string, string> = { asset: 'Things you own', assessment: 'Checklist', remediation: 'To do' }
 
 const inputClass =
   'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500'
@@ -137,6 +151,7 @@ function ChangesTable({ event }: { event: AuditEvent }) {
 }
 
 function EventRow({ event }: { event: AuditEvent }) {
+  const { say } = useWorkspace()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const category = event.action.split('.')[0]
@@ -151,7 +166,7 @@ function EventRow({ event }: { event: AuditEvent }) {
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_BADGES[category] ?? CATEGORY_BADGES.audit}`}
             >
-              {SHORT_CATEGORY[category] ?? category}
+              {say(SHORT_CATEGORY[category] ?? category, HOME_LABELS[category] ?? SHORT_CATEGORY[category] ?? category)}
             </span>
             <time dateTime={event.occurred_at} className="text-xs text-slate-400">
               {formatDateTime(event.occurred_at)}
@@ -204,7 +219,8 @@ interface Loaded {
   error: string
 }
 
-export default function AuditLog() {
+export default function AuditLog({ twoStep }: { twoStep: boolean }) {
+  const { say } = useWorkspace()
   const [category, setCategory] = useState('')
   const [person, setPerson] = useState('')
   const [from, setFrom] = useState('')
@@ -217,8 +233,8 @@ export default function AuditLog() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState('')
+  /** The password form is open. */
   const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
 
   const rangeError = from && to && from > to ? 'The start date must be on or before the end date.' : ''
   const filters = toFilters({ category, person, from, to, q })
@@ -285,20 +301,6 @@ export default function AuditLog() {
     }
   }
 
-  async function exportCsv() {
-    try {
-      setExporting(true)
-      setExportError('')
-      await downloadAuditCsv(filters)
-      // The export is logged too; refresh so it shows up.
-      setReloads((value) => value + 1)
-    } catch (err) {
-      setExportError(apiErrorMessage(err, 'Unable to export the audit log.'))
-    } finally {
-      setExporting(false)
-    }
-  }
-
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setQ(searchText)
@@ -314,6 +316,7 @@ export default function AuditLog() {
   }
 
   const filtered = Boolean(category || person || from || to || q)
+  const exportLabel = filtered ? 'Export matching events (CSV)' : 'Export all events (CSV)'
   const items = loaded && !loading ? loaded.items : []
   // Kept on screen while trying again.
   const error = rangeError ? '' : loaded?.error ?? ''
@@ -345,16 +348,33 @@ export default function AuditLog() {
         </div>
         <button
           type="button"
-          onClick={() => void exportCsv()}
+          onClick={() => setExporting(true)}
           disabled={exporting || Boolean(rangeError)}
           className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
           <Download size={16} aria-hidden="true" />
-          {exporting ? 'Exporting…' : filtered ? 'Export matching events (CSV)' : 'Export all events (CSV)'}
+          {exportLabel}
         </button>
       </div>
 
-      <FormError message={exportError} />
+      {exporting && !rangeError && (
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+          <PasswordToDownload
+            name="the audit log"
+            hint="The log holds everyone’s emails and addresses, so your password is needed to export it."
+            button="Export"
+            failed="Unable to export the audit log."
+            twoStep={twoStep}
+            download={(password, code) => downloadAuditCsv(filters, password, code)}
+            onDone={() => {
+              setExporting(false)
+              // The export is logged too; refresh so it shows up.
+              setReloads((value) => value + 1)
+            }}
+            onCancel={() => setExporting(false)}
+          />
+        </div>
+      )}
 
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
         <h3 className="sr-only">Filters</h3>
@@ -371,7 +391,7 @@ export default function AuditLog() {
             >
               <option value="">All activity</option>
               {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{say(label, HOME_LABELS[value] ?? label)}</option>
               ))}
             </select>
           </div>

@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import ages, mobile_checks, models, schemas, sealing, usage
+from . import ages, mobile_checks, models, newest, schemas, sealing, usage
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -62,6 +62,16 @@ def _latest(db: Session, device_id: int) -> models.MobileCheck | None:
 
 def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
     latest = _latest(db, device.id)
+    return _describe(device, latest, _names(db, [device], [latest]), user)
+
+
+def _names(db: Session, devices, checks) -> dict[int, str]:
+    """Of whoever these belong to, and whoever checked them."""
+    ids = {device.owner_user_id for device in devices} | {check.checked_by_user_id for check in checks if check}
+    return {person.id: person.name for person in db.execute(select(models.User.id, models.User.name).where(models.User.id.in_(ids - {None})))}
+
+
+def _describe(device: models.MobileDevice, latest: models.MobileCheck | None, names: dict[int, str], user: models.User) -> dict:
     answers, unreadable = {}, False
     if latest is not None:
         try:
@@ -69,10 +79,6 @@ def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
         except sealing.Unreadable as error:
             sealing.log_unreadable(error)
             unreadable = True
-    names = {}
-    for user_id in {device.owner_user_id, latest.checked_by_user_id if latest else None} - {None}:
-        person = db.get(models.User, user_id)
-        names[user_id] = person.name if person else None
     return {
         "id": device.id,
         "name": device.name,
@@ -102,8 +108,10 @@ def _read(db: Session, device: models.MobileDevice, user: models.User) -> dict:
 
 @router.get("", response_model=list[schemas.MobileDeviceRead])
 def list_mobile_devices(db: Session = Depends(get_db), user: models.User = Depends(current_user)):
-    devices = db.scalars(select(models.MobileDevice).order_by(models.MobileDevice.name, models.MobileDevice.id))
-    return [_read(db, device, user) for device in devices]
+    devices = db.scalars(select(models.MobileDevice).order_by(models.MobileDevice.name, models.MobileDevice.id)).all()
+    checks = newest.of_each(db, models.MobileCheck.mobile_device_id, models.MobileCheck.checked_at)
+    names = _names(db, devices, checks.values())
+    return [_describe(device, checks.get(device.id), names, user) for device in devices]
 
 
 @router.get("/checks", response_model=dict[schemas.MobileKind, list[schemas.MobileCheckDefinition]])

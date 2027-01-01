@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import select
 
-from app import email_api, email_sender, email_summaries, models, reminders
+from app import email_api, email_sender, email_summaries, models, reminders, score
 from app.security import login_limiter
 from tests.conftest import TEST_OWNER, make_client, owner_db, sign_in_owner, wipe_database
 
@@ -293,7 +293,47 @@ def test_score_and_its_change_since_last_week(owner, mail):
     assert f"Security score: {summary.score} / 100" in text
 
 
+def answer_everything(but=0):
+    """The whole checklist, in place, except the last `but` items."""
+    with owner_db() as db:
+        keys = score.BASELINES[score.current_profile(db)]
+        for key in keys[: len(keys) - but]:
+            db.add(models.ControlAssessment(control_key=key, title=key, status="in_place"))
+        db.commit()
+    return len(keys)
+
+
+def quiet_summary(day):
+    silence(TEST_OWNER["email"], at(day, 9))
+    with owner_db() as db:
+        user = db.scalar(select(models.User).where(models.User.email == TEST_OWNER["email"]))
+        pref = email_summaries.preference(db, user)
+        summary = email_summaries.build(db, user, pref, at(day, 9))
+        message = email_summaries.compose(email_sender.settings(), user, summary, "token")
+        db.rollback()
+    assert summary.total == 0
+    return message
+
+
+@pytest.mark.parametrize("left", [None, 3, 1])
+def test_a_quiet_month_isnt_all_clear_while_the_checklist_has_gaps(owner, mail, left):
+    """Nothing answered at all, some left, and one left."""
+    first_week = next(day for day in (MONDAY + timedelta(weeks=k) for k in range(1, 7)) if day.day <= 7)
+    if left is None:
+        with owner_db() as db:
+            left = len(score.BASELINES[score.current_profile(db)])
+    else:
+        answer_everything(but=left)
+    message = quiet_summary(first_week)
+    assert message["Subject"] == "No reminders, but your checklist isn't finished"
+    for kind in ("plain", "html"):
+        said = flat(body(message, kind)).replace("&#x27;", "'")
+        assert ("1 checklist item has no answer yet" if left == 1 else f"{left} checklist items have no answer yet") in said
+        assert "Nothing needs your attention" not in said and "All clear" not in said
+
+
 def test_quiet_weeks_send_nothing_except_a_monthly_all_clear(owner, mail):
+    answer_everything()
     mondays = [MONDAY + timedelta(weeks=k) for k in range(1, 7)]
     first_week = next(day for day in mondays if day.day <= 7)
     later_week = next(day for day in mondays if day.day > 7)
