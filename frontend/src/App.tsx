@@ -1066,7 +1066,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             {/* Network (owners only) */}
-            {activePage === 'Guides' && <Guides owner={user.role === 'owner'} />}
+            {activePage === 'Guides' && <Guides owner={user.role === 'owner'} userId={user.id} />}
             {activePage === 'Online accounts' && <OnlineAccounts user={user} />}
             {activePage === 'Network' && user.role === 'owner' && <Network onAddAsset={openAssetForm} />}
 
