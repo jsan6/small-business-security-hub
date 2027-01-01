@@ -64,7 +64,7 @@ describe('Network, before anything works', { concurrency: 4 }, () => {
   }, async (page) => {
     await page.shows('Your Windows PCs can’t do this yet. It’s planned.')
     await page.click('Add devices by hand')
-    await page.shows('Register New Asset')
+    await page.shows('Add something you own')
   }))
 
   test('with a Mac that can’t scan yet: its own command, and the page goes on by itself', () => onNetwork((network, site) => {
@@ -278,8 +278,8 @@ describe('Network, each device', { concurrency: 4 }, () => {
   }, async (page, site) => {
     site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 77 }
     await page.click('Add Garage camera to my devices')
-    await page.shows('Register New Asset')
-    await page.click('Register Asset')
+    await page.shows('Add something you own')
+    await page.click('Add')
     await page.shows('Garage camera is in Asset Inventory, and linked.')
     const [asset] = sentTo(site, 'POST /assets')
     assert.equal(asset.name, 'Garage camera')
