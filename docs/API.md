@@ -38,7 +38,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | PATCH / DELETE | `/online-accounts/{id}` | Change any of those, or `{reviewed: true}` for "still right"; or take it off the list. Someone else's is "not found" for a member |
 | GET / POST | `/breach-watch` | Breach alerts: whether they're on, and your own watched addresses; or watch one, `{address, agreed: true}`. 409 when they're switched off |
 | GET | `/guides` | Your own progress through the guides |
-| PUT / DELETE | `/guides/{guide}` | Save it, `{done: [step], remind_on?}`, or forget it. So far one guide: `credit_freeze` |
+| PUT / DELETE | `/guides/{guide}` | Save it, `{done: [step], remind_on?}`, or forget it. Guides: `credit_freeze`, `footprint` |
 | GET / POST | `/helpers` | Owners of a home on a shared server: who helps; or make a one-time helper code, `{password, code?}`, shown once |
 | POST / DELETE | `/helpers/{id}/confirm`, `/helpers/{id}` | Owners: "yes, that's them"; or end it, or take a code back |
 | GET / POST | `/helping` | The homes you help; or offer to help with `{code}` |

@@ -2,9 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 
 import { BUREAUS, GOOD_TO_KNOW, LIFTING, MORE } from '../data/creditFreeze'
+import { ABOUT, FIRST, HONEST, HOW, SITES } from '../data/footprint'
 import { apiErrorMessage } from '../services/api'
 import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } from '../services/guides'
-import { shortDate, todayISO } from '../utils/dates'
+import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
 import LoadError from './LoadError'
 
@@ -104,6 +105,57 @@ function CreditFreeze(props: GuideProps) {
   )
 }
 
+function Footprint(props: GuideProps) {
+  const { done, remindOn, error, busy, tick, remind, forget } = useProgress('footprint', props)
+  const count = SITES.filter((one) => done[one.key]).length
+  const box = (key: string, words: ReactNode) => (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-white">
+      <input type="checkbox" disabled={busy} checked={Boolean(done[key])} onChange={(event) => tick(key, event.target.checked)} className="h-5 w-5 shrink-0" />
+      <span>{words}{done[key] && <span className="font-normal text-slate-400"> · {shortDate(done[key])}</span>}</span>
+    </label>
+  )
+
+  return (
+    <section aria-labelledby="footprint-heading" className={card}>
+      <div>
+        <h2 id="footprint-heading" className="text-lg font-semibold text-white">Make yourself harder to find (US)</h2>
+        <p className="mt-1 max-w-3xl">People-search sites sell your address, phone number and relatives’ names. Scammers use them to sound like they know you. You can ask each site to stop, for free.</p>
+      </div>
+      {props.progress?.unreadable && <p role="alert" className="text-amber-100">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
+      {error && <p role="alert" className="text-red-200">{error}</p>}
+      <div>
+        <h3 className="font-semibold text-white">Start here</h3>
+        <ul className="mt-2 divide-y divide-slate-800 rounded-lg border border-slate-800">
+          {FIRST.map((step) => (
+            <li key={step.key} className="p-4">
+              {box(step.key, step.name)}
+              <p>{step.what}</p>
+              <Official url={step.url!}>{step.link}</Official>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h3 className="font-semibold text-white">Then the sites themselves</h3>
+        <ol className="mt-1 list-decimal space-y-1 pl-5">{HOW.map((line) => <li key={line}>{line}</li>)}</ol>
+        <p role="status" className="mt-3 font-medium text-white">{count} of {SITES.length} sites done</p>
+        <ul className="mt-2 grid gap-x-6 rounded-lg border border-slate-800 p-4 sm:grid-cols-2 xl:grid-cols-3">{SITES.map((one) => <li key={one.key}>{box(one.key, one.name)}</li>)}</ul>
+      </div>
+      <p>{HONEST}</p>
+      <p className="flex flex-wrap items-center gap-x-6">
+        {remindOn ? (
+          <>
+            <span>We’ll remind you in the bell on {shortDate(remindOn)}, {remindOn.slice(0, 4)}.</span>
+            <button type="button" disabled={busy} onClick={() => remind(null)} className="min-h-11 font-medium text-cyan-300 hover:underline">Don’t remind me to look again</button>
+          </>
+        ) : <button type="button" disabled={busy} onClick={() => remind(daysAheadISO(183))} className={quiet}>Remind me in six months</button>}
+        <Official url={ABOUT.url}>{ABOUT.name}</Official>
+      </p>
+      {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-slate-400 hover:underline">Clear these ticks and the reminder</button>}
+    </section>
+  )
+}
+
 /** Longer things to do once. What you tick is saved, and only you see it. */
 export default function Guides() {
   const [all, setAll] = useState<GuideProgress[]>([])
@@ -134,7 +186,12 @@ export default function Guides() {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. What you tick is saved, and only you can see it. Security Hub doesn’t contact anyone for you.</p>
       </div>
       <LoadError loading={loading} />
-      {ready && <CreditFreeze {...guide('credit_freeze')} />}
+      {ready && (
+        <>
+          <CreditFreeze {...guide('credit_freeze')} />
+          <Footprint {...guide('footprint')} />
+        </>
+      )}
     </div>
   )
 }
