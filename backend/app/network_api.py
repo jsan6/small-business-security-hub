@@ -416,6 +416,10 @@ class NetworkAnswers(_Strict):
     admin_password: YesNo | None = None
     updates: YesNo | None = None
     wifi_security: YesNo | None = None  # WPA2 or WPA3
+    # Turned off? "yes" is always the good answer, also here.
+    wps: YesNo | None = None
+    upnp: YesNo | None = None
+    file_sharing: YesNo | None = None
     count: int | None = Field(default=None, ge=1, le=500)
     types: list[Kind] | None = Field(default=None, max_length=30)
     asked: bool | None = None  # went through the questions, or skipped them

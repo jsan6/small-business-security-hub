@@ -519,12 +519,12 @@ From 0 to 100, on the Network page. A tenth of it counts in the [security score]
 
 | Part | Points | What counts |
 |---|---|---|
-| Network setup | 30 | Your answers about the router: admin password changed (10), updates (8), WPA2 or WPA3 (7), a guest network (5) |
+| Network setup | 30 | Your answers about the router: admin password changed (8), updates (7), WPA2 or WPA3 (5), a guest network (3), and turned off: UPnP (3), WPS or its PIN (2), file sharing you don't use (2) |
 | Check results | 30 | The share of the devices you had checked that have no [risky door open](#open-doors). One that didn't answer isn't counted |
 | What you've done here | 20 | Devices you looked at (8), steps finished for what isn't yours (5), checklists of your devices (7) |
 | Known weaknesses | 20 | The share of your devices that aren't on a public list of [known weaknesses](#known-weaknesses), or that you updated since. A model that *may* be affected costs half its share, because yours may be fixed already |
 
-- **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 8 checks", and shows no number until 3 are checked.
+- **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 11 checks", and shows no number until 3 are checked.
 - **What helps most** shows up to three fixes. "+24" is exactly what the score would go up by.
 - **Up 6 since last week** compares with the score a week ago, and says so if a different number of things was checked then.
 - A new router starts over: your answers about the old one are dropped.

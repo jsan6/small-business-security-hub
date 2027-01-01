@@ -128,6 +128,10 @@ export interface NetworkAnswers {
   updates?: YesNo | null
   /** WPA2 or WPA3. */
   wifi_security?: YesNo | null
+  /** Turned off? */
+  wps?: YesNo | null
+  upnp?: YesNo | null
+  file_sharing?: YesNo | null
   /** About how many devices. */
   count?: number | null
   /** Which kinds, as in data/networkQuestions.ts. */

@@ -35,13 +35,21 @@ def test_what_isnt_checked_yet_changes_nothing():
     tv = device(steps=["update"])
     known = {"admin_password": "yes", "updates": "no", "wifi_security": "yes"}
     before = network_score.work_out(known, [tv])
-    # 17 of 25 for the setup, 8 of 8 looked at, 3.5 of 7 for the checklist.
-    assert before["score"] == round(100 * 28.5 / 40)
-    assert (before["checked"], before["of"]) == (5, 8)
+    # 13 of 20 for the setup, 8 of 8 looked at, 3.5 of 7 for the checklist.
+    assert before["score"] == round(100 * 24.5 / 35)
+    assert (before["checked"], before["of"]) == (5, 11)
     unknown = network_score.work_out({**known, "guest": "unknown"}, [tv])
     assert unknown == before
     for key in ("checks", "weaknesses"):
         assert part(before, key)["points"] is None and part(before, key)["of"] == 0
+
+
+def test_turned_off_is_the_good_answer_and_everyone_had_to_say_it():
+    off = {"wps": "yes", "upnp": "yes", "file_sharing": "yes"}
+    setup = lambda answers: part(network_score.work_out(answers, []), "setup")  # noqa: E731
+    assert (setup(off)["points"], setup(off)["of"]) == (7, 7)
+    assert (setup({**off, "upnp": "no"})["points"], setup({**off, "upnp": "no"})["of"]) == (4, 7)
+    assert (setup({**off, "upnp": "unknown"})["points"], setup({**off, "upnp": "unknown"})["of"]) == (4, 4)
 
 
 def test_no_number_from_too_little():
@@ -110,8 +118,8 @@ def test_on_the_page(home):  # noqa: F811
     page = home.scan(ROUTER, THIS_MAC, thing(30, names=["Den TV"]))
     assert page["score"]["score"] is None and page["score"]["needed"] == 2
     page = home.owner.patch("/network", json={"answers": {"admin_password": "no", "updates": "yes", "wifi_security": "unknown"}}).json()
-    # Setup 8 of 18, two of three devices looked at.
-    assert page["score"]["score"] == round(100 * (8 + 8 * 2 / 3) / 26)
+    # Setup 7 of 15, two of three devices looked at.
+    assert page["score"]["score"] == round(100 * (7 + 8 * 2 / 3) / 23)
     assert page["score"]["fixes"][0]["key"] == "admin_password"
     home.owner.post("/network/devices/answers", json={"ids": [by_name(page, "Den TV")["id"]], "answer": "mine"})
     assert part(home.page()["score"], "actions")["checks"][1] == {"key": "checklists", "worth": 7, "points": 0.0, "done": 0, "of": 3}
