@@ -191,6 +191,15 @@ function PairingPanel({
             </p>
           )}
 
+          <div className="mt-4 rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs leading-5 text-slate-300">
+            <p className="font-medium text-slate-100">Pasting a command is also what scammers ask for. Before you do:</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>You opened this page yourself. Nobody called, wrote or sent you here.</li>
+              <li>The command only mentions this address: <span className="font-mono">{window.location.origin}</span></li>
+              <li>It never asks for your password. The checker reads settings and never changes them.</li>
+            </ul>
+          </div>
+
           <ol className="mt-4 space-y-4 text-sm text-slate-200">
             <li>
               <p className="font-medium text-white">1. {checker.open}</p>

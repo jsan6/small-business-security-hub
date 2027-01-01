@@ -32,6 +32,7 @@ import {
 import {
   getAllAssets,
   getDashboard,
+  getDomains,
   createAsset,
   updateAsset,
   deleteAsset,
@@ -95,6 +96,10 @@ const emptyForm: AssetPayload = {
   criticality: 'medium',
   status: 'active',
   notes: '',
+}
+
+function hasMoreDetails(asset: Asset | null) {
+  return Boolean(asset && (asset.manufacturer || asset.model || asset.operating_system || asset.os_version || asset.owner))
 }
 
 function CriticalityBadge({ value }: { value: string }) {
@@ -266,6 +271,23 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       ignore = true
     }
   }, [workspaceAttempt, workspaceLoaded, workspaceFailed])
+  // Few households have a domain, so there it's only in the menu once they do.
+  // If that can't be checked, it shows, rather than hide something they use.
+  const [hasDomains, setHasDomains] = useState(false)
+  const personal = savedWorkspace?.profile === 'personal'
+  useEffect(() => {
+    if (!personal) return
+    let ignore = false
+    getDomains()
+      .then((domains) => !ignore && setHasDomains(domains.length > 0))
+      .catch(() => !ignore && setHasDomains(true))
+    return () => {
+      ignore = true
+    }
+  }, [personal, activePage])
+  // Not before it's known which this is, or it would appear, vanish and come back.
+  const showDomains = activePage === 'Domain check' || Boolean(workspaceLoading.error) || (savedWorkspace !== null && (!personal || hasDomains))
+
   // Bumped by the refresh button so the Overview's score and next steps reload too.
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
@@ -453,6 +475,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     return matchesSearch && matchesCriticality && matchesStatus
   })
 
+  /** Nothing has been added or answered yet. */
+  const empty = loading.ready && !dashboard?.assets_tracked && !dashboard?.controls_assessed && !dashboard?.open_risks
   const stats = [
     {
       label: say('Assets Tracked', 'Things you own'),
@@ -511,7 +535,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
           <div className="px-4 py-6">
             {[
-              { heading: 'Workspace', items: navigation.filter((item) => !item.adminOnly && (!item.ownerOnly || user.role === 'owner')) },
+              {
+                heading: 'Workspace',
+                items: navigation.filter((item) => !item.adminOnly && (!item.ownerOnly || user.role === 'owner')
+                  && (item.label !== 'Domain check' || showDomains)),
+              },
               // The server's admin only: totals across workspaces, not part of this one.
               { heading: 'Server', items: user.is_admin ? navigation.filter((item) => item.adminOnly) : [] },
             ]
@@ -704,7 +732,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
                 {loading.ready && (
                 <>
-                {user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
+                {!empty && user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
 
                 <OverviewInsights
                   refreshKey={refreshKey}
@@ -714,6 +742,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   onOpenWrapped={() => setWrappedOpen(true)}
                 />
 
+                {/* All zeros at first, so they'd only make a new person scroll. */}
+                {!empty && (
+                <>
                 <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                   {stats.map((stat) => {
                     const Icon = stat.icon
@@ -784,6 +815,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     </div>
                   </div>
                 </section>
+                </>
+                )}
                 </>
                 )}
               </>
@@ -929,7 +962,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* Account */}
             {activePage === 'Account' && (
-              <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} />
+              <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} onOpenDomains={() => setActivePage('Domain check')} />
             )}
 
             {/* Admin (the server's admin only; the API refuses everyone else) */}
@@ -941,12 +974,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">
               <p>
-                Small Business Security Hub · MVP ·{' '}
+                Security Hub ·{' '}
                 <a href={PRIVACY_PATH} className="underline-offset-2 hover:text-slate-200 hover:underline">
                   Privacy
                 </a>
               </p>
-              <p>Security documentation and risk management platform</p>
             </footer>
           </div>
         </main>
@@ -1012,56 +1044,6 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </label>
 
                 <label className="space-y-2 text-sm text-slate-300">
-                  Manufacturer
-                  <input
-                    value={formData.manufacturer ?? ''}
-                    onChange={(event) => setFormData({ ...formData, manufacturer: event.target.value })}
-                    placeholder="e.g. Dell"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm text-slate-300">
-                  Model
-                  <input
-                    value={formData.model ?? ''}
-                    onChange={(event) => setFormData({ ...formData, model: event.target.value })}
-                    placeholder="e.g. Latitude 5450"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm text-slate-300">
-                  Operating System
-                  <input
-                    value={formData.operating_system ?? ''}
-                    onChange={(event) => setFormData({ ...formData, operating_system: event.target.value })}
-                    placeholder="e.g. Windows 11 Pro"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm text-slate-300">
-                  OS Version
-                  <input
-                    value={formData.os_version ?? ''}
-                    onChange={(event) => setFormData({ ...formData, os_version: event.target.value })}
-                    placeholder="e.g. 24H2"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm text-slate-300">
-                  Assigned Owner
-                  <input
-                    value={formData.owner ?? ''}
-                    onChange={(event) => setFormData({ ...formData, owner: event.target.value })}
-                    placeholder="e.g. Jane Smith"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
-                  />
-                </label>
-
-                <label className="space-y-2 text-sm text-slate-300">
                   {say('Criticality', 'How much does it matter?')}
                   <select
                     value={formData.criticality}
@@ -1099,6 +1081,64 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     className="w-full resize-y rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
                   />
                 </label>
+
+                {/* Open when something in it is filled in, so nothing is hidden while editing. */}
+                <details open={hasMoreDetails(editingAsset)} className="sm:col-span-2">
+                  <summary className="cursor-pointer py-3 text-sm font-medium text-cyan-300">
+                    More details (optional): maker, model, system, owner
+                  </summary>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                    <label className="space-y-2 text-sm text-slate-300">
+                      Manufacturer
+                      <input
+                        value={formData.manufacturer ?? ''}
+                        onChange={(event) => setFormData({ ...formData, manufacturer: event.target.value })}
+                        placeholder="e.g. Dell"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                      />
+                    </label>
+
+                    <label className="space-y-2 text-sm text-slate-300">
+                      Model
+                      <input
+                        value={formData.model ?? ''}
+                        onChange={(event) => setFormData({ ...formData, model: event.target.value })}
+                        placeholder="e.g. Latitude 5450"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                      />
+                    </label>
+
+                    <label className="space-y-2 text-sm text-slate-300">
+                      Operating System
+                      <input
+                        value={formData.operating_system ?? ''}
+                        onChange={(event) => setFormData({ ...formData, operating_system: event.target.value })}
+                        placeholder="e.g. Windows 11 Pro"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                      />
+                    </label>
+
+                    <label className="space-y-2 text-sm text-slate-300">
+                      OS Version
+                      <input
+                        value={formData.os_version ?? ''}
+                        onChange={(event) => setFormData({ ...formData, os_version: event.target.value })}
+                        placeholder="e.g. 24H2"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                      />
+                    </label>
+
+                    <label className="space-y-2 text-sm text-slate-300">
+                      Assigned Owner
+                      <input
+                        value={formData.owner ?? ''}
+                        onChange={(event) => setFormData({ ...formData, owner: event.target.value })}
+                        placeholder="e.g. Jane Smith"
+                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                      />
+                    </label>
+                  </div>
+                </details>
               </div>
 
               <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:justify-end">

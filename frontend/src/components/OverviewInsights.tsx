@@ -886,10 +886,13 @@ export default function OverviewInsights({
         />
         <NextSteps report={report} onNavigate={onNavigate} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-        <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-      </div>
+      {/* Empty charts say nothing, so they come with the first risk. */}
+      {result.data.risks.length > 0 && (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+          <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+        </div>
+      )}
       <div className="grid gap-5 xl:grid-cols-2">
         <OverdueActions report={report} onNavigate={onNavigate} />
       </div>
