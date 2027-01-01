@@ -6,7 +6,7 @@ export const WHY_FIRST: Record<StepLevel, string> = {
   now: 'This comes first because someone may be busy with it right now.',
   open: 'This comes first because it stands open until it’s done.',
   first: 'This comes first because one checked device says more than any question.',
-  accounts: 'This comes first because this account can open others.',
+  accounts: 'This comes first because one stolen password would be enough to get in.',
   router: 'This comes first because everything on your network is behind your router.',
   late: 'This comes first because its date has passed.',
   repair: 'This comes first because nothing more urgent is waiting.',

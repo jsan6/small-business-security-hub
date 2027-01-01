@@ -31,7 +31,7 @@ const only = (more = {}) => (site: Site) => { site.answers['/next-step'] = { ste
 describe('The next step', { concurrency: 4 }, () => {
   test('one thing to do, why it comes first, and everything else folded', () => onOverview(() => {}, async (_site, page) => {
     await page.shows('Turn on two-step sign-in')
-    assert.match(await card(page), /This comes first because this account can open others/)
+    assert.match(await card(page), /This comes first because one stolen password would be enough to get in/)
     await page.until('the score in one line', async () => /Security score\s+\d+ of 100/.test(await page.text()))
     const text = await page.text()
     for (const folded of ['Getting started', 'What to do next', 'My tasks', 'Assets Tracked', 'Overdue actions', 'MacBook Air: 1 thing to fix']) {
@@ -116,6 +116,13 @@ describe('The next step', { concurrency: 4 }, () => {
     assert.match(await card(page), /isn’t a promise that all is well/)
     assert.doesNotMatch(await card(page), /\bsafe\b|fully|protected/i)
   }))
+
+  for (const personal of [true, false]) {
+    test(`without a score yet, it says what gives ${personal ? 'a household' : 'a business'} one`, () => onOverview((site) => {
+      const overview = site.answers['/overview'] as { score: unknown }
+      site.answers['/overview'] = { ...overview, score: null }
+    }, (_site, page) => page.shows(`No security score yet. ${personal ? 'Answer one question on the checklist' : 'Assess one control'} to get one.`), personal))
+  }
 
   test('if it can’t be loaded it says so, and the score still shows', () => onOverview((site) => site.failing.set('/next-step', 'error'), async (site, page) => {
     await page.shows('Your next step couldn’t be loaded.')

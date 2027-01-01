@@ -820,7 +820,7 @@ export default function OverviewInsights({
   const { result, loading, refreshing } = useOverviewData(refreshKey)
   const [open, setOpen] = useState(readOpen)
   const restId = useId()
-  const { profile } = useWorkspace()
+  const { profile, say } = useWorkspace()
   const report = useMemo(
     () => (result ? buildReport({ ...result.data, today: todayISO(), profile }) : null),
     [result, profile],
@@ -859,7 +859,7 @@ export default function OverviewInsights({
           <span className="text-sm text-slate-200">
             {result && (score
               ? <>Security score <strong className="ml-1 text-lg text-white">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}</>
-              : 'No security score yet')}
+              : `No security score yet. ${say('Assess one control', 'Answer one question on the checklist')} to get one.`)}
             {!result && 'Your security score couldn’t be loaded'}
           </span>
           <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-cyan-300 group-hover:underline">
