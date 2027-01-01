@@ -317,6 +317,8 @@ def reminder_name(connection, name: str) -> str:
 
 SEALED_COLUMNS = {
     "users": ("two_step_secret",),
+    "network_devices": ("seen",),  # what a scan found: hardware addresses, names, announcements
+    "network_people": ("name",),
     "device_reports": ("checks",),
     "mobile_checks": ("answers",),
     "domain_scans": ("results",),
@@ -397,6 +399,8 @@ def _seal_when_saved(model, column: str, only_part: str | None = None, only_when
 
 def register(models) -> None:
     """Called at the end of models.py."""
+    _seal_when_saved(models.NetworkDevice, "seen")
+    _seal_when_saved(models.NetworkPerson, "name")
     _seal_when_saved(models.User, "two_step_secret")
     _seal_when_saved(models.DeviceReport, "checks")
     _seal_when_saved(models.MobileCheck, "answers")

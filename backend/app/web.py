@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from . import backup, bad_day, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 from .guards import ONE_ADDRESS
+from . import makers, network
 
 logger = logging.getLogger("security_hub")
 
@@ -62,6 +63,15 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             await run_in_threadpool(login_events.clean_up)
         except Exception:
             logger.exception("Deleting old sign-in records failed")
+
+        try:
+            # Devices not seen on the home network for 90 days (network.py).
+            await run_in_threadpool(network.forget_old_everywhere)
+        except Exception:
+            logger.exception("Forgetting old network devices failed")
+
+        # The public list of device makers, once a month. Off unless it's switched on (makers.py). Never raises.
+        await run_in_threadpool(makers.update)
 
         try:
             # Two-step setups abandoned for over 15 minutes lose their unused secret.

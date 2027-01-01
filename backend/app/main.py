@@ -34,6 +34,7 @@ from .password_reset_api import router as password_reset_router
 from .auth import current_user, get_audit, router as auth_router, users_router
 from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 from . import pwned_passwords
+from .network_api import router as network_router
 
 from .guards import BodyLimit, DevelopmentCORS, say_what_was_wrong
 
@@ -683,6 +684,7 @@ app.include_router(users_router)
 app.include_router(audit_router)
 app.include_router(backup_router)
 app.include_router(workspace_router)
+app.include_router(network_router)
 app.include_router(reminders_router)
 app.include_router(devices_router)
 app.include_router(wrapped_router)

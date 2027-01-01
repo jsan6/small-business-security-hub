@@ -502,12 +502,17 @@ ENCRYPTED = {"users.two_step_secret", "device_reports.checks", "mobile_checks.an
 HASHED = {"users.password_hash", "recovery_codes.code_hash", "user_sessions.id", "invites.token_hash",
           "signup_links.token_hash", "devices.token_hash", "device_pairing_codes.code_hash",
           "email_preferences.unsubscribe_hashes", "email_codes.code_hash", "email_codes.browser_hash"}
+ENCRYPTED |= {"network_devices.seen", "network_people.name"}
 READABLE = {
     "assets": "name asset_type manufacturer model operating_system os_version owner criticality status notes",
     "control_assessments": "control_key title status evidence_status notes",
     "risks": "title description likelihood impact status action",
     "remediation_actions": "title description owner priority status control_key",
     "users": "email name role",
+    "network_homes": "answers",  # the router's brand, how many devices and of which types
+    "network_macs": "state checker_version",
+    "network_scans": "state problem",
+    "network_devices": "kind answer steps",
     "audit_events": "actor_email action entity_type entity_id summary ip_address user_agent",
     "login_events": "outcome ip_address browser os device_type city country",
     "workspace_settings": "profile name",
