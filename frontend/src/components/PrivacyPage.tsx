@@ -304,7 +304,8 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
             you delete can stay in a backup for about {backups.daily_kept} days. A few extra backups are also made by
             hand and before upgrades and restores (we keep up to {backups.manual_kept},{' '}
             {backups.before_upgrade_kept} and {backups.before_restore_kept} of those). They’re replaced as new ones
-            are made, so occasionally deleted data can stay longer, until those are replaced too.
+            are made, so occasionally deleted data can stay longer, until those are replaced too. If the database file
+            was ever damaged and replaced, the damaged file is kept next to them until someone deletes it by hand.
           </p>
         ) : (
           <p>

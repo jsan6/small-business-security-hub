@@ -36,6 +36,7 @@ describe('The privacy page', { concurrency: 4 }, () => {
   test('says what the network page and door checks keep, and for how long', async () => {
     const text = await textWith({ network_device_days: 91, network_scans_kept: 51, network_score_days: 401 })
     for (const part of [
+      'the damaged file is kept next to them until someone deletes it by hand',
       '91 days after a device was last seen, or until you turn scanning off',
       'the newest 51 scans',
       'kept for 401 days',

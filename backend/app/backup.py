@@ -326,8 +326,8 @@ def _set_aside(path: Path) -> BackupInfo | None:
             now = datetime.now(timezone.utc)
             stamp = now.strftime("%Y%m%d-%H%M%S")
             kept = backup_dir() / f"damaged-{stamp}-{secrets.token_hex(2)}.db"  # not a name that's listed or cleared out
+            kept.touch(mode=0o600, exist_ok=False)  # private before anything is in it
             shutil.copyfile(path, kept)
-            os.chmod(kept, 0o600)
             path.unlink()
         for extra in ("-journal", "-wal", "-shm"):  # they belong to the old file, and would spoil the new one
             path.with_name(path.name + extra).unlink(missing_ok=True)
