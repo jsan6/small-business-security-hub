@@ -50,6 +50,13 @@ export const AUDIT = `(() => {
     if (!shown(e)) continue
     if (!name(e)) found.add('no name: ' + called(e))
     const { width, height } = e.getBoundingClientRect()
+    // On a phone a finger has to hit it: 44 pixels. A link that looks like a button counts as one.
+    const button = e.tagName !== 'A' || (parseFloat(getComputedStyle(e).paddingTop) > 4 && getComputedStyle(e).display !== 'inline')
+    const ticked = /radio|checkbox/.test(e.type) && e.labels?.[0]?.getBoundingClientRect()
+    if (innerWidth <= 640 && button && !e.closest('.sr-only')) {
+      const box = ticked || { width, height }
+      if (box.width < 43.9 || box.height < 43.9) { found.add('too small for a finger, ' + Math.round(box.width) + ' by ' + Math.round(box.height) + ': ' + called(e)); continue }
+    }
     // A link inside a sentence is as tall as its line.
     if ((width < 23.9 || height < 23.9) && !e.closest('p, li, label, footer') && !/radio|checkbox/.test(e.type)) found.add('hard to hit, ' + Math.round(width) + ' by ' + Math.round(height) + ': ' + called(e))
   }
