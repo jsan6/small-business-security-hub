@@ -1382,6 +1382,8 @@ describe('“Set it up safely”', { concurrency: 4 }, () => {
     await tick('Update it before you use it')
     await tick('Choose what it sees')
     await page.shows('3 of 5 done')
+    // A tick shows at once; what's sent comes a moment later.
+    await page.until('the request', async () => sentTo(site, 'PATCH /network/devices/4').length > 0)
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { update: true } }])
     await page.click('Close', 'dialog')
     await page.until('back at its row', async () => (await focused(page)) === 'device-4')
