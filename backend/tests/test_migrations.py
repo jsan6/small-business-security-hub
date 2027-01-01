@@ -274,6 +274,41 @@ def test_leftover_asset_defaults_go_and_nothing_else_changes():
         new_engine.dispose()
 
 
+def test_adding_bad_days_changes_no_other_table():
+    from sqlalchemy import inspect, text
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("f3b7a91d5c28")
+        before = tables()
+        migrate("a4d9e6b17c35")
+        after = tables()
+        assert set(after.pop("bad_days")) == {
+            "id", "workspace_id", "user_id", "started_at", "changed_at", "finished_at", "owner_told", "answers"}
+        assert after == before
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-01 00:00:00')"))
+            connection.execute(text(
+                "INSERT INTO users (id, workspace_id, email, name, password_hash, role, is_active, must_change_password, "
+                "is_admin, created_at) VALUES (1, 1, 'sam@example.com', 'Sam', 'hash', 'owner', true, false, true, "
+                "'2026-12-01 00:00:00')"
+            ))
+            connection.execute(text("INSERT INTO bad_days (workspace_id, user_id, started_at, changed_at, answers) VALUES "
+                                    "(1, 1, '2026-12-31 00:00:00', '2026-12-31 00:00:00', '\"shd1.x\"')"))
+            assert not connection.execute(text("SELECT owner_told FROM bad_days")).scalar()
+
+        migrate("f3b7a91d5c28", down=True)
+        assert tables() == before
+        with file_engine.connect() as connection:
+            assert connection.execute(text("SELECT COUNT(*) FROM users")).scalar() == 1
+    finally:
+        file_engine.dispose()
+
+
 def test_adding_email_codes_leaves_every_account_as_it_was_and_not_confirmed():
     from sqlalchemy import inspect, text
 

@@ -219,6 +219,70 @@ def test_owner_safeguards(owner):
     assert renamed.json()["name"] == "Renamed Owner"
 
 
+def test_people_can_change_their_own_name_and_only_that(owner):
+    member = add_member(owner)
+    owner_id = owner.get("/auth/me").json()["id"]
+    with make_client() as client:
+        login(client, MEMBER["email"], MEMBER["temporary_password"])
+        # Not before replacing the temporary password.
+        assert client.patch("/auth/me", json={"name": "Too Soon"}).status_code == 403
+        client.post("/auth/change-password", json={
+            "current_password": MEMBER["temporary_password"], "new_password": "member chosen password"})
+
+        changed = client.patch("/auth/me", json={"name": "  Sam New  "})
+        assert changed.status_code == 200, changed.text
+        assert changed.json()["name"] == client.get("/auth/me").json()["name"] == "Sam New"
+
+        for refused in ({"name": "   "}, {"name": ""}, {"name": "x" * 121}, {"name": None}, {},
+                        {"name": "Sam", "role": "owner"}, {"name": "Sam", "email": "other@example.com"}):
+            assert client.patch("/auth/me", json=refused).status_code == 422, refused
+        assert client.get("/auth/me").json()["role"] == "member"
+        # Nobody but an owner can rename someone else.
+        assert client.patch(f"/users/{owner_id}", json={"name": "Not You"}).status_code == 403
+
+    with make_client() as anonymous:
+        assert anonymous.patch("/auth/me", json={"name": "Nobody"}).status_code == 401
+
+    # The audit log shows who did it, and the old name.
+    event = next(e for e in owner.get("/audit").json()["items"] if e["action"] == "user.update")
+    assert event["actor_email"] == member["email"]
+    assert event["changes"] == {"name": ["Sam Member", "Sam New"]}
+
+
+@pytest.mark.parametrize("by", ["themselves", "an owner"])
+def test_a_new_name_keeps_the_persons_tasks(owner, by):
+    me = owner.get("/auth/me").json()
+
+    def task(who):
+        return owner.post("/remediation", json={"title": f"For {who}", "owner": who}).json()["id"]
+
+    mine, by_email, someone_else = task(f" {me['name'].upper()} "), task(me["email"]), task("Alex")
+
+    def change(name):
+        path = "/auth/me" if by == "themselves" else f"/users/{me['id']}"
+        assert owner.patch(path, json={"name": name}).status_code == 200
+
+    def owners():
+        found = {item["id"]: item["owner"] for item in owner.get("/remediation").json()}
+        return [found[mine], found[by_email], found[someone_else]]
+
+    change("New Name")
+    assert owners() == ["New Name", me["email"], "Alex"]
+    assert any(e["action"] == "remediation.update" and "owner" in (e["changes"] or {})
+               for e in owner.get("/audit").json()["items"])
+
+    # Two people with the same name: whose tasks they are is a guess, so they stay.
+    add_member(owner, name="new name")
+    change("Third Name")
+    assert owners() == ["New Name", me["email"], "Alex"]
+
+
+def test_a_name_cant_be_only_spaces(owner):
+    member = add_member(owner)
+    assert owner.patch(f"/users/{member['id']}", json={"name": "   "}).status_code == 422
+    assert owner.patch(f"/users/{member['id']}", json={"name": " Kim "}).json()["name"] == "Kim"
+
+
 def test_deactivate_and_reset_member(owner):
     member = add_member(owner)
 

@@ -922,6 +922,31 @@ class MobileCheck(WorkspaceScoped, Base):
     answers = sealed_property("answers")
 
 
+class BadDay(WorkspaceScoped, Base):
+    """Someone's progress through "I think I got hacked" (see bad_day.py). At most one each, kept 30 days.
+
+    Only that person may see the answers. Owners aren't shown this row, not even in the workspace's download.
+    """
+
+    __tablename__ = "bad_days"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, unique=True, nullable=False
+    )
+
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    owner_told: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+
+    # {happened, accounts, can_sign_in, in_us, marks: {step: {as, at}}}, checked against schemas.BadDaySave.
+    # Read it as .answers; the stored value is encrypted (sealing.py).
+    answers_stored: Mapped[dict | str] = mapped_column("answers", JSON, nullable=False)
+    answers = sealed_property("answers")
+
+
 class EmailPreference(WorkspaceScoped, Base):
     """One person's weekly email summary setting (see email_summaries.py). Off until they turn it on."""
 
