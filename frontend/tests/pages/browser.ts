@@ -137,6 +137,9 @@ export async function startBrowser() {
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const session = sessionId as string
     await send('Page.enable', {}, session)
+    // Each page counts as the one in front, as for a person looking at it. Otherwise the next
+    // page to open takes the focus away, and Chrome slows this one down as a hidden tab.
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true }, session)
     // Remember every text the page ever showed, so a wrong value that only flashes by is caught.
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source: `window.seen = new Set()
