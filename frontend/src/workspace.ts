@@ -26,6 +26,8 @@ export interface Wording {
   inPlace: string
   notApplicable: string
   selfReported: string
+  notChecked: string
+  reviewed: string
   customControlPlaceholder: string
   reportForPlaceholder: string
 }
@@ -43,6 +45,8 @@ export const WORDING: Record<WorkspaceProfile, Wording> = {
     inPlace: 'Fully implemented across the business',
     notApplicable: 'Does not apply to this business',
     selfReported: 'Stated by the business, not verified',
+    notChecked: 'No evidence collected yet',
+    reviewed: 'Someone has looked at supporting evidence',
     customControlPlaceholder: 'Example: Background checks for finance staff',
     reportForPlaceholder: 'Business name',
   },
@@ -58,6 +62,8 @@ export const WORDING: Record<WorkspaceProfile, Wording> = {
     inPlace: 'Done on all my accounts and devices',
     notApplicable: "Doesn't apply to me",
     selfReported: 'Checked by me, not by anyone else',
+    notChecked: 'Not checked yet',
+    reviewed: 'Someone else has looked too',
     customControlPlaceholder: "Example: The kids' tablets have parental controls",
     reportForPlaceholder: 'Your name or household',
   },
@@ -67,7 +73,30 @@ export const DEFAULT_WORKSPACE: Workspace = { profile: 'business', name: null }
 
 export const WorkspaceContext = createContext<Workspace>(DEFAULT_WORKSPACE)
 
-export function useWorkspace(): Workspace & { wording: Wording; catalog: Catalog; displayName: string } {
+/** An office's word or a household's: say('asset', 'device'). */
+export type Say = (office: string, home: string) => string
+
+export const sayFor = (profile: WorkspaceProfile): Say => (office, home) => (profile === 'personal' ? home : office)
+
+// Pages keep one name in the code and the API. This is what a household reads instead.
+const HOME_PAGE_NAMES: Record<string, string> = {
+  'Asset Inventory': 'Things you own',
+  Devices: 'Device checks',
+  'Security Assessments': 'Checklist',
+  'Risk Register': 'Risks',
+  Remediation: 'To do',
+}
+
+export function pageName(page: string, profile: WorkspaceProfile): string {
+  return sayFor(profile)(page, HOME_PAGE_NAMES[page] ?? page)
+}
+
+export function useWorkspace(): Workspace & {
+  wording: Wording
+  catalog: Catalog
+  displayName: string
+  say: Say
+} {
   const workspace = useContext(WorkspaceContext)
   const wording = WORDING[workspace.profile]
   return {
@@ -75,6 +104,7 @@ export function useWorkspace(): Workspace & { wording: Wording; catalog: Catalog
     wording,
     catalog: CATALOGS[workspace.profile],
     displayName: workspace.name || wording.defaultName,
+    say: sayFor(workspace.profile),
   }
 }
 
