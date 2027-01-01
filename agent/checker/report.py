@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
 
-from . import CHECKER_VERSION, macos
+from . import CHECKER_VERSION, apps, macos
 
 STATUS_ICONS = {"pass": "✅", "fail": "❌", "unknown": "❔"}
 
@@ -65,7 +65,7 @@ def build_report(
 
     summary = {status: sum(1 for check in checks if check["status"] == status) for status in ("pass", "fail", "unknown")}
 
-    return {
+    built = {
         "checker_version": CHECKER_VERSION,
         "collected_at": collected_at.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "platform": "macos",
@@ -77,6 +77,11 @@ def build_report(
         "summary": summary,
         "checks": checks,
     }
+    try:
+        built["apps"] = apps.installed()
+    except Exception:  # noqa: BLE001 - left out means "not looked", never "none"
+        pass
+    return built
 
 
 def format_pretty(report: dict) -> str:
@@ -106,5 +111,10 @@ def format_pretty(report: dict) -> str:
         lines += ["", "Couldn't check:"]
         for check in unsure:
             lines += [f"❔ {check['title']}", f"     {check['fix']}"]
+
+    if report.get("apps"):
+        names = {key: name.split("/")[-1][: -len(".app")] for key, name in apps.APPS}
+        lines += ["", "Apps whose version is sent too, to compare with a public list of known weaknesses:"]
+        lines += [f"     {names[app['key']]} {app['version']}" for app in report["apps"]]
 
     return "\n".join(lines)

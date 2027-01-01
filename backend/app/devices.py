@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, schemas, sealing, usage
+from . import app_watch, checker_download, models, schemas, sealing, usage
 from .audit import Audit, request_details, snapshot
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -89,6 +89,7 @@ def _save_report(db: Session, device: models.Device, report: schemas.DeviceRepor
     device.os_name = report.device.os_name
     device.os_version = report.device.os_version
     device.last_report_at = now
+    app_watch.save(db, device, report.apps)
     db.flush()
 
     keep = select(models.DeviceReport.id).where(models.DeviceReport.device_id == device.id) \
@@ -129,6 +130,7 @@ def _read(db: Session, device: models.Device) -> dict:
         )},
         "latest_report": _read_report(latest) if latest else None,
         "checker_update": checker_download.available_update(device.platform, latest.checker_version if latest else None),
+        "apps": app_watch.for_device(db, device),
     }
 
 
@@ -197,6 +199,7 @@ def remove_device(
     device = _get(db, device_id)
     audit.deleted("device", device, " and its reports")
     db.execute(delete(models.DeviceReport).where(models.DeviceReport.device_id == device.id))
+    db.execute(delete(models.DeviceApps).where(models.DeviceApps.device_id == device.id))
     db.delete(device)
     db.commit()
     return Response(status_code=204)

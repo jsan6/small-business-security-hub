@@ -75,6 +75,7 @@ Progress is saved as you go, encrypted, so you can carry on later or on another 
 │   │   ├── network_score.py   # The network score and what would raise it
 │   │   ├── network_doors.py   # Which doors are open on a device that's yours
 │   │   ├── makers.py          # Who made a device, from a list kept on this server
+│   │   ├── app_watch.py       # Which apps on a Mac may need an update
 │   │   ├── weaknesses.py      # Known weaknesses by model, from a list kept on this server
 │   │   ├── public_lists.py    # Downloads those lists, only when switched on
 │   │   ├── login_events.py    # Sign-in history: recording, new devices, 90-day clean-up
@@ -398,6 +399,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | New device on your Wi-Fi | A network scan found a device after the first day, and nobody has answered for it yet. One reminder per device: once answered or dismissed, it never comes back. A device behind an extender that gives no name is left out, because only its address is known and that moves from device to device; the Network page still lists it | Owners |
 | Known weakness | A device of yours is a model on the public list of [known weaknesses](#known-weaknesses). Goes away once you say you updated it; a newer weakness for the same device brings it back once | Owners |
+| App to update | An app on a Mac may be affected by a weakness that was listed at least 3 days ago, after its version was first seen ([App versions](#app-versions)). Goes away when its version changes | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
 | New sign-in | Your account was signed in to from a browser, system or country it hadn't been used from before, in the last 7 days. "Was this you?" The new device can't see this or answer it, so someone who has your password can't say it was you | You, on your other devices |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
@@ -558,6 +560,15 @@ A "door" (a port) is where a device waits for others to connect. Under **Details
 It needs checker 0.5.0 on the Mac that scans.
 
 To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
+
+## App versions
+
+On the Devices page, a Mac with checker 0.6.0 or newer shows the versions of up to 16 well-known apps, such as Chrome, Firefox, Word and Acrobat Reader. When a weakness that attackers have used is added to [CISA's public list](#known-weaknesses) after your version was first seen, the app is shown as one that **may** be affected, with how to update it.
+
+- **It never says "up to date".** The list names the app, not the version that fixes it. So we can only notice what's listed after your version arrived, and that it's settled once the version changes.
+- **Only those 16 apps are looked at,** and only in the Applications folders. Nothing about any other app is read or sent.
+- **Nothing is sent on.** The server downloads the whole list and compares here.
+- Windows PCs don't send app versions yet.
 
 ## Phones and tablets
 

@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from . import backup, bad_day, breach_watch, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 from .guards import ONE_ADDRESS
-from . import makers, network, weaknesses
+from . import app_watch, makers, network, weaknesses
 
 logger = logging.getLogger("security_hub")
 
@@ -73,8 +73,8 @@ async def _hourly_tasks(auto_backup: bool) -> None:
         # The public list of device makers, once a month. Off unless it's switched on (makers.py). Never raises.
         await run_in_threadpool(makers.update)
         try:
-            # The list of known weaknesses, once a day, if anyone here uses the Network page (weaknesses.py).
-            if await run_in_threadpool(network.anyone_agreed):
+            # The list of known weaknesses, once a day, if anyone here uses the Network page or has a Mac that sends app versions (weaknesses.py).
+            if await run_in_threadpool(network.anyone_agreed) or await run_in_threadpool(app_watch.anyone_uses):
                 await run_in_threadpool(weaknesses.update)
         except Exception:
             logger.exception("Updating the list of known weaknesses failed")

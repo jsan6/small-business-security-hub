@@ -28,6 +28,7 @@ import {
   type User,
 } from '../services/api'
 import CopyButton from './CopyButton'
+import DeviceApps from './DeviceApps'
 import { FormError } from './auth/fields'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
@@ -575,6 +576,8 @@ function DeviceCard({
               </ul>
             </div>
           )}
+
+          {device.apps && <DeviceApps list={device.apps} device={device.name} />}
 
           <details className="group mt-4 text-sm" hidden={report.unreadable}>
             <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-cyan-300 hover:underline">

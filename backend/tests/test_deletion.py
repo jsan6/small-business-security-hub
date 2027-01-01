@@ -49,6 +49,7 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
             models.NetworkMac(device_id=db.scalar(select(models.Device.id)), checked_in_at=now, state="home", checker_version="0.4.0", stop=False),
             models.NetworkScan(asked_at=now, asked_by_user_id=user_id, this_is_home=True, state="done"),
             models.NetworkPerson(name="Kids"),
+            models.DeviceApps(device_id=db.scalar(select(models.Device.id)), apps={"chrome": {"version": "1.0", "since": "2026-12-01"}}),
             models.CalendarItem(key="backup", next_on=now.date()),
             models.GuideProgress(user_id=user_id, guide="credit_freeze", details={"done": {"equifax": "2026-12-01"}}),
             models.BreachWatch(user_id=user_id, details={"address": "made.up@example.com", "breaches": []}),

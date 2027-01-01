@@ -13,7 +13,7 @@ phones and tablets, and anything by the makers in BY_SYSTEM.
 
 The whole list is downloaded and searched here (public_lists.py), so no maker or
 model is ever sent out. It's downloaded at most once a day, and only once someone
-here uses the Network page (web.py). SECURITY_HUB_WEAKNESS_LIST=off turns that off.
+here uses the Network page, or has a Mac that sends app versions (app_watch.py, web.py). SECURITY_HUB_WEAKNESS_LIST=off turns that off.
 
 CISA gives the list away for any use (CC0 1.0), without its logo and without
 saying or hinting that it endorses anything:
@@ -65,7 +65,7 @@ def parse(text: str) -> list[dict]:
             words = _words(" ".join(_line(item.get(key), 2000) for key in ("product", "vulnerabilityName", "shortDescription")))
             found.append({
                 "id": item["cveID"], "name": _line(item.get("vulnerabilityName"), 200) or item["cveID"], "added": added,
-                "maker": maker[0], "words": frozenset(words), "pairs": frozenset(zip(words, words[1:])),
+                "maker": maker[0], "product": _line(item.get("product"), 120).lower(), "words": frozenset(words), "pairs": frozenset(zip(words, words[1:])),
             })
     return found
 

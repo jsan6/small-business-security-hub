@@ -1029,7 +1029,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
-    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day' | 'breach' | 'helper_waiting' | 'guide' | 'calendar'
+    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day' | 'breach' | 'helper_waiting' | 'guide' | 'calendar' | 'app_weakness'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -1150,6 +1150,22 @@ export interface DeviceReport {
   unreadable: boolean
 }
 
+export interface DeviceApp {
+  key: string
+  name: string
+  version: string
+  /** Since when this version is there, as far as the server knows. */
+  since: string
+  /** Listed after that: it may be affected. */
+  may: { id: string; name: string; added: string } | null
+}
+
+export interface DeviceAppList {
+  /** Null: the server has no public list, so nothing was compared. */
+  list_date: string | null
+  apps: DeviceApp[]
+}
+
 export interface Device {
   id: number
   name: string
@@ -1162,6 +1178,8 @@ export interface Device {
   latest_report: DeviceReport | null
   /** A newer checker version this Security Hub offers, if the device's is older. */
   checker_update: string | null
+  /** Null: its checker doesn't look at apps yet. */
+  apps?: DeviceAppList | null
 }
 
 export interface PairingCode {
