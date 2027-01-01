@@ -7,7 +7,7 @@ import { BAD_DAY_ACCOUNT, byUrgency, IMPORTANCE, KINDS, namesFor, START_WITH, st
 
 const NOW = Date.parse('2026-12-31T12:00:00Z')
 const account = (more: object = {}) => ({
-  id: 1, name: 'Made-up', kind: 'bank', importance: 'normal', two_step: 'app', recovery: 'yes', codes_saved: 'yes', reviewed_at: '2026-12-01T12:00:00Z', unreadable: false, ...more,
+  id: 1, name: 'Made-up', kind: 'bank', importance: 'normal', two_step: 'app', recovery: 'yes', codes_saved: 'yes', number_lock: 'unknown', reviewed_at: '2026-12-01T12:00:00Z', unreadable: false, ...more,
 })
 const keys = (more: object) => stepsFor(account(more), NOW).map((step) => step.key)
 
@@ -32,6 +32,12 @@ test('“not checked yet” asks to check, and never says it’s off', () => {
   const [step] = stepsFor(account({ two_step: 'unknown' }), NOW)
   assert.equal(step.title, 'Check whether two-step sign-in is on')
   assert.equal(stepsFor(account({ two_step: 'no' }), NOW)[0].title, 'Turn on two-step sign-in')
+})
+
+test('only a phone company is asked about its number, right after two-step sign-in', () => {
+  assert.deepEqual(keys({ kind: 'carrier', two_step: 'no', recovery: 'no' }), ['two_step', 'number_lock', 'recovery'])
+  assert.deepEqual(keys({ kind: 'carrier', number_lock: 'yes' }), [])
+  assert.deepEqual(keys({ kind: 'bank', number_lock: 'no' }), [])
 })
 
 test('links go only to the companies’ own help pages', () => {

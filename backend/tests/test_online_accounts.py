@@ -53,7 +53,7 @@ def test_add_change_look_at_and_remove(home):
 @pytest.mark.parametrize("more", [
     {"password": "hunter2hunter2"}, {"pin": "1234"}, {"recovery_codes": ["abc"]}, {"notes": "the password is"},
     {"codes_saved": "1234-5678"}, {"recovery": "my first pet"}, {"sign_in": "correct horse battery"}, {"sign_in": "Pa55word!"},
-    {"name": ""}, {"name": "x" * 81}, {"name": "two\nlines"}, {"kind": "casino"}, {"two_step": None},
+    {"name": ""}, {"name": "x" * 81}, {"name": "two\nlines"}, {"kind": "casino"}, {"number_lock": "1234"}, {"two_step": None},
 ])
 def test_theres_no_place_for_a_secret(home, more):
     assert home.owner.post("/online-accounts", json={**BANK, **more}).status_code == 422
@@ -145,3 +145,15 @@ def test_a_missing_key_is_said_and_nothing_is_overwritten(home, monkeypatch):
         assert shown["unreadable"] and shown["name"] is None and shown["two_step"] is None
         assert home.owner.patch(f"/online-accounts/{number}", json={"two_step": "no"}).status_code == 409
     assert names(home.owner) == ["Made-up Savings"]
+
+
+def test_a_phone_number_can_be_locked_and_an_older_account_says_not_known(home):
+    made = add(home.owner, kind="carrier", number_lock="no")
+    url = f"/online-accounts/{made['id']}"
+    assert made["number_lock"] == "no" and home.owner.patch(url, json={"number_lock": "yes"}).json()["number_lock"] == "yes"
+    with home.db() as db:  # as saved before this was asked
+        account = db.get(models.OnlineAccount, made["id"])
+        account.details = {key: value for key, value in account.details.items() if key != "number_lock"}
+        db.commit()
+    assert home.owner.get("/online-accounts").json()["accounts"][0]["number_lock"] == "unknown"
+    assert home.owner.patch(url, json={"two_step": "app"}).json()["number_lock"] == "unknown"

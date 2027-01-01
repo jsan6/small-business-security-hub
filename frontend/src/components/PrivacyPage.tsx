@@ -72,7 +72,7 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Online accounts you list',
       holds:
-        'What kind each one is, your name for it, the email address it uses, how important it is, and your answers about its two-step sign-in and recovery (all stored encrypted). Also whose it is, and when it was added and last looked at. Never a password, PIN, recovery code or security answer. Owners see everyone’s in the same workspace; others see only their own.',
+        'What kind each one is, your name for it, the email address it uses, how important it is, and your answers about its two-step sign-in, recovery and, for a phone company, number lock (all stored encrypted). Also whose it is, and when it was added and last looked at. Never a password, PIN, recovery code or security answer. Owners see everyone’s in the same workspace; others see only their own.',
       why: 'To show which accounts need protecting first.',
       kept: 'Until you take it off the list',
     },

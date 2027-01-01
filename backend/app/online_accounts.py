@@ -62,6 +62,7 @@ class OnlineAccountAdd(_Fields):
     two_step: TwoStep = "unknown"
     recovery: YesNo = "unknown"
     codes_saved: YesNo = "unknown"
+    number_lock: YesNo = "unknown"  # a phone company: is the number locked against being moved?
 
 
 class OnlineAccountChange(_Fields):
@@ -73,18 +74,20 @@ class OnlineAccountChange(_Fields):
     two_step: TwoStep | None = None
     recovery: YesNo | None = None
     codes_saved: YesNo | None = None
+    number_lock: YesNo | None = None
     reviewed: Literal[True] | None = None  # "I looked at it today"
 
 
 # What may be emptied; anything else has always a value.
 MAY_BE_EMPTY = {"sign_in", "user_id"}
-DETAILS = ("kind", "name", "sign_in", "importance", "two_step", "recovery", "codes_saved")
+DETAILS = ("kind", "name", "sign_in", "importance", "two_step", "recovery", "codes_saved", "number_lock")
+ADDED_LATER = {"number_lock": "unknown"}  # not in accounts saved before it was asked
 
 
 def read(account: models.OnlineAccount) -> dict | None:
     """What's known about it, or None if it can't be opened (the data key is missing)."""
     try:
-        return account.details
+        return {**ADDED_LATER, **account.details}
     except sealing.Unreadable as error:
         sealing.log_unreadable(error)
         return None

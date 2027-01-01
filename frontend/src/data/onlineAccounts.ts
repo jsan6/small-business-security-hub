@@ -43,7 +43,7 @@ const CODES_HELP: Record<string, Link[]> = {
 }
 
 export interface Step {
-  key: 'two_step' | 'stronger' | 'recovery' | 'codes_saved' | 'review'
+  key: 'two_step' | 'number_lock' | 'stronger' | 'recovery' | 'codes_saved' | 'review'
   title: string
   how: string[]
   links: Link[]
@@ -55,6 +55,7 @@ interface Shown {
   two_step: string
   recovery: string
   codes_saved: string
+  number_lock: string
   reviewed_at: string
   unreadable: boolean
 }
@@ -85,6 +86,8 @@ export function stepsFor(account: Shown, now = Date.now()): Step[] {
       links: TWO_STEP_HELP[account.kind] ?? [],
     })
   }
+  // Its steps depend on the company: components/PhoneLock.tsx.
+  if (account.kind === 'carrier' && account.number_lock !== 'yes') steps.push({ key: 'number_lock', title: 'Lock your number, so nobody can move it', how: [], links: [] })
   if (account.recovery !== 'yes') {
     steps.push({
       key: 'recovery', title: 'Check its recovery email and phone',
