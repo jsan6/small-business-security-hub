@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 
+import MessageCheck from './MessageCheck'
 import { QUESTIONS, REPLIES, WHAT_TO_DO, verdict, type Question, type Replies, type Reply } from '../../data/scamCheck'
 
-/** "Is this a scam?": five questions, then what to do. Nothing is typed in, saved or sent. */
+/** "Is this a scam?": five questions, or paste the message. Then what to do. Nothing is saved or sent. */
 export default function ScamCheck({ onBack }: { onBack: () => void }) {
   const [replies, setReplies] = useState<Replies>({})
   const [done, setDone] = useState(false)
+  const [pasting, setPasting] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   // A screen reader starts at the top of each new screen.
-  useEffect(() => heading.current?.focus(), [done])
+  useEffect(() => heading.current?.focus(), [done, pasting])
 
   const questions = Object.keys(QUESTIONS) as Question[]
   const result = verdict(replies)
   const quiet = 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-5 py-2.5 text-slate-100 hover:bg-slate-800'
 
+  if (pasting) return <MessageCheck onBack={() => setPasting(false)} onSteps={onBack} />
   return (
     <div className="space-y-6 text-base leading-7 text-slate-200">
       <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold text-white outline-none">
@@ -45,7 +48,8 @@ export default function ScamCheck({ onBack }: { onBack: () => void }) {
         </>
       ) : (
         <>
-          <p>Think of the message, call or email. Don’t paste it anywhere: just answer five questions. Nothing is saved or sent.</p>
+          <p>Think of the message, call or email, and answer five questions. Nothing is saved or sent.</p>
+          <button type="button" onClick={() => setPasting(true)} className={quiet}>Paste the message or link instead</button>
           {questions.map((question) => (
             <fieldset key={question} className="rounded-xl border border-slate-700 p-4">
               <legend className="px-1 font-medium text-white">{QUESTIONS[question]}</legend>
