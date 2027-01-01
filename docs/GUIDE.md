@@ -347,6 +347,8 @@ Security Hub works for one person or a household as well as for a business or te
 - **Just me, or my household:** a 19-item checklist about your own accounts and devices. It covers two-step verification on email and banking, a password manager, recovery details, automatic updates, screen locks, encryption, finding lost devices, backups (including a tested, separate copy), scams and bank alerts, social media, home Wi-Fi and the router, and what to do if an account is taken over.
 - **A business or team:** the original 21-item checklist (staff accounts and MFA, offboarding, admin rights, company devices, email security, remote access, incident plans and vendors).
 
+Each item has **Show me how**: short steps, usually for iPhone, Android, Mac and Windows, and links to official help pages (Apple, Google, Microsoft, and the UK's and US's cyber security agencies). The page says when the steps were last checked. They're in `frontend/src/data/howTo.ts`.
+
 The choice also sets the wording across the app, for example "Personal security" and "Devices on your list" instead of business terms. Owners can change it, and give the workspace a name such as "Rivera household" or "Acme Ltd", in **Who Security Hub is for** on the Account page. Switching keeps every answer already given: the other checklist's answers are hidden and come back if you switch back. Assets, risks and remediation actions don't change. The score immediately follows the new checklist, and the switch is recorded in the audit log.
 
 Installs from before this setting existed are treated as **business**, so nothing changes for them until an owner switches.
