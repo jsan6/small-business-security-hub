@@ -7,7 +7,8 @@ CISA's list (weaknesses.py) names the app but not the version that fixes it, so 
 can't say "out of date". It says "may be affected" when a weakness was listed AFTER the
 app's version last changed here. Once the version changes, it's settled. So it can't say
 anything about what was listed before the first report with that version: the page says so,
-and nothing here is ever called safe or up to date.
+and nothing here is ever called safe or up to date. Weaknesses that were already years
+old when they were listed are left out: a false alarm for everyone who updates.
 
 It's all compared on this server. No app or version is sent on to anyone.
 """
@@ -74,8 +75,13 @@ def _read(row: models.DeviceApps) -> dict | None:
         return None
 
 
+def _is_recent(entry: dict) -> bool:
+    """CISA also adds weaknesses that were fixed many years ago. "CVE-2010-…" says nothing about today's Firefox."""
+    return entry["added"].year - int(entry["id"].split("-")[1]) <= 1
+
+
 def _newest_since(key: str, since: date, entries) -> dict | None:
-    found = [entry for entry in entries if entry["added"] > since and any(
+    found = [entry for entry in entries if entry["added"] > since and _is_recent(entry) and any(
         entry["maker"] == maker and any(entry["product"].startswith(word) for word in words) for maker, words in APPS[key][1])
         and "android" not in entry["product"]]
     return max(found, key=lambda entry: (entry["added"], entry["id"])) if found else None

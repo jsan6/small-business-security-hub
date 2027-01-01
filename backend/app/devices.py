@@ -199,7 +199,6 @@ def remove_device(
     device = _get(db, device_id)
     audit.deleted("device", device, " and its reports")
     db.execute(delete(models.DeviceReport).where(models.DeviceReport.device_id == device.id))
-    db.execute(delete(models.DeviceApps).where(models.DeviceApps.device_id == device.id))
     db.delete(device)
     db.commit()
     return Response(status_code=204)

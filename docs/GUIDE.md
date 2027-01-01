@@ -565,7 +565,7 @@ To try the page without touching your installed checker: `python3 agent/try_netw
 
 On the Devices page, a Mac with checker 0.6.0 or newer shows the versions of up to 16 well-known apps, such as Chrome, Firefox, Word and Acrobat Reader. When a weakness that attackers have used is added to [CISA's public list](#known-weaknesses) after your version was first seen, the app is shown as one that **may** be affected, with how to update it.
 
-- **It never says "up to date".** The list names the app, not the version that fixes it. So we can only notice what's listed after your version arrived, and that it's settled once the version changes.
+- **It never says "up to date".** The list names the app, not the version that fixes it. So we can only notice what's listed after your version arrived, and that it's settled once the version changes. Weaknesses that were already years old when they were listed are left out.
 - **Only those 16 apps are looked at,** and only in the Applications folders. Nothing about any other app is read or sent.
 - **Nothing is sent on.** The server downloads the whole list and compares here.
 - Windows PCs don't send app versions yet.

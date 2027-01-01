@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import auth, devices, domains_api, invites, models, tenancy
+from app import app_watch, auth, devices, domains_api, invites, models, tenancy
 from app.database import get_db
 from app.main import app
 from app.security import login_limiter
@@ -96,7 +96,7 @@ def _fill(client: TestClient, letter: str) -> dict:
     }).json()
 
     code = client.post("/devices/pairing-codes").json()["code"]
-    report = {**REPORT, "device": {**REPORT["device"], "model": f"{mark} MacBook"}}
+    report = {**REPORT, "device": {**REPORT["device"], "model": f"{mark} MacBook"}, "apps": [{"key": "chrome", "version": f"1-{mark}"}]}
     paired = TestClient(app, headers=CSRF_HEADERS).post("/devices/pair", json={"code": code, "report": report}).json()
     unused_code = client.post("/devices/pairing-codes").json()["code"]
     invite = client.post("/invites", json={"label": f"{mark} invite"}).json()
@@ -274,6 +274,14 @@ def test_failed_sign_in_shows_only_in_that_accounts_workspace(world):
     a_events = world["a"].get("/audit", params={"category": "auth"}).json()["items"]
     assert any(e["action"] == "auth.login_failed" and e["actor_email"] == "owner.b@example.com" for e in b_events)
     assert not any(e["actor_email"] == "owner.b@example.com" for e in a_events)
+
+
+def test_the_app_bell_is_only_about_your_own_macs(world, monkeypatch):
+    listed = {"id": "CVE-2026-20001", "name": "Made up", "added": date.today() - timedelta(days=5)}
+    monkeypatch.setattr(app_watch, "_newest_since", lambda *_: listed)
+    for mine, theirs in (("a", "b"), ("b", "a")):
+        apps = [item for item in world[mine].get("/reminders").json()["items"] if item["kind"] == "app_weakness"]
+        assert len(apps) == 1 and f"secret-{mine}" in apps[0]["title"].lower() and f"secret-{theirs}" not in str(apps).lower()
 
 
 def test_reminders_are_per_workspace(world):

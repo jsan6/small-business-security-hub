@@ -36,7 +36,8 @@ def report(*apps, **more):
 
 
 def chrome(number=20001, days=0, product="Chromium V8", maker="Google"):
-    return entry(number, maker, product, added=(TODAY + days * DAY).isoformat())
+    made = entry(number, maker, product, added=(TODAY + days * DAY).isoformat())
+    return {**made, "cveID": f"CVE-{TODAY.year}-{number}"}  # not one that gets old
 
 
 def seen_since(device_id, when):
@@ -94,6 +95,16 @@ def test_only_something_listed_after_this_version_came(client, folder):  # noqa:
     assert may(client, device_id)["chrome"] is None
     apps = {app["key"]: app["since"] for app in listed(client, device_id)["apps"]["apps"]}
     assert apps == {"chrome": TODAY.isoformat(), "firefox": (TODAY - 5 * DAY).isoformat()}
+
+
+@pytest.mark.parametrize("years, said", [(0, True), (1, True), (2, False), (16, False)])
+def test_a_weakness_that_was_already_years_old_when_listed_is_left_out(client, folder, years, said):  # noqa: F811
+    old = chrome()
+    old["cveID"] = f"CVE-{TODAY.year - years}-30001"
+    save(folder, [old])
+    device_id, _ = pair(client, report(("chrome", "150.0.1")))
+    seen_since(device_id, TODAY - DAY)
+    assert may(client, device_id) == {"chrome": "30001" if said else None}
 
 
 def test_what_may_be_affected_comes_first(client, folder):  # noqa: F811
