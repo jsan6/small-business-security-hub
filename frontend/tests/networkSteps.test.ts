@@ -35,3 +35,12 @@ test('one next step, and only for what’s yours', () => {
     [{ unreadable: true, checklist: ['update'] }, null],
   ] as [object, string | null][]) assert.equal(nextFor(device(more)), next, JSON.stringify(more))
 })
+
+test('every part and check of the score has words', async () => {
+  const { CHECKS, PARTS } = await import('../src/data/networkScore.ts')
+  const code = readFileSync(new URL('../../backend/app/network_score.py', import.meta.url), 'utf8')
+  const keys = (name: string) => [...code.match(new RegExp(`^${name} = \\{(.*)\\}`, 'm'))![1].matchAll(/"(\w+)":/g)].map((key) => key[1])
+  assert.deepEqual(Object.keys(PARTS), keys('PARTS'))
+  assert.deepEqual(Object.keys(CHECKS).sort(), [...keys('SETUP'), ...keys('ACTIONS'), 'known', 'ports'].sort())
+  for (const key of [...keys('SETUP'), ...keys('ACTIONS')]) assert.ok(CHECKS[key].fix && CHECKS[key].why, key)
+})

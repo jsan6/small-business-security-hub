@@ -111,15 +111,19 @@ function NameActions({ person, count, actions }: { person: NetworkPerson; count:
 }
 
 /** The devices you recognized: all of them, or by person, type or what they're connected to. */
-export default function Yours({ here, away, all, people, actions, onAnswer }: {
+export default function Yours({ here, away, all, people, actions, onAnswer, protecting }: {
   here: NetworkDevice[]
   away: NetworkDevice[]
   all: NetworkDevice[]
   people: NetworkPerson[]
   actions: Actions
   onAnswer: (devices: NetworkDevice[], answer: Answer | null) => void
+  /** The device whose steps are open. */
+  protecting: number | null
 }) {
-  const [view, setView] = useState<View>('all')
+  const [chosenView, setView] = useState<View>('all')
+  // In the list by person there's no room for the steps.
+  const view = protecting !== null && chosenView === 'person' ? 'all' : chosenView
   const [showAway, setShowAway] = useState(false)
   const name = useId()
   // Someone's phone is still theirs when it's out of the house.
@@ -130,7 +134,7 @@ export default function Yours({ here, away, all, people, actions, onAnswer }: {
     <ul className={listClass}>
       {[...devices].sort((a, b) => Number(b.is_router) - Number(a.is_router) || a.called.localeCompare(b.called) || a.id - b.id)
         .map((device) => (
-          <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} giving={view === 'person'} sayAway={view !== 'all'} />
+          <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} giving={view === 'person'} protecting={protecting === device.id} sayAway={view !== 'all'} />
         ))}
     </ul>
   )
@@ -147,7 +151,10 @@ export default function Yours({ here, away, all, people, actions, onAnswer }: {
               key={key}
               className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-slate-300 hover:text-white has-[:checked]:bg-slate-700 has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-400"
             >
-              <input type="radio" name={name} value={key} checked={view === key} onChange={() => setView(key)} className="sr-only" />
+              <input type="radio" name={name} value={key} checked={view === key} onChange={() => {
+                if (key === 'person') actions.protect(null)
+                setView(key)
+              }} className="sr-only" />
               {label}
             </label>
           ))}

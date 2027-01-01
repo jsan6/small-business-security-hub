@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiErrorMessage } from '../services/api'
 import {
   agreeToScan, answerDevices, changeDevice, finished, saveNetwork, scanNow, turnOffScanning,
-  type Answer, type NetworkDevice, type NetworkPage,
+  type Answer, type NetworkDevice, type NetworkFix, type NetworkPage,
 } from '../services/network'
 import { kindOf } from '../data/deviceKinds'
 import { NETWORK_WORDS } from '../data/networkWords'
@@ -16,6 +16,7 @@ import NotMine from './network/NotMine'
 import Questions from './network/Questions'
 import RouterCard from './network/RouterCard'
 import ScanStatus from './network/ScanStatus'
+import ScoreCard from './network/ScoreCard'
 import Start from './network/Start'
 import Yours from './network/Yours'
 import { useNetwork } from './network/useNetwork'
@@ -107,6 +108,8 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const agreedHere = useRef(false)
+  // The device whose steps are open.
+  const [protecting, setProtecting] = useState<number | null>(null)
   // Going through the questions again.
   const [editing, setEditing] = useState(false)
 
@@ -123,6 +126,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const actions: Actions = useMemo(() => ({
     change,
     say: (text, more) => setNotice({ text, ...more }),
+    protect: setProtecting,
     addAsset: (device) => onAddAsset(device.add_as, async (assetId) => {
       const saved = await change(() => changeDevice(device.id, { asset_id: assetId }), 'It was added, but not linked to this device.')
       if (saved) setNotice({ text: `${device.called} is in Asset Inventory, and linked.` })
@@ -171,6 +175,23 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   function edit() {
     setEditing(true)
     focusSoon('network-question')
+  }
+
+  /** Open one of the router's steps, and take the keyboard there. */
+  function showTask(key: string) {
+    const task = document.getElementById(`router-${key}`)
+    if (!(task instanceof HTMLDetailsElement)) return
+    task.open = true
+    task.querySelector('summary')?.focus()
+  }
+
+  function fix({ key, device }: NetworkFix) {
+    if (key === 'looked') focusSoon('network-cameras', 'network-questions')
+    else if (key === 'not_mine') focusSoon(`not-mine-${device?.id}`)
+    else if (key === 'checklists' && device) {
+      setProtecting(device.id)
+      focusSoon(`protect-${device.id}`)
+    } else showTask(key)
   }
 
   // The first scan just finished: say so where a keyboard or screen reader is.
@@ -240,6 +261,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
           )}
           {!page.last_done ? devices.length > 0 && <LiveList devices={devices} /> : (
             <>
+              {!questions && page.score && <ScoreCard score={page.score} onFix={fix} onAnswer={showTask} />}
               {!questions && <Expected page={page} onEdit={edit} />}
               {router && (
                 <RouterCard
@@ -248,6 +270,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                   busy={busy}
                   onBrand={(chosen) => void doing(() => saveNetwork({ answers: { router: chosen } }), 'That couldn’t be saved. Try again.')
                     .then(() => focusSoon('network-router'))}
+                  onSay={(said) => void change(() => saveNetwork({ answers: said }), 'Your answer couldn’t be saved. Try again.')}
                 />
               )}
               {toDo.map((device) => (
@@ -255,7 +278,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
               ))}
               {cameras.length > 0 && <Cameras waiting={cameras} devices={devices} {...shared} />}
               {others.length > 0 && <ToLookAt waiting={others} devices={devices} {...shared} others={cameras.length > 0} />}
-              <Yours here={mine.filter((device) => device.here)} away={mine.filter((device) => !device.here)} all={devices} {...shared} />
+              <Yours here={mine.filter((device) => device.here)} away={mine.filter((device) => !device.here)} protecting={protecting} all={devices} {...shared} />
               <Group
                 id="network-not-sure"
                 title="Not sure yet"

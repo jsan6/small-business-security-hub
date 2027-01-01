@@ -99,12 +99,44 @@ export interface NetworkAnswers {
   router?: string | null
   extenders?: YesNo | null
   guest?: YesNo | null
+  /** About the router: is it done? */
+  admin_password?: YesNo | null
+  updates?: YesNo | null
+  /** WPA2 or WPA3. */
+  wifi_security?: YesNo | null
   /** About how many devices. */
   count?: number | null
   /** Which kinds, as in data/networkQuestions.ts. */
   types?: string[] | null
   /** Went through the questions, or skipped them. */
   asked?: boolean
+}
+
+/** Something that raises the score, and by how much. */
+export interface NetworkFix {
+  key: string
+  gain: number
+  device: Link | null
+}
+
+/** How well the basics are covered (backend/app/network_score.py). */
+export interface NetworkScore {
+  /** Null while too little is checked. */
+  score: number | null
+  checked: number
+  of: number
+  /** How many more checks it takes for a number. */
+  needed: number
+  parts: {
+    key: string
+    most: number
+    /** Null: nothing in this part is checked yet. */
+    points: number | null
+    of: number
+    checks: { key: string; worth: number; points: number | null; done: number | null; of: number | null }[]
+  }[]
+  fixes: NetworkFix[]
+  trend: { change: number; same_checks: boolean } | null
 }
 
 export interface NetworkPage {
@@ -122,6 +154,8 @@ export interface NetworkPage {
   devices: NetworkDevice[]
   /** Who a device can belong to. */
   people: NetworkPerson[]
+  /** Null before the first scan. */
+  score: NetworkScore | null
 }
 
 export interface DeviceChange {
