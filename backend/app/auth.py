@@ -574,6 +574,41 @@ def me(user: models.User = Depends(_authenticated_user)):
     return user
 
 
+@router.patch("/me", response_model=schemas.MeRead)
+def change_my_name(
+    payload: schemas.NameUpdate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(current_user),
+    audit: Audit = Depends(get_audit),
+):
+    """Your own name, and nothing else about your account."""
+    before = snapshot("user", user)
+    rename(db, user, payload.name, audit)
+    audit.updated("user", user, before)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def rename(db: Session, user: models.User, name: str, audit: Audit) -> None:
+    """Change someone's name, and the tasks that say it. The caller audits the account and commits.
+
+    A task's owner is typed text that has to match the person's name. Left
+    alone, their tasks would drop out of My tasks and their reminders. If two
+    people share the old name, nobody can tell whose tasks they are, so those stay.
+    """
+    old = user.name.strip().lower()
+    user.name = name
+    others = db.scalars(select(models.User).where(models.User.id != user.id)).all()
+    if any(old == other.name.strip().lower() for other in others):
+        return
+    for task in db.scalars(select(models.RemediationAction)).all():
+        if (task.owner or "").strip().lower() == old and task.owner != name:
+            before = snapshot("remediation", task)
+            task.owner = name
+            audit.updated("remediation", task, before)
+
+
 def check_current_password(user: models.User, password: str, request: Request) -> None:
     """Before changing how someone signs in. Wrong guesses are limited."""
     key, client = f"user:{user.id}", network_of(_client_id(request))
@@ -749,8 +784,8 @@ def update_user(
     if losing_owner and _active_owner_count(db) <= 1:
         raise HTTPException(422, "There must be at least one active owner.")
 
-    if "name" in changes and changes["name"] is not None:
-        changes["name"] = changes["name"].strip()
+    if name := changes.pop("name", None):
+        rename(db, user, name, audit)
 
     for field, value in changes.items():
         if value is not None:
