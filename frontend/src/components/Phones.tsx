@@ -37,6 +37,7 @@ import PhoneLock from './PhoneLock'
 import { numbersLocked } from '../data/phoneCompanies'
 import { getOnlineAccounts } from '../services/onlineAccounts'
 import { useLoading } from '../utils/useLoading'
+import { BackToOneLine, PassingDevice } from './PassingDevice'
 import { hasWords } from '../utils/find'
 import Find from './network/Find'
 
@@ -262,6 +263,13 @@ export function CheckWalkthrough({
 // One phone or tablet
 // -----------------------------------------
 
+/** Nothing to do here: every question of a check that still counts was answered with "Done". */
+function allDone(device: MobileDevice, checks: MobileCheckDefinition[], lockNumber: boolean) {
+  const latest = device.latest_check
+  return Boolean(latest && !latest.unreadable && checks.length && checks.every((item) => latest.answers[item.id] === 'done')
+    && !device.stale && !device.recheck_due && !(lockNumber && device.can_manage && device.kind !== 'ipad'))
+}
+
 function PhoneCard({
   lockNumber,
   device,
@@ -285,6 +293,8 @@ function PhoneCard({
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState(device.name)
   const [busy, setBusy] = useState(false)
+  // Null: as one line, when everything passes, until someone opens it.
+  const [open, setOpen] = useState<boolean | null>(null)
   const nameId = useId()
   const whoseId = useId()
   const latest = device.latest_check
@@ -309,8 +319,23 @@ function PhoneCard({
     setRenaming(false)
   }
 
+  const passes = allDone(device, checks, lockNumber)
+  if (passes && !open) {
+    return (
+      <PassingDevice
+        icon={<KindIcon kind={device.kind} />}
+        name={device.name}
+        what={`All ${checks.length} done`}
+        when={`Self-checked ${longDate(latest!.checked_at)}`}
+        closed={open === false}
+        onOpen={() => setOpen(true)}
+      />
+    )
+  }
+
   return (
     <li className={card}>
+      {passes && <BackToOneLine name={device.name} onClose={() => setOpen(false)} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {renaming ? (
@@ -669,7 +694,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
             by="By name, kind or person" none="No phone or tablet matches. Try fewer letters."
           />
           <ul className="grid gap-4 xl:grid-cols-2">
-            {found.map((device) => (
+            {[...found].sort((a, b) => Number(allDone(a, checks[a.kind], lockNumbers)) - Number(allDone(b, checks[b.kind], lockNumbers))).map((device) => (
               <PhoneCard
                 key={device.id}
                 device={device}

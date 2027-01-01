@@ -31,6 +31,7 @@ import CopyButton from './CopyButton'
 import DeviceApps from './DeviceApps'
 import { FormError } from './auth/fields'
 import Find from './network/Find'
+import { BackToOneLine, PassingDevice } from './PassingDevice'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
 import LoadError from './LoadError'
@@ -374,6 +375,14 @@ function typeOf(model: string) {
   return /imac|mac (mini|studio|pro)/i.test(model) ? 'Desktop' : 'Other'
 }
 
+/** Nothing to do here: a recent report that can be read, where every check passed. "Couldn't check" isn't a pass. */
+function allPasses(device: Device) {
+  const report = device.latest_report
+  return Boolean(report && !report.unreadable && report.passed > 0 && report.failed === 0 && report.unknown === 0
+    && device.last_report_at && daysSince(device.last_report_at) <= STALE_AFTER_DAYS
+    && !device.checker_update && !device.apps?.apps.some((app) => app.may))
+}
+
 function DeviceCard({
   device,
   canManage,
@@ -394,6 +403,8 @@ function DeviceCard({
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Null: as one line, when everything passes, until someone opens it.
+  const [open, setOpen] = useState<boolean | null>(null)
   const nameId = useId()
   const stale = device.last_report_at && daysSince(device.last_report_at) > STALE_AFTER_DAYS
 
@@ -441,10 +452,25 @@ function DeviceCard({
     }
   }
 
+  const passes = allPasses(device)
+  if (passes && !open) {
+    return (
+      <PassingDevice
+        icon={<Laptop size={20} className="shrink-0 text-slate-400" aria-hidden="true" />}
+        name={device.name}
+        what={report!.passed === 1 ? 'The only check passed' : `All ${report!.passed} checks passed`}
+        when={`Last report ${ago(device.last_report_at!)}`}
+        closed={open === false}
+        onOpen={() => setOpen(true)}
+      />
+    )
+  }
+
   const failing = report?.checks.filter((check) => check.status === 'fail') ?? []
 
   return (
     <li className={card}>
+      {passes && <BackToOneLine name={device.name} onClose={() => setOpen(false)} />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 gap-3">
           <Laptop size={22} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
@@ -780,7 +806,7 @@ export default function Devices({ user, listed, onListed }: {
             by="By name, model or system" none="No computer matches. Try fewer letters."
           />
           <ul className="grid gap-4 xl:grid-cols-2">
-            {found.map((device) => (
+            {[...found.filter((device) => !allPasses(device)), ...found.filter(allPasses)].map((device) => (
               <DeviceCard
                 key={device.id}
                 device={device}
