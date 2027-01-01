@@ -22,6 +22,9 @@ export function day(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })
 }
 
+/** By name, the way people count: "Camera 2" before "Camera 10". */
+export const byName = (a: NetworkDevice, b: NetworkDevice) => a.called.localeCompare(b.called, undefined, { numeric: true }) || a.id - b.id
+
 /** Move focus once the page has changed, so a keyboard or screen reader isn't left on a button that's gone. */
 export function focusSoon(...ids: (string | undefined)[]) {
   window.setTimeout(() => {

@@ -1003,3 +1003,85 @@ describe('Outside the Network page', { concurrency: 4 }, () => {
     await page.shows('Controls makes room for it')
   }))
 })
+
+describe('Many devices', { concurrency: 4 }, () => {
+  /** This many more speakers, called "Speaker 1", "Speaker 2"... */
+  const speakers = (network: Network, count: number, more = {}) => {
+    const like = device(network, 'Kitchen speaker')
+    for (let n = 1; n <= count; n++) {
+      network.devices.push({ ...like, id: 100 + n, name: `Speaker ${n}`, called: `Speaker ${n}`, announced_names: [`Speaker ${n}`],
+        hardware: `00:00:5e:00:54:${n.toString(16).padStart(2, '0')}`, addresses: [`192.168.7.${100 + n}`], ...more })
+    }
+  }
+  const type = (page: Page, text: string) => page.run(`(() => { const box = document.querySelector('main input[type=search]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, ${JSON.stringify(text)})
+    box.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  const names = (page: Page) => page.run<string[]>(`[...document.querySelectorAll('main li h3')].map((item) => item.innerText)`)
+
+  test('a few are quicker to look through: no box', () => onNetwork((network) => speakers(network, 8), async (page) => {
+    await page.shows('Speaker 8')
+    assert.equal(await page.run(`document.querySelectorAll('main input[type=search]').length`), 0)
+  }))
+
+  test('found by name, type, maker, person and address', () => onNetwork((network) => {
+    speakers(network, 12)
+    device(network, 'Den printer').whose = { kind: 'member', id: 1 }
+  }, async (page) => {
+    await page.shows('Find a device')
+    for (const [typed, expected] of [
+      ['garage', ['Garage camera']], ['CAMERA sample', ['Garage camera']], ['pat’s', []], ['pat', ['Den printer']], ['Printer', ['Den printer']],
+      ['192.168.7.101', ['Speaker 1']], ['7.101', ['Speaker 1']], ['00-00-5E-00-53-06', ['Den printer']], ['00005e005306', ['Den printer']],
+      ['192.168.7.1', ['HomeWiFi']], ['zebra', []],
+    ] as [string, string[]][]) {
+      await type(page, typed)
+      await page.shows(expected.length ? `${expected.length} of 18 devices` : 'No device matches')
+      assert.deepEqual(await names(page), expected, typed)
+    }
+    await page.click('Show all')
+    await page.shows('Speaker 12')
+    assert.equal((await names(page)).length, 18)
+    assert.equal(await page.run('document.activeElement.type'), 'search')
+  }))
+
+  test('“all of these” means the found ones, and nothing else', () => onNetwork((network) => speakers(network, 12, { kind: 'camera' }), async (page, site) => {
+    await page.shows('Find a device')
+    await type(page, 'speaker 1')
+    await page.shows('4 of 18 devices')
+    await page.click('Yes, all 4 are mine')
+    await page.shows('4 devices marked as yours.')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [101, 110, 111, 112], answer: 'mine' }])
+  }))
+
+  test('ones chosen before searching aren’t sent along unseen', () => onNetwork((network) => speakers(network, 12), async (page, site) => {
+    await page.click('Choose several')
+    await page.click('Choose all 15')
+    await type(page, 'speaker 12')
+    await page.shows('1 chosen')
+    await page.click('These are all mine')
+    await page.shows('Speaker 12: yours.')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [112], answer: 'mine' }])
+  }))
+
+  test('one that isn’t here now is found too, and 2 comes before 10', () => onNetwork((network) => {
+    speakers(network, 12, { answer: 'mine', ask: false })
+    device(network, 'Speaker 7').here = false
+  }, async (page) => {
+    await page.shows('Yours, but not here now (1)')
+    assert.deepEqual((await names(page)).filter((name) => name.startsWith('Speaker')), [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12].map((n) => `Speaker ${n}`))
+    await type(page, 'speaker 7')
+    await page.shows('1 of 18 devices')
+    assert.deepEqual(await names(page), ['Speaker 7'])
+  }))
+
+  test('a fix from the score isn’t hidden by an old search', () => onNetwork((network) => {
+    speakers(network, 12)
+    Object.assign(network.score, { score: 60, needed: 0, fixes: [{ key: 'looked', gain: 5, device: null }] })
+  }, async (page) => {
+    await page.shows('Find a device')
+    await type(page, 'homewifi')
+    await page.shows('1 of 18 devices')
+    await page.run(`[...document.querySelectorAll('main button')].find((item) => item.closest('section')?.innerText.includes('What helps most') && !item.closest('form')).click()`)
+    await page.shows('Speaker 12')
+    assert.equal(await page.run(`document.querySelector('main input[type=search]').value`), '')
+  }))
+})

@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { addDevices, type Answer, type NetworkDevice, type NetworkPerson } from '../../services/network'
 import DeviceRow from './DeviceRow'
-import { card, focusSoon, heading, linkButton, linked, listClass, plural, primaryButton, secondaryButton, type Actions } from './ui'
+import { byName, card, focusSoon, heading, linkButton, linked, listClass, plural, primaryButton, secondaryButton, type Actions } from './ui'
 
 type OnAnswer = (devices: NetworkDevice[], answer: Answer | null) => void
 
@@ -162,7 +162,7 @@ export function Group({ id, title, note, devices, all, people, actions, onAnswer
         {note && <p className="mt-1 max-w-2xl text-sm text-slate-400">{note}</p>}
       </div>
       <ul className={listClass}>
-        {[...devices].sort((a, b) => a.called.localeCompare(b.called) || a.id - b.id)
+        {[...devices].sort(byName)
           .map((device) => <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} />)}
       </ul>
     </section>
