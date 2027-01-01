@@ -259,10 +259,15 @@ function initials(name: string) {
  */
 function Arrive({ at, onArrived }: { at: string; onArrived: (next: '') => void }) {
   useEffect(() => {
-    const heading = document.getElementById(at)
-    const go = () => heading?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    let heading: HTMLElement | null = null
+    const go = () => {
+      if (!heading) { // Not there yet? Some sections only show once they've loaded.
+        heading = document.getElementById(at)
+        heading?.focus({ preventScroll: true })
+      }
+      heading?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    }
     go()
-    heading?.focus({ preventScroll: true })
 
     const arrived = () => onArrived('')
     const growing = new ResizeObserver(go)
@@ -740,6 +745,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 onNavigate={(page) =>
                   page === 'Account' ? openBackups()
                     : page === 'Two-step sign-in' ? openAccountSection('two-step-heading')
+                    : page === 'Family helper' ? openAccountSection('helpers-heading')
                     : page === 'Your email address' ? openAccountSection('email-address-heading')
                     : page === 'Change password' ? openPasswordForm()
                     : page === 'Wrapped' ? setWrappedOpen(true)

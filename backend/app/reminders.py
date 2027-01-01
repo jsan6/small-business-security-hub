@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, breach_watch, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import ages, backup, bad_day, breach_watch, checker_download, email_codes, email_sender, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -556,6 +556,15 @@ def _bad_days(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+def _helpers(db: Session, user: models.User) -> list[dict]:
+    if user.role != "owner":
+        return []
+    return [_reminder(
+        f"helper:{link.id}:{int(link.created_at.timestamp())}", "helper_waiting", "urgent", f"{name} used your helper code. Is it them?",
+        "They see nothing until you say yes. Not someone you know? Say no.", "Family helper",
+    ) for link, name in helpers.waiting(db)]
+
+
 def _breaches(db: Session, user: models.User) -> list[dict]:
     """One for each address with breaches found since it's being watched, until the person has looked."""
     found = []
@@ -717,6 +726,7 @@ def current(
         + _sign_in_reminders(db, user, now)
         + _bad_days(db, user)
         + _breaches(db, user)
+        + _helpers(db, user)
         + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))

@@ -76,6 +76,12 @@ function rows(facts: PrivacyFacts): Row[] {
       why: 'To show which accounts need protecting first.',
       kept: 'Until you take it off the list',
     },
+    ...(facts.hosted ? [{
+      what: 'Someone you let help you, or a home you help',
+      holds: 'Whose account helps, when the home said yes, and when they last looked. The home’s owners see the helper’s name and email address. The helper sees the home’s name, its score and the score’s parts, and the title, date and priority of its open to-dos. Nothing else, and every look is in the home’s audit log.',
+      why: 'So someone you trust can tell you what to do next.',
+      kept: 'Until either of you ends it',
+    }] : []),
     ...(facts.breach_alerts ? [{
       what: 'Email addresses you watch for data breaches',
       holds: 'The address, and which breaches it was found in (both stored encrypted), when you agreed, and when it was last checked. Only you see them: owners don’t, not even in the workspace’s download.',

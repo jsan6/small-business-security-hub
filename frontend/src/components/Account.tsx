@@ -25,6 +25,7 @@ import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
 import EmailAddress from './EmailAddress'
+import FamilyHelper from './FamilyHelper'
 import SignOutOthers from './SignOutOthers'
 import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
@@ -883,6 +884,8 @@ export default function Account({
       <WorkspaceSettings user={user} onChange={onWorkspaceChange} onOpenDomains={onOpenDomains} />
 
       {user.role === 'owner' && <People currentUser={user} onUserChange={onUserChange} />}
+
+      <FamilyHelper user={user} />
 
       {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups twoStep={Boolean(user.two_step_enabled_at)} />)}
 

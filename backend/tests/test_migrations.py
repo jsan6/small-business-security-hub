@@ -390,3 +390,25 @@ def test_the_accounts_points_column_leaves_every_score_as_it_was():
         assert rows() == before
     finally:
         file_engine.dispose()
+
+
+def test_adding_helper_links_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("c9e4a7b2d583")
+        before = tables()
+        migrate("f2a6c8d1e475")
+        after = tables()
+        assert set(after.pop("helper_links")) == {
+            "id", "workspace_id", "code_hash", "code_expires_at", "helper_user_id", "confirmed_at", "looked_at", "created_at"}
+        assert after == before
+        migrate("c9e4a7b2d583", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()

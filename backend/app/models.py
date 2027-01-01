@@ -949,6 +949,27 @@ class BadDay(WorkspaceScoped, Base):
     answers = sealed_property("answers")
 
 
+class HelperLink(WorkspaceScoped, Base):
+    """Someone in another home who may see this home's score and to-dos (see helpers.py).
+
+    First only a code, then who typed it, and then an owner's yes. Ending it deletes the row.
+    """
+
+    __tablename__ = "helper_links"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # SHA-256 of the one-time code. Empty once it's used.
+    code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    code_expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+    # Belongs to another workspace. Nothing is shown to them before confirmed_at.
+    helper_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True)
+    confirmed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    looked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
 class BreachWatch(WorkspaceScoped, Base):
     """An email address someone agreed to have checked for data breaches (see breach_watch.py).
 
