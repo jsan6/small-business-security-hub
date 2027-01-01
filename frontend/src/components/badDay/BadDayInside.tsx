@@ -10,7 +10,9 @@ import SignOutOthers from '../SignOutOthers'
 import TwoStepSettings from '../TwoStepSettings'
 import BadDay, { type Progress } from './BadDay'
 import BadDaySummary from './BadDaySummary'
+import EmergencySheet from './EmergencySheet'
 import NoticedList from './NoticedList'
+import ScamCheck from './ScamCheck'
 
 interface Props {
   user: User
@@ -76,6 +78,8 @@ function WhoWillKnow({ who, tell, onTell }: { who: WhoKnows; tell: boolean | nul
   )
 }
 
+const LINK = 'min-h-11 text-left text-cyan-300 underline-offset-2 hover:underline disabled:opacity-60'
+
 function asProgress(saved: BadDayProgress | null): Progress | undefined {
   if (!saved?.answers) return undefined
   const { happened, accounts, can_sign_in, in_us, marks } = saved.answers
@@ -140,6 +144,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
   const [tell, setTell] = useState<boolean | null>(null)
   const [saved, setSaved] = useState<BadDayProgress | null>(null)
   const [summary, setSummary] = useState(false)
+  const [helper, setHelper] = useState<'scam' | 'sheet' | null>(null)
   // Counts up to begin again from the first screen.
   const [round, setRound] = useState(0)
   const [asking, setAsking] = useState(false)
@@ -194,6 +199,26 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
     }
   }
 
+  // These need nothing from the server, so they open even when it can't be reached.
+  if (helper) {
+    const Helper = helper === 'scam' ? ScamCheck : EmergencySheet
+    return (
+      <div className="mx-auto max-w-2xl print:max-w-none">
+        <Helper onBack={() => setHelper(null)} />
+      </div>
+    )
+  }
+  const helpers = (
+    <div className="flex flex-wrap gap-x-6 text-sm">
+      <button type="button" onClick={() => setHelper('scam')} className={LINK}>
+        Not sure if a message is real? Check it
+      </button>
+      <button type="button" onClick={() => setHelper('sheet')} className={LINK}>
+        Print an emergency sheet
+      </button>
+    </div>
+  )
+
   if (!loading.ready) {
     return (
       <div className="mx-auto max-w-2xl space-y-4 text-sm text-slate-200">
@@ -208,11 +233,11 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
         ) : (
           <p role="status">Loading…</p>
         )}
+        {helpers}
       </div>
     )
   }
 
-  const link = 'min-h-11 text-cyan-300 underline-offset-2 hover:underline disabled:opacity-60'
   return (
     <div className="mx-auto max-w-2xl print:max-w-none">
       {saved?.unreadable && (
@@ -238,7 +263,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
         {saving.state === 'failed' ? (
           <p role="alert" className="text-amber-100">
             Your last step isn’t saved yet. You can go on.{' '}
-            <button type="button" onClick={saving.again} className={link}>
+            <button type="button" onClick={saving.again} className={LINK}>
               Save again
             </button>
           </p>
@@ -257,7 +282,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
         {saved && (
           <div className="flex flex-wrap gap-x-6">
             {saved.answers && !summary && (
-              <button type="button" onClick={() => setSummary(true)} className={link}>
+              <button type="button" onClick={() => setSummary(true)} className={LINK}>
                 What I did and when
               </button>
             )}
@@ -267,17 +292,18 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
                 <button type="button" onClick={() => void forget()} className="min-h-11 font-semibold text-red-300 hover:underline">
                   Yes, delete it
                 </button>
-                <button type="button" onClick={() => setAsking(false)} className={link}>
+                <button type="button" onClick={() => setAsking(false)} className={LINK}>
                   Cancel
                 </button>
               </span>
             ) : (
-              <button type="button" onClick={() => setAsking(true)} disabled={saving.state === 'saving'} className={link}>
+              <button type="button" onClick={() => setAsking(true)} disabled={saving.state === 'saving'} className={LINK}>
                 Delete my progress and start again
               </button>
             )}
           </div>
         )}
+        {helpers}
       </div>
     </div>
   )

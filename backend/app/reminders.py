@@ -8,7 +8,9 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Task overdue      an open action you own, or nobody owns, past its due date
     Task due soon     the same, due within the next 7 days
     Stale risk        an open risk not updated in over 90 days
-    Checklist review  answers on your checklist more than a year old (one reminder)
+    Checklist review  answers on your checklist more than a year old (one reminder).
+                      Before that, a check-up: answers that go out of date by
+                      themselves (score.CHECK_UP_KEYS), after 90 days
     Backup            owners only: no backup in the last 2 days, or none yet
     Copied elsewhere  owners only, once a month from the 8th: is a copy of the
                       backups somewhere other than this computer? "Yes" is the
@@ -183,7 +185,17 @@ def _checklist_review(db: Session, now: datetime) -> list[dict]:
         key=lambda item: (item.assessed_at, item.id),
     )
     if not old:
-        return []
+        due = [item.assessed_at for key, item in latest.items() if key in score.CHECK_UP_KEYS
+               and item.status not in ("not_assessed", "not_applicable") and ages.older_than(item.assessed_at, score.CHECK_UP_DAYS, now)]
+        if not due:
+            return []
+        # Named after the oldest answer: dismissing it lasts until that one is looked at again.
+        return [_reminder(
+            f"checklist:checkup:{min(due).date().isoformat()}", "checklist_review", "info",
+            "Time for a 10-minute check-up",
+            f"{_plural(len(due), 'answer')} from over 3 months ago that may have changed. One question at a time.",
+            "Security Assessments", min(due).date(),
+        )]
 
     oldest = old[0].assessed_at.date()
     names = ", ".join(item.title for item in old[:REVIEW_TITLES_SHOWN])

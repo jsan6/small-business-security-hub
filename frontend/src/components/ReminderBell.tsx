@@ -37,6 +37,7 @@ import {
 } from '../services/api'
 import { localDateISO, todayISO } from '../utils/dates'
 import LoadError from './LoadError'
+import { pageName, useWorkspace } from '../workspace'
 import { useLoading } from '../utils/useLoading'
 
 const SNOOZE_DAYS = 7
@@ -159,6 +160,7 @@ export default function ReminderBell({
   onHacked: () => void
 }) {
   const { data, loading, load } = useReminders(refreshKey)
+  const { profile } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -353,7 +355,7 @@ export default function ReminderBell({
                             onClick={() => go(item)}
                             className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
                           >
-                            {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${PAGE_LABELS[item.page]}`}{' '}
+                            {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${pageName(PAGE_LABELS[item.page], profile)}`}{' '}
                             <ArrowRight size={13} aria-hidden="true" />
                           </button>}
                           {item.kind === 'new_sign_in' && <button

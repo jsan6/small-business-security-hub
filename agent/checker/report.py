@@ -50,6 +50,11 @@ def build_report(
         _safely("time_machine", macos.TIME_MACHINE.title,
                 lambda: macos.check_time_machine(run, collected_at.astimezone().replace(tzinfo=None))),
         _safely("screen_lock", macos.SCREEN_LOCK.title, lambda: macos.check_screen_lock(run)),
+        _safely("automatic_login", macos.AUTO_LOGIN.title, lambda: macos.check_automatic_login(run)),
+        _safely("guest_account", macos.GUEST.title, lambda: macos.check_guest_account(run)),
+        _safely("sharing_services", macos.SHARING.title, lambda: macos.check_sharing_services(run)),
+        _safely("find_my_mac", macos.FIND_MY.title, lambda: macos.check_find_my_mac(run)),
+        _safely("xprotect", macos.XPROTECT_CHECK.title, lambda: macos.check_xprotect(run, collected_at)),
     ]
 
     def identity(read: Callable[[], str]) -> str:
