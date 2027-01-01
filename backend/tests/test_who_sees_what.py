@@ -56,7 +56,7 @@ ROWS = {
     # Each one's own: nobody else, not even an owner.
     "private": Row(("/guides",), "{day}", ("PUT", "/guides/credit_freeze", {"done": [], "remind_on": None}),
                    ("PUT", "/guides/credit_freeze", {"done": [], "remind_on": "{day}"}),
-                   ("/bad-day", "/bad-day/noticed", "/breach-watch", "/reminders", "/email/settings", "/email/preview.html", "/auth/email", "/auth/two-step", "/auth/sign-ins")),
+                   ("/bad-day", "/bad-day/noticed", "/breach-watch", "/reminders", "/next-step", "/email/settings", "/email/preview.html", "/auth/email", "/auth/two-step", "/auth/sign-ins")),
 }
 # Nothing to show in a table about a home's own data.
 LEFT_OUT = {
