@@ -604,6 +604,8 @@ class ScoreSnapshot(WorkspaceScoped, Base):
     devices_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # None while the Network page has no score.
     network_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # None while too few online accounts are listed.
+    accounts_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class WorkspaceSettings(WorkspaceScoped, Base):

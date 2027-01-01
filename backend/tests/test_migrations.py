@@ -366,3 +366,27 @@ def test_adding_online_accounts_changes_no_other_table():
         assert tables() == before
     finally:
         file_engine.dispose()
+
+
+def test_the_accounts_points_column_leaves_every_score_as_it_was():
+    from sqlalchemy import text
+
+    file_engine, migrate = _own_database()
+    try:
+        migrate("d8b3f6a1c940")
+        with file_engine.begin() as connection:
+            connection.execute(text("INSERT INTO workspaces (id, created_at) VALUES (1, '2026-12-31 00:00:00')"))
+            connection.execute(text("INSERT INTO score_snapshots (workspace_id, recorded_at, score, controls_points, risks_points, actions_points, "
+                                    "network_points) VALUES (1, '2026-12-31 00:00:00', 70, 30, 20, 15, 5)"))
+
+        def rows():
+            with file_engine.connect() as connection:
+                return [dict(row) for row in connection.execute(text("SELECT * FROM score_snapshots")).mappings()]
+
+        before = rows()
+        migrate("b5d2f9a7c314")
+        assert rows() == [{**row, "accounts_points": None} for row in before]
+        migrate("d8b3f6a1c940", down=True)
+        assert rows() == before
+    finally:
+        file_engine.dispose()

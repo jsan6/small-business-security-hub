@@ -45,11 +45,11 @@ def db(engine):
         yield session
 
 
-def snap(db, when, controls, risks, actions, devices_points=None, network_points=None):
+def snap(db, when, controls, risks, actions, devices_points=None, network_points=None, accounts_points=None):
     db.add(models.ScoreSnapshot(
         recorded_at=when, controls_points=controls, risks_points=risks, actions_points=actions,
-        devices_points=devices_points, network_points=network_points,
-        score=controls + risks + actions + (devices_points or 0) + (network_points or 0),
+        devices_points=devices_points, network_points=network_points, accounts_points=accounts_points,
+        score=controls + risks + actions + (devices_points or 0) + (network_points or 0) + (accounts_points or 0),
     ))
     db.flush()
 
@@ -120,8 +120,8 @@ def test_a_busy_month(db):
     assert (month["clear_days"], month["scored_days"]) == (28, 30)
     assert month["top_closers"] == [{"name": "Sam", "closed": 2}, {"name": "Alex", "closed": 1}]
     assert month["end_parts"] == {
-        "score": 75, "controls_points": 40, "risks_points": 20, "actions_points": 15, "devices_points": None, "network_points": None,
-        "controls_max": 60, "risks_max": 25, "actions_max": 15, "devices_max": 0, "network_max": 0,
+        "score": 75, "controls_points": 40, "risks_points": 20, "actions_points": 15, "devices_points": None, "network_points": None, "accounts_points": None,
+        "controls_max": 60, "risks_max": 25, "actions_max": 15, "devices_max": 0, "network_max": 0, "accounts_max": 0,
     }
     assert month["devices_joined_on"] is None
     assert month["complete"] is True and month["through"] == date(2026, 11, 30)
@@ -319,7 +319,7 @@ def test_members_see_summary_figures_only(client):
             assert body["risks_mitigated"] >= 1
             assert set(body) == {
                 "month", "first_month", "complete", "through", "profile", "quiet", "score_start", "score_end",
-                "end_parts", "devices_joined_on", "network_joined_on", "actions_completed", "risks_mitigated", "controls_in_place",
+                "end_parts", "devices_joined_on", "network_joined_on", "accounts_joined_on", "actions_completed", "risks_mitigated", "controls_in_place",
                 "biggest_win", "clear_days", "scored_days", "devices", "top_closers",
             }
             # Never raw audit entries: no emails, addresses or browser details.

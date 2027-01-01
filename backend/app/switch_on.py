@@ -31,7 +31,7 @@ CODE_BEFORE = "254ec08"
 # What the migrations after it have added: whole tables, and columns of older ones.
 # Undoing encryption takes these away first, and checks that nothing else went with them.
 TABLES_SINCE = {"email_codes", "bad_days", "online_accounts"}
-COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}, "score_snapshots": {"network_points"}}
+COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}, "score_snapshots": {"network_points", "accounts_points"}}
 
 NETWORK_TABLES = {"network_devices", "network_door_checks", "network_homes", "network_macs", "network_people", "network_scans", "network_scores"}
 TABLES_SINCE |= NETWORK_TABLES | {"server_door_checks"}
