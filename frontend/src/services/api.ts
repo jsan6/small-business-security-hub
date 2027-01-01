@@ -1671,6 +1671,10 @@ export interface PrivacyFacts {
   reports_kept_per_computer: number
   checks_kept_per_phone: number
   network_device_days: number
+  network_scans_kept: number
+  network_score_days: number
+  downloads_maker_list: boolean
+  downloads_weakness_list: boolean
   backups: {
     built_in: boolean
     daily_kept: number
