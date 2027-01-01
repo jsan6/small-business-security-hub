@@ -118,23 +118,28 @@ def number(checks: list[Check]) -> int | None:
     return round(100 * sum(check.worth * check.share for check in counted) / sum(check.worth for check in counted))
 
 
-def _fixes(answers: dict, devices: list[dict], now: int) -> list[dict]:
-    """What helps most, with what the score would become after it. One of each kind."""
-    def gain(new_answers: dict, new_devices: list[dict]) -> int:
-        return (number(checks_for(new_answers, new_devices)) or 0) - now
+def _fixes(answers: dict, devices: list[dict], now: int) -> tuple[list[dict], int]:
+    """What helps most, with what each adds by itself, one of each kind. And the score once all of them are done."""
+    def after(new_answers: dict, new_devices: list[dict]) -> int:
+        return number(checks_for(new_answers, new_devices)) or 0
 
-    def with_steps(device: dict, steps) -> int:
-        done = {**device, "steps": sorted({*device["steps"], *steps})}
-        return gain(answers, [done if d is device else d for d in devices])
+    def with_device(device: dict, **change):
+        """That one device different, on top of what's different already."""
+        return lambda known, all_of_them: (known, [{**one, **change} if one["id"] == device["id"] else one for one in all_of_them])
 
-    found = [
-        {"key": key, "gain": gain({**answers, key: "yes"}, devices), "device": None}
-        for key in SETUP if answers.get(key) == "no"
-    ]
+    def add(key: str, done, device: dict | None = None) -> None:
+        found.append((after(*done(answers, devices)) - now, done, {
+            "key": key, "device": device and {"id": device["id"], "name": device["called"]},
+        }))
+
+    found: list[tuple] = []
+    for key in SETUP:
+        if answers.get(key) == "no":
+            add(key, lambda known, all_of_them, key=key: ({**known, key: "yes"}, all_of_them))
     if any(d["answer"] not in ("mine", "not_mine") for d in devices):
         # Looked at, with nothing to do afterwards: what it's worth by itself.
-        looked = [{**d, "answer": "mine", "checklist": ()} if d["answer"] not in ("mine", "not_mine") else d for d in devices]
-        found.append({"key": "looked", "gain": gain(answers, looked), "device": None})
+        add("looked", lambda known, all_of_them: (known, [
+            {**d, "answer": "mine", "checklist": ()} if d["answer"] not in ("mine", "not_mine") else d for d in all_of_them]))
     for key, answer in (("not_mine", "not_mine"), ("checklists", "mine")):
         best = None
         for device in (d for d in devices if d["answer"] == answer):
@@ -142,21 +147,22 @@ def _fixes(answers: dict, devices: list[dict], now: int) -> list[dict]:
                 continue  # asleep or out of the house: nothing you can do to it now
             steps = network_steps.NOT_MINE if key == "not_mine" else device["checklist"]
             if left := _steps_left(device, steps):
-                worth = with_steps(device, steps)
+                done = with_device(device, steps=sorted({*device["steps"], *steps}))
+                worth = after(*done(answers, devices))
                 # In a big home one device is worth a point at most: then the one with most left to do.
                 if best is None or (worth, left) > best[0]:
-                    best = (worth, left), {"key": key, "gain": worth, "device": {"id": device["id"], "name": device["called"]}}
+                    best = (worth, left), done, device
         if best:
-            found.append(best[1])
+            add(key, best[1], best[2])
     if weak := next((d for d in devices if _open_weakness(d) and d.get("here", True)), None):
-        settled = {**weak, "weaknesses": {**weak["weaknesses"], "settled": True}}
-        worth = gain(answers, [settled if d is weak else d for d in devices])
-        found.append({"key": "known", "gain": worth, "device": {"id": weak["id"], "name": weak["called"]}})
+        add("known", with_device(weak, weaknesses={**weak["weaknesses"], "settled": True}), weak)
     if ajar := next((d for d in devices if (known := _doors(d)) and known["to_close"] and d.get("here", True)), None):
-        closed = {**ajar, "doors": {"found": {**ajar["doors"]["found"], "to_close": []}}}
-        worth = gain(answers, [closed if d is ajar else d for d in devices])
-        found.append({"key": "ports", "gain": worth, "device": {"id": ajar["id"], "name": ajar["called"]}})
-    return sorted((fix for fix in found if fix["gain"] > 0), key=lambda fix: -fix["gain"])[:FIXES_SHOWN]
+        add("ports", with_device(ajar, doors={"found": {**ajar["doors"]["found"], "to_close": []}}), ajar)
+    shown = sorted((fix for fix in found if fix[0] > 0), key=lambda fix: -fix[0])[:FIXES_SHOWN]
+    together = (answers, devices)
+    for _, done, _ in shown:
+        together = done(*together)
+    return [{**fix, "gain": gain} for gain, _, fix in shown], after(*together)
 
 
 def work_out(answers: dict, devices: list[dict]) -> dict:
@@ -177,9 +183,10 @@ def work_out(answers: dict, devices: list[dict]) -> dict:
                 for check in mine
             ],
         })
+    fixes, after = ([], None) if score is None else _fixes(answers, devices, score)
     return {
         "score": score, "checked": len(counted), "of": len(checks), "needed": max(0, NEEDED - len(counted)),
-        "parts": parts, "fixes": [] if score is None else _fixes(answers, devices, score),
+        "parts": parts, "fixes": fixes, "after": after,
     }
 
 

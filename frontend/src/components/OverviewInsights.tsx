@@ -39,6 +39,7 @@ import ChartProblem from './charts/ChartProblem'
 import Later from './Later'
 import MyTasks from './MyTasks'
 import NextStep from './NextStep'
+import ScoreUp from './ScoreUp'
 import { RiskAging, RiskMatrix } from './RiskCharts'
 import LoadError from './LoadError'
 import { ScoreChart, fetchPagesAhead } from '../utils/parts'
@@ -61,7 +62,7 @@ const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldChe
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 
-type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation' | 'Devices'
+type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation' | 'Devices' | 'Online accounts'
 
 function dateTime(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -144,10 +145,12 @@ function Meter({ value, max }: { value: number; max: number }) {
 
 function ScoreTile({
   score,
+  up,
   history,
   onNavigate,
 }: {
   score: SecurityScore | null
+  up: OverviewData['up']
   history: OverviewData['history']
   onNavigate: (page: Page) => void
 }) {
@@ -279,6 +282,8 @@ function ScoreTile({
         <DeltaIcon size={16} aria-hidden="true" />
         {deltaText}
       </p>
+
+      {up && <ScoreUp now={score.score} up={up} onOpen={onNavigate} />}
 
       <ul className="mt-6 space-y-4">
         {parts.map((part) => (
@@ -858,7 +863,8 @@ export default function OverviewInsights({
         >
           <span className="text-sm text-slate-200">
             {result && (score
-              ? <>Security score <strong className="ml-1 text-lg text-white">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}</>
+              ? <>Security score <strong className="ml-1 text-lg text-white">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}.{result.overview.up && result.overview.up.things.length > 0
+                && <span className="text-slate-400"> {result.overview.up.things.length === 1 ? 'One thing' : `${result.overview.up.things.length} things`} would bring it to {result.overview.up.score}.</span>}</>
               : `No security score yet. ${say('Assess one control', 'Answer one question on the checklist')} to get one.`)}
             {!result && 'Your security score couldn’t be loaded'}
           </span>
@@ -888,7 +894,7 @@ export default function OverviewInsights({
             )}
 
             <div className="grid gap-5 xl:grid-cols-3">
-              <ScoreTile score={result.overview.score} history={result.overview.history} onNavigate={onNavigate} />
+              <ScoreTile score={result.overview.score} up={result.overview.up} history={result.overview.history} onNavigate={onNavigate} />
               <div className="xl:col-span-2">
                 <ScoreViews overview={result.overview} viewer={user.email} onNavigate={onNavigate} />
               </div>

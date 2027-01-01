@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import NullCharacterError, contains, get_db
-from . import backup, db_lock, models, outbox, schemas, score, sealing, usage
+from . import backup, db_lock, models, outbox, schemas, score, score_up, sealing, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -621,7 +621,9 @@ def delete_remediation(
 # -----------------------------------------
 
 @api.get("/overview", response_model=schemas.Overview)
-def overview(days: int = Query(default=365, ge=1, le=3650), db: Session = Depends(get_db)):
+def overview(
+    days: int = Query(default=365, ge=1, le=3650), db: Session = Depends(get_db), user: models.User = Depends(current_user),
+):
     """The security score and its history. See score.py for how it's worked out."""
     # Overdue actions change with the date, not only when data is edited.
     current = score.record(db)
@@ -630,6 +632,7 @@ def overview(days: int = Query(default=365, ge=1, le=3650), db: Session = Depend
     return {
         "score": current.as_dict() if current else None,
         "history": score.history(db, days),
+        "up": score_up.best(db, user, score.facts(db)),
     }
 
 
