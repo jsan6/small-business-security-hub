@@ -315,6 +315,13 @@ export default function OnlineAccounts({ user }: { user: User }) {
         </p>
       )}
 
+      {page && (
+        <p className="max-w-2xl text-xs leading-5 text-slate-400">
+          Once two-step sign-in is answered for three accounts, they count for up to 10 points in the security score. Everyone here sees those
+          points, but not which accounts they come from. What you haven’t checked yet never costs points.
+        </p>
+      )}
+
       {form && page && (
         <AccountForm
           start={form.start}

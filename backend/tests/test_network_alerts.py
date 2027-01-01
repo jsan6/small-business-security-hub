@@ -145,7 +145,7 @@ def test_the_emails_network_line_is_for_owners_and_compares_with_last_week(settl
 
 def test_the_most_each_part_can_be_worth():
     parts = ("controls", "devices", "network", "risks", "actions")
-    worth = {(d, n): tuple(score.maxes(d, n)[part] for part in parts) for d in (False, True) for n in (False, True)}
+    worth = {(d, n): tuple(score.maxes(d, n, False)[part] for part in parts) for d in (False, True) for n in (False, True)}
     assert worth == {
         (False, False): (60, 0, 0, 25, 15), (True, False): (45, 20, 0, 20, 15),
         (False, True): (50, 0, 10, 25, 15), (True, True): (35, 20, 10, 20, 15),

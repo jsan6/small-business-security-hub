@@ -98,4 +98,18 @@ describe('Online accounts', { concurrency: 4 }, () => {
     await page.shows('Its details can’t be read here')
     assert.ok(!(await page.text()).includes('All with two-step sign-in'))
   }))
+
+  test('the security score shows accounts as a part only once they count', () => onPage(() => {}, async (site, page) => {
+    await page.shows('Everyone here sees those points, but not which accounts they come from.')
+    await page.click('Overview', 'aside')
+    await page.shows('Security score')
+    const parts = () => page.run<string[]>(`[...document.querySelectorAll('[aria-labelledby="score-heading"] li')].map((item) => item.innerText.replace(/\\s+/g, ' ')).filter((part) => part.startsWith('Online accounts'))`)
+    assert.deepEqual(await parts(), [])
+    Object.assign(site.answers['/overview'].score, { accounts_points: 8, accounts_max: 10, controls_max: 35 })
+    await page.click('Refresh data')
+    await page.shows('How well the accounts on your list are protected')
+    assert.deepEqual(await parts(), ['Online accounts 8 of 10 How well the accounts on your list are protected'])
+    await page.run(`document.querySelector('[aria-labelledby="score-heading"] summary').click()`)
+    await page.shows('what you haven’t checked yet doesn’t count either way')
+  }))
 })

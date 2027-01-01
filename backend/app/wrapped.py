@@ -8,6 +8,7 @@ recorded for it:
                                  points, after one without (the parts'
                                  maximums change then, see score.py)
     Network joined the score     the same, for the network score
+    Accounts joined the score    the same, for the online accounts
     Actions completed            RemediationAction.completed_at in the month
     Risks mitigated              audit "risk.update" events whose status
                                  changed to mitigated
@@ -48,9 +49,9 @@ _LEVEL_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 _MONTH = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 
 
-def _counted(snapshot: models.ScoreSnapshot) -> tuple[bool, bool]:
-    """Which of the two extra parts it has: devices, the network. They set the scale."""
-    return snapshot.devices_points is not None, snapshot.network_points is not None
+def _counted(snapshot: models.ScoreSnapshot) -> tuple[bool, bool, bool]:
+    """Which of the extra parts it has: devices, the network, accounts. They set the scale."""
+    return snapshot.devices_points is not None, snapshot.network_points is not None, snapshot.accounts_points is not None
 
 
 def _maxes(snapshot: models.ScoreSnapshot) -> dict[str, int]:
@@ -62,6 +63,7 @@ def _parts(snapshot: models.ScoreSnapshot) -> dict[str, int | None]:
         "controls": snapshot.controls_points,
         "devices": snapshot.devices_points,
         "network": snapshot.network_points,
+        "accounts": snapshot.accounts_points,
         "risks": snapshot.risks_points,
         "actions": snapshot.actions_points,
     }
@@ -161,7 +163,7 @@ def _biggest_rise(before, during, month: Month) -> dict | None:
     best = None
     previous = before
     for snapshot in during:
-        # A change of scale (devices or the network joining or leaving) isn't a win or a loss.
+        # A change of scale (devices, the network or accounts joining or leaving) isn't a win or a loss.
         same_scale = previous is not None and _counted(previous) == _counted(snapshot)
         if same_scale and snapshot.score > previous.score:
             rise = snapshot.score - previous.score
@@ -261,7 +263,7 @@ def build(db: Session, month: Month) -> dict:
                 key = item.control_key if item else f"#{event.entity_id}"
             controls.add(str(key).upper())
 
-    joined = {part: _joined(before, during, part) for part in ("devices", "network")}
+    joined = {part: _joined(before, during, part) for part in ("devices", "network", "accounts")}
     win = _biggest_rise(before, during, month)
     if win is None and mitigated_ids:
         risks = db.scalars(select(models.Risk).where(
@@ -287,11 +289,13 @@ def build(db: Session, month: Month) -> dict:
             "actions_points": end.actions_points,
             "devices_points": end.devices_points,
             "network_points": end.network_points,
+            "accounts_points": end.accounts_points,
             "controls_max": maxes["controls"],
             "risks_max": maxes["risks"],
             "actions_max": maxes["actions"],
             "devices_max": maxes["devices"],
             "network_max": maxes["network"],
+            "accounts_max": maxes["accounts"],
         }
 
     return {

@@ -30,6 +30,12 @@ else moves:
 
     Network       up to 10  A tenth of the network score.
 
+The online accounts do the same once three of them say whether two-step
+sign-in is on (account_score.py). Controls makes room for these as well, so
+with everything it's up to 25:
+
+    Accounts      up to 10  A tenth of the accounts' score.
+
 There's no score until at least one control has been assessed, so an empty
 workspace doesn't look partly secure.
 
@@ -47,7 +53,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
-from . import ages, mobile_checks, models, network_score, tenancy
+from . import account_score, ages, mobile_checks, models, network_score, tenancy
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
@@ -88,17 +94,18 @@ ACTIONS_MAX = 15
 # The parts' maximums once device checks count (see the docstring).
 WITH_DEVICES_MAX = {"controls": 45, "devices": 20, "risks": 20, "actions": 15}
 
-# What the network score is worth here. Controls gives it up.
+# What the network score and the accounts' score are worth here. Controls gives it up.
 NETWORK_MAX = 10
+ACCOUNTS_MAX = 10
 
 
-def maxes(devices: bool, network: bool) -> dict[str, int]:
-    """What each part can be worth, by which of the two extra parts count."""
+def maxes(devices: bool, network: bool, accounts: bool) -> dict[str, int]:
+    """What each part can be worth, by which of the three extra parts count."""
     base = WITH_DEVICES_MAX if devices else {
         "controls": CONTROLS_MAX, "devices": 0, "risks": RISKS_MAX, "actions": ACTIONS_MAX,
     }
-    worth = NETWORK_MAX if network else 0
-    return {**base, "controls": base["controls"] - worth, "network": worth}
+    extra = {"network": NETWORK_MAX if network else 0, "accounts": ACCOUNTS_MAX if accounts else 0}
+    return {**base, **extra, "controls": base["controls"] - sum(extra.values())}
 
 CONTROL_CREDIT = {"in_place": 1.0, "needs_improvement": 0.5}
 RISK_COST = {"critical": 10, "high": 10, "medium": 5, "low": 2}
@@ -120,6 +127,7 @@ _SCORED_MODELS = (
     models.MobileDevice,
     models.MobileCheck,
     models.NetworkScore,
+    models.OnlineAccount,
 )
 
 
@@ -168,6 +176,9 @@ class Score:
     network_points: int | None = None
     network_max: int = 0
     network_score: int | None = None
+    # None until enough accounts are listed with an answer. No counts: a member sees only their own accounts.
+    accounts_points: int | None = None
+    accounts_max: int = 0
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -280,7 +291,9 @@ def compute(
     self_devices, self_done, self_not_done, self_stale = _self_checks(db, now)
     counted_weight = checks_passed + checks_failed + SELF_CHECK_WEIGHT * (self_done + self_not_done)
     network = _network(db)
-    most = maxes(devices=bool(counted_weight), network=network is not None)
+    accounts = account_score.latest(db)
+    most = maxes(devices=bool(counted_weight), network=network is not None, accounts=accounts is not None)
+    accounts_points = None if accounts is None else round(most["accounts"] * accounts / 100)
     network_points = None if network is None else round(most["network"] * network / 100)
     if counted_weight:
         passed_weight = checks_passed + SELF_CHECK_WEIGHT * self_done
@@ -311,7 +324,7 @@ def compute(
     actions_points = max(0, most["actions"] - OVERDUE_COST * overdue)
 
     return Score(
-        score=controls_points + (devices_points or 0) + (network_points or 0) + risks_points + actions_points,
+        score=controls_points + (devices_points or 0) + (network_points or 0) + (accounts_points or 0) + risks_points + actions_points,
         controls_points=controls_points,
         risks_points=risks_points,
         actions_points=actions_points,
@@ -338,6 +351,8 @@ def compute(
         network_points=network_points,
         network_max=most["network"],
         network_score=network,
+        accounts_points=accounts_points,
+        accounts_max=most["accounts"],
     )
 
 
@@ -354,11 +369,11 @@ def record(db: Session, today: date | None = None) -> Score | None:
     ).first()
     parts = (
         current.score, current.controls_points, current.risks_points,
-        current.actions_points, current.devices_points, current.network_points,
+        current.actions_points, current.devices_points, current.network_points, current.accounts_points,
     )
     if last and (
         last.score, last.controls_points, last.risks_points,
-        last.actions_points, last.devices_points, last.network_points,
+        last.actions_points, last.devices_points, last.network_points, last.accounts_points,
     ) == parts:
         return current
 
@@ -369,6 +384,7 @@ def record(db: Session, today: date | None = None) -> Score | None:
         actions_points=current.actions_points,
         devices_points=current.devices_points,
         network_points=current.network_points,
+        accounts_points=current.accounts_points,
     ))
     return current
 

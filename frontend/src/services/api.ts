@@ -970,6 +970,9 @@ export interface SecurityScore {
   network_max: number
   /** The network score itself, out of 100. */
   network_score: number | null
+  /** null until enough online accounts are listed (accounts_max is then 0). */
+  accounts_points: number | null
+  accounts_max: number
 }
 
 export interface ScorePoint {
@@ -1066,7 +1069,7 @@ export async function restoreAllReminders(): Promise<void> {
 // Security Wrapped (a month in summary; backend/app/wrapped.py)
 // -----------------------------------------
 
-export type ScorePart = 'controls' | 'devices' | 'network' | 'risks' | 'actions'
+export type ScorePart = 'controls' | 'devices' | 'network' | 'accounts' | 'risks' | 'actions'
 
 export interface WrappedParts {
   score: number
@@ -1075,11 +1078,13 @@ export interface WrappedParts {
   actions_points: number
   devices_points: number | null
   network_points: number | null
+  accounts_points: number | null
   controls_max: number
   risks_max: number
   actions_max: number
   devices_max: number
   network_max: number
+  accounts_max: number
 }
 
 export type WrappedWin =
@@ -1099,6 +1104,7 @@ export interface Wrapped {
   end_parts: WrappedParts | null
   devices_joined_on: string | null
   network_joined_on: string | null
+  accounts_joined_on: string | null
   actions_completed: number
   risks_mitigated: number
   controls_in_place: number

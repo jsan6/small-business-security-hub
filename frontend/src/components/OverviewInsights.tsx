@@ -219,6 +219,16 @@ function ScoreTile({
             detail: `A tenth of your network score (${score.network_score} of 100)`,
           },
         ]),
+    ...(score.accounts_points === null
+      ? []
+      : [
+          {
+            name: 'Online accounts',
+            value: score.accounts_points,
+            max: score.accounts_max,
+            detail: 'How well the accounts on your list are protected',
+          },
+        ]),
     {
       name: 'Open risks',
       value: score.risks_points,
@@ -296,7 +306,7 @@ function ScoreTile({
             <p>
               <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the
               Devices page, its checks become a part of their own, worth up to 20 points, and the other parts make
-              room for it ({say('Controls', 'Checklist')} {score.network_points === null ? 45 : 35}, Open risks 20).
+              room for it ({say('Controls', 'Checklist')} {45 - score.network_max - score.accounts_max}, Open risks 20).
             </p>
           ) : (
             <p>
@@ -309,6 +319,13 @@ function ScoreTile({
             <p>
               <strong className="font-semibold text-white">Network (up to {score.network_max}):</strong> a tenth of
               the score on the Network page. Controls makes room for it.
+            </p>
+          )}
+          {score.accounts_points !== null && (
+            <p>
+              <strong className="font-semibold text-white">Online accounts (up to {score.accounts_max}):</strong> mostly
+              two-step sign-in, then recovery details and saved codes. Important accounts weigh more, and what you haven’t
+              checked yet doesn’t count either way. {say('Controls', 'Checklist')} makes room for it.
             </p>
           )}
           <p>

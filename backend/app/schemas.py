@@ -695,6 +695,9 @@ class SecurityScore(BaseModel):
     network_points: int | None = None
     network_max: int = 0
     network_score: int | None = None
+    # None until enough online accounts are listed (account_score.py).
+    accounts_points: int | None = None
+    accounts_max: int = 0
 
 
 class ScorePoint(BaseModel):
@@ -880,18 +883,20 @@ class WrappedParts(BaseModel):
     actions_points: int
     devices_points: int | None
     network_points: int | None
+    accounts_points: int | None
     controls_max: int
     risks_max: int
     actions_max: int
     devices_max: int
     network_max: int
+    accounts_max: int
 
 
 class WrappedWin(BaseModel):
     kind: Literal["score_rise", "risk_mitigated"]
     # score_rise
     rise: int | None = None
-    part: Literal["controls", "devices", "network", "risks", "actions"] | None = None
+    part: Literal["controls", "devices", "network", "accounts", "risks", "actions"] | None = None
     on: date | None = None
     # risk_mitigated
     title: str | None = None
@@ -923,6 +928,7 @@ class WrappedRead(BaseModel):
     devices_joined_on: date | None
     # The same for the network score.
     network_joined_on: date | None
+    accounts_joined_on: date | None
     actions_completed: int
     risks_mitigated: int
     controls_in_place: int
