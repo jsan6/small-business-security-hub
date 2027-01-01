@@ -51,7 +51,7 @@ describe('Household words', { concurrency: 4 }, () => {
       try {
         await page.open(site.url)
         await page.click(menu, 'aside')
-        await page.until('the page to load', async () => !/Loading/.test(await page.text()))
+        await page.until('the page to load', async () => !/Loading|Opening…/.test(await page.text()))
         for (const name of clicks) await page.click(name, 'main')
         const office = [...new Set((await everything(page)).filter((line) => OFFICE_WORDS.test(line.replace(EVERYDAY, ''))))]
         assert.deepEqual(office, [])
