@@ -8,9 +8,9 @@
 To be on it needs both BREACH_ALERTS=on and HIBP_API_KEY (a paid key: docs/plans/breach-alerts.md).
 
 What leaves this server: the watched address itself, over HTTPS, to Have I Been
-Pwned's API, at most once a day. Nothing says whose it is. Only addresses that
-someone agreed to, one by one, and only their own: Have I Been Pwned's terms
-don't allow looking up people who didn't ask.
+Pwned's API, once a day, and again an hour later only if there was no answer.
+Nothing says whose it is. Only addresses that someone agreed to, one by one, and
+said are theirs: Have I Been Pwned's terms don't allow looking up people who didn't ask.
 https://haveibeenpwned.com/API/v3 and https://haveibeenpwned.com/TermsOfUse
 
 What it found before you started is shown, but only newer breaches ring the
