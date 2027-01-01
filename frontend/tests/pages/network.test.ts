@@ -1369,7 +1369,7 @@ describe('“Set it up safely”', { concurrency: 4 }, () => {
 
   test('opening it right after closing it keeps it open, and Escape closes it', () => onNetwork(() => {}, async (page) => {
     const open = () => page.run<boolean>(`Boolean(document.querySelector('dialog[open]'))`)
-    await page.click('Asset Inventory', 'aside')
+    await page.click('Things you own', 'aside')
     await page.click('Just bought something?')
     await page.shows('What is it?')
     await page.run(`document.querySelector('dialog button[aria-label=Close]').click()
