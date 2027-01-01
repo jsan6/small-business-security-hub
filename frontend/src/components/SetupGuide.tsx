@@ -25,19 +25,29 @@ export default function SetupGuide({ guide, name, done = [], onTick, onClose }: 
   const count = steps.filter((step) => isDone(step.title, step.key)).length
 
   useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal()
+    const shown = dialog.current
+    const before = document.activeElement
+    if (shown && !shown.open) shown.showModal()
+    return () => {
+      shown?.close()
+      if (before instanceof HTMLElement && before.isConnected) before.focus()
+    }
   }, [])
 
   return (
     <dialog
       ref={dialog}
       aria-labelledby={headingId}
-      onClose={onClose}
+      // Not onClose: the browser tells that a moment later, when the next guide may already be open.
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
       className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-xl border border-slate-700 bg-[#0d1524] p-5 text-slate-200 wrap-anywhere backdrop:bg-black/70"
     >
       <div className="flex items-start justify-between gap-3">
         <h2 id={headingId} className="text-lg font-semibold text-white">Set {name ? `up ${name}` : 'it up'} safely</h2>
-        <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="-m-1 rounded-lg p-2 text-slate-400 hover:bg-slate-800"><X size={18} aria-hidden="true" /></button>
+        <button type="button" onClick={onClose} aria-label="Close" className="-m-1 rounded-lg p-2 text-slate-400 hover:bg-slate-800"><X size={18} aria-hidden="true" /></button>
       </div>
       <label htmlFor={kindId} className="mt-4 block text-sm font-medium">What is it?</label>
       <select
@@ -83,7 +93,7 @@ export default function SetupGuide({ guide, name, done = [], onTick, onClose }: 
           </p>
         </>
       )}
-      <button type="button" onClick={() => dialog.current?.close()} className="mt-4 rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium hover:border-cyan-400">Close</button>
+      <button type="button" onClick={onClose} className="mt-4 rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium hover:border-cyan-400">Close</button>
     </dialog>
   )
 }
