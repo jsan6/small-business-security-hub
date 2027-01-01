@@ -1,6 +1,26 @@
 # Status
 
-What's built, what isn't, and what to finish before launch. Checked against the code (not notes) on 2026-12-28, at main `5c94f2e`, and updated on 2026-12-30 with PRs #70 to #99. Tick items off as they're done.
+What's built, what isn't, and what to finish before launch. Checked against the code (not notes) on 2026-12-28, at main `5c94f2e`, and updated on 2027-01-01 with PRs #70 to #173. Tick items off as they're done.
+
+## What changed from 2026-12-31 to 2027-01-01 (PRs #101 to #173)
+
+| Part | What | PRs |
+|---|---|---|
+| Sign-in and copies of your data | Tries are counted first, backups and exports ask for the password, exact versions of every package | #102 to #104, #127, #128 |
+| **Network** | Scanning your own Wi-Fi from a Mac, who knows which device, next steps, open doors, known weaknesses, a map, and help with what you don't recognize | #106 to #125, #129 to #134, #156, #159 |
+| **Online accounts** | The list, its part of the score, phone company locks, breach alerts (switched off) | #136 to #138, #140, #141 |
+| **Guides** | Credit freeze, harder to find, emergency kit, calendar, someone leaving, answers for a client | #144 to #147, #149, #151 |
+| People | A helper from outside, and a page that says who sees what | #142, #162 |
+| Devices | Setting up something new safely, known weaknesses in apps, folded when all is well, one place to find them | #135, #148, #153, #161 |
+| Messages and certificates | Paste a message to check it, and a warning before a certificate runs out | #143, #150 |
+| **One thing at a time** | One next step on the Overview, groups in the menu, what the score means, the first five minutes in half the presses | #158, #160, #163, #169 |
+| Words and speed | Households read their own page names everywhere. Every page answers in under 300 ms with ten times the data | #152, #154, #172 |
+| Security review | [Threat model](threat-model.md), and what it found fixed. An address has to be confirmed before it's used | #166, #168 |
+| Easier to use | Bigger buttons on phones, and the keyboard never loses its place | #170 |
+| Backup drill | A damaged, empty or missing database can be restored, and a power cut is survived | #171 |
+| Help | A help page for everything in the menu, and the [launch plan](launch-plan.md) | #173 |
+
+These bring 15 migrations. Apply them with `test-migration`, then `apply-migrations` ([guide](GUIDE.md)).
 
 ## What changed on 2026-12-30 (PRs #70 to #99)
 
@@ -36,7 +56,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Feature | Asked for | Built | Missing | Tests |
 |---|---|---|---|---|
 | Domain check | Check a domain's email and website security | Yes. Basic check for any domain: SPF, DMARC, DKIM, HTTPS, redirect, certificate expiry, security headers, DNSSEC (information only). Full check for domains verified by DNS: a fixed list of exposed paths such as `/.env`, `/.git/HEAD` and `/wp-admin`. A domain score and a history of results | Never run against a real domain; every test uses a fake network | Yes, 126 |
-| Offboarding checklist | A checklist for when someone leaves | Partly. Owners can deactivate, remove or reset a person, which signs them out at once. The business checklist asks whether "a documented offboarding step" exists | A guided checklist when someone leaves: accounts to revoke, devices to recover, shared passwords to change, their phones and computers to reassign | For deactivating and removing only |
+| Offboarding checklist | A checklist for when someone leaves | Yes, as **Someone is leaving** under Guides (PR #149): what to take back from them, and deactivating their account | Nothing known | Yes |
 | Two-step sign-in and passkeys | A code or passkey as well as the password | Two-step sign-in: **done** (PR #42), tested by hand on an iPhone with Apple Passwords 2026-12-29, including setting up on the phone itself, coming back after a reload, copying over plain http, Download and Print. Passkeys: not built. Two-step uses an authenticator app (TOTP) and 10 one-time recovery codes; optional, with a bell reminder. Asked for on sign-in, password change, deleting, leaving, turning it off and new codes. Owners can turn it off for a member; `manage disable-two-step` for the server's runner. A bell alert when the password is right but the code isn't | **Passkeys: still to do.** **The secret is stored encrypted.** The halfway ticket and code limits are in memory (one process) | Yes, 35 (mutation-checked), plus 5 frontend tests for copying |
 | Tamper-evident audit log | An audit log that shows if it's been changed | No. The audit log is a plain table. The app can only read it and export it to CSV, with no route to edit or delete entries, but anyone with the database file could change it unnoticed | Hash-chaining or signing entries, and a check that the chain is intact | 8 tests for logging; none for tamper evidence |
 | Leaked-password check | Refuse passwords known from data breaches | Yes. Every place a password is set checks Have I Been Pwned's range API (only a 5-character hash prefix is sent). An outage lets the password through with a logged warning. After sign-in, a banner asks people with a leaked existing password to change it | The banner's answer is in memory (one process only). Tried by hand against the real service 2026-12-28 | Yes, 32 (mutation-checked) |
@@ -80,16 +100,16 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 
 ## Fix before deploy
 
-The order and the rest of the list are in [the first deploy plan](plans/first-deploy.md).
+The order is in [the first deploy plan](plans/first-deploy.md), and what has to be true before strangers can sign up is in [the launch plan](launch-plan.md).
 
 **Still to do:**
 
 - [ ] **The visitor's real address.** Some hosts send it in a header the app doesn't read, and then everyone shares one limit on wrong passwords
-- [ ] **A recipe for building the server,** with exact versions of the Python packages
+- [ ] **A recipe for building the server.** The exact versions of the Python packages are fixed (PR #104)
 - [x] **Many wrong passwords at the same instant.** They're counted after they're checked, so a burst gets more tries than the limit. Fixed in PR #102, merged on 2026-12-31
 - [ ] **On a new server, whoever comes first can make the first account.** For now: make yours straight away, and check that it's the only one
 - [ ] **Someone can be kept out** by 5 wrong passwords typed for their email. Kept as it is for now (Josh, 2026-12-31). Look at it again before deploying
-- [ ] **Creating an account says when an email is taken.** Fix it before deploying (Josh, 2026-12-31)
+- [ ] **Creating an account says when an email is taken.** It no longer says so in words (PR #128), but being refused is still a hint. [The plan](plans/sign-up-with-a-code.md) closes it
 
 Found 2026-12-29 and fixed 2026-12-30: the next three.
 
@@ -155,11 +175,11 @@ Decided 2026-12-28. Each step is planned and agreed before it starts.
 5. ~~Step 7: encrypt sensitive data~~ Built: the key (PR #52), encrypting and reading, changing a key and recovering from a lost one, and switching it on. After it's applied: [clear out the old copies](#clear-out-the-old-database-copies-and-backups), then [set up two-step again](#set-up-two-step-again-after-the-clean-up)
 6. ~~Email sending, and "Forgot your password?" with an emailed code~~ Built (PRs #63 to #66), tested by hand. Left: a domain and the email provider, with the first deploy
 7. Time limits for the data in [Kept with no time limit](#kept-with-no-time-limit): [planned](plans/retention.md), waiting for decisions
-8. A short "Welcome to Security Hub!" walkthrough on first sign-in: [planned](plans/welcome-walkthrough.md), waiting for decisions
+8. ~~A short welcome on first sign-in~~ Done another way: one next step on the Overview, and a shorter start (PRs #158 and #169)
 9. Everything in [Fix before deploy](#fix-before-deploy), then deploy, following [the plan](plans/first-deploy.md) and [deploy.md](deploy.md)
 10. The [iPhone app](plans/iphone-app.md), the next platform after the Mac
 
-Later: passkeys, a tamper-evident audit log, an offboarding checklist, policy templates, and the notice period below.
+Later: passkeys, a tamper-evident audit log, policy templates, and the notice period below.
 
 ### To build later (recorded, not started)
 
@@ -181,7 +201,7 @@ Later: passkeys, a tamper-evident audit log, an offboarding checklist, policy te
 
 - **A notice period before deleting a shared workspace.** When an owner deletes a workspace with other members: tell the members (in the app, and by email once email works), give them a few days (e.g. 7) to download their own data, and let the owner cancel during that time. Then delete as now. Needs a scheduled deletion (a small migration) and a notice.
 - **Time limits** for the data in the next section.
-- **From the security review (PR #90), not started:** ask for the password again before restoring a backup; a "view only" role, because any member can delete shared records; end a sign-in that hasn't been used for a while; exact versions of the Python packages. Each is in the PR or waits for a decision.
+- **From the security review (PR #90), not started:** a "view only" role, because any member can delete shared records; end a sign-in that hasn't been used for a while. Each is in the PR or waits for a decision.
 
 ## Kept with no time limit
 

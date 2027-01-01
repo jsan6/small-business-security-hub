@@ -21,6 +21,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
+    // The help pages are in docs/help. Nothing else outside this folder: the database is next door.
+    fs: { allow: ['.', '../docs/help'] },
     proxy: apiProxy,
   },
   preview: {

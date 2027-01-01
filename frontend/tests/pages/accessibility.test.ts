@@ -125,6 +125,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
     ['the first account', '', (site: Site) => { site.answers['/auth/status'].setup_required = true }],
     ['a forgotten password', '', (site: Site) => { site.answers['/auth/status'].reset_by_email = 'sent' }],
     ['privacy', 'privacy', () => {}],
+    ['help', 'help', () => {}],
   ] as [string, string, (site: Site) => void][]) {
     for (const width of [undefined, 390]) {
       test(`Before signing in, ${what}${width ? ' on a phone' : ''}: names, headings, contrast and sizes`, async () => {

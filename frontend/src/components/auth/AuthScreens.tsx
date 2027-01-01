@@ -13,6 +13,7 @@ import {
   login,
   logout,
   needsTwoStep,
+  HELP_PATH,
   PRIVACY_PATH,
   setupOwner,
   signUp,
@@ -54,6 +55,10 @@ export function AuthLayout({
         <p className="mt-6 text-center text-xs">
           <a href={PRIVACY_PATH} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
             Privacy
+          </a>
+          <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
+          <a href={HELP_PATH} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+            Help
           </a>
         </p>
       </main>

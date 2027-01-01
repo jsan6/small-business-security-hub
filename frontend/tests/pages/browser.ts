@@ -65,7 +65,7 @@ export async function startSite() {
     const trouble = [...files].find(([start]) => name.startsWith(start))?.[1]
     if (trouble === 'missing') return void response.writeHead(404).end()
     await trouble
-    const file = normalize(join(DIST, ['/', '/privacy', '/hacked'].includes(pathname) ? 'index.html' : pathname))
+    const file = normalize(join(DIST, ['/', '/privacy', '/hacked', '/help'].includes(pathname) ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
     const content = readFileSync(file)
