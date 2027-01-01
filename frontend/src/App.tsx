@@ -49,6 +49,7 @@ import {
   type User,
   PRIVACY_PATH,
   requestErrorMessage,
+  type ReminderPage,
 } from './services/api'
 import type { Answers } from './data/badDay'
 import SendFeedback from './components/SendFeedback'
@@ -384,6 +385,17 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
   function openBackups() {
     openAccountSection('backups-heading')
+  }
+
+  /** For the bell and the next step. Some go straight to their section of the Account page; Wrapped opens over the page. */
+  function openFromReminder(page: ReminderPage) {
+    if (page === 'Account') openBackups()
+    else if (page === 'Two-step sign-in') openAccountSection('two-step-heading')
+    else if (page === 'Family helper') openAccountSection('helpers-heading')
+    else if (page === 'Your email address') openAccountSection('email-address-heading')
+    else if (page === 'Change password') openPasswordForm()
+    else if (page === 'Wrapped') setWrappedOpen(true)
+    else setActivePage(page)
   }
   const loading = useLoading(LOAD_FAILED)
   const { attempt, loaded, failed } = loading
@@ -738,7 +750,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               <SendFeedback page={activePage} />
               <button
                 onClick={loadData}
-                className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="flex size-11 items-center justify-center rounded-lg border border-slate-700 lg:size-9 text-slate-400 hover:bg-slate-800 hover:text-white"
                 title="Refresh data"
                 aria-label="Refresh data"
               >
@@ -746,17 +758,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               </button>
               <ReminderBell
                 refreshKey={refreshKey}
-                // Backup and two-step reminders go straight to their section of the Account page;
-                // Wrapped opens over the page.
-                onNavigate={(page) =>
-                  page === 'Account' ? openBackups()
-                    : page === 'Two-step sign-in' ? openAccountSection('two-step-heading')
-                    : page === 'Family helper' ? openAccountSection('helpers-heading')
-                    : page === 'Your email address' ? openAccountSection('email-address-heading')
-                    : page === 'Change password' ? openPasswordForm()
-                    : page === 'Wrapped' ? setWrappedOpen(true)
-                    : setActivePage(page)
-                }
+                onNavigate={openFromReminder}
                 onHacked={() => openBadDay(NOT_ME)}
               />
               {savedWorkspace && <div className="hidden items-center gap-2 sm:flex">
@@ -850,15 +852,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
                 {loading.ready && (
                 <>
-                {!empty && user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
-
                 <OverviewInsights
                   refreshKey={refreshKey}
                   onNavigate={setActivePage}
                   user={user}
                   onChanged={loadData}
                   onOpenWrapped={() => setWrappedOpen(true)}
-                />
+                  onOpenStep={openFromReminder}
+                  onHacked={() => openBadDay(NOT_ME)}
+                >
+                {!empty && user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
 
                 {/* All zeros at first, so they'd only make a new person scroll. */}
                 {!empty && (
@@ -935,6 +938,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </section>
                 </>
                 )}
+                </OverviewInsights>
                 </>
                 )}
               </>
