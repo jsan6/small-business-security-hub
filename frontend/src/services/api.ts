@@ -1279,6 +1279,8 @@ export interface Domain {
   latest_scan: DomainScan | null
   /** Oldest first, up to 100. */
   history: DomainScanSummary[]
+  /** While an owner has its certificate watched. */
+  certificate_watch?: { checked_at: string | null; expires_at: string | null; problem: 'not_valid' | 'no_answer' | 'refused' | null } | null
 }
 
 // A check can take up to about 25 seconds (several lookups and requests run side by side).
@@ -1325,6 +1327,12 @@ export const setServerDoors = (id: number, shouldBeOpen: number[]) =>
 /** Owners only. Looks for this workspace's TXT record at the domain. */
 export async function verifyDomain(id: number): Promise<Domain> {
   const response = await api.post<Domain>(`/domains/${id}/verify`, undefined, { timeout: DOMAIN_CHECK_TIMEOUT_MS })
+  return response.data
+}
+
+/** Owners only, for a verified domain: look at its certificate by itself. */
+export async function watchCertificate(id: number, on: boolean): Promise<Domain> {
+  const response = await api.put<Domain>(`/domains/${id}/certificate-watch`, { on })
   return response.data
 }
 

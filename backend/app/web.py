@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from . import backup, bad_day, breach_watch, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 from .guards import ONE_ADDRESS
-from . import app_watch, makers, network, weaknesses
+from . import app_watch, certificate_watch, makers, network, weaknesses
 
 logger = logging.getLogger("security_hub")
 
@@ -78,6 +78,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
                 await run_in_threadpool(weaknesses.update)
         except Exception:
             logger.exception("Updating the list of known weaknesses failed")
+
+        try:
+            # Certificates of verified domains, where an owner asked for that (certificate_watch.py).
+            await run_in_threadpool(certificate_watch.run_due)
+        except Exception:
+            logger.exception("Looking at certificates failed")
 
         try:
             # Two-step setups abandoned for over 15 minutes lose their unused secret.

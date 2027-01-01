@@ -500,3 +500,25 @@ def test_adding_leavings_changes_no_other_table():
         assert tables() == before
     finally:
         file_engine.dispose()
+
+
+def test_adding_certificate_watches_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("b9e2c7a5d148")
+        before = tables()
+        migrate("d7c1f4b8e362")
+        after = tables()
+        assert set(after.pop("certificate_watches")) == {
+            "id", "workspace_id", "domain_id", "checked_at", "expires_at", "problem", "next_at"}
+        assert after == before
+        migrate("b9e2c7a5d148", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()

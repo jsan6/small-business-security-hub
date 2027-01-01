@@ -521,6 +521,7 @@ READABLE = {
     "reminder_states": "key",
     "guide_progress": "guide",
     "calendar_items": "key",
+    "certificate_watches": "problem",
     "devices": "name platform model os_name os_version",
     "device_reports": "checker_version os_version",
     "invites": "role label",
