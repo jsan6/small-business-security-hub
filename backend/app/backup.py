@@ -88,9 +88,14 @@ def database_path() -> Path:
     return Path(engine.url.database).resolve()
 
 
-def backup_dir() -> Path:
+def _backup_folder() -> Path:
+    """Where backups go. It may not be there yet."""
     configured = os.getenv("BACKUP_DIR")
-    path = Path(configured).expanduser() if configured else database_path().parent / "backups"
+    return Path(configured).expanduser() if configured else database_path().parent / "backups"
+
+
+def backup_dir() -> Path:
+    path = _backup_folder()
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path.resolve()
 
@@ -126,8 +131,11 @@ def _sort_key(info: BackupInfo):
 
 
 def list_backups() -> list[BackupInfo]:
-    """All backups, newest first."""
-    found = (_info(path) for path in backup_dir().iterdir())
+    """All backups, newest first. Only looks: a folder that isn't there isn't made."""
+    folder = _backup_folder()
+    if not folder.is_dir():
+        return []
+    found = (_info(path) for path in folder.resolve().iterdir())
     return sorted((info for info in found if info), key=_sort_key, reverse=True)
 
 
