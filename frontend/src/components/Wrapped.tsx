@@ -43,6 +43,7 @@ const BACKGROUNDS: Record<ScoreBand | 'none', [string, string]> = {
 const PART_NAMES: Record<ScorePart, string> = {
   controls: 'your checklist',
   devices: 'your devices',
+  network: 'your network',
   risks: 'closing open risks',
   actions: 'following through on actions',
 }
@@ -186,9 +187,10 @@ function buildCards({ data, quest, say }: CardContext): Card[] {
     const changeText =
       change === null ? '' : change > 0 ? `Up ${plural(change, 'point')}` : change < 0 ? `Down ${plural(-change, 'point')}` : 'Held steady'
     const calm = data.quiet && end !== null ? `A calm month. Your fortress held at ${end}.` : ''
-    const joined = data.devices_joined_on
-      ? `Devices joined your score on ${shortDate(data.devices_joined_on)}, so its parts were rescaled then.`
-      : ''
+    const joined = [
+      data.devices_joined_on && `Devices joined your score on ${shortDate(data.devices_joined_on)}, so its parts were rescaled then.`,
+      data.network_joined_on && `Your network joined your score on ${shortDate(data.network_joined_on)}, so its parts were rescaled then.`,
+    ].filter(Boolean).join(' ')
     let alt = `${title}. `
     if (start !== null && end !== null) alt += `Score ${start} at the start, ${end} at the end: ${changeText}, ${SCORE_BAND_LABELS[band!]}. `
     else if (end !== null) alt += `Your first score: ${end}, ${SCORE_BAND_LABELS[band!]}. `

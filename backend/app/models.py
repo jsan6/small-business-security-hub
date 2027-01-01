@@ -602,6 +602,8 @@ class ScoreSnapshot(WorkspaceScoped, Base):
     actions_points: Mapped[int] = mapped_column(Integer, nullable=False)
     # None while no device's checks count towards the score.
     devices_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # None while the Network page has no score.
+    network_points: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class WorkspaceSettings(WorkspaceScoped, Base):

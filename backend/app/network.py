@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import makers, models, network_types, sealing
+from . import makers, models, network_types, score, sealing
 
 SCAN_EVERY = timedelta(hours=6)
 SCAN_EVERY_FIRST_DAY = timedelta(hours=2)   # while fewer were found than you said
@@ -316,6 +316,7 @@ def turn_off(db: Session) -> None:
     """Forget everything, and tell each Mac to stop the next time it asks."""
     for model in (models.NetworkDevice, models.NetworkPerson, models.NetworkScan, models.NetworkScore):
         db.execute(delete(model))
+    score.changed(db)  # it was a part of the overall score
     # asked_at stays, so turning it off and on doesn't get around the five minutes.
     db.execute(update(models.NetworkHome).values(
         agreed_at=None, agreed_by_user_id=None, device_id=None, first_scan_at=None, answers=None, answered_at=None,

@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Wifi,
   X,
 } from 'lucide-react'
 
@@ -55,6 +56,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Change password': 'Change password',
   'Your email address': 'Your email address',
   Overview: 'Overview',
+  Network: 'Network',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
@@ -77,6 +79,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   new_sign_in: LogIn,
   bad_day: LifeBuoy,
   email_unconfirmed: AtSign,
+  network_new: Wifi,
 }
 
 /** These ask a question, so putting them away is an answer: its button, and what's said after. */

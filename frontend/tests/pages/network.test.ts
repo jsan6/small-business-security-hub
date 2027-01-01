@@ -741,3 +741,36 @@ describe('Network, the score', { concurrency: 4 }, () => {
     assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { admin_password: 'yes' } }, { answers: { guest: 'unknown' } }])
   }))
 })
+
+describe('Outside the Network page', { concurrency: 4 }, () => {
+  const found = {
+    key: 'network:device:9:new', kind: 'network_new', severity: 'warning', title: 'New device on your Wi-Fi: do you recognize it?',
+    detail: 'Porch Cam, first seen Dec 30, 2026. Open Network to say whether it’s yours.', page: 'Network', on: '2026-12-30',
+  }
+
+  test('a new device in the bell leads to the Network page', () => onNetwork((_network, site) => {
+    site.answers['/reminders'] = { items: [found], hidden: 0 }
+  }, async (page) => {
+    await page.click('Overview', 'aside')
+    await page.shows('Security score')
+    await page.run(`document.querySelector('header button[aria-label*="eminder"]').click()`)
+    await page.shows('New device on your Wi-Fi: do you recognize it?')
+    await page.shows('Porch Cam, first seen')
+    await page.run(`[...document.querySelectorAll('button')].find((item) => item.innerText.trim() === 'Open Network').click()`)
+    await page.until('the Network page', () => page.run(`document.querySelectorAll('h1').length === 1 && document.querySelector('h1').innerText === 'Network'`))
+  }))
+
+  const parts = `[...document.querySelector('[aria-labelledby="score-heading"]').querySelectorAll('li')].map((item) => item.innerText.replace(/\\s+/g, ' '))`
+
+  test('the security score shows the network as a part only once it has a score', () => onNetwork(() => {}, async (page, site) => {
+    await page.click('Overview', 'aside')
+    await page.shows('Security score')
+    assert.deepEqual((await page.run<string[]>(parts)).filter((part) => part.startsWith('Network')), [])
+    Object.assign(site.answers['/overview'].score, { network_points: 6, network_max: 10, network_score: 62, controls_max: 35 })
+    await page.click('Refresh data')
+    await page.shows('A tenth of your network score (62 of 100)')
+    assert.deepEqual((await page.run<string[]>(parts)).filter((part) => part.startsWith('Network')), ['Network 6 of 10 A tenth of your network score (62 of 100)'])
+    await page.run(`document.querySelector('[aria-labelledby="score-heading"] summary').click()`)
+    await page.shows('Controls makes room for it')
+  }))
+})
