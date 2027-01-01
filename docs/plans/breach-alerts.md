@@ -8,7 +8,7 @@ Someone types their own email address and ticks a yes. Once a day the server ask
 
 ## What's sent
 
-- **The whole email address**, over HTTPS, once a day, to Have I Been Pwned. Their servers are in the western United States. They say they don't store searches, but keep web server logs for up to 31 days.
+- **The whole email address**, over HTTPS, once a day, to Have I Been Pwned. If there's no answer, it's asked again an hour later. Their servers are in the western United States. They say they don't store searches, but keep web server logs for up to 31 days.
 - **Not sent:** whose it is, their name, the workspace, or anything else from Security Hub. Have I Been Pwned does see the server's own IP address and the key, so it can tell that all questions come from the same customer.
 - There's a way to ask with only the first characters of a scrambled address (k-anonymity), but it needs the Pro plan, from $379 a month.
 
@@ -23,7 +23,7 @@ Read on their [subscription page](https://haveibeenpwned.com/Subscription) on De
 | Core 3 | 100 | $36.99 | $443.88 |
 | Core 4 | 500 | $159 | $1,908 |
 
-**Core 1 is enough to start with.** This code asks at most 100 addresses in each hourly round, so about 2,400 a day. More than that needs a change here as well as a bigger plan.
+**Core 1 is enough to start with.** This code asks at most 100 addresses in each hourly round, so about 2,400 a day. More than that needs a change here as well as a bigger plan. Addresses that never get an answer are asked first each hour, so 100 of those would hold up the rest. Worth fixing before there are that many.
 
 ## Their rules, and how this keeps to them
 
