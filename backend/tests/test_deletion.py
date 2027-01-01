@@ -91,6 +91,7 @@ def world(monkeypatch):
             }).status_code == 200
             for client in (a, b, a_member):
                 assert client.post("/feedback", json={"message": "hello", "page": "Overview"}).status_code == 201
+                assert client.put("/bad-day", json={"happened": ["money"], "accounts": [], "marks": {}}).status_code == 200
             link = a.post("/admin/signup-links", json={"label": "secret-A link"})
             assert link.status_code == 201
 
@@ -155,7 +156,7 @@ def test_every_table_has_rows_before_deleting(world):
 def test_members_and_visitors_cant_delete(world):
     member = world["a_member"]
     assert member.get("/workspace/deletion").status_code == 403
-    assert member.get("/workspace/export").status_code == 403
+    assert member.post("/workspace/export", json={"password": PASSWORD}).status_code == 403
     assert member.post("/workspace/delete", json={"confirm_name": "secret-A workspace", "password": PASSWORD}).status_code == 403
     with new_client() as visitor:
         assert visitor.get("/workspace/deletion").status_code == 401
@@ -276,7 +277,7 @@ def test_the_admin_record_survives_but_the_admin_flag_goes_with_the_account(worl
 # -----------------------------------------
 
 def test_the_owner_can_download_the_whole_workspace(world):
-    response = world["a"].get("/workspace/export")
+    response = world["a"].post("/workspace/export", json={"password": PASSWORD})
     assert response.status_code == 200
     assert "attachment" in response.headers["content-disposition"]
     data = response.json()
@@ -293,7 +294,7 @@ def test_the_owner_can_download_the_whole_workspace(world):
 
 
 def test_anyone_can_download_their_own_account(world):
-    response = world["a_member"].get("/account/export")
+    response = world["a_member"].post("/account/export", json={"password": PASSWORD})
     assert response.status_code == 200
     text = response.text
     assert "member.a@example.com" in text
@@ -304,7 +305,7 @@ def test_anyone_can_download_their_own_account(world):
 
 def test_the_downloads_are_easy_to_read(world):
     for client, path in ((world["a"], "/workspace/export"), (world["a_member"], "/account/export")):
-        response = client.get(path)
+        response = client.post(path, json={"password": PASSWORD})
         assert response.headers["content-type"].startswith("application/json")
         # One item per line, indented, rather than everything on one line.
         assert response.text.startswith('{\n  "format": ')

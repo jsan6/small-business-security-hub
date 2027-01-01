@@ -23,9 +23,21 @@ button {
   cursor: pointer;
 }
 
-button:focus-visible {
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
   outline: 2px solid #38bdf8;
   outline-offset: 3px;
+}
+
+/* Big enough to hit: 24 pixels is the least that accessibility rules ask for. */
+@layer base {
+  button,
+  summary {
+    min-height: 1.5rem;
+  }
 }
 
 ::selection {
