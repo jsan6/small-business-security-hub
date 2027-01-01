@@ -69,8 +69,9 @@ describe('Breach alerts', { concurrency: 4 }, () => {
     assert.ok(!(await page.text()).includes('New since you’ve been watching'))
   }))
 
-  test('no result is never called safe, and the source is always named', () => onPage({ watches: [watched()] }, async (_site, page) => {
+  test('no result is never called safe, and the source is always named', () => onPage({ watches: [watched({ checked_at: new Date(Date.now() - 3 * 3_600_000).toISOString() })] }, async (_site, page) => {
     await page.shows('That doesn’t prove it never leaked.')
+    await page.shows('Last checked 3 hours ago.')
     assert.ok(await page.run<number>(`document.querySelectorAll('main a[href="https://haveibeenpwned.com"]').length`) >= 1)
     await page.shows('breaches on sensitive websites are only shown on their own site')
   }))

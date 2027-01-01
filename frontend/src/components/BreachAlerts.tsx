@@ -3,7 +3,7 @@ import { ShieldAlert } from 'lucide-react'
 
 import { apiErrorMessage } from '../services/api'
 import { getBreachWatches, markBreachesSeen, stopWatching, watchAddress, type Breach, type BreachWatch, type BreachWatches } from '../services/breachWatch'
-import { shortDate } from '../utils/dates'
+import { ago } from '../utils/dates'
 
 const SITE = 'https://haveibeenpwned.com'
 const link = 'text-sm font-medium text-cyan-300 hover:underline disabled:opacity-60'
@@ -30,7 +30,7 @@ function Watched({ watch, on, onSeen, onStop }: { watch: BreachWatch; on: boolea
         <div className="min-w-0 flex-1 basis-60">
           <h3 className="font-medium text-white">{watch.address ?? 'An address that can’t be read here'}</h3>
           <p className="text-slate-400">
-            {!on ? 'Paused: breach alerts are switched off here.' : watch.checked_at ? `Last checked ${shortDate(watch.checked_at)}` : 'Not checked yet. The first answer can take an hour.'}
+            {!on ? 'Paused: breach alerts are switched off here.' : watch.checked_at ? `Last checked ${ago(watch.checked_at)}.` : 'Not checked yet. The first answer can take an hour.'}
           </p>
         </div>
         <button type="button" onClick={onStop} aria-label={`Stop watching ${watch.address ?? 'it'}`} className={link}>Stop watching</button>
