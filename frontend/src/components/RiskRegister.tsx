@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock3,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -30,7 +31,9 @@ import {
 } from '../services/api'
 import { useWorkspace } from '../workspace'
 import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
+import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
 type StatusFilter = 'all' | 'open' | 'in_progress' | 'mitigated' | 'accepted'
@@ -109,18 +112,22 @@ function SummaryCard({
 }
 
 export default function RiskRegister() {
-  const { wording } = useWorkspace()
+  const { wording, say } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
   const loading = useLoading('Unable to load risks.')
   const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [error, setError] = useState('')
+  // Shown inside the form, which covers the page.
+  const [formError, setFormError] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>('all')
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState<RiskPayload>(emptyForm)
+  // The risk being edited, or null when the form is for a new one.
+  const [editing, setEditing] = useState<Risk | null>(null)
 
   useEffect(() => {
     let ignore = false
@@ -189,22 +196,49 @@ export default function RiskRegister() {
     }))
   }
 
-  async function handleCreateRisk(event: FormEvent<HTMLFormElement>) {
+  function openNew() {
+    // Anything typed for a new risk is still there. What was being edited isn't.
+    if (editing) setForm(emptyForm)
+    setEditing(null)
+    setFormError('')
+    setShowForm(true)
+  }
+
+  function openEdit(risk: Risk) {
+    setForm({
+      title: risk.title,
+      description: risk.description,
+      likelihood: risk.likelihood,
+      impact: risk.impact,
+      status: risk.status,
+      action: risk.action ?? '',
+    })
+    setEditing(risk)
+    setFormError('')
+    setShowForm(true)
+  }
+
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     try {
       setSaving(true)
-      setError('')
+      setFormError('')
 
-      await createRisk(form)
+      if (editing) {
+        const updated = await updateRisk(editing.id, form)
+        setRisks((current) => current.map((item) => (item.id === updated.id ? updated : item)))
+      } else {
+        await createRisk(form)
+        loading.reload()
+      }
 
       setForm(emptyForm)
+      setEditing(null)
       setShowForm(false)
-
-      loading.reload()
     } catch (err) {
-      console.error('Unable to create risk:', err)
-      setError(requestErrorMessage(err, 'Unable to create risk. Check the information and try again.'))
+      console.error('Unable to save risk:', err)
+      setFormError(requestErrorMessage(err, 'Unable to save the risk. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -233,7 +267,7 @@ export default function RiskRegister() {
   async function handleDelete(risk: Risk) {
     const confirmed = window.confirm(
       `Delete the risk "${risk.title}"? This can't be undone. ` +
-        'Any remediation actions linked to it stay, without the link.',
+        say('Any remediation actions linked to it stay, without the link.', 'Any tasks linked to it stay, without the link.'),
     )
     if (!confirmed) return
 
@@ -261,11 +295,11 @@ export default function RiskRegister() {
           <div className="flex items-center gap-2 text-sm text-slate-400">
             <span>Security</span>
             <span>/</span>
-            <span className="text-slate-200">Risk Register</span>
+            <span className="text-slate-200">{say('Risk Register', 'Risks')}</span>
           </div>
 
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
-            Risk Register
+            {say('Risk Register', 'Risks')}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
@@ -275,7 +309,7 @@ export default function RiskRegister() {
 
         {loading.ready && (
           <button
-            onClick={() => setShowForm(true)}
+            onClick={openNew}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             <Plus size={17} />
@@ -296,7 +330,7 @@ export default function RiskRegister() {
 
       {!loading.ready && !loading.error && (
         <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          Loading risk register...
+          {say('Loading risk register...', 'Loading your risks...')}
         </p>
       )}
 
@@ -356,6 +390,7 @@ export default function RiskRegister() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search risks..."
+                aria-label="Search risks"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-64"
               />
             </div>
@@ -405,7 +440,7 @@ export default function RiskRegister() {
 
             {risks.length === 0 && (
               <button
-                onClick={() => setShowForm(true)}
+                onClick={openNew}
                 className="mt-5 text-sm font-semibold text-blue-400 hover:text-blue-300"
               >
                 Create your first risk
@@ -424,7 +459,7 @@ export default function RiskRegister() {
                   <th className="px-5 py-4 font-medium">Status</th>
                   <th className="px-5 py-4 font-medium">Update Status</th>
                   <th className="px-5 py-4 font-medium">
-                    <span className="sr-only">Delete</span>
+                    <span className="sr-only">Edit or delete</span>
                   </th>
                 </tr>
               </thead>
@@ -492,6 +527,15 @@ export default function RiskRegister() {
                       <td className="px-5 py-5">
                         <button
                           type="button"
+                          onClick={() => openEdit(risk)}
+                          aria-label={`Edit risk ${risk.title}`}
+                          className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => void handleDelete(risk)}
                           disabled={deletingId === risk.id}
                           aria-label={`Delete risk ${risk.title}`}
@@ -516,26 +560,26 @@ export default function RiskRegister() {
 
           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
             <ArrowUpRight size={13} />
-            Based on recorded assessments
+            {say('Based on recorded assessments', 'Based on what you entered')}
           </span>
         </div>
       </section>
       </>
       )}
 
-      {/* Add risk modal */}
+      {/* Add or edit a risk */}
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-          <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-
+        <Modal onClose={() => setShowForm(false)}>
             <div className="flex items-center justify-between border-b border-slate-800 p-6">
               <div>
                 <h2 className="text-xl font-semibold text-white">
-                  Document a Security Risk
+                  {editing ? 'Edit this risk' : 'Document a Security Risk'}
                 </h2>
 
                 <p className="mt-1 text-sm text-slate-400">
-                  Record the issue and its proposed remediation.
+                  {editing
+                    ? 'Correct anything that’s wrong or has changed.'
+                    : 'Record the issue and what to do about it.'}
                 </p>
               </div>
 
@@ -548,7 +592,8 @@ export default function RiskRegister() {
               </button>
             </div>
 
-            <form onSubmit={handleCreateRisk} className="space-y-5 p-6">
+            <form onSubmit={handleSave} className="space-y-5 p-6">
+              <FormError message={formError} />
 
               <div>
                 <label htmlFor="risk-risk-title" className="mb-2 block text-sm font-medium text-slate-300">
@@ -634,7 +679,7 @@ export default function RiskRegister() {
 
               <div>
                 <label htmlFor="risk-proposed-remediation" className="mb-2 block text-sm font-medium text-slate-300">
-                  Proposed remediation
+                  {say('Proposed remediation', 'What could you do about it?')}
                 </label>
 
                 <textarea
@@ -651,7 +696,7 @@ export default function RiskRegister() {
 
               <div>
                 <label htmlFor="risk-initial-status" className="mb-2 block text-sm font-medium text-slate-300">
-                  Initial status
+                  {editing ? 'Status' : 'Initial status'}
                 </label>
 
                 <select
@@ -686,12 +731,11 @@ export default function RiskRegister() {
                   disabled={saving}
                   className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : 'Save Risk'}
+                  {saving ? 'Saving...' : editing ? 'Save changes' : 'Save Risk'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   )
