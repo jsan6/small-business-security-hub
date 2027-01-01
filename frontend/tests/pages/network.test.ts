@@ -329,8 +329,9 @@ describe('Network, the router', { concurrency: 4 }, () => {
 
   test('without a guess it asks, and takes “I don’t know”', () => onNetwork((network) => {
     network.devices[0].maker = null
-    network.answers = {}
+    network.answers = { asked: true }
   }, async (page, site, network) => {
+    await page.click('I know the brand now')
     await page.shows('What brand is your router?')
     await page.run(`{ const list = document.querySelector('[aria-labelledby=network-router] select')
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'unknown')
@@ -341,6 +342,25 @@ describe('Network, the router', { concurrency: 4 }, () => {
     await page.shows('Change its admin password')
     assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { router: 'unknown' } }])
   }))
+
+  for (const known of [true, false]) {
+    test(`while the questions ask for the brand, the router’s card doesn’t (${known ? 'with' : 'without'} a guess)`, () => onNetwork((network) => {
+      if (!known) network.devices[0].maker = null
+      network.answers = {}
+    }, async (page, site, network) => {
+      const card = () => page.run<string>(`document.querySelector('[aria-labelledby=network-router]').innerText`)
+      await page.until('the questions', async () => /question 1 of 5/i.test(await page.text()))
+      await page.shows('Change its admin password')
+      assert.equal((await page.text()).split('What brand is your router?').length - 1, 1)
+      assert.doesNotMatch(await card(), /What brand|Is that right|I know the brand now|Another router/)
+      // Once they're done, a guess is still worth asking about.
+      network.answers = { asked: true }
+      await page.click('Skip the rest')
+      await page.until('the questions gone', async () => !/question 1 of/i.test(await page.text()))
+      assert.match(await card(), known ? /Looks like your router is a Netgear/ : /I know the brand now/)
+      assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { asked: true } }])
+    }))
+  }
 
   test('someone who said they don’t know the brand isn’t asked again, and gets general steps', () => onNetwork((network) => {
     network.devices[0].maker = null
@@ -1266,6 +1286,11 @@ describe('Network, what changed since the last scan', { concurrency: 4 }, () => 
 describe('Network, the map', { concurrency: 4 }, () => {
   const inMap = (page: Page) => page.run<string>(`document.querySelector('[aria-labelledby="network-map"]').innerText`)
 
+  const pressMap = async (page: Page) => {
+    await page.shows('Map of your network')
+    await page.run(`document.querySelector('#network-map button').click()`)
+  }
+
   test('closed until asked for; then router, extender and devices as nested lists', () => onNetwork((network) => {
     const extender = network.devices.find((item: Network) => !item.is_router && !item.computer && item.hardware && item.name !== 'Garage camera')
     Object.assign(extender, { kind: 'extender', here: true })
@@ -1273,7 +1298,9 @@ describe('Network, the map', { concurrency: 4 }, () => {
   }, async (page) => {
     await page.shows('Map of your network')
     assert.doesNotMatch(await inMap(page), /The internet/)
-    await page.click('Map of your network')
+    assert.match(await inMap(page), /Show/)  // the title alone doesn't look like something to press
+    await pressMap(page)
+    await page.until('a way to close it', async () => /Hide/.test(await inMap(page)))
     await page.shows('The internet')
     assert.match(await inMap(page), /Behind it:[\s\S]*Garage camera[\s\S]*Everything else/)
     assert.equal(await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] li li li li li button')].some((item) => item.innerText.startsWith('Garage camera'))`), true)
@@ -1282,7 +1309,7 @@ describe('Network, the map', { concurrency: 4 }, () => {
   }))
 
   test('a device leads to its row, and it can be by person', () => onNetwork(() => {}, async (page, _site, network) => {
-    await page.click('Map of your network')
+    await pressMap(page)
     await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] input')][1].click()`)
     await page.shows('Nobody in particular (')
     await page.run(`[...document.querySelectorAll('[aria-labelledby="network-map"] button')].find((item) => item.innerText.startsWith('Garage camera')).click()`)

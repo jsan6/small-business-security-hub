@@ -119,9 +119,11 @@ function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: 
 }
 
 /** "Your router" comes first: it protects everything behind it. */
-export default function RouterCard({ router, answers, onBrand, onSay, busy }: {
+export default function RouterCard({ router, answers, asking, onBrand, onSay, busy }: {
   router: NetworkDevice
   answers: NetworkAnswers
+  /** The questions above are open, and the first one is about the brand: not asked here as well. */
+  asking: boolean
   onBrand: (brand: string) => void
   /** Something about the router is done, or not. */
   onSay: (answers: NetworkAnswers) => void
@@ -131,7 +133,7 @@ export default function RouterCard({ router, answers, onBrand, onSay, busy }: {
   const brand = answers.router ?? undefined
   const guess = guessRouter([router.maker, router.model, ...router.announced_names])
   // Someone who said "I don't know" is only asked again if we have a guess.
-  const ask = changing || (!brand && (guess !== null || !answers.asked))
+  const ask = !asking && (changing || (!brand && (guess !== null || !answers.asked)))
   const steps = routerSteps(brand)
   const asked = TASKS.filter((task) => task.answer)
   const done = asked.filter((task) => task.answer && answers[task.answer] === 'yes').length
@@ -172,7 +174,7 @@ export default function RouterCard({ router, answers, onBrand, onSay, busy }: {
               />
             ))}
           </div>
-          {!ask && (
+          {!ask && !asking && (
             <button type="button" onClick={() => setChanging(true)} className={`mt-3 ${linkButton}`}>{brand ? 'Another router?' : 'I know the brand now'}</button>
           )}
         </div>
