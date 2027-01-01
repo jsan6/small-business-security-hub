@@ -7,6 +7,7 @@ import {
 } from '../services/onlineAccounts'
 import { byUrgency, IMPORTANCE, KINDS, START_WITH, stepsFor, TWO_STEP, type Step } from '../data/onlineAccounts'
 import { useLoading } from '../utils/useLoading'
+import BreachAlerts from './BreachAlerts'
 import LoadError from './LoadError'
 import Modal from './Modal'
 import PhoneLock from './PhoneLock'
@@ -312,6 +313,8 @@ export default function OnlineAccounts({ user }: { user: User }) {
           </ul>
         </section>
       )}
+
+      <BreachAlerts email={user.email} />
 
       {page && (
         <p className="max-w-2xl text-xs leading-5 text-slate-400">

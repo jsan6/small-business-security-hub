@@ -76,6 +76,12 @@ function rows(facts: PrivacyFacts): Row[] {
       why: 'To show which accounts need protecting first.',
       kept: 'Until you take it off the list',
     },
+    ...(facts.breach_alerts ? [{
+      what: 'Email addresses you watch for data breaches',
+      holds: 'The address, and which breaches it was found in (both stored encrypted), when you agreed, and when it was last checked. Only you see them: owners don’t, not even in the workspace’s download.',
+      why: 'To tell you when it appears in a new breach.',
+      kept: 'Until you stop watching it',
+    }] : []),
     {
       what: 'If you use “I think I got hacked” while signed in',
       holds: 'What you chose, and which steps you did and when (stored encrypted). Only you can see it in Security Hub. The page for people who aren’t signed in keeps nothing.',
@@ -227,6 +233,13 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
               </a>
               ’s list of leaked passwords. Only the first 5 characters of a scrambled version of your password are
               sent, never the password itself, and their reply doesn’t tell them whether it matched.
+            </li>
+          )}
+          {facts.breach_alerts && (
+            <li>
+              If you ask for breach alerts, the email address you choose is sent to{' '}
+              <a href="https://haveibeenpwned.com/Privacy" className="text-cyan-300 underline">Have I Been Pwned</a> (servers in the
+              United States), at most once a day, until you stop it. Nothing says whose it is. Without your yes, no address is sent.
             </li>
           )}
           <li>

@@ -1020,7 +1020,7 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Network' | 'Overview'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Network' | 'Online accounts' | 'Overview'
 
 export interface Reminder {
   key: string
@@ -1028,7 +1028,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
-    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day'
+    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day' | 'breach'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -1681,6 +1681,7 @@ export interface PrivacyFacts {
   email_sending: boolean
   sign_in_location: boolean
   password_breach_check: boolean
+  breach_alerts: boolean
 }
 
 export async function getPrivacyFacts(): Promise<PrivacyFacts> {

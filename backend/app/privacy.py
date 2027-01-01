@@ -14,7 +14,7 @@ import os
 
 from fastapi import APIRouter
 
-from . import backup, bad_day, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
+from . import backup, bad_day, breach_watch, devices, email_sender, login_events, mobile_api, pwned_passwords, signup_links, tenancy
 from .invites import INVITE_LIFETIME
 from . import makers, network_score, weaknesses
 from .network import FORGET_AFTER, SCANS_KEPT
@@ -54,4 +54,5 @@ def privacy_facts() -> dict:
         "email_sending": email_sender.mode() == "smtp",
         "sign_in_location": login_events._geoip_path().is_file(),
         "password_breach_check": pwned_passwords.enabled(),
+        "breach_alerts": breach_watch.enabled(),
     }

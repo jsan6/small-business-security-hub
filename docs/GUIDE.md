@@ -595,6 +595,8 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 - **On a bad day:** signed in, "I think I got hacked" shows your accounts' names under "Which account?", and lists them, money first, at the steps about other accounts. Only your own and nobody's, also for an owner. If the list can't be loaded, the steps are the same without it.
 - **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
 
+**Breach alerts** ("your email appeared in a new data breach") are built but **switched off**, and nothing about them shows until whoever runs the server sets `BREACH_ALERTS=on` and a paid `HIBP_API_KEY`. What it costs and what's sent: [the plan](plans/breach-alerts.md).
+
 Up to 300 accounts for each workspace. The steps are in `frontend/src/data/onlineAccounts.ts`; they link only to Apple's, Google's and Microsoft's own help pages.
 
 ## Domain check

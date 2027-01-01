@@ -15,7 +15,7 @@ const FACTS = {
   signup_link_days: 14, reports_kept_per_computer: 90, checks_kept_per_phone: 20, network_device_days: 90,
   network_scans_kept: 50, network_score_days: 400, downloads_maker_list: false, downloads_weakness_list: false,
   backups: { built_in: true, daily_kept: 7, manual_kept: 20, before_upgrade_kept: 5, before_restore_kept: 5 },
-  email_sending: false, sign_in_location: false, password_breach_check: false,
+  email_sending: false, sign_in_location: false, password_breach_check: false, breach_alerts: false,
 }
 
 async function textWith(facts: object) {

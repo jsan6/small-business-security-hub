@@ -949,6 +949,28 @@ class BadDay(WorkspaceScoped, Base):
     answers = sealed_property("answers")
 
 
+class BreachWatch(WorkspaceScoped, Base):
+    """An email address someone agreed to have checked for data breaches (see breach_watch.py).
+
+    Only that person sees it. Owners aren't shown this row, not even in the workspace's download.
+    """
+
+    __tablename__ = "breach_watches"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+
+    # {address, breaches: [{name, title, domain, date, leaked, new}]}.
+    # Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    # When they said yes to sending this address to Have I Been Pwned.
+    agreed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    # Empty until the first answer.
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class OnlineAccount(WorkspaceScoped, Base):
     """An online account someone wants to keep an eye on (see online_accounts.py). Never its password or codes."""
 
