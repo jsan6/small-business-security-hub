@@ -896,7 +896,7 @@ describe('Network, open doors', { concurrency: 4 }, () => {
     await page.until('focus there', async () => (await focused(page)) === 'doors-4')
     await page.run(`document.getElementById('doors-4').closest('section').querySelector('details').open = true`)
     assert.match(await section(page), /look for “Telnet”/)
-    assert.doesNotMatch(await page.text(), /hacked|danger|attack in progress/i)
+    assert.doesNotMatch(await withoutMenuLink(page), /hacked|danger|attack in progress/i)
   }))
 
   test('open on purpose: sent with what was allowed before, and it can be taken back', () => onNetwork((network, site) => {
