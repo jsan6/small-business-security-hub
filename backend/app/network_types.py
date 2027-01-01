@@ -39,6 +39,9 @@ KINDS = {
 
 CAMERAS = ("camera", "doorbell")
 
+# What leaves the house with someone. Unknown too: it may well be a phone.
+CARRIED = ("phone", "tablet", "watch", "computer", "unknown")
+
 
 @dataclass(frozen=True)
 class Guess:

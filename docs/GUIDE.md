@@ -486,6 +486,7 @@ The **Network** page shows what's connected to your home or office network, asks
 4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week. Cameras and doorbells are asked about first.
 5. **Protect it.** Each device that's yours has one next step. A computer: install the checker on it. A phone or tablet: run the phone check. A camera, TV, speaker, plug or printer: a short checklist, such as updating it and giving its account a password of its own. Security Hub shows the way; you do the steps on the device or in its app, and mark them as done.
 6. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
+7. **What changed.** After the second scan, a card says what's new, what's gone quiet and what you newly recognized. It compares the last two scans and nothing older: a longer history would be a diary of who was home. For the same reason, phones, computers and devices it can't name are only counted when they're gone, never named.
 
 | | |
 |---|---|
