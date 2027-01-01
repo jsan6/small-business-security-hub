@@ -76,6 +76,7 @@ Progress is saved as you go, encrypted, so you can carry on later or on another 
 │   │   ├── network_score.py   # The network score and what would raise it
 │   │   ├── network_doors.py   # Which doors are open on a device that's yours
 │   │   ├── makers.py          # Who made a device, from a list kept on this server
+│   │   ├── questionnaire.py   # Ready answers for a client's security questions
 │   │   ├── leaving.py         # Leaving checklists, for businesses
 │   │   ├── app_watch.py       # Which apps on a Mac may need an update
 │   │   ├── weaknesses.py      # Known weaknesses by model, from a list kept on this server
@@ -607,6 +608,8 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 - **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
 
 **Emergency kit** (Guides page): one page to print that says where things are and who to call. What you type is only used to print it: nothing is saved or sent. Something that looks like a password or code is left off the page. It can miss one, so read the page before you print it.
+
+**Answers for a client** (Guides page, owners of a business): 21 questions that clients often ask, answered from what Security Hub knows. An answer says what it's based on: checked by software (with the count, such as "4 of 5 computers"), our own assessment (with its date), or not known yet. Computers that haven't reported in 30 days, domain checks older than 90 days and phone checks older than 180 days aren't counted. No person, device or domain is named. Copy, download or print them; nothing is saved or sent.
 
 **Someone is leaving** (Guides page, owners of a business): a list of what to take back from a person who leaves, such as work email, shared passwords, the bank and keys. It can turn off their sign-in to Security Hub; everything else is done by hand, and ticked there. It can only be finished once nothing is open. Everyone may read the audit log, so the log says what was done but not for whom.
 

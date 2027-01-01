@@ -32,6 +32,7 @@ from .helpers import router as helpers_router
 from .breach_watch import router as breach_watch_router, startup_warning as _breach_warning
 from .calendar_api import router as calendar_router
 from .leaving import router as leaving_router
+from .questionnaire import router as questionnaire_router
 from .guides import router as guides_router
 from .online_accounts import router as online_accounts_router
 from .privacy import router as privacy_router
@@ -713,6 +714,7 @@ app.include_router(breach_watch_router)
 app.include_router(guides_router)
 app.include_router(calendar_router)
 app.include_router(leaving_router)
+app.include_router(questionnaire_router)
 app.include_router(helpers_router)
 app.include_router(two_step_router)
 app.include_router(email_address_router)

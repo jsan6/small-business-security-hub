@@ -8,6 +8,7 @@ import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } 
 import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
 import { useWorkspace } from '../workspace'
+import ClientQuestionnaire from './ClientQuestionnaire'
 import EmergencyKit from './EmergencyKit'
 import LeavingChecklist from './LeavingChecklist'
 import LoadError from './LoadError'
@@ -164,6 +165,7 @@ function Footprint(props: GuideProps) {
 export default function Guides({ owner, userId }: { owner: boolean; userId: number }) {
   const { profile } = useWorkspace()
   const [kit, setKit] = useState(false)
+  const [answers, setAnswers] = useState(false)
   const [all, setAll] = useState<GuideProgress[]>([])
   const loading = useLoading('We couldn’t load how far you got.')
   const { attempt, ready, loaded, failed } = loading
@@ -185,6 +187,7 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
     onChange: (next) => setAll((now) => [...now.filter((one) => one.guide !== key), ...(next ? [next] : [])]),
   })
 
+  if (answers) return <ClientQuestionnaire onBack={() => setAnswers(false)} />
   if (kit) return <EmergencyKit userId={userId} onBack={() => setKit(false)} />
   return (
     <div className="space-y-8 text-slate-100">
@@ -193,6 +196,15 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
       </div>
       {owner && <SecurityCalendar />}
+      {owner && profile === 'business' && (
+        <section aria-labelledby="client-heading" className={card}>
+          <div>
+            <h2 id="client-heading" className="text-lg font-semibold text-white">Answers for a client</h2>
+            <p className="mt-1 max-w-3xl">A client sent you security questions? See honest answers to the usual ones, from what Security Hub knows. Copy, download or print them.</p>
+          </div>
+          <button type="button" onClick={() => setAnswers(true)} className={quiet}>See the answers</button>
+        </section>
+      )}
       {owner && profile === 'business' && <LeavingChecklist />}
       <section aria-labelledby="kit-heading" className={card}>
         <div>
