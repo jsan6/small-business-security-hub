@@ -33,6 +33,9 @@ import {
 } from '../services/api'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import PhoneLock from './PhoneLock'
+import { numbersLocked } from '../data/phoneCompanies'
+import { getOnlineAccounts } from '../services/onlineAccounts'
 import { useLoading } from '../utils/useLoading'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
@@ -258,6 +261,7 @@ export function CheckWalkthrough({
 // -----------------------------------------
 
 function PhoneCard({
+  lockNumber,
   device,
   checks,
   people,
@@ -267,6 +271,8 @@ function PhoneCard({
   onError,
 }: {
   device: MobileDevice
+  /** Nobody has said yet that the phone company locked the numbers. */
+  lockNumber: boolean
   checks: MobileCheckDefinition[]
   people: User[] | null
   isOwner: boolean
@@ -399,6 +405,18 @@ function PhoneCard({
             </details>
           )}
         </div>
+      )}
+
+      {lockNumber && device.can_manage && device.kind !== 'ipad' && (
+        <details className="mt-4 rounded-lg border border-slate-800 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-slate-200">To do: lock its number at the phone company</summary>
+          <div className="mt-3">
+            <PhoneLock />
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              Done? Say so under “Phone company” on the Online accounts page, and this goes away. Not your plan? Ask the person who pays for it.
+            </p>
+          </div>
+        </details>
       )}
 
       {device.can_manage ? (
@@ -562,6 +580,16 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
     }
   }, [isOwner, attempt, loaded, failed])
 
+  // Without an answer it isn't asked: better no to-do than a wrong one.
+  const [lockNumbers, setLockNumbers] = useState(false)
+  useEffect(() => {
+    let current = true
+    getOnlineAccounts().then((page) => current && setLockNumbers(!numbersLocked(page.accounts)), () => {})
+    return () => {
+      current = false
+    }
+  }, [])
+
   async function changed(text: string) {
     setMessage(text)
     setError('')
@@ -634,6 +662,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
             <PhoneCard
               key={device.id}
               device={device}
+              lockNumber={lockNumbers}
               checks={checks[device.kind]}
               people={people}
               isOwner={isOwner}

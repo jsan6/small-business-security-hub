@@ -9,6 +9,7 @@ import { byUrgency, IMPORTANCE, KINDS, START_WITH, stepsFor, TWO_STEP, type Step
 import { useLoading } from '../utils/useLoading'
 import LoadError from './LoadError'
 import Modal from './Modal'
+import PhoneLock from './PhoneLock'
 
 const field = 'mt-1 block w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100'
 const primary = 'inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60'
@@ -16,7 +17,7 @@ const secondary = 'rounded-lg border border-slate-600 px-3 py-2 text-sm font-med
 const link = 'text-sm font-medium text-cyan-300 hover:underline disabled:opacity-60'
 
 type Filled = AccountDetails & { user_id: number | null }
-const EMPTY: Filled = { kind: 'email', name: '', sign_in: null, importance: 'normal', two_step: 'unknown', recovery: 'unknown', codes_saved: 'unknown', user_id: null }
+const EMPTY: Filled = { kind: 'email', name: '', sign_in: null, importance: 'normal', two_step: 'unknown', recovery: 'unknown', codes_saved: 'unknown', number_lock: 'unknown', user_id: null }
 const ONES_THAT_OPEN_OTHERS = ['email', 'passwords', 'apple', 'google', 'microsoft', 'bank', 'carrier']
 const fresh = (kind: string): Filled => ({ ...EMPTY, kind, importance: ONES_THAT_OPEN_OTHERS.includes(kind) ? 'high' : 'normal' })
 
@@ -53,7 +54,7 @@ function AccountForm({ start, editing, page, owner, onClose, onSave }: {
   const nameId = useId()
   const emailId = useId()
   const set = (change: Partial<Filled>) => setAccount({ ...account, ...change })
-  const yesNo = (key: 'recovery' | 'codes_saved') => (value: string) => set({ [key]: value })
+  const yesNo = (key: 'recovery' | 'codes_saved' | 'number_lock') => (value: string) => set({ [key]: value })
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -100,6 +101,10 @@ function AccountForm({ start, editing, page, owner, onClose, onSave }: {
           <Choose label="Does it have a recovery email or phone that works?" value={account.recovery} options={[['yes', 'Yes'], ['no', 'No'], ['unknown', 'I don’t know yet']]} onChange={yesNo('recovery')} />
           <Choose label="Are its recovery codes saved somewhere safe?" value={account.codes_saved} options={[['yes', 'Yes'], ['no', 'No'], ['unknown', 'I don’t know yet']]} onChange={yesNo('codes_saved')}
             hint="Just yes or no. Keep the codes themselves somewhere else." />
+          {account.kind === 'carrier' && (
+            <Choose label="Is your number locked against being moved?" value={account.number_lock} options={[['yes', 'Yes, every number on the plan'], ['no', 'No'], ['unknown', 'I don’t know yet']]}
+              onChange={yesNo('number_lock')} hint="We’ll show you how after you save." />
+          )}
         </div>
         <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:justify-end">
           <button type="button" disabled={saving} onClick={onClose} className={secondary}>Cancel</button>
@@ -111,11 +116,11 @@ function AccountForm({ start, editing, page, owner, onClose, onSave }: {
 }
 
 /** One thing to do, how, and the button that says it's done. */
-function StepView({ step, children }: { step: Step; children: ReactNode }) {
+function StepView({ step, name, children }: { step: Step; name: string; children: ReactNode }) {
   return (
     <li className="rounded-lg border border-slate-800 p-3">
       <p className="font-medium text-white">{step.title}</p>
-      <ol className="mt-1 list-decimal space-y-1 pl-5 text-slate-300">{step.how.map((line) => <li key={line}>{line}</li>)}</ol>
+      {step.key === 'number_lock' ? <PhoneLock name={name} /> : <ol className="mt-1 list-decimal space-y-1 pl-5 text-slate-300">{step.how.map((line) => <li key={line}>{line}</li>)}</ol>}
       {step.links.map((item) => (
         <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className={`mt-2 inline-flex items-center gap-1 ${link}`}>
           {item.label} <ExternalLink size={13} aria-hidden="true" /><span className="sr-only">(opens a new tab)</span>
@@ -173,7 +178,7 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
         {open && (
           <ul className="mt-3 space-y-2 text-sm leading-6">
             {steps.map((step) => (
-              <StepView key={step.key} step={step}>
+              <StepView key={step.key} step={step} name={name}>
                 {step.key === 'two_step' || step.key === 'stronger' ? (
                   <>
                     <button type="button" className={secondary} onClick={() => void onChange({ two_step: 'app' }, `${name}: two-step sign-in with an app.`)}>On, with an app</button>
@@ -183,7 +188,7 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
                 ) : step.key === 'review' ? (
                   <button type="button" className={secondary} onClick={() => void onChange({ reviewed: true }, `${name}: looked at today.`)}>Still right</button>
                 ) : (
-                  <button type="button" className={secondary} onClick={() => void onChange({ [step.key]: 'yes' }, `${name}: saved.`)}>Done</button>
+                  <button type="button" className={secondary} onClick={() => void onChange({ [step.key]: 'yes' }, `${name}: saved.`)}>{step.key === 'number_lock' ? 'Every number is locked' : 'Done'}</button>
                 )}
               </StepView>
             ))}
@@ -329,8 +334,8 @@ export default function OnlineAccounts({ user }: { user: User }) {
           page={page}
           owner={owner}
           onClose={() => setForm(null)}
-          onSave={async ({ kind, name, sign_in, importance, two_step, recovery, codes_saved, user_id }) => {
-            const details = { kind, name, sign_in, importance, two_step, recovery, codes_saved, user_id }
+          onSave={async ({ kind, name, sign_in, importance, two_step, recovery, codes_saved, number_lock, user_id }) => {
+            const details = { kind, name, sign_in, importance, two_step, recovery, codes_saved, number_lock, user_id }
             const saved = form.id === null ? await addOnlineAccount(details) : await changeOnlineAccount(form.id, details)
             put(saved)
             setForm(null)

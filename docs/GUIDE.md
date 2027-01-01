@@ -591,6 +591,7 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 - **What comes first:** accounts without two-step sign-in, then those not checked yet, the most important on top. "Not checked yet" is never shown as "off".
 - **Who sees it:** everyone sees their own. Owners see the whole list, and the page tells everyone so. If someone leaves, their accounts stay on the owners' list as nobody's.
 - **How it's kept:** everything that says something about an account is encrypted. The audit log says that one was added, changed or removed, never which.
+- **Phone companies:** one more question, whether every number is locked against being moved ("SIM swapping"). Steps for Verizon, AT&T, T-Mobile and any other company are in `frontend/src/data/phoneCompanies.ts`, from their own help pages. Until every phone company on the list says yes, each phone (not iPads) on the Devices page shows it as a to-do. It doesn't change the score.
 - **On a bad day:** signed in, "I think I got hacked" shows your accounts' names under "Which account?", and lists them, money first, at the steps about other accounts. Only your own and nobody's, also for an owner. If the list can't be loaded, the steps are the same without it.
 - **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
 

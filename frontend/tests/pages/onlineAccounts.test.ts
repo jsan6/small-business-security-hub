@@ -45,7 +45,7 @@ describe('Online accounts', { concurrency: 4 }, () => {
     await page.shows('Our phone plan is on your list.')
     await page.until('the focus on it', async () => (await focused(page)) === 'Our phone plan')
     const [{ body }] = site.sent.filter((one) => one.to === 'POST /online-accounts')
-    assert.deepEqual(body, { kind: 'carrier', name: 'Our phone plan', sign_in: null, importance: 'high', two_step: 'unknown', recovery: 'unknown', codes_saved: 'unknown', user_id: 1 })
+    assert.deepEqual(body, { kind: 'carrier', name: 'Our phone plan', sign_in: null, importance: 'high', two_step: 'unknown', recovery: 'unknown', codes_saved: 'unknown', number_lock: 'unknown', user_id: 1 })
   }))
 
   test('a step that’s done is saved, and the next one shows', () => onPage(() => {}, async (site, page) => {
@@ -93,10 +93,38 @@ describe('Online accounts', { concurrency: 4 }, () => {
   })
 
   test('one that can’t be read is never counted as protected', () => onPage((site) => {
-    site.answers['/online-accounts'].accounts = [list(site)[1], { ...list(site)[0], unreadable: true, kind: null, name: null, sign_in: null, importance: null, two_step: null, recovery: null, codes_saved: null }]
+    site.answers['/online-accounts'].accounts = [list(site)[1], { ...list(site)[0], unreadable: true, kind: null, name: null, sign_in: null, importance: null, two_step: null, recovery: null, codes_saved: null, number_lock: null }]
   }, async (_site, page) => {
     await page.shows('Its details can’t be read here')
     assert.ok(!(await page.text()).includes('All with two-step sign-in'))
+  }))
+
+  test('a phone company shows its own steps, and every phone says so until the number is locked', () => onPage((site) => {
+    Object.assign(list(site)[0], { kind: 'carrier', name: 'Our Verizon plan', two_step: 'app', codes_saved: 'yes' })
+    site.answers['PATCH /online-accounts/1'] = { ...list(site)[0], number_lock: 'yes' }
+  }, async (site, page) => {
+    const todo = 'To do: lock its number at the phone company'
+    await page.shows('Next: Lock your number, so nobody can move it')
+    await page.click('Show me how: Our Verizon plan')
+    await page.shows('turn it on for every number')
+    assert.equal(await page.run(`document.querySelector('main select').value`), 'verizon')
+    await page.run(`{ const box = document.querySelector('main select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(box, 'att'); box.dispatchEvent(new Event('change', { bubbles: true })) }`)
+    await page.shows('swipe to lock')
+    const phones = () => page.run<number>(`[...document.querySelectorAll('main summary')].filter((item) => item.innerText === ${JSON.stringify(todo)}).length`)
+    await page.click('Devices', 'aside')
+    await page.shows(todo)
+    assert.equal(await phones(), site.answers['/mobile-devices'].filter((phone: { kind: string; can_manage: boolean }) => phone.kind !== 'ipad' && phone.can_manage).length)
+    await page.click('Online accounts', 'aside')
+    await page.click('Show me how: Our Verizon plan')
+    await page.click('Every number is locked')
+    await page.shows('Our Verizon plan: saved.')
+    assert.deepEqual(site.sent.filter((one) => one.to === 'PATCH /online-accounts/1').map((one) => one.body), [{ number_lock: 'yes' }])
+    list(site)[0].number_lock = 'yes'
+    await page.click('Devices', 'aside')
+    await page.shows('Phones and tablets can’t run the checker')
+    await page.until('the phones', () => page.run<boolean>(`[...document.querySelectorAll('main button')].some((item) => /^Check (now|again)$/.test(item.innerText.trim()))`))
+    await page.until('the accounts asked for', async () => site.asked.filter((path) => path === '/online-accounts').length >= 4)
+    await page.until('no to-do', async () => (await phones()) === 0)
   }))
 
   test('the security score shows accounts as a part only once they count', () => onPage(() => {}, async (site, page) => {

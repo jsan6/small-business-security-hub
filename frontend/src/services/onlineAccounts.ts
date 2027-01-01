@@ -15,6 +15,8 @@ export interface AccountDetails {
   two_step: TwoStep
   recovery: YesNo
   codes_saved: YesNo
+  /** Only asked for a phone company. */
+  number_lock: YesNo
 }
 
 export type OnlineAccount = AccountDetails & {
