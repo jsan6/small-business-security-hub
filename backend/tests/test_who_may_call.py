@@ -24,7 +24,10 @@ PUBLIC = {
     "POST /invites/check", "POST /invites/accept", "POST /email/unsubscribe", "POST /devices/pair",
 }
 # A paired computer's own token, not a person's.
-DEVICE = {"POST /devices/reports"}
+DEVICE = {"POST /devices/reports",
+    "POST /network/check-in",
+    "POST /network/scans/{scan_id}",
+}
 # Even someone who still has to replace a temporary password.
 OWING_A_PASSWORD = {
     "GET /auth/me", "POST /auth/change-password", "GET /auth/password-warning", "POST /auth/password-warning/dismiss",
@@ -39,6 +42,14 @@ OWNERS = {
     "POST /devices/pairing-codes", "GET /devices/install-command", "PATCH /devices/{device_id}",
     "DELETE /devices/{device_id}", "GET /devices/{device_id}/update-command",
     "POST /domains", "DELETE /domains/{domain_id}", "POST /domains/{domain_id}/verify", "POST /domains/{domain_id}/scans",
+    "GET /network",
+    "POST /network/agree",
+    "PATCH /network",
+    "DELETE /network",
+    "POST /network/scans",
+    "POST /network/devices/answers",
+    "PATCH /network/devices/{number}",
+    "POST /network/devices/{number}/join",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

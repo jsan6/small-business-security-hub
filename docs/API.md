@@ -17,8 +17,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/devices` | Paired devices, each with its latest report |
 | POST | `/devices/pairing-codes` | A one-time pairing code, valid for 15 minutes (owners only) |
 | PATCH / DELETE | `/devices/{id}` | Rename, or remove a device and its reports, which stops its token (owners only) |
-| GET | `/devices/install-command?platform=&code=&server=&schedule=` | The one command that installs the checker on a new device, pairs it and (optionally) schedules it (owners only). The server address and code are checked strictly, because the command is pasted into a terminal |
-| GET | `/devices/{id}/update-command?server=&schedule=` | The command that updates a device's checker and sends a fresh report with its existing pairing (owners only). Devices whose last report came from an older checker have `checker_update` set, and owners get a reminder |
+| GET | `/devices/install-command?platform=&code=&server=&schedule=&network=` | The one command that installs the checker on a new device, pairs it and (optionally) schedules it (owners only). The server address and code are checked strictly, because the command is pasted into a terminal. `network=true` also lets the Mac scan for the Network page (422 on Windows) |
+| GET | `/devices/{id}/update-command?server=&schedule=&network=` | The command that updates a device's checker and sends a fresh report with its existing pairing (owners only). Devices whose last report came from an older checker have `checker_update` set, and owners get a reminder |
 | GET | `/checker/macos.zip`, `/checker/windows.zip` | The device checker, built from this copy's `agent/` folder (the same bytes, and so the same SHA-256, every time). No sign-in needed: it's only the checker's code |
 | POST | `/devices/pair` | For the checker: trade a code and the first report for a device token. Failed attempts are rate-limited |
 | GET | `/mobile-devices` | Phones and tablets, each with its latest self-check, whether a re-check is due (90 days) or it's too old to count (180 days), and whether you may change it |
@@ -31,6 +31,15 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/domains/{id}/verify` | Look for this workspace's `securityhub-verify=` TXT record at the domain (owners only). 422 with the expected record if it isn't there; removes verification if it was verified before. 20 attempts an hour per workspace |
 | POST | `/domains/{id}/scans` | Run a check, `{kind: "basic" \| "verified"}` (owners only). Basic: 10 an hour per person, 30 per workspace. Verified: only for a domain this workspace verified (403 otherwise), once an hour per domain (429 with `Retry-After`), and only while the TXT record is still there (409, and verification is removed). 422 if the domain or a redirect leads to a private address |
 | POST | `/devices/reports` | For the checker: send a report, with `Authorization: Bearer <device token>`. Fields outside the checker's format are rejected |
+| GET | `/network` | Everything the Network page shows (owners only, like every route below except the last two): whether someone agreed, the Macs that can scan, the latest scans, the answers and the devices. Every change below returns the same page |
+| POST | `/network/agree` | `{this_is_mine: true, device_id}`: say this is your network, choose the Mac, and ask for the first scan. Noted in the audit log |
+| POST | `/network/scans` | Scan now: `{this_is_home?}`. At most once every 5 minutes (429 with `Retry-After`). 409 if nobody has agreed |
+| PATCH / DELETE | `/network` | Change the answers about the network (`answers`) or the Mac that scans (`device_id`); or turn scanning off and delete everything it found |
+| POST | `/network/devices/answers` | "Do you recognize this device?": `{ids, answer: "mine" \| "not_mine" \| "not_sure" \| null}` |
+| PATCH | `/network/devices/{id}` | `{name?, kind?, asset_id?, computer_id?, phone_id?, steps?}` |
+| POST | `/network/devices/{id}/join` | `{into}`: two entries are the same device. `into` stays |
+| POST | `/network/check-in` | For the checker, with its device token: `{checker_version, state}` → `{scan: {id, this_is_home} \| null}` or `{stop: true}` |
+| POST | `/network/scans/{id}` | For the checker: what the scan found, `{stage, devices?, problem?}`. Only for a scan this Mac was given that's still running (409). Fields outside the format are rejected |
 | GET | `/reminders?today=YYYY-MM-DD` | Reminders for the signed-in person, most urgent first, plus how many are hidden. `today` is the browser's date (within 2 days of the server's), and `utc_offset_minutes` is how far its clock is ahead of UTC |
 | POST | `/reminders/dismiss`, `/reminders/snooze`, `/reminders/restore`, `/reminders/restore-all` | Hide a reminder (`{key}`), hide it until a date (`{key, until, today}`, 1–90 days after the browser's `today`), or show it again. Saved per person |
 | POST | `/auth/reset` | "Forgot your password?" (public): `{email}` → `{step: "code", reference, expires_at}`, and a private cookie for this browser. The same for every email, whether or not there's an account. 10 an hour per network address; 409 if this server can't send email |

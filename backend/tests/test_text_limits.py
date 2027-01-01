@@ -41,6 +41,11 @@ STORED_ELSEWHERE = {
     ("SignupRequest", "profile"): models.WorkspaceSettings.profile,
     ("DeviceReportUpload", "platform"): models.Device.platform,
     ("ChangeEmail", "new_email"): models.EmailCode.new_address,
+    ("NetworkCheckIn", "checker_version"): models.NetworkMac.checker_version,
+    ("NetworkCheckIn", "state"): models.NetworkMac.state,
+    ("NetworkResults", "problem"): models.NetworkScan.problem,
+    ("NetworkDeviceAnswers", "answer"): models.NetworkDevice.answer,
+    ("NetworkDeviceUpdate", "kind"): models.NetworkDevice.kind,
 }
 
 # Never stored: compared with something, or only a hash is kept.
@@ -58,6 +63,7 @@ NOT_STORED = {
     ("TwoStepPassword", "password"), ("TwoStepConfirm", "password"), ("TwoStepConfirm", "code"),
     ("OwnerCode", "code"), ("TypedCode", "code"),
     ("ChangeEmail", "current_password"), ("ChangeEmail", "code"),
+    ("NetworkResults", "stage"),  # says what the rest is
     ("Ask", "email"), ("ResetCode", "code"), ("NewPassword", "new_password"),
 }
 
@@ -72,6 +78,9 @@ def _routes(routes):
         inner = getattr(route, "original_router", route)
         if inner is not route or hasattr(route, "routes"):
             yield from _routes(inner.routes)
+
+
+IN_JSON |= {"NetworkFound", "NetworkBehind", "NetworkAnswers", "NetworkDeviceUpdate.name"}
 
 
 def _models_in(annotation):
@@ -89,9 +98,10 @@ def _longest_text(field):
     if typing.get_origin(field.annotation) in (dict, list):
         return None
     choices = [v for kind in kinds if typing.get_origin(kind) is typing.Literal for v in typing.get_args(kind)]
-    choices += [v for v in kinds if isinstance(v, str)]
+    choices += kinds
+    choices = [v for v in choices if isinstance(v, str)]  # Literal[True] is a choice, but not text
     if choices:
-        return max(len(v) for v in choices if isinstance(v, str))
+        return max(len(v) for v in choices)
     if str not in kinds:
         return None
     return next((m.max_length for m in field.metadata if getattr(m, "max_length", None) is not None), "any")

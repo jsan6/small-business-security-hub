@@ -33,6 +33,9 @@ CODE_BEFORE = "254ec08"
 TABLES_SINCE = {"email_codes", "bad_days"}
 COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}}
 
+NETWORK_TABLES = {"network_devices", "network_homes", "network_macs", "network_people", "network_scans"}
+TABLES_SINCE |= NETWORK_TABLES
+
 
 class NotProven(RuntimeError):
     """A check failed, so the copy mustn't be used. Says where, never what."""
@@ -146,7 +149,8 @@ def without_later_additions(contents: Contents) -> Contents:
         if table not in TABLES_SINCE:
             added = COLUMNS_SINCE.get(table, set())
             rest[table] = [{name: value for name, value in row.items() if name not in added} for row in rows]
-    return Contents(contents.values, rest)
+    values = {place: value for place, value in contents.values.items() if place[0] not in TABLES_SINCE}
+    return Contents(values, rest)
 
 
 # -----------------------------------------
@@ -340,6 +344,9 @@ def undo(ask=input, say=print) -> int:
             say(f"If a key is missing, put it back first: {data_key.FOUND_COMMAND}")
             return 1
 
+        old.values = without_later_additions(old).values
+        if any(old.rest.get(table) for table in NETWORK_TABLES):
+            say("The older code has no Network page. The devices it found and your answers there are lost. You could scan again later.")
         say(f"This stores {len(old.values):,} values readable again, for going back to the code from before encryption.")
         if TABLES_SINCE & old.rest.keys():
             say("Newer versions also remember who has confirmed their email address. That's lost: people would confirm again. "

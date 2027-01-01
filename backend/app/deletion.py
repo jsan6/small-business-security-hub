@@ -54,6 +54,7 @@ COUNTED = (
     ("computers", "Computers with the checker", models.Device),
     ("phones", "Phones and tablets", models.MobileDevice),
     ("domains", "Domains", models.Domain),
+    ("network_devices", "Devices on the Network page", models.NetworkDevice),
     ("assessments", "Checklist answers", models.ControlAssessment),
     ("risks", "Risks", models.Risk),
     ("tasks", "Remediation tasks", models.RemediationAction),
