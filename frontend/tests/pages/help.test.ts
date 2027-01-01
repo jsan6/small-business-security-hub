@@ -22,6 +22,8 @@ async function on(path: string, check: (page: Page, site: Site) => Promise<void>
     site.stop()
   }
 }
+/** These are links, not buttons. */
+const follow = (page: Page, name: string, within = 'body') => page.run(`[...document.querySelectorAll('${within} a')].find((a) => a.innerText.trim() === '${name}').click()`)
 const title = (page: Page) => page.run<string>(`document.querySelector('h1').innerText`)
 const link = (page: Page) => page.run<string>(`[...document.querySelectorAll('aside a')].find((a) => a.innerText.includes('Help with this page')).getAttribute('href')`)
 
@@ -45,7 +47,7 @@ describe('Help', { concurrency: 4 }, () => {
   test('another topic: its heading has the keyboard, the page starts at the top, and Back goes back', () => on('help', async (page) => {
     await page.shows('All help pages')
     await page.run('window.scrollTo(0, 400)')
-    await page.click('Reports', 'nav')
+    await follow(page, 'Reports', 'nav')
     await page.until('the heading', () => page.run<boolean>(`document.activeElement === document.querySelector('h1') && document.activeElement.innerText === 'Reports'`))
     assert.equal(await page.run('scrollY'), 0)
     assert.equal(await page.run(`document.querySelector('[aria-current=page]').innerText`), 'Reports')
@@ -55,7 +57,7 @@ describe('Help', { concurrency: 4 }, () => {
   }))
 
   test('the menu opens the help for the page you’re on, in a new tab', () => on('', async (page) => {
-    await page.shows('Your next step')
+    await page.until('the next step', async () => /your next step/i.test(await page.text()))
     assert.equal(await link(page), '/help#overview')
     for (const [name, slug] of [['Network', 'network'], ['Risk Register', 'risks-and-tasks'], ['Account', 'signing-in']]) {
       await page.click(name, 'aside')
@@ -66,7 +68,7 @@ describe('Help', { concurrency: 4 }, () => {
 
   test('the sign-in page has a way to it', () => on('', async (page) => {
     await page.shows('Forgot your password?')
-    await page.click('Help')
+    await follow(page, 'Help')
     await page.shows('Your first five minutes')
   }, (site) => { site.answers['/auth/status'].user = null }))
 })
