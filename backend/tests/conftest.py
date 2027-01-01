@@ -108,11 +108,10 @@ def nothing_on_the_sites_port():
 
     from app import swap
 
-    # Kept, and never listened on: nothing answers there, and no other test's server can be given it.
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         swap.SITE_PORT = probe.getsockname()[1]
-        yield
+    yield
 
 
 def wipe_database():
