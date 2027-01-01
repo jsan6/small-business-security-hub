@@ -35,6 +35,7 @@ import { CodeField, FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
+import { useWorkspace } from '../workspace'
 
 const ROLE_LABELS: Record<UserRole, string> = {
   owner: 'Owner',
@@ -433,6 +434,7 @@ function TurnOffTwoStepForm({ user, onDone, onCancel }: {
 }
 
 function People({ currentUser, onUserChange }: { currentUser: User; onUserChange: (user: User) => void }) {
+  const { say } = useWorkspace()
   const [users, setUsers] = useState<User[]>([])
   const loading = useLoading('Unable to load people.')
   const { attempt, loaded, failed } = loading
@@ -556,7 +558,8 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             People
           </h2>
           <p className="mt-1 text-sm text-slate-400">
-            Everyone here can see and edit all records. Only owners can manage people.
+            Everyone here can see and change what you share: {say('the inventory, assessments, risks and remediation', 'things you own, the checklist, risks and to-dos')}.
+            Online accounts are different: each person sees their own, and owners see all of them. Only owners can manage people.
           </p>
         </div>
 

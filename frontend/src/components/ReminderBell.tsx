@@ -174,7 +174,7 @@ export default function ReminderBell({
   onHacked: () => void
 }) {
   const { data, loading, load } = useReminders(refreshKey)
-  const { profile } = useWorkspace()
+  const { profile, named } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -361,7 +361,7 @@ export default function ReminderBell({
                           <span className="sr-only">{severity.label}: </span>
                           {item.title}
                         </p>
-                        <p className="mt-0.5 break-words text-xs leading-5 text-slate-400">{item.detail}</p>
+                        <p className="mt-0.5 break-words text-xs leading-5 text-slate-400">{named(item.detail)}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                           {/* There's nothing to open about someone else's bad day: it's private. */}
                           {item.kind !== 'bad_day' && <button

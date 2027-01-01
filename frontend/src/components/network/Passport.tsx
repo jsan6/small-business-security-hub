@@ -7,6 +7,7 @@ import { DOORS } from '../../data/networkDoors'
 import { stepWords } from '../../data/networkSteps'
 import { nextStep } from '../../data/passport'
 import { day, linkButton, primaryButton, secondaryButton } from './ui'
+import { useWorkspace } from '../../workspace'
 
 const ANSWERS = { mine: 'Yours', not_mine: 'Not yours', not_sure: 'You weren’t sure' }
 
@@ -41,6 +42,7 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
   /** Go to its row, where things can be changed. */
   onShow: () => void
 }) {
+  const { named } = useWorkspace()
   // Off at first: a sheet on the fridge is read by everyone who visits.
   const [addresses, setAddresses] = useState(false)
   const owner = people.find((person) => person.kind === device.whose?.kind && person.id === device.whose.id)
@@ -86,8 +88,8 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
           <Facts facts={[
             ['You said', device.answer ? ANSWERS[device.answer] : 'Nothing yet'],
             ['Belongs to', owner ? owner.name ?? 'A name that can’t be read' : 'Nobody in particular'],
-            ['In Asset Inventory as', device.asset?.name],
-            ['On your Devices page as', device.computer?.name ?? device.phone?.name],
+            [named('In Asset Inventory as'), device.asset?.name],
+            [named('On your Devices page as'), device.computer?.name ?? device.phone?.name],
           ]} />
         </Part>
 

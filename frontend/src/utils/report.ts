@@ -559,7 +559,7 @@ export function reportToMarkdown(
     )
   }
   lines.push('')
-  lines.push(`${risks.closed} risk(s) mitigated or accepted.`)
+  lines.push(`${risks.closed} ${risks.closed === 1 ? 'risk' : 'risks'} mitigated or accepted.`)
   lines.push('')
 
   lines.push(`## ${say('Remediation plan', 'To do')}`)
@@ -587,7 +587,7 @@ export function reportToMarkdown(
   lines.push(`## ${say('Assets', 'Things you own')}`)
   lines.push('')
   lines.push(
-    `${assets.total} ${say('asset(s) tracked', 'on your list')}${
+    `${assets.total} ${say(assets.total === 1 ? 'asset tracked' : 'assets tracked', 'on your list')}${
       assets.byType.length
         ? `: ${assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`
         : ''

@@ -583,7 +583,7 @@ export default function Reports() {
               </Table>
             )}
             <p className="mt-3 text-xs text-slate-500">
-              {report.risks.closed} risk(s) mitigated or accepted.
+              {report.risks.closed} {report.risks.closed === 1 ? 'risk' : 'risks'} mitigated or accepted.
             </p>
           </Section>
 
@@ -614,14 +614,14 @@ export default function Reports() {
               </Table>
             )}
             <p className="mt-3 text-xs text-slate-500">
-              {report.actions.done} action(s) completed.
+              {report.actions.done} {say(report.actions.done === 1 ? 'action' : 'actions', report.actions.done === 1 ? 'task' : 'tasks')} completed.
             </p>
           </Section>
 
           {/* Assets */}
           <Section title={say('Assets', 'Things you own')}>
             <p className="text-sm text-slate-700">
-              {report.assets.total} {say('asset(s) tracked', 'on your list')}
+              {report.assets.total} {say(report.assets.total === 1 ? 'asset tracked' : 'assets tracked', 'on your list')}
               {report.assets.byType.length > 0 &&
                 `: ${report.assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`}
               .

@@ -1,6 +1,6 @@
 // A household never meets an office's words: no "asset", "criticality",
 // "remediation", "control", "assessment" or "risk register" on any page, form,
-// tooltip or screen-reader label. In a real browser, on the built app:
+// tooltip or screen-reader label. Nor a page by a name that isn't in their menu. In a real browser, on the built app:
 // npm run build && npm run test:pages
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
@@ -13,7 +13,7 @@ before(async () => {
 })
 after(() => browser?.stop())
 
-const OFFICE_WORDS = /\b(assets?|criticality|remediations?|controls?|assess\w*|risk register|governance|evidence)\b/i
+const OFFICE_WORDS = /\b(assets?|criticality|remediations?|controls?|assess\w*|risk register|governance|evidence|devices page|open devices)\b/i
 
 /** Everyday uses of those words. */
 const EVERYDAY = /parental controls|remote control of your computer/g
@@ -33,6 +33,7 @@ const PAGES: [menu: string, ...clicks: string[]][] = [
   ['Checklist'], ['Checklist', 'Answer'], ['Checklist', 'Add your own item'],
   ['Risks'], ['Risks', 'Add Risk'],
   ['To do'], ['To do', 'New task'],
+  ['Network'], ['Online accounts'], ['Online accounts', 'Add an account'], ['Guides'],
   ['Reports'], ['Audit Log'], ['Account'],
 ]
 
@@ -114,6 +115,38 @@ test('a business keeps its own words', async () => {
     await page.shows('Assets Tracked')
     const menu = await page.run<string[]>("[...document.querySelectorAll('aside nav button')].map((b) => b.innerText.trim())")
     for (const name of ['Asset Inventory', 'Devices', 'Security Assessments', 'Risk Register', 'Remediation']) assert.ok(menu.includes(name), name)
+  } finally {
+    await page.close()
+    site.stop()
+  }
+})
+
+test('Account says who sees what: not everyone sees everything', async () => {
+  const site = await startSite()
+  site.answers['/workspace'].profile = 'personal'
+  const page = await browser.newPage()
+  try {
+    await page.open(site.url)
+    await page.click('Account', 'aside')
+    await page.shows('things you own, the checklist, risks and to-dos')
+    await page.shows('each person sees their own, and owners see all of them')
+    assert.doesNotMatch(await page.text(), /see and edit all/)
+  } finally {
+    await page.close()
+    site.stop()
+  }
+})
+
+test('the bell', async () => {
+  const site = await startSite()
+  site.answers['/workspace'].profile = 'personal'
+  const page = await browser.newPage()
+  try {
+    await page.open(site.url)
+    await page.until('the bell', () => page.run('Boolean(document.querySelector(\'button[aria-label^="Reminders"]\'))'))
+    await page.run('document.querySelector(\'button[aria-label^="Reminders"]\').click()')
+    await page.shows('Go through its self-check on the Device checks page')
+    assert.deepEqual((await everything(page)).filter((line) => OFFICE_WORDS.test(line.replace(EVERYDAY, ''))), [])
   } finally {
     await page.close()
     site.stop()

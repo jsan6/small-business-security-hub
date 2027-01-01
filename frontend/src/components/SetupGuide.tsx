@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
 import { SETUP_GUIDES } from '../data/setupGuides'
+import { useWorkspace } from '../workspace'
 
 /** "Set it up safely": five short steps for something new. */
 export default function SetupGuide({ guide, name, done = [], onTick, onClose }: {
@@ -15,6 +16,7 @@ export default function SetupGuide({ guide, name, done = [], onTick, onClose }: 
   onTick?: (key: string, done: boolean) => void
   onClose: () => void
 }) {
+  const { named } = useWorkspace()
   const dialog = useRef<HTMLDialogElement>(null)
   const [chosen, setChosen] = useState(guide)
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
@@ -81,7 +83,7 @@ export default function SetupGuide({ guide, name, done = [], onTick, onClose }: 
                     className="mt-0.5 h-5 w-5 shrink-0 accent-cyan-500"
                   />
                   <span className="min-w-0 text-sm leading-6">
-                    <span className="block font-medium text-white">{step.title}</span>
+                    <span className="block font-medium text-white">{named(step.title)}</span>
                     <span className="text-slate-300">{step.how}</span>
                   </span>
                 </label>

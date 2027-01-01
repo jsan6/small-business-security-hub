@@ -88,7 +88,7 @@ export default function MyTasks({
       headingRef.current?.focus()
       onChanged()
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to put that task back. You can reopen it on the Remediation page.'))
+      setError(apiErrorMessage(err, `Unable to put that task back. You can reopen it on the ${pageName('Remediation', profile)} page.`))
     } finally {
       setBusyId(null)
     }
@@ -197,7 +197,7 @@ export default function MyTasks({
           </ul>
           {tasks.length > SHOWN && (
             <p className="mt-3 text-xs text-slate-400">
-              And {tasks.length - SHOWN} more on the Remediation page.
+              And {tasks.length - SHOWN} more on the {pageName('Remediation', profile)} page.
             </p>
           )}
         </>

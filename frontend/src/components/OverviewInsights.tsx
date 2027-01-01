@@ -148,7 +148,7 @@ function ScoreTile({
   history: OverviewData['history']
   onNavigate: (page: Page) => void
 }) {
-  const { say } = useWorkspace()
+  const { say, profile } = useWorkspace()
   if (!score) {
     return (
       <section aria-labelledby="score-heading" className={card}>
@@ -304,8 +304,8 @@ function ScoreTile({
           </p>
           {score.devices_points === null ? (
             <p>
-              <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the
-              Devices page, its checks become a part of their own, worth up to 20 points, and the other parts make
+              <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the{' '}
+              {pageName('Devices', profile)} page, its checks become a part of their own, worth up to 20 points, and the other parts make
               room for it ({say('Controls', 'Checklist')} {45 - score.network_max - score.accounts_max}, Open risks 20).
             </p>
           ) : (
@@ -647,7 +647,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
           </ul>
           {overdue.length > OVERDUE_SHOWN && (
             <p className="mt-3 text-xs text-slate-400">
-              And {overdue.length - OVERDUE_SHOWN} more on the Remediation page.
+              And {overdue.length - OVERDUE_SHOWN} more on the {pageName('Remediation', profile)} page.
             </p>
           )}
         </>
