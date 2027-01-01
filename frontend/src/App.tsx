@@ -11,6 +11,7 @@ import {
   Gauge,
   Globe,
   History,
+  KeyRound,
   Laptop,
   LayoutDashboard,
   LifeBuoy,
@@ -61,7 +62,7 @@ import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWork
 import Later from './components/Later'
 import LoadError from './components/LoadError'
 import {
-  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Network, Remediation, Reports, RiskRegister,
+  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Network, OnlineAccounts, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
 } from './utils/parts'
 import SetupGuide from './components/SetupGuide'
@@ -73,6 +74,7 @@ const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
   { label: 'Network', icon: NetworkIcon, ownerOnly: true },
   { label: 'Asset Inventory', icon: Monitor },
+  { label: 'Online accounts', icon: KeyRound },
   { label: 'Devices', icon: Laptop },
   { label: 'Domain check', icon: Globe },
   { label: 'Security Assessments', icon: ShieldCheck },
@@ -109,7 +111,7 @@ const emptyForm: AssetPayload = {
 /** These pages have their own big heading, so the bar above isn't a second one. */
 const OWN_HEADING = new Set([
   'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
-  'I think I got hacked', 'Network',
+  'I think I got hacked', 'Network', 'Online accounts',
 ])
 
 function hasMoreDetails(asset: Asset | null) {
@@ -1056,6 +1058,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             {/* Network (owners only) */}
+            {activePage === 'Online accounts' && <OnlineAccounts user={user} />}
             {activePage === 'Network' && user.role === 'owner' && <Network onAddAsset={openAssetForm} />}
 
             {/* Domain check */}

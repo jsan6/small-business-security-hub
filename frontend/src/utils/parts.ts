@@ -33,6 +33,7 @@ export const BadDayInside = part(() => import('../components/badDay/BadDayInside
 export const FromSpreadsheet = part(() => import('../components/FromSpreadsheet'))
 export const Devices = part(() => import('../components/Devices'))
 export const DomainCheck = part(() => import('../components/DomainCheck'))
+export const OnlineAccounts = part(() => import('../components/OnlineAccounts'))
 export const Network = part(() => import('../components/Network'))
 export const Remediation = part(() => import('../components/Remediation'))
 export const Reports = part(() => import('../components/Reports'))
@@ -52,7 +53,7 @@ export const AgingChart = part(() => import('../components/charts/AgingChart'))
  */
 export async function fetchPagesAhead() {
   const pages = [
-    BadDayInside, Account, ActivityPage, Admin, AdminFeedback, Devices, DomainCheck, Network, Remediation,
+    BadDayInside, Account, ActivityPage, Admin, AdminFeedback, Devices, DomainCheck, Network, OnlineAccounts, Remediation,
     Reports, RiskRegister, SecurityAssessments, Wrapped, ScoreChart, FromSpreadsheet,
   ]
   for (const page of pages) await page.fetch().catch(() => {})

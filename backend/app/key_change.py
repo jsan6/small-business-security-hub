@@ -31,6 +31,7 @@ _KEYS = models.EncryptionKey.__table__
 NAMES = {
     "users": ("two-step sign-in", "two-step sign-ins"),
     "bad_days": ("saved “I think I got hacked” list", "saved “I think I got hacked” lists"),
+    "online_accounts": ("account on the Accounts page", "accounts on the Accounts page"),
     "device_reports": ("computer report", "computer reports"),
     "mobile_checks": ("phone check", "phone checks"),
     "domain_scans": ("domain check result", "domain check results"),

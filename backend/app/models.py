@@ -947,6 +947,25 @@ class BadDay(WorkspaceScoped, Base):
     answers = sealed_property("answers")
 
 
+class OnlineAccount(WorkspaceScoped, Base):
+    """An online account someone wants to keep an eye on (see online_accounts.py). Never its password or codes."""
+
+    __tablename__ = "online_accounts"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    # Whose it is, if that's someone who signs in here.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+
+    # {kind, name, sign_in, importance, two_step, recovery, codes_saved}, checked against online_accounts.OnlineAccountAdd.
+    # Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    reviewed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+
 class EmailPreference(WorkspaceScoped, Base):
     """One person's weekly email summary setting (see email_summaries.py). Off until they turn it on."""
 

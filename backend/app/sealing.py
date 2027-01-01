@@ -325,6 +325,7 @@ SEALED_COLUMNS = {
     "mobile_checks": ("answers",),
     "domain_scans": ("results",),
     "bad_days": ("answers",),
+    "online_accounts": ("details",),
 }
 
 
@@ -410,4 +411,5 @@ def register(models) -> None:
     _seal_when_saved(models.MobileCheck, "answers")
     _seal_when_saved(models.DomainScan, "results")
     _seal_when_saved(models.BadDay, "answers")
+    _seal_when_saved(models.OnlineAccount, "details")
     _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)

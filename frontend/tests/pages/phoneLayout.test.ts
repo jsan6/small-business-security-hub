@@ -43,6 +43,7 @@ const PAGES: [menu: string, shows: string, opens?: Record<string, string>][] = [
   ['Overview', 'Getting started', { 'Add Asset': 'Register New Asset', 'Your month in security': 'Save this card as an image' }],
   ['Asset Inventory', 'Front desk laptop', { 'Add New Asset': 'Register New Asset', 'Edit Front desk laptop': 'Edit Asset' }],
   ['Network', 'Do you recognize', { 'Details of Garage camera': 'Why we think so', 'Choose several': 'These are all mine', 'Turn off network scanning': 'Keep it on' }],
+  ['Online accounts', 'Made-up Savings', { 'Add an account': 'Never type a password, PIN or code here.', 'Show me how: Made-up Savings': 'Check whether two-step sign-in is on' }],
   ['Devices', 'MacBook Air', { 'Add a device': 'makes sure the download is complete', 'Add a phone or tablet': 'Whose is it?' }],
   ['Domain check', 'example.com'],
   ['Security Assessments', 'controls assessed', { Assess: 'Is this control in place?', 'Custom Control': 'Add a Custom Control' }],

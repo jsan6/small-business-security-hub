@@ -21,6 +21,7 @@ const PAGE_SIZE = 50
 const CATEGORY_LABELS: Record<AuditCategory, string> = {
   auth: 'Sign-in and passwords',
   user: 'People',
+  online_account: 'Online accounts',
   asset: 'Assets',
   assessment: 'Assessments',
   risk: 'Risks',
@@ -37,6 +38,7 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
 const CATEGORY_BADGES: Record<string, string> = {
   auth: 'bg-sky-500/10 text-sky-300',
   user: 'bg-violet-500/10 text-violet-300',
+  online_account: 'bg-pink-500/10 text-pink-300',
   asset: 'bg-cyan-500/10 text-cyan-300',
   assessment: 'bg-emerald-500/10 text-emerald-300',
   risk: 'bg-amber-500/10 text-amber-300',
@@ -53,6 +55,7 @@ const CATEGORY_BADGES: Record<string, string> = {
 const SHORT_CATEGORY: Record<string, string> = {
   auth: 'Sign-in',
   user: 'People',
+  online_account: 'Account list',
   asset: 'Asset',
   assessment: 'Assessment',
   risk: 'Risk',

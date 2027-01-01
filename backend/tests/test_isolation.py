@@ -102,6 +102,7 @@ def _fill(client: TestClient, letter: str) -> dict:
     invite = client.post("/invites", json={"label": f"{mark} invite"}).json()
     domain = client.post("/domains", json={"name": f"{mark}.example-shop.com"}).json()
     phone = client.post("/mobile-devices", json={"name": f"{mark} iPhone", "kind": "iphone"}).json()
+    online = client.post("/online-accounts", json={"kind": "bank", "name": f"{mark} bank"}).json()
 
     for item in (asset, assessment, risk, action, member, paired):
         assert "id" in item or "device_id" in item, item
@@ -110,14 +111,14 @@ def _fill(client: TestClient, letter: str) -> dict:
         "user": member["id"], "member_email": member_email, "device": paired["device_id"],
         "token": paired["token"], "unused_code": unused_code, "mark": mark,
         "invite": invite["id"], "invite_token": invite["token"], "domain": domain["id"],
-        "phone": phone["id"],
+        "phone": phone["id"], "online": online["id"],
     }
 
 
 LISTS = [
     "/assets", "/assessments", "/risks", "/remediation", "/devices", "/users", "/audit",
     "POST /audit/export.csv", "/reminders", "/overview", "/dashboard", "/workspace", "/auth/me", "/invites",
-    "/domains", "/mobile-devices", "/network",
+    "/domains", "/mobile-devices", "/network", "/online-accounts",
 ]
 
 
@@ -207,6 +208,8 @@ def _attempts(b: dict) -> list[tuple[str, str, dict | None]]:
         ("PATCH", f"/mobile-devices/{b['phone']}", {"name": "taken over"}),
         ("POST", f"/mobile-devices/{b['phone']}/checks", {"answers": {"passcode": "done"}}),
         ("DELETE", f"/mobile-devices/{b['phone']}", None),
+        ("PATCH", f"/online-accounts/{b['online']}", {"name": "taken over"}),
+        ("DELETE", f"/online-accounts/{b['online']}", None),
     ]
 
 

@@ -70,6 +70,13 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
     },
     {
+      what: 'Online accounts you list',
+      holds:
+        'What kind each one is, your name for it, the email address it uses, how important it is, and your answers about its two-step sign-in and recovery (all stored encrypted). Also whose it is, and when it was added and last looked at. Never a password, PIN, recovery code or security answer. Owners see everyone’s in the same workspace; others see only their own.',
+      why: 'To show which accounts need protecting first.',
+      kept: 'Until you take it off the list',
+    },
+    {
       what: 'If you use “I think I got hacked” while signed in',
       holds: 'What you chose, and which steps you did and when (stored encrypted). Only you can see it in Security Hub. The page for people who aren’t signed in keeps nothing.',
       why: 'So you can stop and carry on later, and show your bank or the police what you did.',

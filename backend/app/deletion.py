@@ -55,6 +55,7 @@ COUNTED = (
     ("computers", "Computers with the checker", models.Device),
     ("phones", "Phones and tablets", models.MobileDevice),
     ("domains", "Domains", models.Domain),
+    ("online_accounts", "Accounts on the Accounts page", models.OnlineAccount),
     ("network_devices", "Devices on the Network page", models.NetworkDevice),
     ("assessments", "Checklist answers", models.ControlAssessment),
     ("risks", "Risks", models.Risk),
@@ -164,6 +165,7 @@ def export_account(db: Session, user: models.User) -> dict:
             "email_preferences": _rows(db, models.EmailPreference.__table__, models.EmailPreference.user_id == user.id),
             "reminder_states": _rows(db, models.ReminderState.__table__, models.ReminderState.user_id == user.id),
             "mobile_devices": _rows(db, models.MobileDevice.__table__, models.MobileDevice.owner_user_id == user.id),
+            "online_accounts": _rows(db, models.OnlineAccount.__table__, models.OnlineAccount.user_id == user.id),
             "bad_days": _rows(db, models.BadDay.__table__, models.BadDay.user_id == user.id),
         }
     return {"format": EXPORT_FORMAT, "exported_at": models.utc_now().isoformat(), "tables": tables}
