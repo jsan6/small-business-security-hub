@@ -303,12 +303,21 @@ def hide_reminder(key: data_key.DataKey, name: str) -> str:
     return f"{match[1]}:{mixed.hexdigest()[:16]}"
 
 
-def reminder_name(connection, name: str) -> str:
-    row = in_use(connection)
-    key = keys(connection).get(row.version) if row else None
-    if key is None or key.fingerprint != row.fingerprint:
-        raise SealingError("The data key isn't here.")
-    return hide_reminder(key, name)
+def reminder_names(connection):
+    """Hides the names of one list of reminders. The key is looked up once, and only if there's a name to hide."""
+    key = None
+
+    def hide(name: str) -> str:
+        nonlocal key
+        if key is None:
+            row = in_use(connection)
+            found = keys(connection).get(row.version) if row else None
+            if found is None or found.fingerprint != row.fingerprint:
+                raise SealingError("The data key isn't here.")
+            key = found
+        return hide_reminder(key, name)
+
+    return hide
 
 
 # -----------------------------------------

@@ -57,7 +57,31 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, app_watch, backup, bad_day, breach_watch, calendar_api, certificate_watch, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import (
+    ages,
+    app_watch,
+    backup,
+    bad_day,
+    breach_watch,
+    calendar_api,
+    checker_download,
+    email_codes,
+    email_sender,
+    guides,
+    helpers,
+    login_events,
+    mobile_checks,
+    models,
+    network,
+    network_doors,
+    newest,
+    schemas,
+    score,
+    sealing,
+    server_doors,
+    tenancy,
+    weaknesses,
+)
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -281,14 +305,10 @@ def _quiet_devices(db: Session, user: models.User, now: datetime) -> list[dict]:
 def _failing_devices(db: Session, user: models.User) -> list[dict]:
     if user.role != "owner":
         return []
-    found = []
+    found, hidden = [], sealing.reminder_names(db)
+    reports = newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at)
     for device in db.scalars(select(models.Device).order_by(models.Device.id)):
-        report = db.scalar(
-            select(models.DeviceReport)
-            .where(models.DeviceReport.device_id == device.id)
-            .order_by(models.DeviceReport.received_at.desc(), models.DeviceReport.id.desc())
-            .limit(1)
-        )
+        report = reports.get(device.id)
         try:
             checks = report.checks if report else []
         except sealing.Unreadable as error:
@@ -308,7 +328,7 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
         # changing the data key, once.
         which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
         found.append(_reminder(
-            sealing.reminder_name(db, f"device:{device.id}:failing:{which}"), "device_failing",
+            hidden(f"device:{device.id}:failing:{which}"), "device_failing",
             "urgent" if core else "warning",
             f"{device.name}: {_plural(len(failing), 'thing')} to fix ({names})",
             "Open Devices to see how to fix each one.",
@@ -320,15 +340,16 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
 def _apps(db: Session, user: models.User, today: date) -> list[dict]:
     if user.role != "owner":
         return []
-    found = []
+    found, hidden = [], sealing.reminder_names(db)
+    known = app_watch.of_all(db)
     for device in db.scalars(select(models.Device).order_by(models.Device.name, models.Device.id)):
-        apps = app_watch.to_remind(db, device, today)
+        apps = app_watch.to_remind(known.get(device.id), today)
         if not apps:
             continue
         which = hashlib.sha256(",".join(sorted(f"{app['key']} {app['may']['id']}" for app in apps)).encode()).hexdigest()[:16]
         names = ", ".join(app["name"] for app in apps[:3]) + (f" and {len(apps) - 3} more" if len(apps) > 3 else "")
         found.append(_reminder(
-            sealing.reminder_name(db, f"apps:{device.id}:may:{which}"), "app_weakness", "warning", f"{device.name}: update {names}",
+            hidden(f"apps:{device.id}:may:{which}"), "app_weakness", "warning", f"{device.name}: update {names}",
             "Attackers have used a weakness in an older version. Yours may be affected.", "Devices", max(app["may"]["added"] for app in apps),
         ))
     return found
@@ -338,13 +359,9 @@ def _outdated_checkers(db: Session, user: models.User) -> list[dict]:
     if user.role != "owner":
         return []
     found = []
+    reports = newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at)
     for device in db.scalars(select(models.Device).order_by(models.Device.id)):
-        report = db.scalar(
-            select(models.DeviceReport)
-            .where(models.DeviceReport.device_id == device.id)
-            .order_by(models.DeviceReport.received_at.desc(), models.DeviceReport.id.desc())
-            .limit(1)
-        )
+        report = reports.get(device.id)
         if report is None:
             continue
         newer = checker_download.available_update(device.platform, report.checker_version)
@@ -472,17 +489,15 @@ def _wrapped(db: Session, today: date, offset: timedelta = timedelta()) -> list[
 
 def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
     """Self-checked phones and tablets: for whoever the device belongs to, and owners."""
-    found = []
+    found, hidden = [], sealing.reminder_names(db)
     devices = select(models.MobileDevice).order_by(models.MobileDevice.id)
     if user.role != "owner":
         devices = devices.where(models.MobileDevice.owner_user_id == user.id)
-    for device in db.scalars(devices):
-        check = db.scalar(
-            select(models.MobileCheck)
-            .where(models.MobileCheck.mobile_device_id == device.id)
-            .order_by(models.MobileCheck.checked_at.desc(), models.MobileCheck.id.desc())
-            .limit(1)
-        )
+    devices = db.scalars(devices).all()
+    checks = newest.of_each(
+        db, models.MobileCheck.mobile_device_id, models.MobileCheck.checked_at, only=[device.id for device in devices])
+    for device in devices:
+        check = checks.get(device.id)
         if check is None:
             found.append(_reminder(
                 f"phone:{device.id}:unchecked", "phone_recheck", "info",
@@ -516,7 +531,7 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
             names += f" and {len(missing) - REVIEW_TITLES_SHOWN} more"
         which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
         found.append(_reminder(
-            sealing.reminder_name(db, f"phone:{device.id}:fix:{which}"), "phone_to_fix",
+            hidden(f"phone:{device.id}:fix:{which}"), "phone_to_fix",
             "urgent" if any(item.core for item in missing) else "warning",
             f"{device.name}: {_plural(len(missing), 'thing')} to fix ({names})",
             "Open Devices to see how to fix each one, then check it again.",
@@ -529,15 +544,12 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
     if user.role != "owner":
         return []
     found = []
+    scans = newest.of_each(db, models.DomainScan.domain_id, models.DomainScan.run_at)
+    watches = {watch.domain_id: watch for watch in db.scalars(select(models.CertificateWatch))}
     for domain in db.scalars(select(models.Domain).order_by(models.Domain.id)):
-        latest = db.scalars(
-            select(models.DomainScan)
-            .where(models.DomainScan.domain_id == domain.id)
-            .order_by(models.DomainScan.run_at.desc(), models.DomainScan.id.desc())
-            .limit(1)
-        ).first()
+        latest = scans.get(domain.id)
         expires = latest.certificate_expires_at if latest else None
-        watch = certificate_watch.of(db, domain.id)
+        watch = watches.get(domain.id)
         if watch and watch.checked_at and (latest is None or watch.checked_at >= latest.run_at):
             if watch.problem == "not_valid":
                 found.append(_reminder(
@@ -607,7 +619,7 @@ def _calendar(db: Session, user: models.User, today: date) -> list[dict]:
 
 def _breaches(db: Session, user: models.User) -> list[dict]:
     """One for each address with breaches found since it's being watched, until the person has looked."""
-    found = []
+    found, hidden = [], sealing.reminder_names(db)
     for watch in breach_watch.mine(db, user):
         details = breach_watch.read(watch)
         new = [breach for breach in (details or {}).get("breaches", []) if breach["new"]]
@@ -616,7 +628,7 @@ def _breaches(db: Session, user: models.User) -> list[dict]:
             which = hashlib.sha256(",".join(sorted(breach["name"] for breach in new)).encode()).hexdigest()[:16]
             found.append(_reminder(
                 # Which breaches is private, so the key that's kept for "dismissed" doesn't say it.
-                sealing.reminder_name(db, f"breach:{watch.id}:new:{which}"), "breach", "urgent",
+                hidden(f"breach:{watch.id}:new:{which}"), "breach", "urgent",
                 "Your email appeared in a new data breach", f"{names}. See what leaked and what to do.", "Online accounts",
             ))
     return found

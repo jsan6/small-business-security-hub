@@ -24,7 +24,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import email_codes, models, schemas, sealing, workspace
+from . import email_codes, models, newest, schemas, sealing, workspace
 from .audit import Audit
 from .auth import _client_id, current_user, get_audit
 from .database import get_db
@@ -111,22 +111,21 @@ def noticed(db: Session = Depends(get_db), user: models.User = Depends(current_u
 def _computers(db: Session, user: models.User) -> list[dict]:
     """The ones this person paired, with their newest report."""
     found = []
-    for device in db.scalars(select(models.Device).where(models.Device.paired_by_user_id == user.id).order_by(models.Device.name)):
-        failed = db.scalar(
-            select(models.DeviceReport.failed).where(models.DeviceReport.device_id == device.id)
-            .order_by(models.DeviceReport.id.desc()).limit(1)
-        )
-        found.append({"name": device.name, "kind": "computer", "to_fix": failed, "checked_at": device.last_report_at})
+    devices = db.scalars(select(models.Device).where(models.Device.paired_by_user_id == user.id).order_by(models.Device.name)).all()
+    reports = newest.of_each(db, models.DeviceReport.device_id, only=[device.id for device in devices])
+    for device in devices:
+        report = reports.get(device.id)
+        found.append({"name": device.name, "kind": "computer", "to_fix": report.failed if report else None, "checked_at": device.last_report_at})
     return found
 
 
 def _phones(db: Session, user: models.User) -> list[dict]:
     found = []
-    for phone in db.scalars(select(models.MobileDevice).where(models.MobileDevice.owner_user_id == user.id).order_by(models.MobileDevice.name)):
-        check = db.scalar(
-            select(models.MobileCheck).where(models.MobileCheck.mobile_device_id == phone.id)
-            .order_by(models.MobileCheck.id.desc()).limit(1)
-        )
+    phones = db.scalars(
+        select(models.MobileDevice).where(models.MobileDevice.owner_user_id == user.id).order_by(models.MobileDevice.name)).all()
+    checks = newest.of_each(db, models.MobileCheck.mobile_device_id, only=[phone.id for phone in phones])
+    for phone in phones:
+        check = checks.get(phone.id)
         found.append({"name": phone.name, "kind": "phone", "to_fix": check.not_done if check else None,
                       "checked_at": check.checked_at if check else None})
     return found
