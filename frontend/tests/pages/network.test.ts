@@ -1316,3 +1316,31 @@ describe('Network, the device passport', { concurrency: 4 }, () => {
     await page.until('the addresses on paper', printed)
   }))
 })
+
+describe('Network, the router’s checklist', { concurrency: 4 }, () => {
+  const all = ['admin_password', 'updates', 'wifi_security', 'guest', 'upnp', 'wps', 'file_sharing']
+
+  test('seven things, with progress, and each answer is saved under its own name', () => onNetwork((network) => {
+    network.answers = { asked: true, router: 'netgear', admin_password: 'yes', upnp: 'no' }
+  }, async (page, site, network) => {
+    await page.shows('1 of 7 done')
+    assert.deepEqual(await page.run(`[...document.querySelectorAll('[aria-labelledby="network-router"] details[id]')].map((item) => item.id.replace('router-', ''))`), [...all, 'list'])
+    network.answers = { ...network.answers, upnp: 'yes' }
+    await page.run(`[...document.querySelectorAll('#router-upnp button')].find((item) => item.textContent === 'Yes').click()`)
+    await page.shows('2 of 7 done')
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { upnp: 'yes' } }])
+  }))
+
+  test('Netgear’s own menu names, and general ones for another brand', () => onNetwork((network) => {
+    network.answers = { asked: true, router: 'netgear' }
+  }, async (page, site, network) => {
+    await page.shows('Your router: Netgear')
+    const steps = () => page.run<string>(`[...document.querySelectorAll('[aria-labelledby="network-router"] ol')].map((item) => item.textContent).join(' ')`)
+    assert.match(await steps(), /Turn UPnP On[\s\S]*Disable Router’s PIN[\s\S]*ReadySHARE/)
+    network.answers = { asked: true, router: 'other' }
+    await page.run(`window.comeBack = true; document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))`)
+    await page.until('general steps', async () => !(await steps()).includes('ReadySHARE'))
+    assert.match(await steps(), /Wi-Fi Protected Setup/)
+    assert.ok(site.asked.length)
+  }))
+})

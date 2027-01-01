@@ -12,6 +12,10 @@ export interface RouterSteps {
   /** WPA2 or WPA3. */
   security: string[]
   guest: string[]
+  upnp: string[]
+  wps: string[]
+  /** Files on a USB drive in the router. */
+  sharing: string[]
 }
 
 export interface RouterBrand {
@@ -57,6 +61,21 @@ const GENERAL: RouterSteps = {
     'Turn it on, and give it a name and password of its own.',
     'Leave off anything that lets guests see your other devices. It’s often called “access to local network”.',
   ],
+  upnp: [
+    'Open your router’s app or settings page and look for “UPnP”, often under “Advanced”, “NAT” or “Network”.',
+    'Turn it off and save.',
+    'No such setting? Some routers from internet companies don’t show it. Answer “I don’t know”.',
+  ],
+  wps: [
+    'Open your router’s app or settings page and look for “WPS” or “Wi-Fi Protected Setup”, often under “Wi-Fi” or “Wireless”.',
+    'Turn it off. Is there only a choice for the PIN? Turn that off: it’s the part that matters.',
+    'No such setting at all? Many newer routers don’t have WPS any more. Then the answer is yes.',
+  ],
+  sharing: [
+    'Look at the back of your router. Is anything plugged into a USB port? If not, you’re done.',
+    'Otherwise open its settings page and look for “USB”, “Storage” or “File sharing”.',
+    'Turn off what you don’t use, and anything that says “via internet” or “remote access”.',
+  ],
 }
 
 const NETGEAR: RouterSteps = {
@@ -93,6 +112,23 @@ const NETGEAR: RouterSteps = {
     'In the Nighthawk app: tap Guest WiFi, and turn it on. Or open routerlogin.net and choose Guest Network.',
     'Give it a name and password of its own.',
     'Leave “Allow guests to see each other and access my local network” off.',
+  ],
+  upnp: [
+    'Open routerlogin.net in a browser and sign in.',
+    'Choose Advanced, Advanced Setup, then UPnP. On some newer ones it’s Settings, Advanced Settings, then UPnP.',
+    'Untick “Turn UPnP On”, then Apply.',
+  ],
+  wps: [
+    'Open routerlogin.net in a browser and sign in.',
+    'Choose Advanced, Advanced Setup, then Wireless Settings, and look for “WPS Settings”.',
+    'Tick “Disable Router’s PIN”, then Apply. On some models it’s the other way around: untick “Enable Router’s PIN”.',
+    'Is it greyed out? It can be while Smart Connect is on. The WPS button keeps working, and that’s fine.',
+  ],
+  sharing: [
+    'Netgear calls it ReadySHARE. Nothing plugged into the router’s USB port? Then you’re done.',
+    'Open routerlogin.net in a browser and sign in. Choose Advanced, then USB Storage, then Advanced Settings. On some models it’s under USB Functions, ReadySHARE Storage.',
+    'Untick “HTTP (via Internet)” and “FTP (via Internet)”, then Apply.',
+    'Don’t use the drive? Choose “Safely Remove USB Device”, then unplug it.',
   ],
 }
 

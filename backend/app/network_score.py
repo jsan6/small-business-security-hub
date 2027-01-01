@@ -2,8 +2,10 @@
 
 A guide to what to do next, not a promise that nothing can happen. Four parts:
 
-    Network setup     30   The router's admin password changed (10), its updates
-                           on (8), Wi-Fi with WPA2 or WPA3 (7), a guest network (5).
+    Network setup     30   The router's admin password changed (8), its updates
+                           on (7), Wi-Fi with WPA2 or WPA3 (5), a guest network
+                           (3). Turned off: UPnP (3), WPS or its PIN (2), sharing
+                           files from the router (2).
                            From your own answers on the page.
     Check results     30   Devices you had checked that have no risky door open
                            (network_doors.py). One that stayed silent isn't counted.
@@ -31,7 +33,9 @@ from sqlalchemy.orm import Session
 from . import models, network_steps
 
 PARTS = {"setup": 30, "checks": 30, "actions": 20, "weaknesses": 20}
-SETUP = {"admin_password": 10, "updates": 8, "wifi_security": 7, "guest": 5}  # the names of the answers
+SETUP = {  # the names of the answers
+    "admin_password": 8, "updates": 7, "wifi_security": 5, "guest": 3, "wps": 2, "upnp": 3, "file_sharing": 2,
+}
 ACTIONS = {"looked": 8, "not_mine": 5, "checklists": 7}
 MAYBE = 0.5  # "may be affected" isn't "is": it costs half
 NEEDED = 3

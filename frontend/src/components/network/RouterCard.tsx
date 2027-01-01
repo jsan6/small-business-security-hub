@@ -37,6 +37,9 @@ const TASKS = [
   { key: 'update', answer: 'updates', title: 'Update it', ask: 'Is it up to date, and does it update by itself?', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
   { key: 'security', answer: 'wifi_security', title: 'Check your Wi-Fi’s security', ask: 'Is it WPA2 or WPA3?', why: 'It keeps people nearby from listening in or joining. Older kinds (WEP and the first WPA) have known holes.' },
   { key: 'guest', answer: 'guest', title: 'Turn on a guest network', ask: 'Do you have one?', why: 'Visitors and smart devices stay away from your computers and phones.' },
+  { key: 'upnp', answer: 'upnp', title: 'Turn off UPnP', ask: 'Is it off?', why: 'It lets any device on your network open a way in from the internet, without asking you. Some games and video calls use it. If something stops working, you can turn it on again and answer “Not yet”.' },
+  { key: 'wps', answer: 'wps', title: 'Turn off WPS, or at least its PIN', ask: 'Is it off, or at least its PIN?', why: 'WPS connects a device with a button or an 8-digit PIN instead of the password. Someone nearby can guess the PIN. The button is much less of a problem.' },
+  { key: 'sharing', answer: 'file_sharing', title: 'Turn off file sharing you don’t use', ask: 'Is it off?', why: 'Many routers can share a USB drive with everyone on the network, and some with the internet too. Nothing plugged into the router’s USB port, or no USB port? Then nothing is shared, and the answer is yes. Using it on purpose? Make sure it asks for a password, isn’t open to the internet, and answer yes.' },
   { key: 'list', answer: null, title: 'See its own list of devices', ask: '', why: 'It also knows devices that were asleep during our scan. Compare the two.' },
 ] as const
 
@@ -130,6 +133,8 @@ export default function RouterCard({ router, answers, onBrand, onSay, busy }: {
   // Someone who said "I don't know" is only asked again if we have a guess.
   const ask = changing || (!brand && (guess !== null || !answers.asked))
   const steps = routerSteps(brand)
+  const asked = TASKS.filter((task) => task.answer)
+  const done = asked.filter((task) => task.answer && answers[task.answer] === 'yes').length
   const known = brand && ROUTERS[brand]?.looksLike ? ROUTERS[brand].name : null
   return (
     <section aria-labelledby="network-router" className={card}>
@@ -152,7 +157,9 @@ export default function RouterCard({ router, answers, onBrand, onSay, busy }: {
               }}
             />
           )}
-          <div className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
+          {/* Said again after each answer, as something changed. */}
+          <p role="status" className="mt-3 text-sm font-medium text-slate-200">{done} of {asked.length} done</p>
+          <div className="mt-2 divide-y divide-slate-800 rounded-lg border border-slate-800">
             {TASKS.map((task) => (
               <Task
                 key={task.key}

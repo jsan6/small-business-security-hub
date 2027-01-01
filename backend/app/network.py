@@ -27,7 +27,7 @@ FORGET_AFTER = timedelta(days=90)
 NOT_SURE_AGAIN_AFTER = timedelta(days=7)
 MOST_DEVICES = 500
 # Answers that are about one router, not about you or your home.
-ABOUT_ROUTER = {"router", "admin_password", "updates", "wifi_security", "guest"}
+ABOUT_ROUTER = {"router", "admin_password", "updates", "wifi_security", "guest", "wps", "upnp", "file_sharing"}
 MOST_NAMES = 30  # simple names to give devices to
 SCANS_KEPT = 50
 

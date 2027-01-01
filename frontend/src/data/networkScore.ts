@@ -36,6 +36,18 @@ export const CHECKS: Record<string, CheckWords> = {
     title: 'A guest network', fix: 'Turn on a guest network',
     why: 'Visitors and smart devices stay away from your computers.',
   },
+  upnp: {
+    title: 'Router’s UPnP off', fix: 'Turn off UPnP on your router',
+    why: 'With it on, any device here can open a way in from the internet without asking you.',
+  },
+  wps: {
+    title: 'Router’s WPS off', fix: 'Turn off WPS, or its PIN, on your router',
+    why: 'Its PIN can be guessed by someone nearby, whatever your Wi-Fi password is.',
+  },
+  file_sharing: {
+    title: 'Router shares no files', fix: 'Turn off file sharing on your router',
+    why: 'A way to your files that’s easy to forget.',
+  },
   ports: {
     title: 'Checked devices without a risky door open', fix: 'Close the open door on',
     why: 'An open door is a way in. Only devices you had checked count.',
