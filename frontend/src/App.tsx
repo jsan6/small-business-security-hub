@@ -71,23 +71,27 @@ import { guideForAsset } from './data/setupGuides'
 import { useLoading } from './utils/useLoading'
 import { useStartAtTop } from './utils/useStartAtTop'
 
-const navigation = [
+/** The menu, in this order. Overview is first, and in no group: it's about all of them. */
+const MENU_GROUPS = ['What you have', 'What to do', 'Your workspace', 'Server'] as const
+
+const navigation: { label: string; icon: typeof LayoutDashboard; group?: typeof MENU_GROUPS[number]; ownerOnly?: boolean; adminOnly?: boolean }[] = [
   { label: 'Overview', icon: LayoutDashboard },
-  { label: 'Network', icon: NetworkIcon, ownerOnly: true },
-  { label: 'Asset Inventory', icon: Monitor },
-  { label: 'Online accounts', icon: KeyRound },
-  { label: 'Devices', icon: Laptop },
-  { label: 'Domain check', icon: Globe },
-  { label: 'Security Assessments', icon: ShieldCheck },
-  { label: 'Risk Register', icon: AlertTriangle },
-  { label: 'Remediation', icon: Activity },
-  { label: 'Guides', icon: BookOpen },
-  { label: 'Reports', icon: FileText },
-  { label: 'Audit Log', icon: History, ownerOnly: true },
-  { label: 'Account', icon: UserCog },
-  // The server's admin only (granted with python -m app.manage make-admin).
-  { label: 'Admin', icon: Gauge, adminOnly: true },
-  { label: 'Feedback', icon: MessageSquare, adminOnly: true },
+  { label: 'Network', icon: NetworkIcon, group: 'What you have', ownerOnly: true },
+  { label: 'Asset Inventory', icon: Monitor, group: 'What you have' },
+  { label: 'Online accounts', icon: KeyRound, group: 'What you have' },
+  { label: 'Devices', icon: Laptop, group: 'What you have' },
+  { label: 'Domain check', icon: Globe, group: 'What you have' },
+  { label: 'Security Assessments', icon: ShieldCheck, group: 'What to do' },
+  { label: 'Risk Register', icon: AlertTriangle, group: 'What to do' },
+  { label: 'Remediation', icon: Activity, group: 'What to do' },
+  { label: 'Guides', icon: BookOpen, group: 'What to do' },
+  { label: 'Reports', icon: FileText, group: 'Your workspace' },
+  { label: 'Audit Log', icon: History, group: 'Your workspace', ownerOnly: true },
+  { label: 'Account', icon: UserCog, group: 'Your workspace' },
+  // The server's admin only (granted with python -m app.manage make-admin):
+  // totals across workspaces, not part of this one.
+  { label: 'Admin', icon: Gauge, group: 'Server', adminOnly: true },
+  { label: 'Feedback', icon: MessageSquare, group: 'Server', adminOnly: true },
 ]
 
 /** Not in the menu's list: always at the bottom of it instead. */
@@ -347,6 +351,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }, [personal, activePage])
   // Not before it's known which this is, or it would appear, vanish and come back.
   const showDomains = activePage === 'Domain check' || Boolean(workspaceLoading.error) || (savedWorkspace !== null && (!personal || hasDomains))
+  const inMenu = navigation.filter((item) => (!item.adminOnly || user.is_admin) && (!item.ownerOnly || user.role === 'owner')
+    && (item.label !== 'Domain check' || showDomains))
 
   // Bumped by the refresh button so the Overview's score and next steps reload too.
   const [refreshKey, setRefreshKey] = useState(0)
@@ -619,49 +625,47 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           </div>
 
           <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6">
-            {[
-              {
-                heading: 'Workspace',
-                items: navigation.filter((item) => !item.adminOnly && (!item.ownerOnly || user.role === 'owner')
-                  && (item.label !== 'Domain check' || showDomains)),
-              },
-              // The server's admin only: totals across workspaces, not part of this one.
-              { heading: 'Server', items: user.is_admin ? navigation.filter((item) => item.adminOnly) : [] },
-            ]
-              .filter((group) => group.items.length > 0)
-              .map((group, index) => (
-                <div key={group.heading} className={index > 0 ? 'mt-6' : undefined}>
-                  <p className="mb-3 px-3 text-xs font-bold uppercase tracking-[0.18em] text-slate-400">
-                    {group.heading}
-                  </p>
-                  <nav aria-label={group.heading} className="space-y-1">
-                    {group.items.map((item) => {
-                      const Icon = item.icon
-                      const active = activePage === item.label
+            <nav aria-label="Menu" className="space-y-5">
+              {[undefined, ...MENU_GROUPS]
+                .map((group) => ({ group, items: inMenu.filter((item) => item.group === group) }))
+                .filter(({ items }) => items.length > 0)
+                .map(({ group, items }) => {
+                  const id = group && `menu-${group.toLowerCase().replaceAll(' ', '-')}`
+                  return (
+                    <div key={group ?? 'first'} role={group && 'group'} aria-labelledby={id}>
+                      {group && (
+                        <p id={id} className="mb-1 px-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{group}</p>
+                      )}
+                      <div className="space-y-1">
+                        {items.map((item) => {
+                          const Icon = item.icon
+                          const active = activePage === item.label
 
-                      return (
-                        <button
-                          key={item.label}
-                          aria-current={active ? 'page' : undefined}
-                          onClick={() => {
-                            setActivePage(item.label)
-                            setMobileMenuOpen(false)
-                          }}
-                          className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
-                            active
-                              ? 'bg-cyan-500/10 font-semibold text-cyan-400'
-                              : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
-                          }`}
-                        >
-                          <Icon size={18} aria-hidden="true" />
-                          {pageName(item.label, workspace.profile)}
-                          {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
-                        </button>
-                      )
-                    })}
-                  </nav>
-                </div>
-              ))}
+                          return (
+                            <button
+                              key={item.label}
+                              aria-current={active ? 'page' : undefined}
+                              onClick={() => {
+                                setActivePage(item.label)
+                                setMobileMenuOpen(false)
+                              }}
+                              className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+                                active
+                                  ? 'bg-cyan-500/10 font-semibold text-cyan-400'
+                                  : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
+                              }`}
+                            >
+                              <Icon size={18} aria-hidden="true" />
+                              {pageName(item.label, workspace.profile)}
+                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+            </nav>
           </div>
 
           {/* Always in sight, however long the page or the list above. */}
