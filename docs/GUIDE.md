@@ -8,6 +8,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 
 | Area | Backend API | Frontend UI |
 |---|---|---|
+| Overview: one next step, with the rest folded below | ✅ `GET /next-step`, in [a written order](next-step-order.md) | ✅ Overview page: what to do, why it comes first, what comes after. **Show everything** opens the score, tasks, charts and lists |
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
 | Security Wrapped: a month in review | ✅ `GET /wrapped` (summary figures only, any member) | ✅ **Your month in security** on the Overview, and a reminder in the first week of each month: swipeable cards, save a card as an image, print or save as PDF |
@@ -384,7 +385,9 @@ The choice also sets the wording across the app. A household sees **Things you o
 
 Installs from before this setting existed are treated as **business**, so nothing changes for them until an owner switches.
 
-Until the basics are done, the Overview shows **Getting started**, three steps with progress: list your devices, go through the checklist, and plan fixes for any gaps. It disappears once all three are done.
+The Overview starts with **Your next step**: the single most useful thing to do now, and why it comes first. **Not now** puts it away for a week. What may be happening right now, or stands wide open, can't be put off. How it's picked is written down in [next-step-order.md](next-step-order.md). Everything else is one press away, under **Show everything**, and stays open on that browser once opened.
+
+There, until the basics are done, **Getting started** shows, three steps with progress: list your devices, go through the checklist, and plan fixes for any gaps. It disappears once all three are done.
 
 ## Reminders
 

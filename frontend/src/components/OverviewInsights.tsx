@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ListChecks,
   Circle,
   Minus,
@@ -20,6 +21,7 @@ import {
   getRemediationActions,
   getRisks,
   recordUsage,
+  type ReminderPage,
   type Asset,
   type Assessment,
   type OverviewData,
@@ -36,6 +38,7 @@ import Fortress from './Fortress'
 import ChartProblem from './charts/ChartProblem'
 import Later from './Later'
 import MyTasks from './MyTasks'
+import NextStep from './NextStep'
 import { RiskAging, RiskMatrix } from './RiskCharts'
 import LoadError from './LoadError'
 import { ScoreChart, fetchPagesAhead } from '../utils/parts'
@@ -674,18 +677,34 @@ function recordGuideOnce(email: string, event: 'guide_started' | 'guide_finished
   recordUsage(event)
 }
 
+/** Whether each of the three first steps is done. */
+const started = (report: Report) => [
+  report.assets.total > 0,
+  report.controls.total > 0 && report.controls.assessed >= report.controls.total,
+  report.controls.assessed > 0 && report.controls.unplanned === 0,
+]
+
+/** Usage counts for the admin, also while "Getting started" is folded away (once per workspace; the server ignores repeats). */
+function GuideCounts({ report, email }: { report: Report; email: string }) {
+  const remaining = started(report).filter((done) => !done).length
+  useEffect(() => {
+    if (remaining < 3) recordGuideOnce(email, 'guide_started')
+    if (remaining === 0) recordGuideOnce(email, 'guide_finished')
+  }, [email, remaining])
+  return null
+}
+
 function GettingStarted({
   report,
-  email,
   onNavigate,
 }: {
   report: Report
-  email: string
   onNavigate: (page: Page) => void
 }) {
   const { profile } = useWorkspace()
   const personal = profile === 'personal'
   const { total, assessed, attention, unplanned } = report.controls
+  const [listed, answered, plannedAll] = started(report)
 
   const steps = [
     {
@@ -695,14 +714,14 @@ function GettingStarted({
         : personal
           ? 'So you know what needs updates, a screen lock and a backup.'
           : 'So you know what needs protecting and who looks after it.',
-      done: report.assets.total > 0,
+      done: listed,
       action: `Open ${pageName('Asset Inventory', profile)}`,
       page: 'Asset Inventory' as const,
     },
     {
       title: 'Go through the checklist',
       detail: `${assessed} of ${total} answered. Each answer updates your score.`,
-      done: total > 0 && assessed >= total,
+      done: answered,
       action: assessed ? 'Continue the checklist' : 'Start the checklist',
       page: 'Security Assessments' as const,
     },
@@ -713,20 +732,13 @@ function GettingStarted({
           ? `${unplanned} of the ${plural(attention, 'item')} that need${attention === 1 ? 's' : ''} attention ${unplanned === 1 ? 'has' : 'have'} no plan yet. Add an action for each, with a due date.`
           : `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention, and ${attention === 1 ? 'it has' : 'all have'} a plan.`
         : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
-      done: assessed > 0 && unplanned === 0,
+      done: plannedAll,
       action: `Open ${pageName('Remediation', profile)}`,
       page: 'Remediation' as const,
     },
   ]
 
   const remaining = steps.filter((step) => !step.done).length
-
-  // Usage counts for the admin (once per workspace; the server ignores repeats).
-  useEffect(() => {
-    if (remaining < 3) recordGuideOnce(email, 'guide_started')
-    if (remaining === 0) recordGuideOnce(email, 'guide_finished')
-  }, [email, remaining])
-
   if (remaining === 0) return null
 
   return (
@@ -771,12 +783,26 @@ function GettingStarted({
   )
 }
 
+// Folded until someone asks for it, and then it stays that way on this browser.
+const OPEN_KEY = 'securityHub.overview.open'
+
+function readOpen() {
+  try {
+    return window.localStorage.getItem(OPEN_KEY) === 'yes'
+  } catch {
+    return false
+  }
+}
+
 export default function OverviewInsights({
   refreshKey,
   onNavigate,
   user,
   onChanged,
   onOpenWrapped,
+  onOpenStep,
+  onHacked,
+  children,
 }: {
   refreshKey: number
   onNavigate: (page: Page) => void
@@ -785,9 +811,16 @@ export default function OverviewInsights({
   onChanged: () => void
   /** Opens Security Wrapped, the look back at a month. */
   onOpenWrapped?: () => void
+  /** Opens what the next step is about. */
+  onOpenStep: (page: ReminderPage) => void
+  onHacked: () => void
+  /** What else belongs on the Overview, folded away with the rest. */
+  children?: ReactNode
 }) {
   const { result, loading, refreshing } = useOverviewData(refreshKey)
-  const { profile } = useWorkspace()
+  const [open, setOpen] = useState(readOpen)
+  const restId = useId()
+  const { profile, say } = useWorkspace()
   const report = useMemo(
     () => (result ? buildReport({ ...result.data, today: todayISO(), profile }) : null),
     [result, profile],
@@ -799,55 +832,90 @@ export default function OverviewInsights({
     if (ready) void fetchPagesAhead()
   }, [ready])
 
-  if (!result && loading.error) return <LoadError loading={loading} />
-
-  if (!result || !report) {
-    return <p role="status" className="text-sm text-slate-400">Loading your security score…</p>
+  function toggle() {
+    setOpen(!open)
+    try {
+      window.localStorage.setItem(OPEN_KEY, open ? 'no' : 'yes')
+    } catch {
+      // Storage can be unavailable (private mode); the button still works.
+    }
   }
 
+  const score = result?.overview.score
   return (
-    <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
+    <div className="space-y-5">
+      <NextStep refreshKey={refreshKey} onOpen={onOpenStep} onHacked={onHacked} onChanged={onChanged} />
       <LoadError loading={loading} />
+      {!result && !loading.error && <p role="status" className="text-sm text-slate-400">Loading your security score…</p>}
 
-      <GettingStarted report={report} email={user.email} onNavigate={onNavigate} />
-
-      {onOpenWrapped && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={onOpenWrapped}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800"
-          >
-            <Sparkles size={16} className="text-cyan-300" aria-hidden="true" /> Your month in security
-          </button>
-        </div>
+      {(result || loading.error) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={restId}
+          onClick={toggle}
+          className="group flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0d1524] px-5 py-3 text-left"
+        >
+          <span className="text-sm text-slate-200">
+            {result && (score
+              ? <>Security score <strong className="ml-1 text-lg text-white">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}</>
+              : `No security score yet. ${say('Assess one control', 'Answer one question on the checklist')} to get one.`)}
+            {!result && 'Your security score couldn’t be loaded'}
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-cyan-300 group-hover:underline">
+            {open ? 'Show less' : 'Show everything'}
+            <ChevronDown size={18} className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </span>
+        </button>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-3">
-        <ScoreTile score={result.overview.score} history={result.overview.history} onNavigate={onNavigate} />
-        <div className="xl:col-span-2">
-          <ScoreViews overview={result.overview} viewer={user.email} onNavigate={onNavigate} />
-        </div>
-      </div>
+      {report && <GuideCounts report={report} email={user.email} />}
+      <div id={restId} hidden={!open} className="space-y-5">
+        {open && report && result && (
+          <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
+            <GettingStarted report={report} onNavigate={onNavigate} />
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <MyTasks
-          report={report}
-          user={user}
-          onChanged={onChanged}
-          onOpenRemediation={() => onNavigate('Remediation')}
-        />
-        <NextSteps report={report} onNavigate={onNavigate} />
-      </div>
-      {/* Empty charts say nothing, so they come with the first risk. */}
-      {result.data.risks.length > 0 && (
-        <div className="grid gap-5 xl:grid-cols-2">
-          <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-          <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-        </div>
-      )}
-      <div className="grid gap-5 xl:grid-cols-2">
-        <OverdueActions report={report} onNavigate={onNavigate} />
+            {onOpenWrapped && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={onOpenWrapped}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800"
+                >
+                  <Sparkles size={16} className="text-cyan-300" aria-hidden="true" /> Your month in security
+                </button>
+              </div>
+            )}
+
+            <div className="grid gap-5 xl:grid-cols-3">
+              <ScoreTile score={result.overview.score} history={result.overview.history} onNavigate={onNavigate} />
+              <div className="xl:col-span-2">
+                <ScoreViews overview={result.overview} viewer={user.email} onNavigate={onNavigate} />
+              </div>
+            </div>
+
+            <div className="grid gap-5 xl:grid-cols-2">
+              <MyTasks
+                report={report}
+                user={user}
+                onChanged={onChanged}
+                onOpenRemediation={() => onNavigate('Remediation')}
+              />
+              <NextSteps report={report} onNavigate={onNavigate} />
+            </div>
+            {/* Empty charts say nothing, so they come with the first risk. */}
+            {result.data.risks.length > 0 && (
+              <div className="grid gap-5 xl:grid-cols-2">
+                <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+                <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+              </div>
+            )}
+            <div className="grid gap-5 xl:grid-cols-2">
+              <OverdueActions report={report} onNavigate={onNavigate} />
+            </div>
+          </div>
+        )}
+        {open && children}
       </div>
     </div>
   )
