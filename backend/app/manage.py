@@ -225,17 +225,22 @@ def restore(file: str, assume_yes: bool) -> int:
         print(error, file=sys.stderr)
         return 1
 
+    if safety is None:
+        replaced = ("There was no database, so nothing was replaced.",) * 2
+    elif safety.kind == "damaged":
+        replaced = (f"The database was damaged. Its file is kept as {safety.path}", "The database was damaged.")
+    else:
+        replaced = (f"The previous data was saved as {safety.path}", f'The data it replaced was saved as "{safety.name}".')
     with SessionLocal() as db, server_wide(db):
         cli_audit(db).log(
             "backup.restore",
-            f'Restored all data from backup "{source.name}" on the command line. '
-            f'The data it replaced was saved as "{safety.name}". Everyone was signed out.',
+            f'Restored all data from backup "{source.name}" on the command line. {replaced[1]} Everyone was signed out.',
             entity_type="backup",
-            entity_id=safety.name,
+            entity_id=safety.name if safety else None,
         )
         db.commit()
 
-    print(f"Restored {source.name}. The previous data was saved as {safety.path}")
+    print(f"Restored {source.name}. {replaced[0]}")
     return 0
 
 
