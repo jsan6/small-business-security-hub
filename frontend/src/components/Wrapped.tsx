@@ -15,7 +15,7 @@ import { fortressFromParts, plural } from '../utils/fortress'
 import { buildReport, type NextAction } from '../utils/report'
 import { SCORE_BAND_LABELS, scoreBand, type ScoreBand } from '../utils/score'
 import { downloadBlob, svgToPng } from '../utils/svgImage'
-import { useWorkspace } from '../workspace'
+import { useWorkspace, type Say } from '../workspace'
 import { FortressScene } from './Fortress'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
@@ -170,9 +170,10 @@ interface Card {
 interface CardContext {
   data: WrappedData
   quest: NextAction | null | undefined
+  say: Say
 }
 
-function buildCards({ data, quest }: CardContext): Card[] {
+function buildCards({ data, quest, say }: CardContext): Card[] {
   const cards: Card[] = []
   const month = monthName(data.month)
   const endDay = shortDate(data.through)
@@ -193,7 +194,7 @@ function buildCards({ data, quest }: CardContext): Card[] {
     let alt = `${title}. `
     if (start !== null && end !== null) alt += `Score ${start} at the start, ${end} at the end: ${changeText}, ${SCORE_BAND_LABELS[band!]}. `
     else if (end !== null) alt += `Your first score: ${end}, ${SCORE_BAND_LABELS[band!]}. `
-    else alt += 'No score yet. Assess your first control to start your fortress. '
+    else alt += 'No score yet. ' + say('Assess your first control', 'Answer your first checklist question') + ' to start your fortress. '
     alt += `${calm} ${joined}`.trim()
 
     cards.push({
@@ -223,7 +224,7 @@ function buildCards({ data, quest }: CardContext): Card[] {
             </>
           )}
           {end === null && (
-            <Lines y={700} text="No score yet. Assess your first control to start your fortress." size={56} fill={MUTED} />
+            <Lines y={700} text={say('No score yet. Assess your first control to start your fortress.', 'No score yet. Answer your first checklist question to start your fortress.')} size={56} fill={MUTED} />
           )}
           {calm && <Lines y={1060} text={calm} size={44} />}
           {joined && <Lines y={1080} text={joined} size={34} fill={MUTED} maxLines={3} />}
@@ -236,7 +237,7 @@ function buildCards({ data, quest }: CardContext): Card[] {
   const fixed = [
     { count: data.actions_completed, word: 'action', many: 'actions', verb: 'completed' },
     { count: data.risks_mitigated, word: 'risk', many: 'risks', verb: 'mitigated' },
-    { count: data.controls_in_place, word: 'control', many: 'controls', verb: 'put in place' },
+    { count: data.controls_in_place, word: say('control', 'checklist item'), many: say('controls', 'checklist items'), verb: 'put in place' },
   ]
   if (fixed.some((item) => item.count > 0)) {
     cards.push({
@@ -369,7 +370,7 @@ function buildCards({ data, quest }: CardContext): Card[] {
 
   // 6. The fortress at the end of the month
   if (data.end_parts) {
-    const fortress = fortressFromParts(data.end_parts)
+    const fortress = fortressFromParts(data.end_parts, say)
     const caption = `Drawn from your score's parts that day: ${fortress.score} out of 100, ${fortress.bandLabel}.`
     cards.push({
       id: 'fortress',
@@ -448,7 +449,7 @@ function CardFrame({ card, data, workspace }: { card: Card; data: WrappedData; w
 // -----------------------------------------
 
 export default function Wrapped({ onClose, initialMonth }: { onClose: () => void; initialMonth?: string }) {
-  const { name, profile } = useWorkspace()
+  const { name, profile, say } = useWorkspace()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const swipeFrom = useRef<number | null>(null)
@@ -518,7 +519,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
     }
   }, [profile, attempt])
 
-  const cards = useMemo(() => (data ? buildCards({ data, quest }) : []), [data, quest])
+  const cards = useMemo(() => (data ? buildCards({ data, quest, say }) : []), [data, quest, say])
   const card = cards[Math.min(index, cards.length - 1)]
   const last = cards.length - 1
 

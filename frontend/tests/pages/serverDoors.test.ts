@@ -55,7 +55,7 @@ describe('Open doors on a server', { concurrency: 4 }, () => {
 
   test('not verified, or not an owner: nothing about doors', async () => {
     await onDomain(EMPTY, async (page, site) => {
-      await page.shows('Verify that you control example.com')
+      await page.shows('Show that example.com is yours')
       assert.equal(await page.run(`Boolean(document.getElementById('server-doors'))`), false)
       assert.ok(!site.asked.includes('/domains/1/doors'))
     }, (site) => {

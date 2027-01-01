@@ -24,11 +24,18 @@ export async function startSite() {
   const answers = JSON.parse(readFileSync(join(import.meta.dirname, 'answers.json'), 'utf8'))
   /** API paths that fail for now, and how. */
   const failing = new Map<string, Failure>()
+  /** What the server says no to, by method and path, and its reason: "POST /auth/login". */
+  const refusing = new Map<string, { status: number; detail: string }>()
   /** Every API path asked for, in order. */
   const asked: string[] = []
   const sent: { to: string; body: Record<string, unknown> }[] = []
 
-  const server = createServer((request, response) => {
+  /** The site's own files, by the start of their name: 'missing', or to wait for before they're sent. */
+  const files = new Map<string, 'missing' | Promise<unknown>>()
+  /** Every file sent, and its size. */
+  const served = new Map<string, number>()
+
+  const server = createServer(async (request, response) => {
     const { pathname, searchParams } = new URL(request.url ?? '/', 'http://site')
     if (pathname.startsWith('/api/')) {
       const path = pathname.slice(4)
@@ -43,16 +50,27 @@ export async function startSite() {
       if (failure === 'error') return void response.writeHead(500, { 'content-type': 'text/plain' }).end('Internal Server Error')
       // An answer to anything but a GET is recorded with its method: "POST /devices/pairing-codes".
       const key = request.method === 'GET' ? path : `${request.method} ${path}`
+      const refusal = refusing.get(`${request.method} ${path}`)
+      if (refusal) {
+        response.writeHead(refusal.status, { 'content-type': 'application/json' })
+        return void response.end(JSON.stringify({ detail: refusal.detail }))
+      }
       const known = key in answers
       // A function can answer by what was asked for, such as a page of a list.
       const answer = typeof answers[key] === 'function' ? answers[key](searchParams) : answers[key]
       response.writeHead(known ? 200 : 404, { 'content-type': 'application/json' })
       return void response.end(JSON.stringify(known ? answer : { detail: 'Not recorded' }))
     }
+    const name = pathname.split('/').pop() ?? ''
+    const trouble = [...files].find(([start]) => name.startsWith(start))?.[1]
+    if (trouble === 'missing') return void response.writeHead(404).end()
+    await trouble
     const file = normalize(join(DIST, ['/', '/privacy', '/hacked'].includes(pathname) ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
-    response.end(readFileSync(file))
+    const content = readFileSync(file)
+    served.set(name, content.length)
+    response.end(content)
   })
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 
@@ -60,7 +78,10 @@ export async function startSite() {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`,
     answers,
     failing,
+    refusing,
     asked,
+    files,
+    served,
     /** What the page saved: to where, and what. */
     sent,
     stop() {
@@ -137,6 +158,9 @@ export async function startBrowser() {
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const session = sessionId as string
     await send('Page.enable', {}, session)
+    // Each page counts as the one in front, as for a person looking at it. Otherwise the next
+    // page to open takes the focus away, and Chrome slows this one down as a hidden tab.
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true }, session)
     // Remember every text the page ever showed, so a wrong value that only flashes by is caught.
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source: `window.seen = new Set()
@@ -170,6 +194,8 @@ export async function startBrowser() {
       open: (url: string) => send('Page.navigate', { url }, session),
       /** No animations, as for someone who asked their computer for less motion. */
       still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
+      /** A computer's window. */
+      window: (width: number, height: number) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, session),
       /** A phone's screen, this many pixels wide. */
       phone: (width: number) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }, session),
       /** Every text shown since the page opened. */
@@ -182,6 +208,13 @@ export async function startBrowser() {
             || b.title === ${JSON.stringify(name)}))`
         await until(`a “${name}” button`, () => run<boolean>(`Boolean(${button})`))
         await run(`${first}; ${button}.click()`)
+      },
+      /** Press a key as a person would: "Tab", "Escape", "Enter". */
+      async key(key: string, shift = false) {
+        const codes: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27 }
+        const one = { key, code: key, windowsVirtualKeyCode: codes[key], modifiers: shift ? 8 : 0, ...(key === 'Enter' && { text: '\r' }) }
+        await send('Input.dispatchKeyEvent', { ...one, type: 'keyDown' }, session)
+        await send('Input.dispatchKeyEvent', { ...one, type: 'keyUp' }, session)
       },
       /** Put the browser in another time zone, such as Etc/GMT+12. */
       zone: (timezoneId: string) => send('Emulation.setTimezoneOverride', { timezoneId }, session),
