@@ -33,9 +33,8 @@ from sqlalchemy.orm import Session
 from . import models, network_steps
 
 PARTS = {"setup": 30, "checks": 30, "actions": 20, "weaknesses": 20}
-SETUP = {  # the names of the answers
-    "admin_password": 8, "updates": 7, "wifi_security": 5, "guest": 3, "wps": 2, "upnp": 3, "file_sharing": 2,
-}
+# The names of the answers.
+SETUP = {"admin_password": 8, "updates": 7, "wifi_security": 5, "guest": 3, "wps": 2, "upnp": 3, "file_sharing": 2}
 ACTIONS = {"looked": 8, "not_mine": 5, "checklists": 7}
 MAYBE = 0.5  # "may be affected" isn't "is": it costs half
 NEEDED = 3
