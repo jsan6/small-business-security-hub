@@ -38,6 +38,7 @@ describe('Guides', { concurrency: 4 }, () => {
   }))
 
   test('a tick that isn’t saved isn’t shown', () => onPage([], async (_site, page) => {
+    await page.shows('0 of 3 frozen')
     await page.run(`document.querySelectorAll('main input[type=checkbox]')[0].click()`)
     await page.until('the problem said', () => page.run<boolean>(`Boolean(document.querySelector('main [role=alert]'))`))
     await page.shows('0 of 3 frozen')
