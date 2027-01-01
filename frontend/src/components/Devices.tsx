@@ -30,10 +30,12 @@ import {
 import CopyButton from './CopyButton'
 import DeviceApps from './DeviceApps'
 import { FormError } from './auth/fields'
+import Find from './network/Find'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
+import { hasWords } from '../utils/find'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const POLL_WHILE_PAIRING_MS = 4000
@@ -49,6 +51,9 @@ const STATUS: Record<DeviceCheckStatus, { label: string; Icon: typeof CheckCircl
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`
 }
+
+/** From this many computers, the phones below them are far down the page. */
+const MANY = 5
 
 function daysSince(iso: string) {
   return (Date.now() - new Date(iso).getTime()) / 86_400_000
@@ -547,7 +552,7 @@ function DeviceCard({
               return (
                 <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2.5 py-1 text-slate-200">
                   <Icon size={14} className={className} aria-hidden="true" />
-                  {count} {label.toLowerCase()}
+                  {count} {status === 'fail' && count !== 1 ? 'need fixing' : label.toLowerCase()}
                 </li>
               )
             })}
@@ -635,6 +640,7 @@ export default function Devices({ user, listed, onListed }: {
   const [pairing, setPairing] = useState<PairingCode | null>(null)
   const [paired, setPaired] = useState<Device | null>(null)
   const [creating, setCreating] = useState(false)
+  const [typed, setTyped] = useState('')
   const knownIds = useRef<Set<number> | null>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -685,6 +691,7 @@ export default function Devices({ user, listed, onListed }: {
     try {
       knownIds.current = new Set(devices?.map((device) => device.id))
       setPaired(null)
+      setTyped('')  // the new one may not be among the found ones
       setPairing(await createPairingCode())
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to create a pairing code.'))
@@ -704,6 +711,8 @@ export default function Devices({ user, listed, onListed }: {
     setError('')
     await load()
   }
+
+  const found = (devices ?? []).filter((device) => hasWords(typed, device.name, device.model, device.os_name, device.os_version))
 
   return (
     <div className="space-y-5">
@@ -751,12 +760,27 @@ export default function Devices({ user, listed, onListed }: {
           </p>
         </section>
       ) : (
-        <section aria-labelledby="devices-heading">
-          <h2 id="devices-heading" className="mb-3 font-semibold text-white">
-            {plural(devices.length, 'device')}
-          </h2>
+        <section aria-labelledby="devices-heading" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4">
+            <h2 id="devices-heading" className="font-semibold text-white">
+              {plural(devices.length, 'device')}
+            </h2>
+            {devices.length >= MANY && (
+              <button
+                type="button"
+                onClick={() => document.getElementById('phones-heading')?.focus()}
+                className="min-h-11 text-sm font-medium text-cyan-300 hover:underline"
+              >
+                Go to phones and tablets
+              </button>
+            )}
+          </div>
+          <Find
+            typed={typed} onType={setTyped} found={found.length} of={devices.length} one="computer" several="computers"
+            by="By name, model or system" none="No computer matches. Try fewer letters."
+          />
           <ul className="grid gap-4 xl:grid-cols-2">
-            {devices.map((device) => (
+            {found.map((device) => (
               <DeviceCard
                 key={device.id}
                 device={device}
