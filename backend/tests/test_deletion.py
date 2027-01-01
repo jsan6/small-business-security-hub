@@ -6,6 +6,7 @@ of its members leaves); B must be exactly as it was.
 """
 
 import json
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,6 +36,7 @@ def new_client():
 
 def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, phone_id: int) -> None:
     """Rows for the tables the API can't fill without a network or a clock."""
+    now = datetime.now(timezone.utc)
     with Session() as db:
         tenancy.use_workspace(db, workspace_id)
         db.add_all([
@@ -43,7 +45,17 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
             models.EmailPreference(user_id=user_id, weekly_summary=True, time_zone="UTC", unsubscribe_hashes=["x"]),
             models.DomainScan(domain_id=domain_id, kind="verified", results={"checks": []}),
             models.MobileCheck(mobile_device_id=phone_id, done=1, not_done=0, answers={"find_my": "done"}),
+            models.NetworkHome(agreed_at=now, agreed_by_user_id=user_id),
+            models.NetworkMac(device_id=db.scalar(select(models.Device.id)), checked_in_at=now, state="home", checker_version="0.4.0", stop=False),
+            models.NetworkScan(asked_at=now, asked_by_user_id=user_id, this_is_home=True, state="done"),
+            models.NetworkPerson(name="Kids"),
+            models.NetworkScore(score=72, checked=5),
+            models.NetworkDevice(seen={"names": ["Kitchen TV"]}, is_router=False, starting=True, first_seen_at=now, last_seen_at=now),
         ])
+        db.flush()
+        db.add(models.ServerDoorCheck(domain_id=domain_id, agreed_by_user_id=user_id, results={"open": [5432]}))
+        db.add(models.NetworkDoorCheck(
+            device_id=db.scalar(select(models.NetworkDevice.id)), agreed_by_user_id=user_id, state="done", results={"open": [23]}))
         db.commit()
 
 
@@ -79,6 +91,7 @@ def world(monkeypatch):
             }).status_code == 200
             for client in (a, b, a_member):
                 assert client.post("/feedback", json={"message": "hello", "page": "Overview"}).status_code == 201
+                assert client.put("/bad-day", json={"happened": ["money"], "accounts": [], "marks": {}}).status_code == 200
             link = a.post("/admin/signup-links", json={"label": "secret-A link"})
             assert link.status_code == 201
 
@@ -143,7 +156,7 @@ def test_every_table_has_rows_before_deleting(world):
 def test_members_and_visitors_cant_delete(world):
     member = world["a_member"]
     assert member.get("/workspace/deletion").status_code == 403
-    assert member.get("/workspace/export").status_code == 403
+    assert member.post("/workspace/export", json={"password": PASSWORD}).status_code == 403
     assert member.post("/workspace/delete", json={"confirm_name": "secret-A workspace", "password": PASSWORD}).status_code == 403
     with new_client() as visitor:
         assert visitor.get("/workspace/deletion").status_code == 401
@@ -160,6 +173,7 @@ def test_the_owner_sees_what_will_be_deleted(world):
     ]
     counts = {item["key"]: item["count"] for item in page["counts"]}
     assert counts["assets"] == 1 and counts["computers"] == 1 and counts["phones"] == 1
+    assert counts["network_devices"] == 1
     assert counts["audit_events"] > 0 and counts["sign_ins"] > 0
     assert "secret-B" not in json.dumps(page)
 
@@ -263,7 +277,7 @@ def test_the_admin_record_survives_but_the_admin_flag_goes_with_the_account(worl
 # -----------------------------------------
 
 def test_the_owner_can_download_the_whole_workspace(world):
-    response = world["a"].get("/workspace/export")
+    response = world["a"].post("/workspace/export", json={"password": PASSWORD})
     assert response.status_code == 200
     assert "attachment" in response.headers["content-disposition"]
     data = response.json()
@@ -280,7 +294,7 @@ def test_the_owner_can_download_the_whole_workspace(world):
 
 
 def test_anyone_can_download_their_own_account(world):
-    response = world["a_member"].get("/account/export")
+    response = world["a_member"].post("/account/export", json={"password": PASSWORD})
     assert response.status_code == 200
     text = response.text
     assert "member.a@example.com" in text
@@ -291,7 +305,7 @@ def test_anyone_can_download_their_own_account(world):
 
 def test_the_downloads_are_easy_to_read(world):
     for client, path in ((world["a"], "/workspace/export"), (world["a_member"], "/account/export")):
-        response = client.get(path)
+        response = client.post(path, json={"password": PASSWORD})
         assert response.headers["content-type"].startswith("application/json")
         # One item per line, indented, rather than everything on one line.
         assert response.text.startswith('{\n  "format": ')
@@ -374,11 +388,32 @@ def test_privacy_facts_are_public_and_come_from_the_code(monkeypatch):
         assert facts["session_days"] == SESSION_LIFETIME.days
         assert facts["reports_kept_per_computer"] == devices.REPORTS_KEPT_PER_DEVICE
         assert facts["checks_kept_per_phone"] == mobile_api.CHECKS_KEPT_PER_DEVICE
+        assert facts["network_device_days"] == 90 and facts["network_scans_kept"] == 50
+        assert facts["network_score_days"] == 400
         assert facts["backups"]["daily_kept"] == backup.auto_keep()
         monkeypatch.setenv("PRIVACY_CONTACT_EMAIL", " privacy@example.com ")
         monkeypatch.setenv("EMAIL_MODE", "smtp")
         facts = visitor.get("/privacy").json()
         assert facts["contact_email"] == "privacy@example.com" and facts["email_sending"] is True
+
+
+@pytest.mark.parametrize(("setting", "fact"), [
+    ("SECURITY_HUB_MAKER_LIST", "downloads_maker_list"), ("SECURITY_HUB_WEAKNESS_LIST", "downloads_weakness_list"),
+])
+def test_the_privacy_page_says_which_public_lists_are_downloaded(monkeypatch, setting, fact):
+    monkeypatch.delenv("SECURITY_HUB_MAKER_LIST", raising=False)
+    monkeypatch.setenv("SECURITY_HUB_WEAKNESS_LIST", "off")
+    with new_client() as visitor:
+        facts = visitor.get("/privacy").json()
+        assert facts["downloads_maker_list"] is False and facts["downloads_weakness_list"] is False
+        monkeypatch.setenv(setting, "on")
+        facts = visitor.get("/privacy").json()
+        assert [name for name in ("downloads_maker_list", "downloads_weakness_list") if facts[name]] == [fact]
+        # Without any settings: only the one whose terms allow it.
+        monkeypatch.delenv("SECURITY_HUB_MAKER_LIST", raising=False)
+        monkeypatch.delenv("SECURITY_HUB_WEAKNESS_LIST")
+        facts = visitor.get("/privacy").json()
+        assert facts["downloads_maker_list"] is False and facts["downloads_weakness_list"] is True
 
 
 def test_the_privacy_address_serves_the_app(tmp_path):

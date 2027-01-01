@@ -143,7 +143,7 @@ def _settings(folder: Path, database: Path, mail_port: int) -> dict[str, str]:
     (web / "index.html").write_text("<title>Rehearsal</title>")
     return kept | {
         "DATABASE_URL": f"sqlite:///{database}", "BACKUP_DIR": str(folder / "backups"), "FRONTEND_DIST": str(web),
-        "PASSWORD_BREACH_CHECK": "off", "EMAIL_MODE": "smtp", "SMTP_HOST": "127.0.0.1", "SMTP_PORT": str(mail_port),
+        "PASSWORD_BREACH_CHECK": "off", "SECURITY_HUB_WEAKNESS_LIST": "off", "EMAIL_MODE": "smtp", "SMTP_HOST": "127.0.0.1", "SMTP_PORT": str(mail_port),
         "SMTP_SECURITY": "none", "SMTP_FROM": "rehearsal@example.com", "SECURITY_HUB_URL": "http://127.0.0.1",
     }
 
@@ -320,7 +320,7 @@ def _sign_in(browser: _Browser, person: dict, password: str, contents: switch_on
     say("  ok  Signed in with a two-step code made from your encrypted secret. A wrong code was refused")
 
 
-def _look_around(browser: _Browser, person: dict, contents: switch_on.Contents, catcher: _Catcher, say) -> None:
+def _look_around(browser: _Browser, person: dict, password: str, contents: switch_on.Contents, catcher: _Catcher, say) -> None:
     shown = 0
     for path, latest, field, table in (
         ("/devices", "latest_report", "checks", "device_reports"),
@@ -344,7 +344,13 @@ def _look_around(browser: _Browser, person: dict, contents: switch_on.Contents, 
           "a dismissed reminder came back")
     say("  ok  The audit log shows its phone answers, and a dismissed reminder stayed dismissed")
 
-    exported = json.dumps(browser.get("/workspace/export"))
+    again = {"password": password}
+    if person["two_step"]:  # the code used to sign in can't be used twice, and the next one is accepted already
+        secret = json.loads(contents.values[("users", "two_step_secret", person["id"])])
+        again["code"] = two_step.code_at(secret, two_step.current_step() + 1)
+    status, found = browser.ask("/workspace/export", again)
+    _must(status == 200, f"the temporary site answered {status} to the download")
+    exported = json.dumps(found)
     _must("A made-up result" in exported and sealing.MARK not in exported, "the download isn't readable")
     _must(not any(secret in exported for secret in _values(contents, "users")), "the download holds a two-step secret")
     say("  ok  The workspace download is readable, without the two-step secret")
@@ -430,7 +436,7 @@ def _run(real: Path, folder: Path, password: str, port: int, say) -> None:
                 say("  ok  Started a temporary site that only this computer can reach")
                 browser = _Browser(port)
                 _sign_in(browser, person, password, original, say)
-                _look_around(browser, person, original, catcher, say)
+                _look_around(browser, person, password, original, catcher, say)
         finally:
             catcher.shutdown()
 
