@@ -2,6 +2,7 @@
 
 import json
 import os
+import signal
 import socket
 import sqlite3
 import subprocess
@@ -208,15 +209,25 @@ from app import rehearsal
 port = rehearsal._free_port()
 folder = Path({str(tmp_path)!r})
 settings = rehearsal._settings(folder, folder / "new.db", 1)
+start = rehearsal._start
+def started(*given):
+    site = start(*given)
+    print(port, site.pid, flush=True)
+    return site
+rehearsal._start = started
 with rehearsal._site(port, settings):
-    print(port, flush=True)
     os.kill(os.getpid(), signal.SIGKILL)
 """
     killed = subprocess.run([sys.executable, "-c", code], cwd=BACKEND_DIR, stdout=subprocess.PIPE, text=True, timeout=60)
-    ends = time.monotonic() + 20
-    while rehearsal._answers(int(killed.stdout)) and time.monotonic() < ends:
-        time.sleep(0.05)
-    assert not rehearsal._answers(int(killed.stdout))
+    port, site = map(int, killed.stdout.split())
+    try:
+        ends = time.monotonic() + 20
+        while rehearsal._answers(port) and time.monotonic() < ends:
+            time.sleep(0.05)
+        assert not rehearsal._answers(port)
+    finally:
+        if rehearsal._answers(port):  # it failed: don't leave the site running
+            os.kill(site, signal.SIGKILL)
 
 
 def test_leftovers_of_a_killed_rehearsal_are_removed_and_nothing_else(tmp_path, monkeypatch):
