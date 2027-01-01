@@ -717,7 +717,7 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "email_unconfirmed"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
