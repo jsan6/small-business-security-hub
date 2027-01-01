@@ -77,6 +77,12 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: 'Until you take it off the list',
     },
     {
+      what: 'Leaving checklists (businesses)',
+      holds: 'The name of someone who leaves, and which steps an owner did and when (stored encrypted). Also whose account here it is, and when the list was started and finished. Only owners see it.',
+      why: 'So that nobody keeps access by accident after they leave.',
+      kept: 'Until an owner removes the list, even after the person’s account is gone',
+    },
+    {
       what: 'Guides you follow',
       holds: 'Which steps you ticked and when (stored encrypted), and the day you want a reminder. Only you see it, not even owners.',
       why: 'So you can stop and carry on later.',
