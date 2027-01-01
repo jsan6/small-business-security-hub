@@ -24,7 +24,9 @@ PUBLIC = {
     "POST /invites/check", "POST /invites/accept", "POST /email/unsubscribe", "POST /devices/pair",
 }
 # A paired computer's own token, not a person's.
-DEVICE = {"POST /devices/reports"}
+DEVICE = {
+    "POST /devices/reports", "POST /network/check-in", "POST /network/scans/{scan_id}", "POST /network/doors/{check_id}",
+}
 # Even someone who still has to replace a temporary password.
 OWING_A_PASSWORD = {
     "GET /auth/me", "POST /auth/change-password", "GET /auth/password-warning", "POST /auth/password-warning/dismiss",
@@ -33,12 +35,18 @@ OWNERS = {
     "GET /users", "POST /users", "PATCH /users/{user_id}", "DELETE /users/{user_id}",
     "POST /users/{user_id}/reset-password", "POST /users/{user_id}/two-step/disable",
     "GET /invites", "POST /invites", "DELETE /invites/{invite_id}",
-    "GET /audit", "GET /audit/export.csv", "GET /sign-ins", "PATCH /workspace",
+    "GET /audit", "POST /audit/export.csv", "GET /sign-ins", "PATCH /workspace",
     "GET /backups", "POST /backups", "POST /backups/{name}/download",
     "POST /backups/restore/permission", "POST /backups/restore",
     "POST /devices/pairing-codes", "GET /devices/install-command", "PATCH /devices/{device_id}",
     "DELETE /devices/{device_id}", "GET /devices/{device_id}/update-command",
     "POST /domains", "DELETE /domains/{domain_id}", "POST /domains/{domain_id}/verify", "POST /domains/{domain_id}/scans",
+    "GET /domains/{domain_id}/doors", "PATCH /domains/{domain_id}/doors", "POST /domains/{domain_id}/doors",
+    "GET /network", "POST /network/agree", "PATCH /network", "DELETE /network", "POST /network/scans",
+    "POST /network/devices/answers", "POST /network/devices/assets", "POST /network/devices/people",
+    "PATCH /network/devices/{number}", "POST /network/devices/{number}/join",
+    "POST /network/devices/{number}/doors", "PATCH /network/devices/{number}/doors",
+    "POST /network/people", "PATCH /network/people/{number}", "DELETE /network/people/{number}",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

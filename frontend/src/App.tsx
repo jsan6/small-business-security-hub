@@ -107,7 +107,7 @@ const emptyForm: AssetPayload = {
 /** These pages have their own big heading, so the bar above isn't a second one. */
 const OWN_HEADING = new Set([
   'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
-  'I think I got hacked',
+  'I think I got hacked', 'Network',
 ])
 
 function hasMoreDetails(asset: Asset | null) {
