@@ -25,11 +25,27 @@ export function day(iso: string) {
 /** By name, the way people count: "Camera 2" before "Camera 10". */
 export const byName = (a: NetworkDevice, b: NetworkDevice) => a.called.localeCompare(b.called, undefined, { numeric: true }) || a.id - b.id
 
-/** Move focus once the page has changed, so a keyboard or screen reader isn't left on a button that's gone. */
+const FOCUS_WITHIN_MS = 2000
+
+/**
+ * Move focus once the page has changed, so a keyboard or screen reader isn't left on a button that's gone.
+ * The first of these that's there; on a slow device it can take a moment, so it keeps looking for the best one,
+ * unless the person has gone somewhere themselves.
+ */
 export function focusSoon(...ids: (string | undefined)[]) {
-  window.setTimeout(() => {
-    ids.map((id) => (id ? document.getElementById(id) : null)).find(Boolean)?.focus()
-  }, 0)
+  const wanted = ids.filter((id) => id !== undefined)
+  const end = Date.now() + FOCUS_WITHIN_MS
+  let last = document.activeElement
+  const look = () => {
+    if (document.activeElement !== last && document.activeElement !== document.body) return
+    const found = wanted.map((id) => document.getElementById(id)).find(Boolean)
+    if (found) {
+      found.focus()
+      last = found
+    }
+    if (found?.id !== wanted[0] && Date.now() < end) window.setTimeout(look, 50)
+  }
+  window.setTimeout(look, 0)
 }
 
 /** Opens the Asset Inventory form, filled in. `saved` gets the new entry's number. */
