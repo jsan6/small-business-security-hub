@@ -33,6 +33,8 @@ import {
 
 import {
   CATALOGS,
+  CHECK_UP_DAYS,
+  CHECK_UP_KEYS,
   CUSTOM_CATEGORY,
   categoryForKey,
   type Catalog,
@@ -43,6 +45,7 @@ import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Say, type Wording } from '../workspace'
 import LoadError from './LoadError'
 import AskSomeone from './AskSomeone'
+import CheckUp from './CheckUp'
 import ShowMeHow from './ShowMeHow'
 import { useLoading } from '../utils/useLoading'
 
@@ -687,6 +690,15 @@ export default function SecurityAssessments({ user }: { user: User }) {
     }).filter((group) => group.rows.length > 0)
   }, [rows, search, categoryFilter, statusFilter, categories])
 
+  // The check-up: answers that go out of date by themselves, and haven't been looked at for a while.
+  const [checkingUp, setCheckingUp] = useState(false)
+  const [now] = useState(() => Date.now())
+  const due = rows.flatMap((row) => {
+    const { assessment } = row
+    if (!assessment || !CHECK_UP_KEYS.includes(row.key) || ['not_assessed', 'not_applicable'].includes(assessment.status)) return []
+    return Math.floor((now - new Date(assessment.assessed_at).getTime()) / 86_400_000) > CHECK_UP_DAYS ? [{ ...row, assessment }] : []
+  })
+
   const visibleCount = groups.reduce((sum, group) => sum + group.rows.length, 0)
 
   async function handleSave(form: Answered) {
@@ -792,6 +804,27 @@ export default function SecurityAssessments({ user }: { user: User }) {
           </button>
         )}
       </div>
+
+      {checkingUp ? (
+        <CheckUp
+          items={due}
+          label={(status) => statusLabel(status, say)}
+          onSaved={(saved) => setAssessments((current) => current.map((item) => (item.id === saved.id ? saved : item)))}
+          onClose={() => setCheckingUp(false)}
+        />
+      ) : due.length > 0 && (
+        <div className="flex flex-col gap-4 rounded-xl border border-cyan-300/30 bg-cyan-500/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-white">Time for a 10-minute check-up</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-300">
+              {due.length === 1 ? 'One answer is' : `${due.length} answers are`} over 3 months old and may have changed. One question at a time, and you can stop at any point.
+            </p>
+          </div>
+          <button type="button" onClick={() => setCheckingUp(true)} className="min-h-11 shrink-0 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+            Start the check-up
+          </button>
+        </div>
+      )}
 
       {/* Error message */}
       {error && (
