@@ -1367,6 +1367,20 @@ describe('“Set it up safely”', { concurrency: 4 }, () => {
     assert.doesNotMatch(await page.text(), /Did you just buy it/)
   }))
 
+  test('opening it right after closing it keeps it open, and Escape closes it', () => onNetwork(() => {}, async (page) => {
+    const open = () => page.run<boolean>(`Boolean(document.querySelector('dialog[open]'))`)
+    await page.click('Asset Inventory', 'aside')
+    await page.click('Just bought something?')
+    await page.shows('What is it?')
+    await page.run(`document.querySelector('dialog button[aria-label=Close]').click()
+      new Promise((done) => queueMicrotask(done)).then(() => [...document.querySelectorAll('main button')].find((one) => one.innerText.trim() === 'Just bought something?').click())`)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    assert.equal(await open(), true)
+    // What the browser sends for Escape.
+    await page.run(`document.querySelector('dialog').dispatchEvent(new Event('cancel', { cancelable: true }))`)
+    await page.until('it closed', async () => !(await open()))
+  }))
+
   test('from Asset Inventory: for what was just added, or anything', () => onNetwork(() => {}, async (page, site) => {
     site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 78 }
     await page.click('Things you own', 'aside')
