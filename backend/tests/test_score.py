@@ -46,6 +46,11 @@ def test_checklists_match_the_frontend_catalog():
     assert tuple(re.findall(r"key: '([A-Z]{2}-\d{2})'", personal)) == score.PERSONAL_CONTROL_KEYS
     assert not set(score.BUSINESS_CONTROL_KEYS) & set(score.PERSONAL_CONTROL_KEYS)
 
+    check_up = source.split("export const CHECK_UP_KEYS")[1]
+    assert tuple(re.findall(r"'([A-Z]{2}-\d{2})'", check_up)) == score.CHECK_UP_KEYS
+    assert set(score.CHECK_UP_KEYS) <= {*score.BUSINESS_CONTROL_KEYS, *score.PERSONAL_CONTROL_KEYS}
+    assert f"CHECK_UP_DAYS = {score.CHECK_UP_DAYS}\n" in source
+
 
 def test_no_score_until_a_control_is_assessed(db):
     assert score.compute(db, TODAY) is None

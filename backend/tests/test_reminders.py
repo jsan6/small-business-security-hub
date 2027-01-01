@@ -101,6 +101,28 @@ def test_open_risks_not_updated_in_over_90_days(db, sam):
     assert "Critical risk, not updated in 120 days" in items[0]["detail"]
 
 
+def test_a_check_up_for_answers_that_go_out_of_date(db, sam):
+    assess(db, "DP-01", 90, title="Backups")               # on day 90 it isn't over 90 days old
+    assess(db, "AC-01", 200, title="Admin MFA")            # not one that changes by itself
+    assess(db, "DV-04", 200, status="not_assessed")
+    assess(db, "NW-01", 200, status="not_applicable")
+    assess(db, "PB-01", 200)                               # the other (personal) checklist
+    assert reminders.current(db, sam, TODAY) == []
+
+    assess(db, "DV-01", 100, title="Automatic updates")
+    assess(db, "VC-01", 120, status="needs_improvement")
+    [item] = reminders.current(db, sam, TODAY)
+    assert (item["kind"], item["title"]) == ("checklist_review", "Time for a 10-minute check-up")
+    assert item["detail"].startswith("2 answers from over 3 months ago")
+    assert item["on"] == (NOW - timedelta(days=120)).date()
+
+    assess(db, "AC-01", 400, title="Older")                # a newer answer to that one exists
+    assert len(reminders.current(db, sam, TODAY)) == 1
+    assess(db, "EM-01", 400)                               # the yearly review takes its place: one at a time
+    [item] = reminders.current(db, sam, TODAY)
+    assert "over a year old" in item["title"]
+
+
 def test_one_reminder_for_checklist_answers_over_a_year_old(db, sam):
     assess(db, "AC-01", 400, title="Admin MFA")
     assess(db, "DV-01", 380, title="Automatic updates")
