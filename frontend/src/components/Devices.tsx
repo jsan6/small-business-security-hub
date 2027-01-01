@@ -575,6 +575,7 @@ function DeviceCard({
             {(['fail', 'unknown', 'pass'] as const).map((status) => {
               const count = status === 'pass' ? report.passed : status === 'fail' ? report.failed : report.unknown
               const { label, Icon, className } = STATUS[status]
+              if (status === 'unknown' && count === 0) return null
               return (
                 <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2.5 py-1 text-slate-200">
                   <Icon size={14} className={className} aria-hidden="true" />

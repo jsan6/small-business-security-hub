@@ -99,13 +99,13 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
         <h3 className="text-sm font-semibold text-white">This deletes, for good:</h3>
         <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm text-slate-300 sm:grid-cols-2">
           <li>
-            {summary.members.length} {summary.members.length === 1 ? 'account' : 'accounts'}, including yours
+            People: {summary.members.length}, including you
           </li>
           {summary.counts
             .filter((item) => item.count > 0)
             .map((item) => (
               <li key={item.key}>
-                {item.count.toLocaleString()} {item.label.toLowerCase()}
+                {item.label}: {item.count.toLocaleString()}
               </li>
             ))}
           <li>Settings, reminders, score history, invites and email settings</li>

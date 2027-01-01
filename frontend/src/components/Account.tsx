@@ -113,7 +113,7 @@ function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; on
               <span className="block text-sm font-medium text-white">{ROLE_LABELS[value]}</span>
               <span className="block text-sm text-slate-400">
                 {value === 'member'
-                  ? 'Can view and edit all records.'
+                  ? 'Sees and changes what you share, but not your network, other people’s accounts or backups.'
                   : 'Also manages people and their access.'}
               </span>
             </span>
@@ -807,12 +807,7 @@ export default function Account({
   return (
     <div className="space-y-8 text-slate-100">
       <div>
-        <div className="flex items-center gap-2 text-sm text-slate-400">
-          <span>Workspace</span>
-          <span aria-hidden="true">/</span>
-          <span className="text-slate-200">Account</span>
-        </div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">Account</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-white">Account</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
           Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.
         </p>
