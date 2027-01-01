@@ -13,6 +13,7 @@ import {
 } from '../services/api'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import { useWorkspace } from '../workspace'
 
 const PAGE_SIZE = 50
 
@@ -63,6 +64,9 @@ const SHORT_CATEGORY: Record<string, string> = {
   email: 'Email',
   admin: 'Admin',
 }
+
+// What a household reads instead.
+const HOME_LABELS: Record<string, string> = { asset: 'Things you own', assessment: 'Checklist', remediation: 'To do' }
 
 const inputClass =
   'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500'
@@ -140,6 +144,7 @@ function ChangesTable({ event }: { event: AuditEvent }) {
 }
 
 function EventRow({ event }: { event: AuditEvent }) {
+  const { say } = useWorkspace()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const category = event.action.split('.')[0]
@@ -154,7 +159,7 @@ function EventRow({ event }: { event: AuditEvent }) {
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_BADGES[category] ?? CATEGORY_BADGES.audit}`}
             >
-              {SHORT_CATEGORY[category] ?? category}
+              {say(SHORT_CATEGORY[category] ?? category, HOME_LABELS[category] ?? SHORT_CATEGORY[category] ?? category)}
             </span>
             <time dateTime={event.occurred_at} className="text-xs text-slate-400">
               {formatDateTime(event.occurred_at)}
@@ -208,6 +213,7 @@ interface Loaded {
 }
 
 export default function AuditLog() {
+  const { say } = useWorkspace()
   const [category, setCategory] = useState('')
   const [person, setPerson] = useState('')
   const [from, setFrom] = useState('')
@@ -374,7 +380,7 @@ export default function AuditLog() {
             >
               <option value="">All activity</option>
               {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{say(label, HOME_LABELS[value] ?? label)}</option>
               ))}
             </select>
           </div>

@@ -17,6 +17,7 @@ import {
   createPairingCode,
   getInstallCommand,
   getUpdateCommand,
+  createAsset,
   getDevices,
   removeDevice,
   renameDevice,
@@ -191,6 +192,15 @@ export function PairingPanel({
             </p>
           )}
 
+          <div className="mt-4 rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs leading-5 text-slate-300">
+            <p className="font-medium text-slate-100">Pasting a command is also what scammers ask for. Before you do:</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>You opened this page yourself. Nobody called, wrote or sent you here.</li>
+              <li>The command only mentions this address: <span className="font-mono">{window.location.origin}</span></li>
+              <li>It never asks for your password. The checker reads settings and never changes them.</li>
+            </ul>
+          </div>
+
           <ol className="mt-4 space-y-4 text-sm text-slate-200">
             <li>
               <p className="font-medium text-white">1. {checker.open}</p>
@@ -344,13 +354,24 @@ function CheckerUpdate({ device, canManage }: { device: Device; canManage: boole
 // One device
 // -----------------------------------------
 
+/** Laptop or desktop when the model says so. A guess for the rest would be wrong half the time. */
+function typeOf(model: string) {
+  if (/book/i.test(model)) return 'Laptop'
+  return /imac|mac (mini|studio|pro)/i.test(model) ? 'Desktop' : 'Other'
+}
+
 function DeviceCard({
   device,
   canManage,
+  unlisted,
+  onListed,
   onChanged,
 }: {
   device: Device
   canManage: boolean
+  /** It isn't in the inventory, by name. */
+  unlisted: boolean
+  onListed: () => void
   onChanged: (message: string) => void
 }) {
   const report = device.latest_report
@@ -385,6 +406,23 @@ function DeviceCard({
       onChanged(`Removed ${device.name}.`)
     } catch (err) {
       setError(apiErrorMessage(err, 'Unable to remove this device.'))
+      setBusy(false)
+    }
+  }
+
+  async function list() {
+    setBusy(true)
+    setError('')
+    try {
+      await createAsset({
+        name: device.name, asset_type: typeOf(device.model), model: device.model, operating_system: device.os_name,
+        os_version: device.os_version, criticality: 'medium', status: 'active',
+      })
+      onListed()
+      onChanged(`Added ${device.name} to the inventory.`)
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to add this device to the inventory.'))
+    } finally {
       setBusy(false)
     }
   }
@@ -429,6 +467,17 @@ function DeviceCard({
                   ? `No report for a while (the last was ${ago(device.last_report_at)})`
                   : `Last report ${ago(device.last_report_at)}`}
             </p>
+            {unlisted && !editing && (
+              <button
+                type="button"
+                onClick={() => void list()}
+                disabled={busy}
+                aria-label={`Add ${device.name} to the inventory`}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500 disabled:opacity-60"
+              >
+                <Plus size={13} aria-hidden="true" /> Add to the inventory
+              </button>
+            )}
             {stale && (
               <p className="mt-1 text-xs text-slate-300">
                 It may be switched off, or not scheduled. To send a report every day, run{' '}
@@ -559,7 +608,13 @@ function DeviceCard({
 // Page
 // -----------------------------------------
 
-export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
+export default function Devices({ user, listed, onListed }: {
+  user: Pick<User, 'id' | 'role'>
+  /** The names in the inventory. Null hides "Add to the inventory": not loaded yet, or a household, whose list shows these anyway. */
+  listed: string[] | null
+  onListed: () => void
+}) {
+  const names = listed && new Set(listed.map((name) => name.trim().toLowerCase()))
   const canManage = user.role === 'owner'
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [error, setError] = useState('')
@@ -691,7 +746,14 @@ export default function Devices({ user }: { user: Pick<User, 'id' | 'role'> }) {
           </h2>
           <ul className="grid gap-4 xl:grid-cols-2">
             {devices.map((device) => (
-              <DeviceCard key={device.id} device={device} canManage={canManage} onChanged={changed} />
+              <DeviceCard
+                key={device.id}
+                device={device}
+                canManage={canManage}
+                unlisted={names ? !names.has(device.name.trim().toLowerCase()) : false}
+                onListed={onListed}
+                onChanged={changed}
+              />
             ))}
           </ul>
         </section>
