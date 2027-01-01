@@ -23,6 +23,7 @@ checked against a strict pattern first: the server address, the code and the
 fingerprint can't carry quotes, spaces or other shell syntax.
 """
 
+import functools
 import hashlib
 import io
 import ipaddress
@@ -89,13 +90,19 @@ def build_zip(platform: str) -> bytes:
     return buffer.getvalue()
 
 
+@functools.lru_cache(maxsize=8)
+def _version_in(path: Path, _changed: int, pattern: str) -> str:
+    """Read again only when the file changes: it's asked for once per computer on the list."""
+    match = re.search(pattern, path.read_text())
+    return match.group(1) if match else "unknown"
+
+
 def checker_version(platform: str) -> str:
     if platform == "macos":
-        text, pattern = (AGENT_DIR / "checker" / "__init__.py").read_text(), r'CHECKER_VERSION = "([^"]+)"'
+        path, pattern = AGENT_DIR / "checker" / "__init__.py", r'CHECKER_VERSION = "([^"]+)"'
     else:
-        text, pattern = (AGENT_DIR / "windows" / "checks.ps1").read_text(), r"\$script:CheckerVersion = '([^']+)'"
-    match = re.search(pattern, text)
-    return match.group(1) if match else "unknown"
+        path, pattern = AGENT_DIR / "windows" / "checks.ps1", r"\$script:CheckerVersion = '([^']+)'"
+    return _version_in(path, path.stat().st_mtime_ns, pattern)
 
 
 def _is_local(host: str) -> bool:

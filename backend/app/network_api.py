@@ -262,26 +262,36 @@ def _plain(name: str | None) -> str:
 
 
 class _Elsewhere:
-    """The same things on other pages, to show links and suggest them. Never joined without asking."""
+    """The same things on other pages, to show links and suggest them. Never joined without asking.
 
-    def __init__(self, db: Session):
-        self.lists = {
+    `taken`: what's already linked to a device, so it isn't suggested for another.
+    """
+
+    def __init__(self, db: Session, taken: dict[str, set]):
+        lists = {
             "asset": list(db.execute(select(models.Asset.id, models.Asset.name))),
             "computer": list(db.execute(select(models.Device.id, models.Device.name))),
             "phone": list(db.execute(select(models.MobileDevice.id, models.MobileDevice.name))),
         }
-        self.names = {place: dict(map(tuple, rows)) for place, rows in self.lists.items()}
+        self.names = {place: dict(map(tuple, rows)) for place, rows in lists.items()}
+        # By name, the first in the list that's free. Made once: comparing each device with
+        # each thing took a second with 2,000 devices and 1,000 computers.
+        self.free: dict[str, dict[str, tuple]] = {place: {} for place in lists}
+        for place, rows in lists.items():
+            for position, (number, name) in enumerate(rows):
+                if number not in taken[place]:
+                    self.free[place].setdefault(_plain(name), (position, number, name))
 
     def link(self, place: str, number: int | None) -> dict | None:
         name = self.names[place].get(number)
         return None if name is None else {"id": number, "name": name}
 
-    def like(self, names: list[str], taken: dict[str, set]) -> dict | None:
+    def like(self, names: list[str]) -> dict | None:
         wanted = {_plain(name) for name in names} - {""}
-        for place, rows in self.lists.items():
-            for number, name in rows:
-                if _plain(name) in wanted and number not in taken[place]:
-                    return {"place": place, "id": number, "name": name}
+        for place, free in self.free.items():
+            if found := [free[name] for name in wanted if name in free]:
+                _, number, name = min(found)
+                return {"place": place, "id": number, "name": name}
         return None
 
 
@@ -308,7 +318,6 @@ def _people(db: Session) -> list[dict]:
 
 def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dict]:
     rows = list(db.scalars(select(models.NetworkDevice).order_by(models.NetworkDevice.id)))
-    elsewhere = _Elsewhere(db)
     place = network.home(db)
     mac = network_doors.mac_cannot(db, place)
     door_checks = {check.device_id: check for check in db.scalars(select(models.NetworkDoorCheck))}
@@ -316,6 +325,7 @@ def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dic
         "asset": {row.asset_id for row in rows}, "computer": {row.computer_id for row in rows},
         "phone": {row.phone_id for row in rows},
     }
+    elsewhere = _Elsewhere(db, taken)
     # During a scan too: a device counts as here once either scan has seen it.
     since = last_done.started_at if last_done else None
     shown = []
@@ -332,7 +342,7 @@ def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dic
             whose={"kind": "member", "id": row.user_id} if row.user_id
             else {"kind": "name", "id": row.person_id} if row.person_id else None,
             **linked,
-            maybe=None if any(linked.values()) else elsewhere.like(item["announced_names"], taken),
+            maybe=None if any(linked.values()) else elsewhere.like(item["announced_names"]),
             maybe_same=None,
         )
         shown.append(item)
