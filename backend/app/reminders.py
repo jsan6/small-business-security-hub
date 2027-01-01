@@ -8,8 +8,13 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Task overdue      an open action you own, or nobody owns, past its due date
     Task due soon     the same, due within the next 7 days
     Stale risk        an open risk not updated in over 90 days
-    Checklist review  answers on your checklist more than a year old (one reminder)
+    Checklist review  answers on your checklist more than a year old (one reminder).
+                      Before that, a check-up: answers that go out of date by
+                      themselves (score.CHECK_UP_KEYS), after 90 days
     Backup            owners only: no backup in the last 2 days, or none yet
+    Copied elsewhere  owners only, once a month from the 8th: is a copy of the
+                      backups somewhere other than this computer? "Yes" is the
+                      same as dismissing it. Not in the first week of backups
     Quiet device      owners only: a paired device hasn't reported in 3 days
     Device to fix     owners only: a device's latest report has failing checks
                       (urgent when a core protection is off)
@@ -56,6 +61,7 @@ DUE_SOON_DAYS = 7
 STALE_RISK_DAYS = 90
 REVIEW_AFTER_DAYS = 365
 BACKUP_STALE_DAYS = 2
+BACKUP_COPY_FROM_DAY = 8  # a yes on the 31st isn't followed by the same question the next day
 DEVICE_QUIET_DAYS = 3  # a daily schedule, with room for a long weekend
 MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
@@ -179,7 +185,17 @@ def _checklist_review(db: Session, now: datetime) -> list[dict]:
         key=lambda item: (item.assessed_at, item.id),
     )
     if not old:
-        return []
+        due = [item.assessed_at for key, item in latest.items() if key in score.CHECK_UP_KEYS
+               and item.status not in ("not_assessed", "not_applicable") and ages.older_than(item.assessed_at, score.CHECK_UP_DAYS, now)]
+        if not due:
+            return []
+        # Named after the oldest answer: dismissing it lasts until that one is looked at again.
+        return [_reminder(
+            f"checklist:checkup:{min(due).date().isoformat()}", "checklist_review", "info",
+            "Time for a 10-minute check-up",
+            f"{_plural(len(due), 'answer')} from over 3 months ago that may have changed. One question at a time.",
+            "Security Assessments", min(due).date(),
+        )]
 
     oldest = old[0].assessed_at.date()
     names = ", ".join(item.title for item in old[:REVIEW_TITLES_SHOWN])
@@ -214,6 +230,25 @@ def _backup(db: Session, user: models.User, now: datetime) -> list[dict]:
         "Time for a backup",
         f"Your last backup was {_plural(age.days, 'day')} ago.",
         "Account", created.date(),
+    )]
+
+
+def _backup_copied(db: Session, user: models.User, today: date, now: datetime) -> list[dict]:
+    """Security Hub can't see where a copy went, so it asks."""
+    if user.role != "owner" or today.day < BACKUP_COPY_FROM_DAY or not backup.supported() or not backup_api_allowed(db):
+        return []
+    made = [info.created_at for info in backup.list_backups()]
+    if not made:
+        return []
+    first = made[-1] if made[-1].tzinfo else made[-1].replace(tzinfo=timezone.utc)
+    if now - first < timedelta(days=7):
+        return []
+    return [_reminder(
+        f"backup-copy:{today:%Y-%m}", "backup_copy", "info",
+        "Is there a copy of your backups somewhere else?",
+        "If this computer breaks or is stolen, the backups on it go too. "
+        "Download the newest one and copy it to a USB drive or cloud storage.",
+        "Account",
     )]
 
 
@@ -554,6 +589,7 @@ def current(
         + _stale_risks(db, now)
         + _checklist_review(db, now)
         + _backup(db, user, now)
+        + _backup_copied(db, user, today, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
