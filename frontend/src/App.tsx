@@ -64,6 +64,7 @@ import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Workspace } from './workspace'
 import LoadError from './components/LoadError'
 import { useLoading } from './utils/useLoading'
+import { useStartAtTop } from './utils/useStartAtTop'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -269,6 +270,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
+
+  useStartAtTop(activePage)
 
   // Open the Account page and move focus to one of its sections, once it has rendered.
   function openAccountSection(headingId: string) {
