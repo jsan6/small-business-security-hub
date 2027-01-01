@@ -79,6 +79,7 @@ def world(monkeypatch):
             }).status_code == 200
             for client in (a, b, a_member):
                 assert client.post("/feedback", json={"message": "hello", "page": "Overview"}).status_code == 201
+                assert client.put("/bad-day", json={"happened": ["money"], "accounts": [], "marks": {}}).status_code == 200
             link = a.post("/admin/signup-links", json={"label": "secret-A link"})
             assert link.status_code == 201
 
