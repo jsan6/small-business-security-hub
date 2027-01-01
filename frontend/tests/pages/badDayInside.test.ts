@@ -139,3 +139,32 @@ test('if signing out fails, it doesn’t say that it worked', () => withApp(asyn
   await page.shows('That didn’t work, so nothing was signed out.')
   assert.ok(!(await page.text()).includes('were signed out.'))
 }))
+
+test('it names your own accounts from the list, and only yours', () => withApp(async (site, page) => {
+  const [bank, mail] = site.answers['/online-accounts'].accounts
+  site.answers['/online-accounts'].accounts = [{ ...mail, kind: 'social', name: 'Photo club' }, { ...bank, two_step: 'no' }, { ...bank, id: 3, user_id: 2, name: 'Robin’s bank' }]
+  await page.click(NAME, 'aside')
+  await page.click('Start')
+  await page.click('I gave a code or password to someone')
+  await page.click('Continue')
+  await page.shows('On your list: Made-up Savings')
+  await page.shows('On your list: Photo club')
+  await page.click('Security Hub', 'main')
+  await page.click('Continue')
+  await page.until('the step about the same password', async () => {
+    if ((await page.text()).includes('Used the same password somewhere else?')) return true
+    await page.click('Skip for now')
+    return false
+  })
+  await page.shows('From your Online accounts')
+  assert.deepEqual(await page.run(`[...document.querySelectorAll('main ul.list-disc li')].map((item) => item.innerText)`), ['Made-up Savings (no two-step sign-in)', 'Photo club'])
+  assert.ok(!(await page.seen()).some((text) => text.includes('Robin’s bank')))
+}))
+
+test('when the list can’t be loaded, the steps go on as before', () => withApp(async (site, page) => {
+  site.failing.set('/online-accounts', 'error')
+  await page.click(NAME, 'aside')
+  await choose(page, 'I gave a code or password to someone', 'My bank, or a payment app')
+  await page.shows('Call your bank now')
+  assert.ok(!(await page.text()).includes('On your list'))
+}))

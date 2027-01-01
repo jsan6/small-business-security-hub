@@ -53,7 +53,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Choice({ label, chosen, onClick }: { label: string; chosen: boolean; onClick: () => void }) {
+function Choice({ label, hint, chosen, onClick }: { label: string; hint?: string; chosen: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -69,7 +69,7 @@ function Choice({ label, chosen, onClick }: { label: string; chosen: boolean; on
       >
         {chosen && <Check size={18} strokeWidth={3} />}
       </span>
-      {label}
+      {hint ? <span className="min-w-0 wrap-anywhere">{label} <span className="block text-sm font-normal text-slate-300">{hint}</span></span> : label}
     </button>
   )
 }
@@ -82,6 +82,8 @@ interface Props {
   /** Signed in: what can be done right here for a step, and what to show under Start. */
   here?: {
     action: (stepId: string) => ReactNode
+    /** What they have of this kind, from Online accounts. */
+    onList?: (account: Account) => string | undefined
     start: ReactNode
     /** Above Start: who will know. */
     beforeStart: ReactNode
@@ -198,6 +200,7 @@ export default function BadDay({ here }: Props) {
               <Choice
                 key={account}
                 label={ACCOUNTS[account]}
+                hint={here?.onList?.(account)}
                 chosen={answers.accounts.includes(account)}
                 onClick={() => setAnswers({ ...answers, accounts: toggled(answers.accounts, account) })}
               />
