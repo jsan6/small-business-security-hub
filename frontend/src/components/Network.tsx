@@ -310,6 +310,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                 <RouterCard
                   router={router}
                   answers={page.answers}
+                  asking={questions}
                   busy={busy}
                   onBrand={(chosen) => void doing(() => saveNetwork({ answers: { router: chosen } }), 'That couldn’t be saved. Try again.')
                     .then(() => focusSoon('network-router'))}

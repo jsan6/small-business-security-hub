@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Globe, HelpCircle } from 'lucide-react'
+import { ChevronDown, Globe, HelpCircle } from 'lucide-react'
 
 import type { NetworkDevice, NetworkPerson } from '../../services/network'
 import { KINDS, kindOf } from '../../data/deviceKinds'
@@ -62,7 +62,13 @@ export default function NetworkMap({ devices, people, onShow }: {
   return (
     <section aria-labelledby="network-map" className={card}>
       <h2 id="network-map" className={heading}>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-left hover:underline">Map of your network</button>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="group flex w-full items-center justify-between gap-3 text-left">
+          <span className="group-hover:underline">Map of your network</span>
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-cyan-300" aria-hidden="true">
+            {open ? 'Hide' : 'Show'}
+            <ChevronDown size={18} className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
       </h2>
       <p className="mt-1 text-sm text-slate-400">What the latest scan saw, and what it’s connected through.</p>
       {open && (
