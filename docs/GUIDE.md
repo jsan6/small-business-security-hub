@@ -66,6 +66,7 @@ Progress is saved as you go, encrypted, so you can carry on later or on another 
 │   │   ├── invites.py         # Invite links: create, cancel, check and accept
 │   │   ├── domains_api.py     # Domain check routes: add, verify, run checks, results
 │   │   ├── domain_checks.py   # The domain checks themselves, the fixed path list, and the score
+│   │   ├── certificate_watch.py # Looks at a verified domain's certificate by itself, if asked
 │   │   ├── domain_network.py  # DNS and HTTP for domain checks, with SSRF protection
 │   │   ├── server_doors.py    # Open doors on a server that's proved to be yours
 │   │   ├── network_api.py     # Network page routes, and what the Mac that scans sends
@@ -668,6 +669,10 @@ Each scored check is weighted by severity: critical 10, high 5, medium 3, low 1.
 
 Each domain gets a random code for this workspace. Add it as a DNS TXT record at the domain, `securityhub-verify=<code>`, then select **Check the record**. Another workspace adding the same domain gets a different code, so verification never carries across workspaces. Before every full check the record is looked up again; if it's gone, verification is removed (and recorded in the audit log) and the full check stops until it's verified again. A DNS lookup that doesn't answer never removes verification.
 
+### Watching a certificate
+
+An owner can switch on **Watch the certificate** for a verified domain. It's off at first. Security Hub then looks at the certificate once a week, and every day in its last month, while it's running. It looks for your TXT record first each time; if that's gone, it stops, and the domain isn't verified any more. It only makes a secure connection and hangs up: no page is asked for.
+
 ### Safety rules
 
 - **Strict input.** Only a domain name is accepted (a pasted URL is reduced to its hostname). IP addresses in any form, ports, user names, single-label names and private or reserved endings (`localhost`, `.local`, `.internal`, `.lan`, `.home.arpa`, `.test`, `.example`, `.onion` and others) are refused.
@@ -677,7 +682,7 @@ Each domain gets a random code for this workspace. Add it as a DNS TXT record at
 - **A clear name.** Requests identify themselves as `SecurityHub-Check/1.0 (+https://github.com/jsan6/small-business-security-hub)`, so site owners can recognise the traffic.
 - **Audit log.** Adding and removing a domain, each check (and each refused one), verifying, and losing verification are recorded under the Domain checks category.
 
-Owners also get a reminder in the bell when a checked domain's certificate expires within 21 days (urgent within 7), based on its latest check.
+Owners also get a reminder in the bell when a checked domain's certificate expires within 21 days (urgent within 7), based on its latest check or, if it's [watched](#watching-a-certificate), its latest look. A watched certificate that isn't valid is urgent at once.
 
 ## Accounts and sign-in
 

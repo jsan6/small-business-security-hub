@@ -30,6 +30,7 @@ import { ago } from '../utils/dates'
 import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import CertificateWatch from './CertificateWatch'
 import ServerDoors from './ServerDoors'
 import { useLoading } from '../utils/useLoading'
 
@@ -380,6 +381,12 @@ function Verification({
   )
 }
 
+/** From the last check or the last look by itself, whichever is newer. */
+function newestExpiry({ latest_scan: scan, certificate_watch: watch }: Domain) {
+  const watched = watch?.checked_at && (!scan || watch.checked_at >= scan.run_at) ? watch : null
+  return watched?.expires_at ?? scan?.certificate_expires_at ?? null
+}
+
 function DomainDetail({
   domain,
   canManage,
@@ -459,7 +466,7 @@ function DomainDetail({
         </div>
 
         <div className="mt-4 space-y-4">
-          <CertificateBanner expires={scan?.certificate_expires_at ?? null} />
+          <CertificateBanner expires={newestExpiry(domain)} />
 
           {canManage ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -519,6 +526,8 @@ function DomainDetail({
           )}
         </section>
       )}
+
+      {canManage && domain.verified_at && <CertificateWatch key={`certificate-${domain.id}`} domain={domain} onChanged={onChanged} />}
 
       {canManage && domain.verified_at && <ServerDoors domain={domain} />}
 

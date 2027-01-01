@@ -8,6 +8,7 @@
   GET    /domains/{id}/doors      Which doors are open on its server (owners, like the next two)
   POST   /domains/{id}/doors      Check them, after proving the server is yours again (server_doors.py)
   PATCH  /domains/{id}/doors      Which ones should be open
+  PUT    /domains/{id}/certificate-watch   {on}: look at its certificate by itself (owners, certificate_watch.py)
 
 Verification belongs to the workspace that did it: each workspace has its own
 code for a domain, and another workspace's record doesn't count. A verified
@@ -21,9 +22,10 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import models, schemas, sealing, server_doors
+from . import certificate_watch, models, schemas, sealing, server_doors
 from .audit import Audit
 from .auth import current_user, get_audit, require_owner
 from .database import get_db
@@ -101,6 +103,7 @@ def _read(db: Session, domain: models.Domain) -> dict:
         "next_verified_scan_at": next_allowed if next_allowed and next_allowed > models.utc_now() else None,
         "latest_scan": _read_scan(scans[0]) if scans else None,
         "history": list(reversed(scans)),
+        "certificate_watch": certificate_watch.describe(certificate_watch.of(db, domain.id)),
     }
 
 
@@ -120,6 +123,7 @@ def _has_record(network: DomainNetwork, domain: models.Domain) -> bool:
 
 def _lose_verification(db: Session, domain: models.Domain, audit: Audit) -> None:
     domain.verified_at = None
+    db.execute(delete(models.CertificateWatch).where(models.CertificateWatch.domain_id == domain.id))
     audit.log(
         "domain.verification_lost",
         f"Verification removed for {domain.name}: its TXT record is gone",
@@ -277,6 +281,37 @@ def run_check(
     db.commit()
     db.refresh(scan)
     return _read_scan(scan)
+
+
+class CertificateWatchChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+
+
+@router.put("/{domain_id}/certificate-watch", response_model=schemas.DomainRead)
+def watch_certificate(
+    domain_id: int, payload: CertificateWatchChange,
+    db: Session = Depends(get_db), _owner: models.User = Depends(require_owner), audit: Audit = Depends(get_audit),
+):
+    """On: the hourly job looks, the first time within an hour."""
+    domain = db.scalar(select(models.Domain).where(models.Domain.id == domain_id).with_for_update())  # two at once: one after the other
+    if domain is None:
+        raise HTTPException(404, "Domain not found")
+    if payload.on and domain.verified_at is None:
+        raise HTTPException(403, f"Verify {domain.name} first.")
+    watch = certificate_watch.of(db, domain_id)
+    if payload.on and watch is None:
+        db.add(models.CertificateWatch(domain_id=domain_id))
+    elif not payload.on and watch is not None:
+        db.delete(watch)
+    if payload.on == (watch is None):
+        said = "Started" if payload.on else "Stopped"
+        audit.log("domain.certificate_watch", f"{said} watching the certificate of {domain.name}", entity_type="domain", entity_id=domain.id)
+    try:
+        db.commit()
+    except IntegrityError:  # two owners at once: it's on either way
+        db.rollback()
+    return _read(db, _get(db, domain_id))
 
 
 # -----------------------------------------

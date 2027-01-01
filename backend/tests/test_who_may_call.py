@@ -41,7 +41,7 @@ OWNERS = {
     "POST /devices/pairing-codes", "GET /devices/install-command", "PATCH /devices/{device_id}",
     "DELETE /devices/{device_id}", "GET /devices/{device_id}/update-command",
     "POST /domains", "DELETE /domains/{domain_id}", "POST /domains/{domain_id}/verify", "POST /domains/{domain_id}/scans",
-    "GET /domains/{domain_id}/doors", "PATCH /domains/{domain_id}/doors", "POST /domains/{domain_id}/doors",
+    "GET /domains/{domain_id}/doors", "PATCH /domains/{domain_id}/doors", "POST /domains/{domain_id}/doors", "PUT /domains/{domain_id}/certificate-watch",
     "GET /network", "POST /network/agree", "PATCH /network", "DELETE /network", "POST /network/scans",
     "POST /network/devices/answers", "POST /network/devices/assets", "POST /network/devices/people",
     "PATCH /network/devices/{number}", "POST /network/devices/{number}/join",

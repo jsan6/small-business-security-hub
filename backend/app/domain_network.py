@@ -208,6 +208,21 @@ class DomainNetwork:
             raise LookupFailed(f"Couldn't look up {host}")
         return found
 
+    def certificate_expires(self, address: str, host: str) -> datetime:
+        """When the certificate at exactly this address runs out. A secure connection, and no request."""
+        try:
+            with socket.create_connection((address, DEFAULT_PORTS["https"]), timeout=CONNECT_TIMEOUT) as sock:
+                sock.settimeout(READ_TIMEOUT)
+                with ssl.create_default_context().wrap_socket(sock, server_hostname=host) as secure:
+                    not_after = (secure.getpeercert() or {}).get("notAfter")
+        except ssl.SSLCertVerificationError as error:
+            raise CertificateInvalid(error.verify_message or "The certificate isn't valid") from None
+        except OSError as error:  # ssl.SSLError is one too
+            raise FetchFailed(f"Couldn't connect ({type(error).__name__})") from None
+        if not not_after:
+            raise FetchFailed("The certificate has no date")
+        return datetime.fromtimestamp(ssl.cert_time_to_seconds(not_after), timezone.utc)
+
     def request(self, address: str, host: str, scheme: str, path: str, read_limit: int) -> RawResponse:
         """One GET to exactly this address, for this hostname. Never follows redirects."""
         port = DEFAULT_PORTS[scheme]

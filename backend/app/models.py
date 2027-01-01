@@ -822,6 +822,21 @@ class Domain(WorkspaceScoped, Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
 
 
+class CertificateWatch(WorkspaceScoped, Base):
+    """An owner asked to keep an eye on this domain's certificate (see certificate_watch.py)."""
+
+    __tablename__ = "certificate_watches"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id", ondelete="CASCADE"), index=True, unique=True, nullable=False)
+
+    checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # "not_valid", "no_answer" or "refused": how the last look went wrong.
+    problem: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    next_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class DomainScan(WorkspaceScoped, Base):
     """One check of a domain. Holds results only: never response bodies."""
 

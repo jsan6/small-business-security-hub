@@ -543,6 +543,8 @@ class DomainRead(BaseModel):
     next_verified_scan_at: datetime | None
     latest_scan: DomainScanRead | None
     history: list[DomainScanSummary]
+    # {checked_at, expires_at, problem} while an owner has its certificate watched (certificate_watch.py).
+    certificate_watch: dict | None = None
 
 
 # -----------------------------------------

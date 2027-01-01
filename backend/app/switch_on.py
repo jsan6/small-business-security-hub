@@ -30,7 +30,7 @@ CODE_BEFORE = "254ec08"
 
 # What the migrations after it have added: whole tables, and columns of older ones.
 # Undoing encryption takes these away first, and checks that nothing else went with them.
-TABLES_SINCE = {"email_codes", "bad_days", "online_accounts", "breach_watches", "helper_links", "guide_progress", "calendar_items", "device_apps", "leavings"}
+TABLES_SINCE = {"email_codes", "bad_days", "online_accounts", "breach_watches", "helper_links", "guide_progress", "calendar_items", "device_apps", "leavings", "certificate_watches"}
 COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}, "score_snapshots": {"network_points", "accounts_points"}}
 
 NETWORK_TABLES = {"network_devices", "network_door_checks", "network_homes", "network_macs", "network_people", "network_scans", "network_scores"}
@@ -354,6 +354,8 @@ def undo(ask=input, say=print) -> int:
             say("The older code has no family helpers. Nobody can look at another home's score any more.")
         if old.rest.get("device_apps"):
             say("The older code doesn't look at app versions. They're lost here, and come back with a computer's next report after an update.")
+        if old.rest.get("certificate_watches"):
+            say("The older code can't watch certificates. Which ones to watch is lost.")
         if old.rest.get("leavings"):
             say("The older code has no leaving checklists. They're lost.")
         if old.rest.get("calendar_items"):

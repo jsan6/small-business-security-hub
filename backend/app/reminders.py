@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, app_watch, backup, bad_day, breach_watch, calendar_api, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import ages, app_watch, backup, bad_day, breach_watch, calendar_api, certificate_watch, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -537,6 +537,16 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
             .limit(1)
         ).first()
         expires = latest.certificate_expires_at if latest else None
+        watch = certificate_watch.of(db, domain.id)
+        if watch and watch.checked_at and (latest is None or watch.checked_at >= latest.run_at):
+            if watch.problem == "not_valid":
+                found.append(_reminder(
+                    f"domain:{domain.id}:cert:not_valid", "domain_certificate", "urgent", f"{domain.name}'s certificate isn't valid",
+                    "Visitors see a warning. It may have expired, or be made for another name. Run the domain check to see more.",
+                    "Domain check", watch.checked_at.date(),
+                ))
+                continue
+            expires = watch.expires_at or expires
         if expires is None:
             continue
         expires = expires if expires.tzinfo else expires.replace(tzinfo=timezone.utc)

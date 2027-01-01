@@ -262,7 +262,8 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           )}
           <li>
             The domain check looks up the domain you type, the way any browser would: it asks the internet’s address
-            book (DNS) and connects to that website.
+            book (DNS) and connects to that website. If an owner has a verified domain’s certificate watched, our server does
+            that by itself: once a week, and every day in the certificate’s last month.
           </li>
           <li>
             If you ask for a door check of your server, we read the small file there that shows it’s yours, then
