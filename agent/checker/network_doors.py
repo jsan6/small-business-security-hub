@@ -44,8 +44,16 @@ PAUSE_SECONDS = 0.25
 DOORS_TOO_SOON = "doors_too_soon"
 GONE = "gone"                    # not here now, or its address changed during the check
 NOT_BY_ITSELF = "not_by_itself"  # an extender: several devices answer for this address
+FAILED = "failed"                # this Mac couldn't connect, so the check says nothing about the device
 
 OPEN, CLOSED, SILENT = "open", "closed", "silent"
+
+_NO_ANSWER = (errno.EHOSTDOWN, errno.ETIMEDOUT)
+_SAID_NO = (errno.ECONNREFUSED, errno.ECONNRESET)
+
+
+class CouldntConnect(Exception):
+    """Something went wrong on this Mac. Never "it didn't answer": that would say something about the device."""
 
 
 def knock(network: Network, address: str, door: int) -> str:
@@ -67,11 +75,13 @@ def _connect(interface: str, own: str, address: str, door: int) -> str:
         except socket.timeout:
             return SILENT
         except OSError as error:
-            if error.errno == errno.ECONNREFUSED:
+            if error.errno in _SAID_NO:
                 return CLOSED
+            if error.errno in _NO_ANSWER:
+                return SILENT
             if error.errno in find._NOT_ALLOWED:
                 raise find.Blocked() from None
-            return SILENT
+            raise CouldntConnect() from None
         return OPEN
 
 
@@ -133,6 +143,8 @@ def check(
         _still_there(network, address, where, run)
     except find.Blocked:
         raise NotAllowed(NO_PERMISSION if not answered else GONE) from None
+    except CouldntConnect:
+        raise NotAllowed(FAILED) from None
     return {"open": opened, "answered": answered}
 
 

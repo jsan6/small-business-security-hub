@@ -5,6 +5,7 @@ computer itself (127.0.0.1), to a door the test opens.
 """
 
 import re
+import errno
 import socket
 import threading
 from datetime import timedelta
@@ -191,6 +192,33 @@ def test_the_last_check_before_a_connection(address, monkeypatch):
     monkeypatch.setattr(socket, "create_connection", lambda *_a, **_k: pytest.fail("it connected"))
     with pytest.raises(ValueError):
         server_doors.ServerNetwork().knock(address, 443)
+
+
+@pytest.mark.parametrize("error,means", [
+    (ConnectionRefusedError(errno.ECONNREFUSED, ""), "closed"), (ConnectionResetError(errno.ECONNRESET, ""), "closed"),
+    (TimeoutError(), "silent"), (OSError(errno.EHOSTUNREACH, ""), "silent"),
+    (OSError(errno.ENETUNREACH, ""), None), (OSError(errno.ENETDOWN, ""), None), (OSError(errno.EMFILE, ""), None),
+])
+def test_what_a_failed_connection_means(monkeypatch, error, means):
+    def fails(*_a, **_k):
+        raise error
+
+    monkeypatch.setattr(socket, "create_connection", fails)
+    if means:
+        assert server_doors.ServerNetwork().knock(PUBLIC_IP, 443) == means
+    else:
+        with pytest.raises(server_doors.CouldntConnect):
+            server_doors.ServerNetwork().knock(PUBLIC_IP, 443)
+
+
+def test_our_own_error_is_never_a_result(owner, network, server, monkeypatch):  # noqa: F811
+    def knock(address, door):
+        raise server_doors.CouldntConnect()
+
+    monkeypatch.setattr(network, "knock", knock)
+    refused = check(owner, server)
+    assert refused.status_code == 503 and "says nothing about" in refused.json()["detail"]
+    assert owner.get(f"/domains/{server['id']}/doors").json()["found"] is None
 
 
 @pytest.mark.parametrize("door", [25, 9100, 0, 65536])
