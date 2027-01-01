@@ -142,11 +142,14 @@ def available_update(platform: str, reported: str | None) -> str | None:
     return latest
 
 
-def install_command(platform: str, server: str, code: str | None, sha256: str, schedule: bool) -> str:
+def install_command(
+    platform: str, server: str, code: str | None, sha256: str, schedule: bool, network: bool = False,
+) -> str:
     """The one command to paste on a device: download, check, unpack, then pair.
 
     With no code it's the update command: the same, but the last step sends a
     report with the device's existing pairing instead of pairing again.
+    network: also let the Network page ask this Mac to scan (network_api.py).
     """
     if (code is not None and not _CODE.match(code)) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
         raise ValueError("unexpected code or fingerprint")
@@ -156,6 +159,7 @@ def install_command(platform: str, server: str, code: str | None, sha256: str, s
     if platform == "macos":
         run = 'python3 "$d/check.py"'
         then = f" && {run} --schedule" if schedule else ""
+        then += f" && {run} --network-on" if network else ""
         return (
             f'd="{MAC_INSTALL_DIR}" && z="$(mktemp)" && curl -fsS -o "$z" "{url}" && '
             f'if [ "$(shasum -a 256 "$z" | cut -d" " -f1)" = "{sha256}" ]; then '
@@ -193,7 +197,9 @@ def download_checker(name: str):
     )
 
 
-def _command(platform: str, server: str, code: str | None, schedule: bool) -> dict:
+def _command(platform: str, server: str, code: str | None, schedule: bool, network: bool) -> dict:
+    if network and platform != "macos":
+        raise HTTPException(422, "Only a Mac can scan your network for now.")
     try:
         content = build_zip(platform)
     except CheckerMissing:
@@ -201,7 +207,7 @@ def _command(platform: str, server: str, code: str | None, schedule: bool) -> di
     sha256 = hashlib.sha256(content).hexdigest()
     return {
         "platform": platform,
-        "command": install_command(platform, server, code, sha256, schedule),
+        "command": install_command(platform, server, code, sha256, schedule, network),
         "sha256": sha256,
         "version": checker_version(platform),
         "size": len(content),
@@ -214,13 +220,14 @@ def get_install_command(
     code: str = Query(max_length=20),
     server: str = Query(max_length=300),
     schedule: bool = True,
+    network: bool = False,
     _owner: models.User = Depends(require_owner),
 ):
     server = check_server(server)
     code = code.strip().upper()
     if not _CODE.match(code):
         raise HTTPException(422, "That isn't a pairing code.")
-    return _command(platform, server, code, schedule)
+    return _command(platform, server, code, schedule, network)
 
 
 @router.get("/devices/{device_id}/update-command", response_model=schemas.InstallCommand)
@@ -228,10 +235,11 @@ def get_update_command(
     device_id: int,
     server: str = Query(max_length=300),
     schedule: bool = True,
+    network: bool = False,
     db: Session = Depends(get_db),
     _owner: models.User = Depends(require_owner),
 ):
     device = db.get(models.Device, device_id)  # only this workspace's devices (tenancy.py)
     if device is None:
         raise HTTPException(404, "Device not found")
-    return _command(device.platform, check_server(server), None, schedule)
+    return _command(device.platform, check_server(server), None, schedule, network)

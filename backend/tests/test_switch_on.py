@@ -596,6 +596,37 @@ def test_undoing_takes_away_confirmed_addresses_and_codes_and_says_so(real):
 
 
 @sqlite_only
+def test_undoing_takes_away_the_network_page_and_says_so(real, key):  # noqa: F811
+    """What it found is encrypted too, so those values must go without counting as lost ones."""
+    assert apply()[0] == 0
+    code, said = undo("no")
+    assert code == 1 and "Network page" not in said and "This stores 5 values" in said
+    with sqlite3.connect(real) as connection:
+        for table, place, value in (
+            ("network_people", "name", "Kids"), ("network_devices", "seen", {"names": ["Kitchen TV"]}),
+            ("network_door_checks", "results", {"open": [23]}),
+        ):
+            sealed = json.dumps(sealing.seal(value, key, table, place, 1))
+            if table == "network_people":
+                connection.execute("INSERT INTO network_people (id, name, workspace_id) VALUES (1, ?, 1)", (sealed,))
+            elif table == "network_door_checks":
+                connection.execute(
+                    "INSERT INTO network_door_checks (id, device_id, asked_at, state, results, workspace_id) "
+                    "VALUES (1, 1, '2026-12-31', 'done', ?, 1)", (sealed,))
+            else:
+                connection.execute(
+                    "INSERT INTO network_devices (id, seen, is_router, starting, first_seen_at, last_seen_at, workspace_id) "
+                    "VALUES (1, ?, 0, 0, '2026-12-31', '2026-12-31', 1)", (sealed,))
+    connection.close()
+    assert len(switch_on.read(real, encrypted=True).values) == 8
+    code, said = undo()
+    assert code == 0, said
+    assert "The devices it found and your answers there are lost" in said
+    assert "This stores 5 values" in said and "5 values are stored readable again" in said
+    assert backup.read_revision(real) == BEFORE and b"Kitchen TV" not in real.read_bytes()
+
+
+@sqlite_only
 def test_undoing_works_from_the_encryption_version_itself(real):
     """Someone who updated the code, and not yet the database."""
     assert apply()[0] == 0
@@ -629,7 +660,9 @@ def leave_in_unused_space(path):
     with sqlite3.connect(path) as connection:
         connection.execute("PRAGMA secure_delete = OFF")
         connection.execute("CREATE TABLE gone (value TEXT)")
-        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 500)
+        # Enough pages that later migrations' new tables can't reuse them all: some
+        # SQLite builds (Ubuntu's) wipe a page as it's reused, and nothing would be left to find.
+        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 5000)
         connection.commit()
         connection.execute("DROP TABLE gone")
     connection.close()

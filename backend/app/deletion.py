@@ -1,10 +1,10 @@
 """Deleting a workspace, leaving one, and downloading your data first.
 
   Owners     GET  /workspace/deletion   what deleting would remove, and the name to type
-             GET  /workspace/export     everything in the workspace, as JSON
+             POST /workspace/export     {password}: everything in the workspace, as JSON
              POST /workspace/delete     {confirm_name, password}
   Members    POST /account/leave        {password}: deletes only their own account
-  Everyone   GET  /account/export       their own account's data, as JSON
+  Everyone   POST /account/export       {password}: their own account's data, as JSON
 
 An account belongs to exactly one workspace, so deleting a workspace deletes
 every account in it, and leaving a workspace deletes your account.
@@ -15,7 +15,8 @@ plus the rows outside workspaces that belong to its accounts: their sessions,
 feedback, and the sign-up links they created. All in one transaction. The
 only trace left is a DeletedWorkspace row: when, how, and the old number.
 
-Confirming asks for the password, and the two-step code when it's on.
+Confirming and downloading ask for the password, and the two-step code when it's on:
+someone at a computer that was left signed in mustn't be able to take everything along.
 
 The server's admin can't delete anyone else's workspace here: every route
 acts on the signed-in person's own workspace. Whoever runs the server can
@@ -54,6 +55,7 @@ COUNTED = (
     ("computers", "Computers with the checker", models.Device),
     ("phones", "Phones and tablets", models.MobileDevice),
     ("domains", "Domains", models.Domain),
+    ("network_devices", "Devices on the Network page", models.NetworkDevice),
     ("assessments", "Checklist answers", models.ControlAssessment),
     ("risks", "Risks", models.Risk),
     ("tasks", "Remediation tasks", models.RemediationAction),
@@ -135,12 +137,17 @@ def _rows(db: Session, table, *where) -> list[dict]:
     return [{key: _plain(value) for key, value in row.items()} for row in opened]
 
 
+# Each person's own: not in the workspace's download, only in their account's. An owner mustn't
+# learn from a download that someone started "I think I got hacked", or what they answered.
+PRIVATE = {models.BadDay}
+
+
 def export_workspace(db: Session, workspace_id: int) -> dict:
-    """Everything in the workspace, table by table, without passwords or tokens."""
+    """Everything in the workspace, table by table, without passwords, tokens or what's PRIVATE."""
     with tenancy.unscoped(db):
         tables = {
             model.__table__.name: _rows(db, model.__table__, model.__table__.c.workspace_id == workspace_id)
-            for model in sorted(tenancy.SCOPED_MODELS, key=lambda m: m.__table__.name)
+            for model in sorted(set(tenancy.SCOPED_MODELS) - PRIVATE, key=lambda m: m.__table__.name)
         }
         tables["feedback"] = _rows(db, models.Feedback.__table__, models.Feedback.workspace_id == workspace_id)
     return {"format": EXPORT_FORMAT, "exported_at": models.utc_now().isoformat(), "workspace_id": workspace_id,
@@ -157,6 +164,7 @@ def export_account(db: Session, user: models.User) -> dict:
             "email_preferences": _rows(db, models.EmailPreference.__table__, models.EmailPreference.user_id == user.id),
             "reminder_states": _rows(db, models.ReminderState.__table__, models.ReminderState.user_id == user.id),
             "mobile_devices": _rows(db, models.MobileDevice.__table__, models.MobileDevice.owner_user_id == user.id),
+            "bad_days": _rows(db, models.BadDay.__table__, models.BadDay.user_id == user.id),
         }
     return {"format": EXPORT_FORMAT, "exported_at": models.utc_now().isoformat(), "tables": tables}
 
@@ -191,7 +199,7 @@ class DeleteWorkspaceRequest(BaseModel):
     code: str | None = Field(default=None, max_length=40)  # when two-step sign-in is on
 
 
-class LeaveRequest(BaseModel):
+class PasswordAgain(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     password: str = Field(max_length=1000)
@@ -230,12 +238,15 @@ def deletion_summary(db: Session = Depends(get_db), user: models.User = Depends(
     }
 
 
-@router.get("/workspace/export")
+@router.post("/workspace/export")
 def download_workspace(
+    payload: PasswordAgain,
+    request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(_owner),
     audit: Audit = Depends(get_audit),
 ):
+    _confirm_password(db, user, payload.password, payload.code, request)
     data = export_workspace(db, user.workspace_id)
     audit.log("user.workspace_export", "Downloaded all of the workspace's data", entity_type="user", entity_id=user.id)
     db.commit()
@@ -259,12 +270,15 @@ def delete_my_workspace(
     return _signed_out()
 
 
-@router.get("/account/export")
+@router.post("/account/export")
 def download_account(
+    payload: PasswordAgain,
+    request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
     audit: Audit = Depends(get_audit),
 ):
+    _confirm_password(db, user, payload.password, payload.code, request)
     data = export_account(db, user)
     audit.log("user.account_export", "Downloaded their own account's data", entity_type="user", entity_id=user.id)
     db.commit()
@@ -273,7 +287,7 @@ def download_account(
 
 @router.post("/account/leave", status_code=204)
 def leave_workspace(
-    payload: LeaveRequest,
+    payload: PasswordAgain,
     request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),

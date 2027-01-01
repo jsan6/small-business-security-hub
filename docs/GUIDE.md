@@ -11,7 +11,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
 | Security Wrapped: a month in review | ✅ `GET /wrapped` (summary figures only, any member) | ✅ **Your month in security** on the Overview, and a reminder in the first week of each month: swipeable cards, save a card as an image, print or save as PDF |
-| Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
+| Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete, add from a CSV file |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
 | Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
@@ -20,10 +20,21 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Backups and restore | ✅ `/backups` (owners only), daily automatic backups, CLI | ✅ Account page: back up and download, restore; Overview reminder |
 | Devices | ✅ `/devices`: pairing codes, device tokens, report upload (checked against the checker's format), rename, remove | ✅ Devices page: add a device with a one-time code, latest results and fixes per device, a warning when a device goes quiet. Any Mac or Windows PC can be added with one pasted command, which downloads the read-only checker from your Security Hub, checks it, pairs it and can schedule a daily report. Devices on an older checker are flagged, with a one-command update that keeps their pairing. The checker is in [`agent/`](../agent/README.md) for Macs and [`agent/windows/`](../agent/windows/README.md) for Windows PCs |
 | Phones and tablets (self-checked) | ✅ `/mobile-devices`: add, rename, reassign, remove, save a self-check | ✅ Devices page: a guided check for iPhone, iPad and Android, one setting at a time with the steps for each, labelled "Self-checked". See [Phones and tablets](#phones-and-tablets) |
-| Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
+| Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act), and open doors on a server you proved is yours (owners only) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
+| Network: what's connected, whether you recognize it, and one next step for each device | ✅ `/network`: turn on and off, scans, devices, people, answers, score, door checks (owners only) | ✅ Network page, right under Overview: a first scan from your Mac, "Do you recognize this device?", steps for what isn't yours, checklists by type, a score and door checks. See [Network](#network) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Weekly email summary (opt-in, per person) | ✅ `/email`: settings, preview, test send, unsubscribe; sent by the server's hourly job | ✅ Account page: on/off, time zone, preview, send a test. See [Weekly email summary](#weekly-email-summary) |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
+
+## If you think you've been hacked
+
+On the sign-in page, choose **Start here**, or open `/hacked`. It asks what happened, then shows what to do, one step at a time, with links to official pages. It works without signing in, and keeps nothing.
+
+Signed in, **I think I got hacked** is at the bottom of the menu, and at the top of the Overview on a phone. There it also shows what Security Hub noticed in your last 30 days, and some steps can be done right on the page, such as **Sign out everywhere else** (also on the Account page).
+
+Progress is saved as you go, encrypted, so you can carry on later or on another device. **What I did and when** can be printed for a bank or the police. Only you can see it in the app; it isn't in the audit log or in the workspace's download. It's deleted 30 days after your last change, or when you choose **Delete my progress**.
+
+**Who is told:** at work, the other owners see in the bell that you started, when, and whether it's finished. At home it asks you first, with nothing chosen. Owners never see your answers.
 
 ## Project layout
 
@@ -55,6 +66,16 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   │   ├── domains_api.py     # Domain check routes: add, verify, run checks, results
 │   │   ├── domain_checks.py   # The domain checks themselves, the fixed path list, and the score
 │   │   ├── domain_network.py  # DNS and HTTP for domain checks, with SSRF protection
+│   │   ├── server_doors.py    # Open doors on a server that's proved to be yours
+│   │   ├── network_api.py     # Network page routes, and what the Mac that scans sends
+│   │   ├── network.py         # Scans, and matching what they find with devices already known
+│   │   ├── network_types.py   # What type a device probably is, and why
+│   │   ├── network_steps.py   # The next step for each device, and its checklist
+│   │   ├── network_score.py   # The network score and what would raise it
+│   │   ├── network_doors.py   # Which doors are open on a device that's yours
+│   │   ├── makers.py          # Who made a device, from a list kept on this server
+│   │   ├── weaknesses.py      # Known weaknesses by model, from a list kept on this server
+│   │   ├── public_lists.py    # Downloads those lists, only when switched on
 │   │   ├── login_events.py    # Sign-in history: recording, new devices, 90-day clean-up
 │   │   ├── login_events_api.py # Your recent sign-ins, and the owners' view
 │   │   ├── email_sender.py    # Email settings, and sending one email to one address
@@ -89,6 +110,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │       ├── components/ReminderBell.tsx  # Header bell and reminders panel
 │       ├── components/Devices.tsx     # Devices page: pairing and each device's results
 │       ├── components/DomainCheck.tsx # Domain check page: results, verification, score over time
+│       ├── components/ServerDoors.tsx # Domain check page: open doors on your server
+│       ├── components/Network.tsx     # Network page; its parts are in components/network/
 │       ├── components/Phones.tsx      # Devices page: phones and tablets, and the step-by-step self-check
 │       ├── components/AuditLog.tsx
 │       ├── components/Backups.tsx     # Backups section and Overview reminder
@@ -109,7 +132,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │       ├── workspace.ts               # Workspace context and personal/business wording
 │       └── services/api.ts            # Axios client and API types
 ├── agent/                     # The read-only device checkers
-│   ├── check.py, checker/     # Mac: standard-library Python 3.9+
+│   ├── check.py, checker/     # Mac: standard-library Python 3.9+ (checker/network_*.py: network scans)
+│   ├── try_network.py         # Tries the Network page without touching an installed checker
 │   └── windows/               # Windows: PowerShell 5.1 and 7
 ├── .github/workflows/         # CI: tests on Linux, and the Windows checker on real Windows
 └── docs/
@@ -196,7 +220,7 @@ python -m app.manage key found    # paste a saved key to put it back
 - **`key lost`** is for when there's no copy anywhere. It says what can't be read any more, asks you to type `LOST`, makes a backup, and starts a new key. It deletes nothing. Two-step sign-in stays on: sign in with a recovery code and set it up again, or use `disable-two-step`. Computers stay paired, and their next check shows as usual. If the key turns up later, `key found` makes everything readable again.
 - **Restoring a backup** checks first that its key is here. If it isn't, nothing is changed, and it says which key it needs. A backup from before encryption is encrypted as it's restored. The file itself stays as it was.
 - **Before the update that encrypts,** `key found` and `key lost` still work, so you can put a missing key back or make a new one first. They only touch the key's file then.
-- **On a shared server** the keys come from its settings. To change the key: put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
+- **On a shared server** the keys come from its settings. To make one, run `key for-server` on your Mac: it goes to your password manager and is never shown. To change the key: make one with a higher `--version`, put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
 
 For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
 
@@ -235,7 +259,7 @@ cd frontend && npm run build && cd ../backend
 python -m app.serve
 ```
 
-`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing. The one thing it takes away is who has confirmed their email address, because the older code doesn't know about that.
+`undo-encryption` asks you to type `UNDO`, makes a backup, and stores everything readable again on a copy that's then swapped in. If any value can't be read, it changes nothing. It takes away two things the older code doesn't know about: who has confirmed their email address, and everything on the Network page.
 
 **Option B: go back to the backup.** Switch the code first, then restore. It doesn't need your key, and **you lose everything saved since the update**. If you restore first, the newer code encrypts the backup again.
 
@@ -347,7 +371,9 @@ Security Hub works for one person or a household as well as for a business or te
 - **Just me, or my household:** a 19-item checklist about your own accounts and devices. It covers two-step verification on email and banking, a password manager, recovery details, automatic updates, screen locks, encryption, finding lost devices, backups (including a tested, separate copy), scams and bank alerts, social media, home Wi-Fi and the router, and what to do if an account is taken over.
 - **A business or team:** the original 21-item checklist (staff accounts and MFA, offboarding, admin rights, company devices, email security, remote access, incident plans and vendors).
 
-The choice also sets the wording across the app, for example "Personal security" and "Devices on your list" instead of business terms. Owners can change it, and give the workspace a name such as "Rivera household" or "Acme Ltd", in **Who Security Hub is for** on the Account page. Switching keeps every answer already given: the other checklist's answers are hidden and come back if you switch back. Assets, risks and remediation actions don't change. The score immediately follows the new checklist, and the switch is recorded in the audit log.
+Each item has **Show me how**: short steps, usually for iPhone, Android, Mac and Windows, and links to official help pages (Apple, Google, Microsoft, and the UK's and US's cyber security agencies). The page says when the steps were last checked. They're in `frontend/src/data/howTo.ts`.
+
+The choice also sets the wording across the app. A household sees **Things you own**, **Device checks**, **Checklist**, **Risks** and **To do** where a business sees Asset Inventory, Devices, Security Assessments, Risk Register and Remediation. This guide uses the business names. A household's Things you own page also lists the computers and phones from Device checks, so everything is in one place. Owners can change it, and give the workspace a name such as "Rivera household" or "Acme Ltd", in **Who Security Hub is for** on the Account page. Switching keeps every answer already given: the other checklist's answers are hidden and come back if you switch back. Assets, risks and remediation actions don't change. The score immediately follows the new checklist, and the switch is recorded in the audit log.
 
 Installs from before this setting existed are treated as **business**, so nothing changes for them until an owner switches.
 
@@ -364,11 +390,15 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Stale risk | An open or in-progress risk hasn't changed in over 90 days. Critical and high risks are marked urgent | Everyone |
 | Checklist review | Answers on your checklist are more than a year old (one reminder for all of them) | Everyone |
 | Backup | No backup yet, or none in the last 2 days | Owners |
+| Backup copied somewhere else | Once a month from the 8th, once backups are a week old: is a copy somewhere other than this computer? **Yes, I copied it** puts it away until next month | Owners (not on a shared service) |
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
 | Phone to fix | A self-checked phone or tablet has items not done, e.g. "Sam's Pixel: 2 things to fix". Urgent when its screen lock or updates are missing | The phone's owner, and owners |
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
+| New device on your Wi-Fi | A network scan found a device after the first day, and nobody has answered for it yet. One reminder per device: once answered or dismissed, it never comes back. A device behind an extender that gives no name is left out, because only its address is known and that moves from device to device; the Network page still lists it | Owners |
+| Known weakness | A device of yours is a model on the public list of [known weaknesses](#known-weaknesses). Goes away once you say you updated it; a newer weakness for the same device brings it back once | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
+| New sign-in | Your account was signed in to from a browser, system or country it hadn't been used from before, in the last 7 days. "Was this you?" The new device can't see this or answer it, so someone who has your password can't say it was you | You, on your other devices |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
 
@@ -378,7 +408,7 @@ Reminders are worked out from your data each time, using your browser's date so 
 
 ## Weekly email summary
 
-A short email on Monday mornings: your security score, how it moved since last week, and how many reminders of each kind you have, such as "2 overdue tasks". It's **off unless you turn it on**, on the **Account** page, and it goes only to the address you sign in with. Nobody can turn it on for someone else.
+A short email on Monday mornings: your security score, how it moved since last week, the [network score](#the-network-score) if there is one (owners only), and how many reminders of each kind you have, such as "2 overdue tasks". It's **off unless you turn it on**, on the **Account** page, and it goes only to the address you sign in with. Nobody can turn it on for someone else.
 
 **What it says, and what it never says.** Only counts by kind of reminder, grouped as *Needs attention now*, *Coming up* and *When you have a moment*. Never titles, names, devices, domains or check results: an email can be forwarded, read on a shared screen or kept for years, so the details stay in Security Hub. Reminders you've dismissed or snoozed are left out, exactly as in the bell. **Preview this week's email** on the Account page shows exactly what would be sent.
 
@@ -458,6 +488,72 @@ python -m app.manage show-emails
 - **To one plain address.** An address with a comma, bracket, quote, space or line break is refused, because a mail program could read it as a second address. An older account with such an address can still sign in, but gets no email.
 - **Nothing an email says is logged**, nor who it was for, nor the mail login.
 
+## Network
+
+The **Network** page shows what's connected to your home or office network, asks "Do you recognize this device?", and gives one next step at a time. Only owners see it.
+
+**What you need:** a Mac on that network with the checker (Devices page). The Network page gives you one command to paste on it. Windows PCs can't scan yet.
+
+1. **Say it's yours.** Only scan a network you own or are allowed to scan. The Mac remembers this network and never scans another one.
+2. **First scan.** It takes about half a minute once the Mac picks it up, which can take 2 minutes. If macOS asks whether **Python** may find devices on your local network, click **Allow**: that's the checker. Missed it? System Settings > Privacy & Security > Local Network > Python.
+3. **Five short questions while you wait.** Your router's brand, an extender or mesh, a guest network, about how many devices, and which kinds. Skip any or all of them, and change them later. The page then says things like "Found 18 of about 25" or "You said you have a game console, but we didn't see one", with what to try.
+4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week. Cameras and doorbells are asked about first.
+5. **Protect it.** Each device that's yours has one next step. A computer: install the checker on it. A phone or tablet: run the phone check. A camera, TV, speaker, plug or printer: a short checklist, such as updating it and giving its account a password of its own. Security Hub shows the way; you do the steps on the device or in its app, and mark them as done.
+6. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
+
+| | |
+|---|---|
+| How often | When you choose **Scan now** (at most every 5 minutes), and every 6 hours while the Mac is awake and there. On the first day every 2 hours, if it found fewer than you said you have |
+| What it sends to your devices | One empty message to each address, twice, and questions like "are you a printer?". No passwords, no sign-ins, and it doesn't read traffic |
+| What it can miss | Devices that are asleep, or on a guest network. Your router's own list is the best second opinion |
+| Many devices | From 15 devices on, **Find a device** searches by name, type, maker, person or address. That's also the quickest way to compare with your router's own list |
+| Listed twice | Phones change their address now and then. Open Details and choose **Same device as…** |
+| What's kept | Addresses, names, and whose they are, encrypted (which member a device belongs to is stored as their number). A device not seen for 90 days is removed. **Turn off network scanning** deletes everything |
+
+### The network score
+
+From 0 to 100, on the Network page. A tenth of it counts in the [security score](#how-the-security-score-works). It's a guide to what to do next, not a promise that nothing can happen.
+
+| Part | Points | What counts |
+|---|---|---|
+| Network setup | 30 | Your answers about the router: admin password changed (10), updates (8), WPA2 or WPA3 (7), a guest network (5) |
+| Check results | 30 | The share of the devices you had checked that have no [risky door open](#open-doors). One that didn't answer isn't counted |
+| What you've done here | 20 | Devices you looked at (8), steps finished for what isn't yours (5), checklists of your devices (7) |
+| Known weaknesses | 20 | The share of your devices that aren't on a public list of [known weaknesses](#known-weaknesses), or that you updated since. A model that *may* be affected costs half its share, because yours may be fixed already |
+
+- **What isn't checked yet is left out** and the rest is scaled up, so it counts neither for nor against you. "I don't know" is the same as not checked. The page says "Based on 5 of 8 checks", and shows no number until 3 are checked.
+- **What helps most** shows up to three fixes. "+24" is exactly what the score would go up by.
+- **Up 6 since last week** compares with the score a week ago, and says so if a different number of things was checked then.
+- A new router starts over: your answers about the old one are dropped.
+
+### Known weaknesses
+
+Security Hub can compare the models of your devices with CISA's public list of weaknesses that attackers have used.
+
+- **It only ever says "may be affected".** The list names models, not versions, so an update may have fixed yours already.
+- **Not being named isn't a clean bill of health.** Some entries only say "multiple routers" by a maker, and new ones are added every week.
+- **Most devices can't be compared,** because they don't tell the network their exact model. Computers, phones, tablets and anything by Apple, Google or Microsoft aren't compared either: the list names their system, not their model. That counts as "not checked", never as "fine".
+- **I've updated it** settles a device until something newer is listed for it.
+- **Nothing about your devices is sent out.** The server downloads the whole list and compares here. Opening a weakness in the public database is an ordinary link, and only asks for that weakness's number.
+- **At most once a day,** and only once someone here uses the Network page. The list is kept next to the data key (`lists/`), not in the folder with the code. Whoever runs the server can turn it off with `SECURITY_HUB_WEAKNESS_LIST=off`.
+- **The list is free for any use** ([CC0 1.0](https://www.cisa.gov/sites/default/files/licenses/kev/license.txt)). CISA has nothing to do with Security Hub, and doesn't endorse it.
+
+### Open doors
+
+A "door" (a port) is where a device waits for others to connect. Under **Details** of a device that's yours, **Check which doors are open** lets your Mac try a short list of 21 doors on that one device.
+
+- **It asks every time,** because some cheap devices can freeze or restart when checked. The audit log keeps who agreed and when, without the device's name.
+- **Only a device you said is yours,** only while your Mac is on your home network, one device at a time, and at most once an hour for each. It can't check a device behind an extender, the extender itself, or the Mac that does the checking.
+- **It never signs in and sends nothing through a door.** It starts a connection and closes it again.
+- **Better closed:** old remote sign-in (Telnet), FTP, file sharing, databases, remote control of the screen, and a video stream on something that isn't a camera. These count in the score, and show up once in the bell, until they're closed or you say **It's open on purpose**.
+- **Often normal:** settings pages, SSH and UPnP. Shown with what to look at, never counted. File sharing on storage and video on a camera are normal for that type of device.
+- **"It didn't answer at all"** isn't the same as closed: many phones and computers stay silent on purpose. It counts as not checked.
+- **What it can't tell you:** doors that aren't on the list, and whether a door can be reached from the internet. It looks from inside your network.
+
+It needs checker 0.5.0 on the Mac that scans.
+
+To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
+
 ## Phones and tablets
 
 Phones and tablets can't run the checker (iOS doesn't let an app read these settings, and Android only does with device-management permissions), so they're **self-checked**: on the Devices page, **Add a phone or tablet**, then **Check now** walks through one setting at a time with the steps for that platform, and each is answered **Done**, **Not yet** or **Not sure**. Nothing is read from the device. Results are always labelled "Self-checked" with the date and who answered, never as verified.
@@ -485,7 +581,7 @@ The **Domain check** page grades a domain's public security from 0 to 100 and ex
 
 ### What's checked
 
-**Basic check** (any domain, public information only): DNS lookups and one normal request to the homepage, over https:// and over http://. Nothing else is requested: no other paths, no port scanning, no crawling.
+**Basic check** (any domain, public information only): DNS lookups and one normal request to the homepage, over https:// and over http://. Nothing else is requested: no other paths, no other doors, no crawling.
 
 | Check | Severity | Passes when |
 |---|---|---|
@@ -512,6 +608,14 @@ The **Domain check** page grades a domain's public security from 0 to 100 and ex
 
 401, 403, 404, 410 and redirects pass, and redirects aren't followed. Some sites answer "200 OK" for every address, so the full check also requests one random path (`/securityhub-check-<random>`); on such a site a page only fails if its content matches what it should be. At most 4 KB of each answer is read, in memory, to recognise it. Only the status and a short reason are kept, never the content.
 
+**Open doors on its server** (owners, verified domains, at most once an hour): tries 16 common doors (ports) on the server the domain points to, and flags any that you didn't say should be open (80 and 443 until you say otherwise). "This server: only 443" is one tick away.
+
+- **The DNS record isn't enough,** because a name can point at anyone's server. The server also has to serve a file, `/.well-known/security-hub.txt`, holding just the line from the record. Before every check both are read again, the file from the exact address that's about to be checked.
+- **An address that many websites share is refused** (Cloudflare, Shopify, Netlify and others), because the machine isn't yours. Security Hub recognizes the well-known ones, not every shared host, so it also asks you to say the server is yours. That's kept in the audit log.
+- **It never signs in and sends nothing through a door.** It starts a connection and closes it again.
+- **One address:** if the domain has several, only the one that was proved is checked. IPv6-only servers can't be checked yet.
+- It looks from where Security Hub runs. A firewall that lets only you in shows a door as open to you.
+
 ### How the domain score works
 
 Each scored check is weighted by severity: critical 10, high 5, medium 3, low 1. The score is the weight that passed as a share of all the weight scored, times 100. Any critical failure caps the score at 40, and any high failure at 70, so a high percentage can't hide a serious problem. Checks that couldn't run ("Couldn't check") and information-only results don't count either way.
@@ -536,6 +640,7 @@ Owners also get a reminder in the bell when a checked domain's certificate expir
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
 
 - **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up unless the server is shared (see Workspaces below).
+- **Changing a name:** on the **Account** page, choose **Change** next to your own name. Owners can also choose **Rename** next to anyone in People. Tasks that had the old name get the new one, unless two people share it. The audit log keeps the old name.
 - **Adding people (optional):** on the **Account** page, an owner chooses **Invite with a link**, picks Member or Owner, and sends the link however they like (nothing is emailed). The person opens it, chooses their own name, email and password, and is signed straight in to that workspace. See [Invite links](#invite-links). Or, with **Add with a temporary password**, the owner creates the account with a temporary password (one is generated for you) and shares it; that person must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
 - **Forgotten passwords:** see [Forgot your password?](#forgot-your-password) below. An owner can also reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
@@ -628,7 +733,7 @@ Every sign-in attempt is recorded, successful or not, so people can spot sign-in
 - **What's never kept:** passwords, including wrong ones, and the email typed for an account that doesn't exist (people sometimes type their password into the email box). Attempts on emails with no account belong to no workspace and are never shown.
 - **Blocked attempts** are recorded once per account and address per 15-minute lock-out, so a flood of guesses can't fill the table.
 - **Recent sign-ins** on the **Account** page shows your own last 20, like "Chrome on Windows, Austin, US · 2 hours ago". Nobody else's appear there, owners included.
-- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new.
+- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new. Your other devices also ask about it in the [bell](#reminders).
 - **Owners** get a **Sign-ins** tab on the **Audit Log** page: everyone's sign-ins in the workspace, filterable, with **Repeated failed attempts in the last 24 hours** at the top (3 or more on one account, how many addresses they came from, and whether the account is locked right now).
 - **Kept for 90 days.** Older records are deleted every hour while `app.serve` runs, and after sign-ins otherwise. The same clean-up clears the IP address and browser from sign-in audit entries (`auth.*`, and joining with an invite) more than 90 days old: who signed in and when stays in the audit log. Removing a person also removes their sign-in history.
 
@@ -734,6 +839,8 @@ Once a paired device has reported at least one pass or fail, or a phone or table
 | Follow-through | up to 15 | As above. |
 
 Pairing the first device therefore shows as one step in the score history. Removing every device goes back to three parts.
+
+Once the Network page has a [score of its own](#the-network-score), it becomes a part too, worth up to 10: a tenth of the network score. Controls makes room for it (up to 35 with devices, 50 without) and the other parts stay as they are. This also shows as one step in the history, and turning network scanning off takes it out again. Everyone in the workspace sees these points; only owners see the Network page. The Fortress doesn't draw this part yet.
 
 - There's no score until at least one control has been assessed, so an empty workspace isn't shown a misleading number.
 - Bands: 90+ Strong, 75–89 Good, 50–74 Fair, below 50 Needs work.

@@ -30,9 +30,14 @@ _KEYS = models.EncryptionKey.__table__
 # What each encrypted column is called when counting for a person: (one, several).
 NAMES = {
     "users": ("two-step sign-in", "two-step sign-ins"),
+    "bad_days": ("saved “I think I got hacked” list", "saved “I think I got hacked” lists"),
     "device_reports": ("computer report", "computer reports"),
     "mobile_checks": ("phone check", "phone checks"),
     "domain_scans": ("domain check result", "domain check results"),
+    "network_devices": ("network device", "network devices"),
+    "network_people": ("name on the Network page", "names on the Network page"),
+    "server_door_checks": ("result of checking a server's doors", "results of checking servers' doors"),
+    "network_door_checks": ("result of checking a device's doors", "results of checking devices' doors"),
     "audit_events": ("phone check in the audit log", "phone checks in the audit log"),
 }
 

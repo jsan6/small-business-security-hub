@@ -15,6 +15,8 @@ os.environ["PASSWORD_BREACH_CHECK"] = "off"
 # Never email anyone, or keep a caught email. The tests about email turn it on, with a fake sender or a
 # mail server on this machine.
 os.environ["EMAIL_MODE"] = "off"
+# Nothing is downloaded by the tests either.
+os.environ["SECURITY_HUB_WEAKNESS_LIST"] = "off"
 # Never read or make this computer's real data key. Each run gets a folder of its own.
 os.environ.pop("SECURITY_HUB_DATA_KEY", None)
 _key_folder = tempfile.TemporaryDirectory(prefix="security-hub-test-key-")
@@ -84,7 +86,14 @@ def migrated_database():
 
 
 @pytest.fixture(autouse=True)
-def nothing_left_from_the_last_test(monkeypatch):
+def databases_go_after_each_test():
+    """Only the ones this test made: what a whole file or run shares is made before this, and stays."""
+    with databases.dropped_afterwards():
+        yield
+
+
+@pytest.fixture(autouse=True)
+def nothing_left_from_the_last_test(databases_go_after_each_test, monkeypatch):
     """Keys are read again for each test, and apply-migrations doesn't ask about this computer's battery."""
     from app import sealing, switch_on
 
@@ -97,13 +106,18 @@ def nothing_left_from_the_last_test(monkeypatch):
 @pytest.fixture(scope="session", autouse=True)
 def nothing_on_the_sites_port():
     """Tests of apply-migrations mustn't depend on whether someone's own site is running on port 8000."""
+    import random
     import socket
 
     from app import swap
 
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        swap.SITE_PORT = probe.getsockname()[1]
+    # Not one the system hands out by itself (from 32768 on Linux, 49152 on a Mac): a test
+    # running beside this one could be given it, and would look like the site.
+    for port in random.sample(range(20000, 30000), 50):
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", port)):  # nothing answers
+                break
+    swap.SITE_PORT = port
     yield
 
 

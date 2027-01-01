@@ -23,6 +23,7 @@ import ipaddress
 import re
 import socket
 import ssl
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit
@@ -34,7 +35,8 @@ USER_AGENT = "SecurityHub-Check/1.0 (+https://github.com/jsan6/small-business-se
 
 DNS_TIMEOUT = 3.0
 CONNECT_TIMEOUT = 5.0
-READ_TIMEOUT = 5.0
+READ_TIMEOUT = 5.0  # for the next part of an answer
+ANSWER_TIMEOUT = 10.0  # for all of it
 MAX_REDIRECTS = 3
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
@@ -153,6 +155,16 @@ class RawResponse:
     certificate_expires_at: datetime | None = None
 
 
+def _hang_up(sock: socket.socket, too_slow: threading.Event) -> None:
+    too_slow.set()
+    try:
+        # Unlike close, this also ends a read that's waiting. The plain socket's version, because the
+        # encrypted one's changes things the waiting read is still using.
+        socket.socket.shutdown(sock, socket.SHUT_RDWR)
+    except OSError:
+        pass  # it had ended already
+
+
 class DomainNetwork:
     """The real network: DNS with dnspython, HTTP with the standard library."""
 
@@ -200,6 +212,7 @@ class DomainNetwork:
         """One GET to exactly this address, for this hostname. Never follows redirects."""
         port = DEFAULT_PORTS[scheme]
         expires = None
+        hang_up, too_slow = None, threading.Event()
         try:
             sock = socket.create_connection((address, port), timeout=CONNECT_TIMEOUT)
         except OSError as error:
@@ -218,6 +231,11 @@ class DomainNetwork:
                 if not_after:
                     expires = datetime.fromtimestamp(ssl.cert_time_to_seconds(not_after), timezone.utc)
 
+            # READ_TIMEOUT starts again with every byte, so a server that sends one now and then could
+            # keep us here for hours. This limit is for everything together.
+            hang_up = threading.Timer(ANSWER_TIMEOUT, _hang_up, (sock, too_slow))
+            hang_up.daemon = True
+            hang_up.start()
             connection = http.client.HTTPConnection(host, port, timeout=READ_TIMEOUT)
             connection.sock = sock  # already connected, to the checked address
             connection.request("GET", path, headers={
@@ -233,12 +251,18 @@ class DomainNetwork:
                 key = name.lower()
                 headers[key] = f"{headers[key]}, {value}" if key in headers else value
             body = response.read(read_limit)
+            if too_slow.is_set():
+                raise FetchFailed("The answer took too long")  # what we have may be only a part
             return RawResponse(response.status, headers, body, expires)
         except FetchFailed:
             raise
         except (OSError, http.client.HTTPException) as error:
+            if too_slow.is_set():
+                raise FetchFailed("The answer took too long") from None
             raise FetchFailed(f"No usable answer ({type(error).__name__})") from None
         finally:
+            if hang_up:
+                hang_up.cancel()
             try:
                 sock.close()
             except OSError:

@@ -7,6 +7,7 @@ recorded for it:
     Devices joined the score     the first snapshot in the month with device
                                  points, after one without (the parts'
                                  maximums change then, see score.py)
+    Network joined the score     the same, for the network score
     Actions completed            RemediationAction.completed_at in the month
     Risks mitigated              audit "risk.update" events whose status
                                  changed to mitigated
@@ -47,16 +48,20 @@ _LEVEL_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 _MONTH = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 
 
-def _maxes(devices_points: int | None) -> dict[str, int]:
-    if devices_points is None:
-        return {"controls": score.CONTROLS_MAX, "devices": 0, "risks": score.RISKS_MAX, "actions": score.ACTIONS_MAX}
-    return dict(score.WITH_DEVICES_MAX)
+def _counted(snapshot: models.ScoreSnapshot) -> tuple[bool, bool]:
+    """Which of the two extra parts it has: devices, the network. They set the scale."""
+    return snapshot.devices_points is not None, snapshot.network_points is not None
+
+
+def _maxes(snapshot: models.ScoreSnapshot) -> dict[str, int]:
+    return score.maxes(*_counted(snapshot))
 
 
 def _parts(snapshot: models.ScoreSnapshot) -> dict[str, int | None]:
     return {
         "controls": snapshot.controls_points,
         "devices": snapshot.devices_points,
+        "network": snapshot.network_points,
         "risks": snapshot.risks_points,
         "actions": snapshot.actions_points,
     }
@@ -142,13 +147,12 @@ def _became(event: models.AuditEvent, status: str) -> bool:
     return isinstance(change, list) and len(change) == 2 and change[1] == status and change[0] != status
 
 
-def _devices_joined(before, during) -> datetime | None:
+def _joined(before, during, part: str) -> datetime | None:
     previous = before
     for snapshot in during:
-        if snapshot.devices_points is not None and (previous is None or previous.devices_points is None):
-            # Only a switch if there was a score without devices before it.
-            if previous is not None:
-                return snapshot.recorded_at
+        # Only a switch if there was a score without the part before it.
+        if previous is not None and _parts(previous)[part] is None and _parts(snapshot)[part] is not None:
+            return snapshot.recorded_at
         previous = snapshot
     return None
 
@@ -157,8 +161,8 @@ def _biggest_rise(before, during, month: Month) -> dict | None:
     best = None
     previous = before
     for snapshot in during:
-        # A change of scale (devices joining or leaving) isn't a win or a loss.
-        same_scale = previous is not None and (previous.devices_points is None) == (snapshot.devices_points is None)
+        # A change of scale (devices or the network joining or leaving) isn't a win or a loss.
+        same_scale = previous is not None and _counted(previous) == _counted(snapshot)
         if same_scale and snapshot.score > previous.score:
             rise = snapshot.score - previous.score
             if best is None or rise > best["rise"]:
@@ -186,7 +190,7 @@ def _clear_days(before, during, month: Month) -> tuple[int, int]:
         if current is None:
             continue
         scored += 1
-        if current.actions_points >= _maxes(current.devices_points)["actions"]:
+        if current.actions_points >= _maxes(current)["actions"]:
             clear += 1
     return clear, scored
 
@@ -257,7 +261,7 @@ def build(db: Session, month: Month) -> dict:
                 key = item.control_key if item else f"#{event.entity_id}"
             controls.add(str(key).upper())
 
-    joined = _devices_joined(before, during)
+    joined = {part: _joined(before, during, part) for part in ("devices", "network")}
     win = _biggest_rise(before, during, month)
     if win is None and mitigated_ids:
         risks = db.scalars(select(models.Risk).where(
@@ -275,17 +279,19 @@ def build(db: Session, month: Month) -> dict:
 
     end_parts = None
     if end is not None:
-        maxes = _maxes(end.devices_points)
+        maxes = _maxes(end)
         end_parts = {
             "score": end.score,
             "controls_points": end.controls_points,
             "risks_points": end.risks_points,
             "actions_points": end.actions_points,
             "devices_points": end.devices_points,
+            "network_points": end.network_points,
             "controls_max": maxes["controls"],
             "risks_max": maxes["risks"],
             "actions_max": maxes["actions"],
             "devices_max": maxes["devices"],
+            "network_max": maxes["network"],
         }
 
     return {
@@ -297,7 +303,7 @@ def build(db: Session, month: Month) -> dict:
         "score_start": before.score if before else None,
         "score_end": end.score if end else None,
         "end_parts": end_parts,
-        "devices_joined_on": month.local_date(joined) if joined else None,
+        **{f"{part}_joined_on": month.local_date(moment) if moment else None for part, moment in joined.items()},
         "actions_completed": completed,
         "risks_mitigated": len(mitigated_ids),
         "controls_in_place": len(controls),

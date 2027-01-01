@@ -45,10 +45,11 @@ def db(engine):
         yield session
 
 
-def snap(db, when, controls, risks, actions, devices_points=None):
+def snap(db, when, controls, risks, actions, devices_points=None, network_points=None):
     db.add(models.ScoreSnapshot(
         recorded_at=when, controls_points=controls, risks_points=risks, actions_points=actions,
-        devices_points=devices_points, score=controls + risks + actions + (devices_points or 0),
+        devices_points=devices_points, network_points=network_points,
+        score=controls + risks + actions + (devices_points or 0) + (network_points or 0),
     ))
     db.flush()
 
@@ -119,8 +120,8 @@ def test_a_busy_month(db):
     assert (month["clear_days"], month["scored_days"]) == (28, 30)
     assert month["top_closers"] == [{"name": "Sam", "closed": 2}, {"name": "Alex", "closed": 1}]
     assert month["end_parts"] == {
-        "score": 75, "controls_points": 40, "risks_points": 20, "actions_points": 15, "devices_points": None,
-        "controls_max": 60, "risks_max": 25, "actions_max": 15, "devices_max": 0,
+        "score": 75, "controls_points": 40, "risks_points": 20, "actions_points": 15, "devices_points": None, "network_points": None,
+        "controls_max": 60, "risks_max": 25, "actions_max": 15, "devices_max": 0, "network_max": 0,
     }
     assert month["devices_joined_on"] is None
     assert month["complete"] is True and month["through"] == date(2026, 11, 30)
@@ -156,6 +157,22 @@ def test_a_month_crossing_the_device_scoring_switch(db):
     assert month["end_parts"]["controls_max"] == 45 and month["end_parts"]["devices_max"] == 20
     # Follow-through is out of 15 on both scales: clear from Nov 12.
     assert (month["clear_days"], month["scored_days"]) == (19, 30)
+
+
+def test_a_month_the_network_joins_the_score(db):
+    snap(db, at(10, 1), 40, 20, 15, devices_points=15)                       # 90
+    snap(db, at(11, 12), 32, 20, 15, devices_points=15, network_points=10)   # 92 on a new scale: not a win
+    snap(db, at(11, 20), 33, 20, 15, devices_points=15, network_points=10)   # 93: this is
+    month = november(db)
+    assert month["network_joined_on"] == date(2026, 11, 12) and month["devices_joined_on"] is None
+    assert month["biggest_win"] == {"kind": "score_rise", "rise": 1, "part": "controls", "on": date(2026, 11, 20)}
+    end = month["end_parts"]
+    assert (end["network_points"], end["network_max"], end["controls_max"]) == (10, 10, 35)
+    assert sum(end[f"{part}_max"] for part in ("controls", "devices", "network", "risks", "actions")) == 100
+    # And a rise in the network's own part is named as one.
+    snap(db, at(11, 25), 33, 20, 15, devices_points=15, network_points=4)
+    snap(db, at(11, 28), 33, 20, 15, devices_points=15, network_points=9)
+    assert november(db)["biggest_win"]["part"] == "network"
 
 
 def test_devices_joining_with_the_first_score_is_not_a_switch(db):
@@ -261,8 +278,13 @@ def test_the_reminder_shows_in_the_first_week_once_there_is_history(db):
 # The route
 # -----------------------------------------
 
+def server_today() -> date:
+    # The server's date (UTC), unless it's told otherwise. Here it can already be tomorrow, or next month.
+    return datetime.now(timezone.utc).date()
+
+
 def this_month() -> str:
-    return date.today().strftime("%Y-%m")
+    return server_today().strftime("%Y-%m")
 
 
 def test_wrapped_needs_sign_in():
@@ -273,7 +295,7 @@ def test_wrapped_needs_sign_in():
 def test_wrapped_input_is_checked(client):
     for month in ("2026-13", "2026-1", "nov", "", "2026-11-01"):
         assert client.get("/wrapped", params={"month": month}).status_code == 422, month
-    next_year = f"{date.today().year + 1}-01"
+    next_year = f"{server_today().year + 1}-01"
     assert client.get("/wrapped", params={"month": next_year}).status_code == 422
     assert client.get("/wrapped", params={"month": this_month(), "utc_offset_minutes": 15 * 60}).status_code == 422
     assert client.get("/wrapped").status_code == 422
@@ -297,7 +319,7 @@ def test_members_see_summary_figures_only(client):
             assert body["risks_mitigated"] >= 1
             assert set(body) == {
                 "month", "first_month", "complete", "through", "profile", "quiet", "score_start", "score_end",
-                "end_parts", "devices_joined_on", "actions_completed", "risks_mitigated", "controls_in_place",
+                "end_parts", "devices_joined_on", "network_joined_on", "actions_completed", "risks_mitigated", "controls_in_place",
                 "biggest_win", "clear_days", "scored_days", "devices", "top_closers",
             }
             # Never raw audit entries: no emails, addresses or browser details.
