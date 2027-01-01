@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, tenancy, weaknesses
+from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -414,6 +414,24 @@ def _open_doors(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+def _server_doors(db: Session, user: models.User) -> list[dict]:
+    """Open on a server of yours, and you didn't say it should be: once for each door."""
+    if user.role != "owner":
+        return []
+    D, C = models.Domain, models.ServerDoorCheck
+    names = {**_DOORS, "ssh": "remote sign-in (SSH)", "settings": "a second website or a settings page", "website": "a website"}
+    found = []
+    for domain, check in db.execute(select(D, C).join(C, C.domain_id == D.id).where(D.verified_at.is_not(None)).order_by(D.id)):
+        for door in server_doors.unexpected(check):
+            found.append(_reminder(
+                f"domain:{domain.id}:door:{door}", "network_door", "warning",
+                f"{domain.name} has a door open: {names[server_doors.DOORS[door]]}",
+                "Open Domain check to see how to close it, or to say it should be open.",
+                "Domain check", check.results_at.date(),
+            ))
+    return found
+
+
 def _wrapped(db: Session, today: date, offset: timedelta = timedelta()) -> list[dict]:
     if today.day > WRAPPED_DAYS:
         return []
@@ -674,6 +692,7 @@ def current(
         + _new_on_the_network(db, user, offset)
         + _weaknesses(db, user)
         + _open_doors(db, user)
+        + _server_doors(db, user)
         + _wrapped(db, today, offset)
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)

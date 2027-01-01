@@ -1274,6 +1274,28 @@ export async function removeDomain(id: number): Promise<void> {
   await api.delete(`/domains/${id}`)
 }
 
+/** Which doors are open on a verified domain's server (backend/app/server_doors.py). */
+export interface ServerDoors {
+  /** Where the file with your code has to be, to show that the server is yours. */
+  file: string
+  /** Seconds until it may be checked again. */
+  again_in: number
+  /** Everything that's checked. */
+  doors: { number: number; door: string }[]
+  should_be_open: number[]
+  /** `answered` false: silence, which isn't "all closed". */
+  found: { at: string; address: string; answered: boolean; open: number[]; unexpected: number[] } | null
+}
+
+export const getServerDoors = (id: number) => api.get<ServerDoors>(`/domains/${id}/doors`).then((answer) => answer.data)
+
+/** "This server is mine." Shown again by the DNS record and the file, before every check. */
+export const checkServerDoors = (id: number) =>
+  api.post<ServerDoors>(`/domains/${id}/doors`, { this_server_is_mine: true }, { timeout: DOMAIN_CHECK_TIMEOUT_MS }).then((answer) => answer.data)
+
+export const setServerDoors = (id: number, shouldBeOpen: number[]) =>
+  api.patch<ServerDoors>(`/domains/${id}/doors`, { should_be_open: shouldBeOpen }).then((answer) => answer.data)
+
 /** Owners only. Looks for this workspace's TXT record at the domain. */
 export async function verifyDomain(id: number): Promise<Domain> {
   const response = await api.post<Domain>(`/domains/${id}/verify`, undefined, { timeout: DOMAIN_CHECK_TIMEOUT_MS })

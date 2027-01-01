@@ -58,6 +58,9 @@ OWNERS = {
     "DELETE /network/people/{number}",
     "POST /network/devices/{number}/doors",
     "PATCH /network/devices/{number}/doors",
+    "GET /domains/{domain_id}/doors",
+    "PATCH /domains/{domain_id}/doors",
+    "POST /domains/{domain_id}/doors",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

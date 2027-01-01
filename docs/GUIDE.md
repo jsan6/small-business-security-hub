@@ -564,7 +564,7 @@ The **Domain check** page grades a domain's public security from 0 to 100 and ex
 
 ### What's checked
 
-**Basic check** (any domain, public information only): DNS lookups and one normal request to the homepage, over https:// and over http://. Nothing else is requested: no other paths, no port scanning, no crawling.
+**Basic check** (any domain, public information only): DNS lookups and one normal request to the homepage, over https:// and over http://. Nothing else is requested: no other paths, no other doors, no crawling.
 
 | Check | Severity | Passes when |
 |---|---|---|
@@ -590,6 +590,14 @@ The **Domain check** page grades a domain's public security from 0 to 100 and ex
 | `/wp-login.php`, `/.DS_Store` | Low | The sign-in page is public; the folder index can be downloaded |
 
 401, 403, 404, 410 and redirects pass, and redirects aren't followed. Some sites answer "200 OK" for every address, so the full check also requests one random path (`/securityhub-check-<random>`); on such a site a page only fails if its content matches what it should be. At most 4 KB of each answer is read, in memory, to recognise it. Only the status and a short reason are kept, never the content.
+
+**Open doors on its server** (owners, verified domains, at most once an hour): tries 16 common doors (ports) on the server the domain points to, and flags any that you didn't say should be open (80 and 443 until you say otherwise). "This server: only 443" is one tick away.
+
+- **The DNS record isn't enough,** because a name can point at anyone's server. The server also has to serve a file, `/.well-known/security-hub.txt`, holding just the line from the record. Before every check both are read again, the file from the exact address that's about to be checked.
+- **An address that many websites share is refused** (Cloudflare, Shopify, Netlify and others), because the machine isn't yours. Security Hub recognizes the well-known ones, not every shared host, so it also asks you to say the server is yours. That's kept in the audit log.
+- **It never signs in and sends nothing through a door.** It starts a connection and closes it again.
+- **One address:** if the domain has several, only the one that was proved is checked. IPv6-only servers can't be checked yet.
+- It looks from where Security Hub runs. A firewall that lets only you in shows a door as open to you.
 
 ### How the domain score works
 
