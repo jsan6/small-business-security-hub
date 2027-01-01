@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, bad_day, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
+from . import backup, bad_day, breach_watch, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 from .guards import ONE_ADDRESS
 from . import makers, network, weaknesses
@@ -116,6 +116,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
                 logger.info("Weekly email summaries: %s sent, %s failed", sent["sent"], sent["failed"])
         except Exception:
             logger.exception("Sending weekly email summaries failed")
+
+        try:
+            # Watched email addresses, once a day each (breach_watch.py). Off unless it's switched on. Last: it can take minutes.
+            await run_in_threadpool(breach_watch.run_due)
+        except Exception:
+            logger.exception("Checking for data breaches failed")
 
         await asyncio.sleep(HOURLY_SECONDS)
 

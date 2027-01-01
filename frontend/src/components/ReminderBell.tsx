@@ -56,6 +56,7 @@ const PAGE_LABELS: Record<ReminderPage, string> = {
   'Change password': 'Change password',
   'Your email address': 'Your email address',
   Overview: 'Overview',
+  'Online accounts': 'Online accounts',
   Network: 'Network',
 }
 const RELOAD_EVERY_MS = 10 * 60 * 1000
@@ -78,6 +79,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   two_step_alert: KeyRound,
   new_sign_in: LogIn,
   bad_day: LifeBuoy,
+  breach: ShieldAlert,
   email_unconfirmed: AtSign,
   network_new: Wifi,
   network_weakness: ShieldAlert,

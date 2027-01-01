@@ -30,7 +30,7 @@ CODE_BEFORE = "254ec08"
 
 # What the migrations after it have added: whole tables, and columns of older ones.
 # Undoing encryption takes these away first, and checks that nothing else went with them.
-TABLES_SINCE = {"email_codes", "bad_days", "online_accounts"}
+TABLES_SINCE = {"email_codes", "bad_days", "online_accounts", "breach_watches"}
 COLUMNS_SINCE = {"users": {"email_confirmed_at", "email_confirmed_locally"}, "score_snapshots": {"network_points", "accounts_points"}}
 
 NETWORK_TABLES = {"network_devices", "network_door_checks", "network_homes", "network_macs", "network_people", "network_scans", "network_scores"}
@@ -350,6 +350,8 @@ def undo(ask=input, say=print) -> int:
         if old.rest.get("server_door_checks"):
             say("The older code can't check which doors are open on a server. Those results are lost.")
         say(f"This stores {len(old.values):,} values readable again, for going back to the code from before encryption.")
+        if old.rest.get("breach_watches"):
+            say("The older code has no breach alerts. The addresses people watched are lost; nothing is sent out for them any more.")
         if old.rest.get("online_accounts"):
             say("The older code has no Accounts page. The list of accounts there is lost. The accounts themselves aren't touched.")
         if TABLES_SINCE & old.rest.keys():

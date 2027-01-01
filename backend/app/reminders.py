@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import ages, backup, bad_day, breach_watch, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -556,6 +556,23 @@ def _bad_days(db: Session, user: models.User) -> list[dict]:
     return found
 
 
+def _breaches(db: Session, user: models.User) -> list[dict]:
+    """One for each address with breaches found since it's being watched, until the person has looked."""
+    found = []
+    for watch in breach_watch.mine(db, user):
+        details = breach_watch.read(watch)
+        new = [breach for breach in (details or {}).get("breaches", []) if breach["new"]]
+        if new:
+            names = ", ".join(breach["title"] for breach in new[:3]) + (f" and {len(new) - 3} more" if len(new) > 3 else "")
+            which = hashlib.sha256(",".join(sorted(breach["name"] for breach in new)).encode()).hexdigest()[:16]
+            found.append(_reminder(
+                # Which breaches is private, so the key that's kept for "dismissed" doesn't say it.
+                sealing.reminder_name(db, f"breach:{watch.id}:new:{which}"), "breach", "urgent",
+                "Your email appeared in a new data breach", f"{names}. See what leaked and what to do.", "Online accounts",
+            ))
+    return found
+
+
 TWO_STEP_ALERT_DAYS = 7
 
 
@@ -699,6 +716,7 @@ def current(
         + _two_step(db, user, now)
         + _sign_in_reminders(db, user, now)
         + _bad_days(db, user)
+        + _breaches(db, user)
         + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))

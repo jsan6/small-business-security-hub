@@ -140,7 +140,7 @@ def _rows(db: Session, table, *where) -> list[dict]:
 
 # Each person's own: not in the workspace's download, only in their account's. An owner mustn't
 # learn from a download that someone started "I think I got hacked", or what they answered.
-PRIVATE = {models.BadDay}
+PRIVATE = {models.BadDay, models.BreachWatch}
 
 
 def export_workspace(db: Session, workspace_id: int) -> dict:
@@ -166,6 +166,7 @@ def export_account(db: Session, user: models.User) -> dict:
             "reminder_states": _rows(db, models.ReminderState.__table__, models.ReminderState.user_id == user.id),
             "mobile_devices": _rows(db, models.MobileDevice.__table__, models.MobileDevice.owner_user_id == user.id),
             "online_accounts": _rows(db, models.OnlineAccount.__table__, models.OnlineAccount.user_id == user.id),
+            "breach_watches": _rows(db, models.BreachWatch.__table__, models.BreachWatch.user_id == user.id),
             "bad_days": _rows(db, models.BadDay.__table__, models.BadDay.user_id == user.id),
         }
     return {"format": EXPORT_FORMAT, "exported_at": models.utc_now().isoformat(), "tables": tables}
