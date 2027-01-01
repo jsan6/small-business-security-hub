@@ -389,11 +389,26 @@ def test_privacy_facts_are_public_and_come_from_the_code(monkeypatch):
         assert facts["reports_kept_per_computer"] == devices.REPORTS_KEPT_PER_DEVICE
         assert facts["checks_kept_per_phone"] == mobile_api.CHECKS_KEPT_PER_DEVICE
         assert facts["network_device_days"] == 90 and facts["network_scans_kept"] == 50
+        assert facts["network_score_days"] == 400
         assert facts["backups"]["daily_kept"] == backup.auto_keep()
         monkeypatch.setenv("PRIVACY_CONTACT_EMAIL", " privacy@example.com ")
         monkeypatch.setenv("EMAIL_MODE", "smtp")
         facts = visitor.get("/privacy").json()
         assert facts["contact_email"] == "privacy@example.com" and facts["email_sending"] is True
+
+
+@pytest.mark.parametrize(("setting", "fact"), [
+    ("SECURITY_HUB_MAKER_LIST", "downloads_maker_list"), ("SECURITY_HUB_WEAKNESS_LIST", "downloads_weakness_list"),
+])
+def test_the_privacy_page_says_which_public_lists_are_downloaded(monkeypatch, setting, fact):
+    monkeypatch.delenv("SECURITY_HUB_MAKER_LIST", raising=False)
+    monkeypatch.delenv("SECURITY_HUB_WEAKNESS_LIST", raising=False)
+    with new_client() as visitor:
+        facts = visitor.get("/privacy").json()
+        assert facts["downloads_maker_list"] is False and facts["downloads_weakness_list"] is False
+        monkeypatch.setenv(setting, "on")
+        facts = visitor.get("/privacy").json()
+        assert [name for name in ("downloads_maker_list", "downloads_weakness_list") if facts[name]] == [fact]
 
 
 def test_the_privacy_address_serves_the_app(tmp_path):
