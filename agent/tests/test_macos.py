@@ -320,6 +320,180 @@ def test_screen_lock(result, expected):
 
 
 # -----------------------------------------
+# Automatic login and the guest account
+# -----------------------------------------
+#
+# The wording of every answer is from Apple's own sysadminctl (macOS 27.2.1).
+
+STAMP = "2026-12-30 19:22:32.849 sysadminctl[39670:2102151] "
+
+
+@pytest.mark.parametrize("result, expected", [
+    (out("", STAMP + "Automatic login is disabled because FileVault is enabled.\n"), "pass"),  # recorded
+    (out("", STAMP + "Automatic login is disabled by your system administrator.\n"), "pass"),
+    (out("", STAMP + "Automatic login is OFF.\n"), "pass"),
+    (out("", STAMP + "Automatic login user: sam\n"), "fail"),
+    (out("", STAMP + "Automatic login is complicated.\n"), "unknown"),
+    (out("", STAMP + "Operation is not permitted\n", 1), "unknown"),
+    (out(""), "unknown"),
+    (TIMEOUT, "unknown"),
+    (MISSING, "unknown"),
+])
+def test_automatic_login(result, expected):
+    checked = macos.parse_automatic_login(result)
+    assert_shape(checked)
+    assert status(checked) == expected
+
+
+@pytest.mark.parametrize("says", ["Automatic login user: sam.example", "User sam.example has something new"])
+def test_automatic_login_never_reports_whose_account_it_is(says):
+    assert "sam" not in json.dumps(macos.parse_automatic_login(out("", STAMP + says + "\n")))
+
+
+@pytest.mark.parametrize("result, expected", [
+    (out("", STAMP + "Guest account disabled.\n"), "pass"),                     # recorded
+    (out("", STAMP + "Guest account enabled.\n"), "fail"),
+    (out("", STAMP + "SMB guest access disabled.\n"), "unknown"),               # about something else
+    (out("", STAMP + "Guest account\n"), "unknown"),
+    (out(""), "unknown"),
+    (TIMEOUT, "unknown"),
+])
+def test_guest_account(result, expected):
+    checked = macos.parse_guest_account(result)
+    assert_shape(checked)
+    assert status(checked) == expected
+
+
+# -----------------------------------------
+# Sharing
+# -----------------------------------------
+
+def not_loaded(label):
+    return out("", f'Bad request.\nCould not find service "{label}" in domain for system\n', 113)  # recorded
+
+
+def loaded(label):
+    """How a loaded service begins (recorded for another one)."""
+    return out(f"system/{label} = {{\n\tactive count = 0\n\tpath = /System/Library/LaunchDaemons/x.plist\n")
+
+
+SSH, SCREEN, FILES = "com.openssh.sshd", "com.apple.screensharing", "com.apple.smbd"
+
+
+@pytest.mark.parametrize("result, expected", [
+    (not_loaded(SSH), False),
+    (loaded(SSH), True),
+    (not_loaded(FILES), None),                                # an answer about another service
+    (loaded(FILES), None),
+    (out("", "Could not find domain for system\n", 113), None),
+    (out("", f'Could not find service "{SSH}" in domain for system\n', 0), None),
+    (out(""), None),
+    (TIMEOUT, None),
+])
+def test_whether_a_service_is_loaded(result, expected):
+    assert macos.parse_service_loaded(SSH, result) is expected
+
+
+def sharing(**answers):
+    named = {"ssh": SSH, "screen": SCREEN, "files": FILES}
+    given = {named[name]: result for name, result in answers.items()}
+
+    def run(args, timeout):
+        assert args[:2] == ["/bin/launchctl", "print"]
+        label = args[2][len("system/"):]
+        return given.get(label) or not_loaded(label)
+
+    return macos.check_sharing_services(run)
+
+
+def test_sharing_passes_only_when_all_three_are_off():
+    checked = sharing()
+    assert (status(checked), checked["evidence"]) == ("pass", "Off: Screen Sharing, File Sharing, Remote Login")
+
+
+@pytest.mark.parametrize("which, name, label", [
+    ("ssh", "Remote Login", SSH), ("screen", "Screen Sharing", SCREEN), ("files", "File Sharing", FILES),
+])
+def test_sharing_names_what_is_on(which, name, label):
+    checked = sharing(**{which: loaded(label)})
+    assert_shape(checked)
+    assert status(checked) == "fail" and checked["evidence"].startswith(f"On: {name}; Off: ")
+    # Some people need it, so it says when this can be ignored.
+    assert "you can ignore this" in checked["fix"]
+
+
+def test_sharing_that_cant_be_read_is_never_called_off():
+    checked = sharing(ssh=TIMEOUT)
+    assert status(checked) == "unknown" and checked["evidence"].startswith("Couldn't tell: Remote Login")
+    checked = sharing(ssh=TIMEOUT, files=loaded(FILES))
+    assert status(checked) == "fail" and "Couldn't tell: Remote Login" in checked["evidence"]
+
+
+# -----------------------------------------
+# Find My Mac
+# -----------------------------------------
+
+def hardware(**more):
+    return out(json.dumps({"SPHardwareDataType": [{"machine_name": "MacBook Neo", "serial_number": "SECRET", **more}]}))
+
+
+NOT_SET = out("", "The domain/default pair of (/Library/Preferences/com.apple.FindMyMac, FMMEnabled) does not exist\n", 1)
+LOCKED, UNLOCKED = (hardware(activation_lock_status=f"activation_lock_{state}") for state in ("enabled", "disabled"))
+
+
+@pytest.mark.parametrize("profile, preference, expected", [
+    (LOCKED, None, "pass"),                      # recorded. The preference isn't even asked for.
+    (UNLOCKED, out("1\n"), "pass"),
+    (hardware(), out("1\n"), "pass"),            # an older Mac, without Activation Lock
+    (UNLOCKED, out("0\n"), "fail"),
+    (hardware(), out("0\n"), "fail"),
+    (UNLOCKED, NOT_SET, "unknown"),
+    (hardware(activation_lock_status="activation_lock_new"), NOT_SET, "unknown"),
+    (out("not json"), NOT_SET, "unknown"),
+    (out('{"SPHardwareDataType": ["odd"]}'), TIMEOUT, "unknown"),
+    (TIMEOUT, TIMEOUT, "unknown"),
+])
+def test_find_my_mac(profile, preference, expected):
+    def run(args, timeout):
+        if args[0].endswith("system_profiler"):
+            return profile
+        assert preference is not None and args[1:] == ["read", "/Library/Preferences/com.apple.FindMyMac", "FMMEnabled"]
+        return preference
+
+    checked = macos.check_find_my_mac(run)
+    assert_shape(checked)
+    assert status(checked) == expected
+    assert "SECRET" not in json.dumps(checked)
+
+
+# -----------------------------------------
+# XProtect
+# -----------------------------------------
+
+SCANS_ON = out("XProtect launch scans: enabled\nXProtect background scans: enabled\n")  # recorded
+XPROTECT_VERSION = out("Version: 5380 Installed: 2026-12-21 23:07:29 +0000\n")          # recorded
+XPROTECT_NOW = datetime(2026, 12, 30, 9, 0, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("scans, version, expected", [
+    (SCANS_ON, XPROTECT_VERSION, "pass"),
+    (SCANS_ON, out("Version: 5300 Installed: 2026-10-01 09:00:00 +0000\n"), "pass"),    # 90 days
+    (SCANS_ON, out("Version: 5300 Installed: 2026-09-30 08:00:00 +0000\n"), "fail"),    # 91 days
+    (out("XProtect launch scans: disabled\nXProtect background scans: enabled\n"), XPROTECT_VERSION, "fail"),
+    (out("XProtect launch scans: enabled\nXProtect background scans: disabled\n"), XPROTECT_VERSION, "fail"),
+    (out("XProtect launch scans: enabled\n"), XPROTECT_VERSION, "unknown"),
+    (SCANS_ON, out("Version: 5380\n"), "unknown"),
+    (SCANS_ON, TIMEOUT, "unknown"),
+    (out("", "xprotect: must be run as root\n", 1), XPROTECT_VERSION, "unknown"),
+    (CommandResult(error="/usr/bin/xprotect isn't on this Mac"), TIMEOUT, "unknown"),   # macOS 14 and earlier
+])
+def test_xprotect(scans, version, expected):
+    checked = macos.parse_xprotect(scans, version, XPROTECT_NOW)
+    assert_shape(checked)
+    assert status(checked) == expected
+
+
+# -----------------------------------------
 # Device identity
 # -----------------------------------------
 
@@ -351,8 +525,12 @@ RECORDED = {
     "spctl": out("assessments enabled\n"),
     "csrutil": out("System Integrity Protection status: enabled.\n"),
     "sw_vers": out("27.2.1\n"),
-    "sysadminctl": out("", "2026-12-19 04:13:28.851 sysadminctl[5188:71370] screenLock delay is 300 seconds\n"),
     "system_profiler": out(HARDWARE),
+}
+SYSADMINCTL = {
+    "-screenLock": out("", "2026-12-19 04:13:28.851 sysadminctl[5188:71370] screenLock delay is 300 seconds\n"),
+    "-autologin": out("", STAMP + "Automatic login is disabled because FileVault is enabled.\n"),
+    "-guestAccount": out("", STAMP + "Guest account disabled.\n"),
 }
 
 
@@ -364,6 +542,14 @@ def recorded_run(args, timeout):
         return out("1\n")
     if name == "tmutil":
         return out("tmutil: No destinations configured.\n")
+    if name == "sysadminctl":
+        assert args[2:] == ["status"]
+        return SYSADMINCTL[args[1]]
+    if name == "launchctl":
+        assert args[1] == "print"
+        return not_loaded(args[2][len("system/"):])
+    if name == "xprotect":
+        return {"status": SCANS_ON, "version": XPROTECT_VERSION}[args[1]]
     return RECORDED[name]
 
 
@@ -376,8 +562,9 @@ def test_report_shape_and_summary():
     assert [check["id"] for check in built["checks"]] == [
         "disk_encryption", "firewall", "gatekeeper", "system_integrity_protection", "os_supported",
         "automatic_updates", "pending_updates", "time_machine", "screen_lock",
+        "automatic_login", "guest_account", "sharing_services", "find_my_mac", "xprotect",
     ]
-    assert built["summary"] == {"pass": 6, "fail": 2, "unknown": 1}
+    assert built["summary"] == {"pass": 11, "fail": 2, "unknown": 1}
     text = json.dumps(built)
     assert "SHOULD-NOT-APPEAR" not in text
 
@@ -391,13 +578,45 @@ def test_one_broken_check_does_not_stop_the_others(monkeypatch):
     firewall = next(check for check in built["checks"] if check["id"] == "firewall")
     assert firewall["status"] == "unknown"
     assert "RuntimeError: boom" in firewall["evidence"]
-    assert len(built["checks"]) == 9
+    assert len(built["checks"]) == 14
 
 
 def test_every_command_failing_gives_unknown_never_pass():
     built = report.build_report(run=lambda args, timeout: CommandResult(error="not allowed"))
     assert built["summary"]["pass"] == 0
     assert built["device"]["model"] == "unknown"
+
+
+def test_only_commands_that_read_are_ever_run():
+    """The checker's promise. A new command has to be added here on purpose."""
+    reads = {
+        "fdesetup": {("status",)},
+        "socketfilterfw": {("--getglobalstate",)},
+        "spctl": {("--status",)},
+        "csrutil": {("status",)},
+        "sw_vers": {("-productVersion",)},
+        "softwareupdate": {("--schedule",), ("--list",)},
+        "tmutil": {("destinationinfo",), ("latestbackup",)},
+        "sysadminctl": {("-screenLock", "status"), ("-autologin", "status"), ("-guestAccount", "status")},
+        "system_profiler": {("SPHardwareDataType", "-json")},
+        "launchctl": {("print", f"system/{label}") for label in (SSH, SCREEN, FILES)},
+        "xprotect": {("status",), ("version",)},
+    }
+    asked = []
+
+    def watching(args, timeout):
+        asked.append(args)
+        return CONFIGURED if args[1:] == ["destinationinfo"] else recorded_run(args, timeout)
+
+    report.build_report(run=watching, check_updates=True)
+    assert len(asked) > 20
+    for path, *rest in asked:
+        folder, name = path.rsplit("/", 1)
+        assert folder in ("/bin", "/usr/bin", "/usr/sbin", "/usr/libexec/ApplicationFirewall"), path
+        if name == "defaults":
+            assert rest[0] == "read" and rest[1].startswith("/Library/") and len(rest) == 3
+        else:
+            assert tuple(rest) in reads[name], (name, rest)
 
 
 def test_pretty_output_lists_fixes():
