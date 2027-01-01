@@ -13,11 +13,13 @@ from sqlalchemy import delete, func, select, text
 from app import app_watch, models
 from tests.conftest import BACKEND_DIR, make_client, owner_db
 from tests.test_devices import REPORT, fresh_limiter, listed, pair, upload  # noqa: F401
-from tests.test_email_summaries import MEMBER, MEMBER_PASSWORD
 from tests.test_network_weaknesses import entry, folder, save  # noqa: F401
 
 TODAY = models.utc_now().date()
 DAY = timedelta(days=1)
+# Someone of this file's own: the files share a database, in an order that differs per run.
+MEMBER = {"name": "Ada Member", "email": "ada.apps@example.com", "temporary_password": "temporary pass 123"}
+MEMBER_PASSWORD = "ada's own long passphrase"
 
 
 @pytest.fixture(autouse=True)
