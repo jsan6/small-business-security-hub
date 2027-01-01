@@ -40,7 +40,7 @@ _THINGS = [
     ("Kitchen speaker", ["_sonos._tcp"], {}),
     ("Office printer", ["_ipp._tcp"], {"model": "Example Jet 200", "maker": "Example"}),
     ("Front door", ["_hap._tcp"], {"category": "18", "maker": "Sample Home"}),
-    ("Garage camera", ["_axis-video._tcp"], {"maker": "Sample Home"}),
+    ("Garage camera", ["_axis-video._tcp"], {"maker": "Sample Home", "model": "X100"}),
     ("Back garden camera", [], {"maker": "Sample Home"}),
     ("Kim's iPhone", ["_apple-mobdev2._tcp"], {}),
     ("Sam's iPad", ["_companion-link._tcp"], {"model": "iPad13,4"}),

@@ -9,7 +9,9 @@ A guide to what to do next, not a promise that nothing can happen. Four parts:
     What you've done  20   Devices you looked at (8), steps for "Not mine"
                            finished (5), checklists of your devices done (7).
     Known weaknesses  20   Whether your models are on the public lists of known
-                           weaknesses. Not there yet.
+                           weaknesses. Only devices of yours that say their model
+                           can be compared; "I've updated it" settles one. A
+                           model that MAY be affected costs half its share.
 
 What isn't checked yet is left out and the rest is scaled up, so it never counts
 for or against you; the page says "Based on 5 of 7 checks". There's no number
@@ -30,6 +32,7 @@ from . import models, network_steps
 PARTS = {"setup": 30, "checks": 30, "actions": 20, "weaknesses": 20}
 SETUP = {"admin_password": 10, "updates": 8, "wifi_security": 7, "guest": 5}  # the names of the answers
 ACTIONS = {"looked": 8, "not_mine": 5, "checklists": 7}
+MAYBE = 0.5  # "may be affected" isn't "is": it costs half
 NEEDED = 3
 FIXES_SHOWN = 3
 KEEP = timedelta(days=400)
@@ -74,8 +77,22 @@ def _actions(devices: list[dict]) -> list[Check]:
 def checks_for(answers: dict, devices: list[dict]) -> list[Check]:
     return [
         *_setup(answers), Check("ports", "checks", PARTS["checks"], None),
-        *_actions(devices), Check("known", "weaknesses", PARTS["weaknesses"], None),
+        *_actions(devices), _known(devices),
     ]
+
+
+def _open_weakness(device: dict) -> bool:
+    known = device.get("weaknesses")
+    return bool(known and known["found"] and not known["settled"])
+
+
+def _known(devices: list[dict]) -> Check:
+    compared = [d for d in devices if d.get("weaknesses") is not None]
+    if not compared:
+        return Check("known", "weaknesses", PARTS["weaknesses"], None)
+    fine = sum(not _open_weakness(d) for d in compared)
+    share = (fine + MAYBE * (len(compared) - fine)) / len(compared)
+    return Check("known", "weaknesses", PARTS["weaknesses"], share, fine, len(compared))
 
 
 def number(checks: list[Check]) -> int | None:
@@ -115,6 +132,10 @@ def _fixes(answers: dict, devices: list[dict], now: int) -> list[dict]:
                     best = (worth, left), {"key": key, "gain": worth, "device": {"id": device["id"], "name": device["called"]}}
         if best:
             found.append(best[1])
+    if weak := next((d for d in devices if _open_weakness(d) and d.get("here", True)), None):
+        settled = {**weak, "weaknesses": {**weak["weaknesses"], "settled": True}}
+        worth = gain(answers, [settled if d is weak else d for d in devices])
+        found.append({"key": "known", "gain": worth, "device": {"id": weak["id"], "name": weak["called"]}})
     return sorted((fix for fix in found if fix["gain"] > 0), key=lambda fix: -fix["gain"])[:FIXES_SHOWN]
 
 

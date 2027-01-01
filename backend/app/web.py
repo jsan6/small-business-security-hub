@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from . import backup, bad_day, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
 from .guards import ONE_ADDRESS
-from . import makers, network
+from . import makers, network, weaknesses
 
 logger = logging.getLogger("security_hub")
 
@@ -72,6 +72,8 @@ async def _hourly_tasks(auto_backup: bool) -> None:
 
         # The public list of device makers, once a month. Off unless it's switched on (makers.py). Never raises.
         await run_in_threadpool(makers.update)
+        # The same for the list of known weaknesses, once a day (weaknesses.py).
+        await run_in_threadpool(weaknesses.update)
 
         try:
             # Two-step setups abandoned for over 15 minutes lose their unused secret.

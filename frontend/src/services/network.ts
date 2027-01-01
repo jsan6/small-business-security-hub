@@ -57,6 +57,8 @@ export interface NetworkDevice {
   steps: string[]
   /** What to do for this type of device, in this order (backend/app/network_steps.py). */
   checklist: string[]
+  /** What its model MAY be affected by, newest first. Null: it couldn't be compared, which isn't "fine". */
+  weaknesses: { found: { id: string; name: string; added: string }[]; count: number; settled: boolean } | null
   whose: Whose | null
   asset: Link | null
   computer: Link | null
@@ -136,6 +138,8 @@ export interface NetworkScore {
     checks: { key: string; worth: number; points: number | null; done: number | null; of: number | null }[]
   }[]
   fixes: NetworkFix[]
+  /** When this server got the public list of known weaknesses. Null without one. */
+  weakness_list: string | null
   trend: { change: number; same_checks: boolean } | null
 }
 

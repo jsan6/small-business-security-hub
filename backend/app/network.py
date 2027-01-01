@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from . import makers, models, network_types, score, sealing
+from . import makers, models, network_types, score, sealing, weaknesses
 
 SCAN_EVERY = timedelta(hours=6)
 SCAN_EVERY_FIRST_DAY = timedelta(hours=2)   # while fewer were found than you said
@@ -374,6 +374,8 @@ def describe(device: models.NetworkDevice) -> dict:
         "hardware": hardware,
         "private_address": private,
         "addresses": seen.get("addresses") or [],
+        # What its model may be affected by; None if it can't be compared. Only for what's yours.
+        "weaknesses": weaknesses.for_device(kind, maker, details.get("model"), device.steps) if device.answer == "mine" else None,
         "through": seen.get("through"),
         "stands_for": seen.get("stands_for") or 0,
         "is_router": device.is_router,
