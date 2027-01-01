@@ -64,6 +64,7 @@ NOT_STORED = {
     ("OwnerCode", "code"), ("TypedCode", "code"),
     ("ChangeEmail", "current_password"), ("ChangeEmail", "code"),
     ("NetworkResults", "stage"),  # says what the rest is
+    ("NetworkWhose", "kind"),  # says which list the number is from
     ("Ask", "email"), ("ResetCode", "code"), ("NewPassword", "new_password"),
 }
 
@@ -80,7 +81,7 @@ def _routes(routes):
             yield from _routes(inner.routes)
 
 
-IN_JSON |= {"NetworkFound", "NetworkBehind", "NetworkAnswers", "NetworkDeviceUpdate.name"}
+IN_JSON |= {"NetworkFound", "NetworkBehind", "NetworkAnswers", "NetworkDeviceUpdate.name", "NetworkPersonName.name", "NetworkPersonAdd.name"}
 
 
 def _models_in(annotation):

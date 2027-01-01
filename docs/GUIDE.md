@@ -481,7 +481,8 @@ The **Network** page shows what's connected to your home or office network, asks
 1. **Say it's yours.** Only scan a network you own or are allowed to scan. The Mac remembers this network and never scans another one.
 2. **First scan.** It takes about half a minute once the Mac picks it up, which can take 2 minutes. If macOS asks whether **Python** may find devices on your local network, click **Allow**: that's the checker. Missed it? System Settings > Privacy & Security > Local Network > Python.
 3. **Five short questions while you wait.** Your router's brand, an extender or mesh, a guest network, about how many devices, and which kinds. Skip any or all of them, and change them later. The page then says things like "Found 18 of about 25" or "You said you have a game console, but we didn't see one", with what to try.
-4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week.
+4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week. Cameras and doorbells are asked about first.
+5. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
 
 | | |
 |---|---|
@@ -489,7 +490,7 @@ The **Network** page shows what's connected to your home or office network, asks
 | What it sends to your devices | One empty message to each address, twice, and questions like "are you a printer?". No passwords, no sign-ins, and it doesn't read traffic |
 | What it can miss | Devices that are asleep, or on a guest network. Your router's own list is the best second opinion |
 | Listed twice | Phones change their address now and then. Open Details and choose **Same device as…** |
-| What's kept | Addresses and names, encrypted. A device not seen for 90 days is removed. **Turn off network scanning** deletes everything |
+| What's kept | Addresses, names, and whose they are, encrypted (which member a device belongs to is stored as their number). A device not seen for 90 days is removed. **Turn off network scanning** deletes everything |
 
 To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
 

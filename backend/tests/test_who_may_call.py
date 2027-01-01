@@ -51,6 +51,10 @@ OWNERS = {
     "PATCH /network/devices/{number}",
     "POST /network/devices/{number}/join",
     "POST /network/devices/assets",
+    "POST /network/devices/people",
+    "POST /network/people",
+    "PATCH /network/people/{number}",
+    "DELETE /network/people/{number}",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

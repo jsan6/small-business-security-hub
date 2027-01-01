@@ -26,6 +26,7 @@ FIRST_DAY = timedelta(days=1)
 FORGET_AFTER = timedelta(days=90)
 NOT_SURE_AGAIN_AFTER = timedelta(days=7)
 MOST_DEVICES = 500
+MOST_NAMES = 30  # simple names to give devices to
 SCANS_KEPT = 50
 
 # The Mac never sent anything on the network, so asking again needn't wait.

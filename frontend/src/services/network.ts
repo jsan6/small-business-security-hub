@@ -12,6 +12,15 @@ export interface Link {
   name: string
 }
 
+/** Someone who signs in here, or a simple name like "Kids". */
+export interface Whose {
+  kind: 'member' | 'name'
+  id: number
+}
+
+/** `name` is null when it can't be read (the data key is missing). */
+export type NetworkPerson = Whose & { name: string | null }
+
 export interface NetworkDevice {
   id: number
   name: string | null
@@ -45,6 +54,7 @@ export interface NetworkDevice {
   here: boolean
   starting: boolean
   steps: string[]
+  whose: Whose | null
   asset: Link | null
   computer: Link | null
   phone: Link | null
@@ -107,6 +117,8 @@ export interface NetworkPage {
   /** Fewer were found than you said, so the Mac looks more often today. */
   looking_again: boolean
   devices: NetworkDevice[]
+  /** Who a device can belong to. */
+  people: NetworkPerson[]
 }
 
 export interface DeviceChange {
@@ -142,6 +154,18 @@ export const addDevices = (ids: number[]) => api.post<NetworkPage>('/network/dev
 
 export const changeDevice = (id: number, change: DeviceChange) =>
   api.patch<NetworkPage>(`/network/devices/${id}`, change).then(page)
+
+/** "Whose is it?" null: nobody in particular. */
+export const giveDevices = (ids: number[], whose: Whose | null) =>
+  api.post<NetworkPage>('/network/devices/people', { ids, whose }).then(page)
+
+/** A new simple name, and devices for it straight away. */
+export const addName = (name: string, ids: number[]) => api.post<NetworkPage>('/network/people', { name, ids }).then(page)
+
+export const renameName = (id: number, name: string) => api.patch<NetworkPage>(`/network/people/${id}`, { name }).then(page)
+
+/** Its devices stay, and belong to nobody in particular. */
+export const removeName = (id: number) => api.delete<NetworkPage>(`/network/people/${id}`).then(page)
 
 export const joinDevices = (id: number, into: number) =>
   api.post<NetworkPage>(`/network/devices/${id}/join`, { into }).then(page)
