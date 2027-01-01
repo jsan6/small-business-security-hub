@@ -167,7 +167,7 @@ export function PairingPanel({
       ) : (
         <>
           <p className="mt-1 text-sm text-slate-400">
-            The checker runs on the device and only reads its settings. It never changes anything.
+            The checker runs on the device and only reads its settings{platform === 'macos' && ' and the versions of a few well-known apps'}. It never changes anything.
           </p>
 
           <div role="group" aria-label="Kind of device" className="mt-3 inline-flex rounded-lg border border-slate-700 p-0.5">
@@ -711,8 +711,8 @@ export default function Devices({ user, listed, onListed }: {
         <div className="max-w-2xl">
           <p className="text-sm leading-6 text-slate-300">
             Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
-            antivirus, updates, screen lock and more) and sends the results here. It only reads: it never changes
-            settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
+            antivirus, updates, screen lock and more) and sends the results here. On a Mac it also reads the versions of a few
+            well-known apps, such as Chrome and Word. It only reads: it never changes settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
             page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.
           </p>
           <p className="mt-2 text-xs text-slate-400">

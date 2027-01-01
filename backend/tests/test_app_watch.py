@@ -97,6 +97,17 @@ def test_only_something_listed_after_this_version_came(client, folder):  # noqa:
     assert apps == {"chrome": TODAY.isoformat(), "firefox": (TODAY - 5 * DAY).isoformat()}
 
 
+@pytest.mark.parametrize("title, expected", [
+    ("Microsoft Office Outlook Made-Up Vulnerability", {"outlook"}), ("Microsoft Office Word Made-Up Vulnerability", {"word"}),
+    ("Microsoft Office Publisher Made-Up Vulnerability", set()), ("Microsoft Office Made-Up Vulnerability", {"word", "outlook"}),
+])
+def test_an_office_weakness_is_about_the_app_its_title_names(client, folder, title, expected):  # noqa: F811
+    save(folder, [{**chrome(product="Office", maker="Microsoft"), "vulnerabilityName": title}])
+    device_id, _ = pair(client, report(("word", "16.1"), ("outlook", "16.1")))
+    seen_since(device_id, TODAY - DAY)
+    assert {key for key, found in may(client, device_id).items() if found} == expected
+
+
 @pytest.mark.parametrize("years, said", [(0, True), (1, True), (2, False), (16, False)])
 def test_a_weakness_that_was_already_years_old_when_listed_is_left_out(client, folder, years, said):  # noqa: F811
     old = chrome()
@@ -122,6 +133,8 @@ def test_what_may_be_affected_comes_first(client, folder):  # noqa: F811
     ("Microsoft", "Edge and Internet Explorer", {"edge"}),
     ("Microsoft", "Office", {"word", "outlook"}),
     ("Microsoft", "Word", {"word"}),
+    ("Microsoft", "Office Outlook", {"outlook"}),
+    ("Microsoft", "WordPad", set()),
     ("Microsoft", "Windows", set()),
     ("Microsoft", "SharePoint Office Server", set()),
     ("Mozilla", "Firefox and Thunderbird", {"firefox", "thunderbird"}),

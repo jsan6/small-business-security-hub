@@ -13,6 +13,7 @@ old when they were listed are left out: a false alarm for everyone who updates.
 It's all compared on this server. No app or version is sent on to anyone.
 """
 
+import re
 from datetime import date, timedelta
 
 from sqlalchemy import select
@@ -80,10 +81,21 @@ def _is_recent(entry: dict) -> bool:
     return entry["added"].year - int(entry["id"].split("-")[1]) <= 1
 
 
+_OFFICE_APPS = {"word", "excel", "powerpoint", "outlook", "access", "publisher", "onenote", "visio"}
+
+
+def _is_about(entry: dict, key: str) -> bool:
+    product = entry["product"]
+    if "android" in product or not any(
+            entry["maker"] == maker and any(re.match(rf"{word}\b", product) for word in words) for maker, words in APPS[key][1]):
+        return False
+    # "Office" is the product of nearly all of them, and its title often says which app: an Outlook one isn't about Word.
+    named = _OFFICE_APPS & set(re.findall(r"[a-z]+", entry["name"].lower())) if product.startswith("office") else set()
+    return not named or key in named
+
+
 def _newest_since(key: str, since: date, entries) -> dict | None:
-    found = [entry for entry in entries if entry["added"] > since and _is_recent(entry) and any(
-        entry["maker"] == maker and any(entry["product"].startswith(word) for word in words) for maker, words in APPS[key][1])
-        and "android" not in entry["product"]]
+    found = [entry for entry in entries if entry["added"] > since and _is_recent(entry) and _is_about(entry, key)]
     return max(found, key=lambda entry: (entry["added"], entry["id"])) if found else None
 
 
