@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from datetime import timedelta
 
 import pytest
@@ -113,7 +114,11 @@ def test_the_database_and_the_audit_log_dont_say_which_accounts(home, caplog, mo
     with home.db() as db:
         stored = db.execute(text("SELECT details FROM online_accounts")).scalar()
         assert sealing.MARK in json.dumps(stored)
-        row = json.dumps([dict(item) for item in db.execute(text("SELECT * FROM online_accounts")).mappings()], default=str)
+        rows = [dict(item) for item in db.execute(text("SELECT * FROM online_accounts")).mappings()]
+        # Random letters can spell "text", so the encrypted column only has to be encrypted, all of it.
+        for item in rows:
+            assert re.fullmatch(r'"?' + re.escape(sealing.MARK) + r'[A-Za-z0-9_:=.-]+"?', item.pop("details")), "not encrypted"
+        row = json.dumps(rows, default=str)
         events = list(db.scalars(select(models.AuditEvent).where(models.AuditEvent.action.like("online_account.%"))))
         log = json.dumps([[event.action, event.summary, event.changes] for event in events])
     assert [event.action.split(".")[1] for event in events] == ["create", "update", "create", "delete"]
