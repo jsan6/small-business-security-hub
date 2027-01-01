@@ -8,8 +8,13 @@ and a new situation (a changed due date, a fresh update) brings it back.
     Task overdue      an open action you own, or nobody owns, past its due date
     Task due soon     the same, due within the next 7 days
     Stale risk        an open risk not updated in over 90 days
-    Checklist review  answers on your checklist more than a year old (one reminder)
+    Checklist review  answers on your checklist more than a year old (one reminder).
+                      Before that, a check-up: answers that go out of date by
+                      themselves (score.CHECK_UP_KEYS), after 90 days
     Backup            owners only: no backup in the last 2 days, or none yet
+    Copied elsewhere  owners only, once a month from the 8th: is a copy of the
+                      backups somewhere other than this computer? "Yes" is the
+                      same as dismissing it. Not in the first week of backups
     Quiet device      owners only: a paired device hasn't reported in 3 days
     Device to fix     owners only: a device's latest report has failing checks
                       (urgent when a core protection is off)
@@ -30,6 +35,13 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       but not their two-step code, in the last 7 days. Keyed
                       by the hour of the latest attempt, so it shows at most
                       once an hour
+    Someone hacked    owners only: someone started "I think I got hacked", or
+                      finished it. At home, only if they chose to say so
+                      (bad_day.py). Never what they answered
+    New sign-in       urgent: a sign-in from a browser, system or country this
+                      account hadn't used before, in the last 7 days. "Was this
+                      you?" Whoever just signed in there can't see it or answer
+                      it: it's for the person's other devices
 
 "today" comes from the browser so due dates follow the person's own calendar.
 """
@@ -42,8 +54,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, email_codes, email_sender, mobile_checks, models, network, schemas, score, sealing, tenancy
-from .auth import current_user
+from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, network, schemas, score, sealing, tenancy
+from .audit import Audit
+from .auth import current_user, get_audit
 from .database import get_db
 from .domain_checks import CERTIFICATE_URGENT_DAYS, CERTIFICATE_WARNING_DAYS
 from .security import plain_email
@@ -52,6 +65,7 @@ DUE_SOON_DAYS = 7
 STALE_RISK_DAYS = 90
 REVIEW_AFTER_DAYS = 365
 BACKUP_STALE_DAYS = 2
+BACKUP_COPY_FROM_DAY = 8  # a yes on the 31st isn't followed by the same question the next day
 DEVICE_QUIET_DAYS = 3  # a daily schedule, with room for a long weekend
 MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
@@ -175,7 +189,17 @@ def _checklist_review(db: Session, now: datetime) -> list[dict]:
         key=lambda item: (item.assessed_at, item.id),
     )
     if not old:
-        return []
+        due = [item.assessed_at for key, item in latest.items() if key in score.CHECK_UP_KEYS
+               and item.status not in ("not_assessed", "not_applicable") and ages.older_than(item.assessed_at, score.CHECK_UP_DAYS, now)]
+        if not due:
+            return []
+        # Named after the oldest answer: dismissing it lasts until that one is looked at again.
+        return [_reminder(
+            f"checklist:checkup:{min(due).date().isoformat()}", "checklist_review", "info",
+            "Time for a 10-minute check-up",
+            f"{_plural(len(due), 'answer')} from over 3 months ago that may have changed. One question at a time.",
+            "Security Assessments", min(due).date(),
+        )]
 
     oldest = old[0].assessed_at.date()
     names = ", ".join(item.title for item in old[:REVIEW_TITLES_SHOWN])
@@ -210,6 +234,25 @@ def _backup(db: Session, user: models.User, now: datetime) -> list[dict]:
         "Time for a backup",
         f"Your last backup was {_plural(age.days, 'day')} ago.",
         "Account", created.date(),
+    )]
+
+
+def _backup_copied(db: Session, user: models.User, today: date, now: datetime) -> list[dict]:
+    """Security Hub can't see where a copy went, so it asks."""
+    if user.role != "owner" or today.day < BACKUP_COPY_FROM_DAY or not backup.supported() or not backup_api_allowed(db):
+        return []
+    made = [info.created_at for info in backup.list_backups()]
+    if not made:
+        return []
+    first = made[-1] if made[-1].tzinfo else made[-1].replace(tzinfo=timezone.utc)
+    if now - first < timedelta(days=7):
+        return []
+    return [_reminder(
+        f"backup-copy:{today:%Y-%m}", "backup_copy", "info",
+        "Is there a copy of your backups somewhere else?",
+        "If this computer breaks or is stolen, the backups on it go too. "
+        "Download the newest one and copy it to a USB drive or cloud storage.",
+        "Account",
     )]
 
 
@@ -428,6 +471,22 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
     return found
 
 
+def _bad_days(db: Session, user: models.User) -> list[dict]:
+    found = []
+    for row, name in bad_day.told_to(db, user):
+        done = row.finished_at is not None
+        when = row.finished_at or row.started_at
+        found.append(_reminder(
+            # With the time: SQLite can give a new row a deleted one's number.
+            f"bad_day:{row.id}:{int(row.started_at.timestamp())}:{'finished' if done else 'started'}", "bad_day",
+            "info" if done else "urgent",
+            f"{name} finished “I think I got hacked”" if done else f"{name} started “I think I got hacked”",
+            f"{when:%b} {when.day} at {when:%H:%M} UTC. Ask how you can help. Their answers are private.",
+            "Overview", when.date(),
+        ))
+    return found
+
+
 TWO_STEP_ALERT_DAYS = 7
 
 
@@ -466,6 +525,73 @@ def _two_step(db: Session, user: models.User, now: datetime) -> list[dict]:
     return found
 
 
+NEW_SIGN_IN_DAYS = 7
+NEW_SIGN_INS_SHOWN = 3
+_NEW_SIGN_IN = "sign_in:"
+
+
+def _new_sign_ins(db: Session, user: models.User, now: datetime) -> list[models.LoginEvent]:
+    """Sign-ins from somewhere new that this browser may ask about, latest first.
+
+    Someone who got in with a stolen password mustn't be able to answer "yes,
+    that was me", so a browser never sees a sign-in that looks like its own:
+    the same kind of browser and system, from the same country. The weekly
+    email has no browser, so it counts them all.
+    """
+    found = db.scalars(
+        select(models.LoginEvent)
+        .where(
+            models.LoginEvent.user_id == user.id,
+            models.LoginEvent.outcome == "success",
+            models.LoginEvent.new_device.is_(True),
+            models.LoginEvent.occurred_at >= now - timedelta(days=NEW_SIGN_IN_DAYS),
+        )
+        .order_by(models.LoginEvent.occurred_at.desc(), models.LoginEvent.id.desc())
+    ).all()
+    signed_in_at = db.info.get("signed_in_at")
+    if not found or signed_in_at is None:
+        return list(found)
+    here = db.scalar(
+        select(models.LoginEvent)
+        .where(
+            models.LoginEvent.user_id == user.id,
+            models.LoginEvent.outcome == "success",
+            models.LoginEvent.occurred_at <= signed_in_at,
+        )
+        .order_by(models.LoginEvent.occurred_at.desc(), models.LoginEvent.id.desc())
+        .limit(1)
+    )
+    if here is None:  # signed in over 90 days ago, so before any of these
+        return list(found)
+    return [event for event in found
+            if (event.browser, event.os, event.country) != (here.browser, here.os, here.country)]
+
+
+def _sign_in_reminders(db: Session, user: models.User, now: datetime) -> list[dict]:
+    found = []
+    for event in _new_sign_ins(db, user, now)[:NEW_SIGN_INS_SHOWN]:
+        when = event.occurred_at if event.occurred_at.tzinfo else event.occurred_at.replace(tzinfo=timezone.utc)
+        where = ", ".join(part for part in (event.city, event.country) if part)
+        found.append(_reminder(
+            f"{_NEW_SIGN_IN}{event.id}", "new_sign_in", "urgent",
+            f"New sign-in: {login_events.device_label(event.browser, event.os)}",
+            f"Was this you? {when:%b} {when.day} at {when:%H:%M} UTC" + (f", near {where}" if where else "")
+            + ". If it wasn't, change your password now. That also signs out every other device.",
+            "Change password", when.date(),
+        ))
+    return found
+
+
+def _check_may_answer(db: Session, user: models.User, key: str) -> models.LoginEvent | None:
+    """The sign-in this reminder is about, if it's about one. 403 if it isn't this browser's to answer."""
+    if not key.startswith(_NEW_SIGN_IN):
+        return None
+    for event in _new_sign_ins(db, user, datetime.now(timezone.utc)):
+        if key == f"{_NEW_SIGN_IN}{event.id}":
+            return event
+    raise HTTPException(403, "Answer this on another device you were already signed in on.")
+
+
 def _email_address(user: models.User) -> list[dict]:
     """Only where a code can really be sent."""
     if email_codes.confirmed(user) or not plain_email(user.email) or not email_sender.status()["available"]:
@@ -490,6 +616,7 @@ def current(
         + _stale_risks(db, now)
         + _checklist_review(db, now)
         + _backup(db, user, now)
+        + _backup_copied(db, user, today, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
@@ -498,6 +625,8 @@ def current(
         + _phones(db, user, now)
         + _domain_certificates(db, user, now)
         + _two_step(db, user, now)
+        + _sign_in_reminders(db, user, now)
+        + _bad_days(db, user)
         + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))
@@ -572,7 +701,14 @@ def dismiss(
     payload: schemas.ReminderKey,
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
+    audit: Audit = Depends(get_audit),
 ):
+    if event := _check_may_answer(db, user, payload.key):
+        audit.log(
+            "auth.new_device_confirmed",
+            f"Said the sign-in from {login_events.device_label(event.browser, event.os)} was them",
+            entity_type="user", entity_id=user.id,
+        )
     state = _state_for(db, user, payload.key)
     state.dismissed = True
     state.snoozed_until = None
@@ -588,6 +724,7 @@ def snooze(
 ):
     if not 0 < (payload.until - _today(payload.today)).days <= MAX_SNOOZE_DAYS + 1:
         raise HTTPException(422, f"Snooze for between 1 and {MAX_SNOOZE_DAYS} days")
+    _check_may_answer(db, user, payload.key)
     state = _state_for(db, user, payload.key)
     state.dismissed = False
     state.snoozed_until = payload.until

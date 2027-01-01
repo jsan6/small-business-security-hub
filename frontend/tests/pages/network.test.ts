@@ -64,7 +64,7 @@ describe('Network, before anything works', { concurrency: 4 }, () => {
   }, async (page) => {
     await page.shows('Your Windows PCs can’t do this yet. It’s planned.')
     await page.click('Add devices by hand')
-    await page.shows('Register New Asset')
+    await page.shows('Add something you own')
   }))
 
   test('with a Mac that can’t scan yet: its own command, and the page goes on by itself', () => onNetwork((network, site) => {
@@ -278,8 +278,8 @@ describe('Network, each device', { concurrency: 4 }, () => {
   }, async (page, site) => {
     site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 77 }
     await page.click('Add Garage camera to my devices')
-    await page.shows('Register New Asset')
-    await page.click('Register Asset')
+    await page.shows('Add something you own')
+    await page.click('Add')
     await page.shows('Garage camera is in Asset Inventory, and linked.')
     const [asset] = sentTo(site, 'POST /assets')
     assert.equal(asset.name, 'Garage camera')
@@ -757,7 +757,7 @@ describe('Outside the Network page', { concurrency: 4 }, () => {
     await page.shows('New device on your Wi-Fi: do you recognize it?')
     await page.shows('Porch Cam, first seen')
     await page.run(`[...document.querySelectorAll('button')].find((item) => item.innerText.trim() === 'Open Network').click()`)
-    await page.until('the Network page', () => page.run(`document.querySelector('header h2').innerText === 'Network'`))
+    await page.until('the Network page', () => page.run(`document.querySelectorAll('h1').length === 1 && document.querySelector('h1').innerText === 'Network'`))
   }))
 
   const parts = `[...document.querySelector('[aria-labelledby="score-heading"]').querySelectorAll('li')].map((item) => item.innerText.replace(/\\s+/g, ' '))`
