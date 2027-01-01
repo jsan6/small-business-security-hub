@@ -28,7 +28,7 @@ const everything = (page: Page) => page.run<string[]>(`[
 
 const PAGES: [menu: string, ...clicks: string[]][] = [
   ['Overview'],
-  ['Things you own'], ['Things you own', 'Add something'], ['Things you own', 'Edit Front desk laptop'],
+  ['Things you own'], ['Things you own', 'Add something'], ['Things you own', 'Add from a spreadsheet'], ['Things you own', 'Edit Front desk laptop'],
   ['Device checks'], ['Domain check'],
   ['Checklist'], ['Checklist', 'Answer'], ['Checklist', 'Add your own item'],
   ['Risks'], ['Risks', 'Add Risk'],

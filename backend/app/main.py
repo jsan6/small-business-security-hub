@@ -167,6 +167,22 @@ def create_asset(
     return item
 
 
+@api.post("/assets/import", response_model=list[schemas.AssetRead], status_code=201)
+def import_assets(
+    payload: schemas.AssetImport,
+    db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
+):
+    """Add a whole list at once: all of it, or none."""
+    items = [models.Asset(**asset.model_dump()) for asset in payload.assets]
+    db.add_all(items)
+    for item in items:
+        audit.created("asset", item)
+        usage.record(db, "asset_added")
+    db.commit()
+    return items
+
+
 @api.get("/assets")
 def list_assets(
     search: str | None = None,
