@@ -11,7 +11,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
 | Security Wrapped: a month in review | ✅ `GET /wrapped` (summary figures only, any member) | ✅ **Your month in security** on the Overview, and a reminder in the first week of each month: swipeable cards, save a card as an image, print or save as PDF |
-| Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete |
+| Asset inventory (search, filter, paginate) | ✅ full CRUD | ✅ list, create, edit, delete, add from a CSV file |
 | Security-control assessments + evidence status | ✅ full CRUD | ✅ Security Assessments page: a personal checklist (19 controls) or a business one (21), plus custom controls |
 | Personal or business setup | ✅ `GET / PATCH /workspace` | ✅ Chosen at first run, changeable on the Account page; picks the checklist, score and wording. Getting started guide on the Overview |
 | Risk register | ✅ full CRUD | ✅ Risk Register page |
@@ -24,6 +24,16 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Weekly email summary (opt-in, per person) | ✅ `/email`: settings, preview, test send, unsubscribe; sent by the server's hourly job | ✅ Account page: on/off, time zone, preview, send a test. See [Weekly email summary](#weekly-email-summary) |
 | Findings report | — (built in the browser from the API data) | ✅ Reports page: summary, next three actions, gaps, risks, plan, assets; print / save PDF, Markdown download |
+
+## If you think you've been hacked
+
+On the sign-in page, choose **Start here**, or open `/hacked`. It asks what happened, then shows what to do, one step at a time, with links to official pages. It works without signing in, and keeps nothing.
+
+Signed in, **I think I got hacked** is at the bottom of the menu, and at the top of the Overview on a phone. There it also shows what Security Hub noticed in your last 30 days, and some steps can be done right on the page, such as **Sign out everywhere else** (also on the Account page).
+
+Progress is saved as you go, encrypted, so you can carry on later or on another device. **What I did and when** can be printed for a bank or the police. Only you can see it in the app; it isn't in the audit log or in the workspace's download. It's deleted 30 days after your last change, or when you choose **Delete my progress**.
+
+**Who is told:** at work, the other owners see in the bell that you started, when, and whether it's finished. At home it asks you first, with nothing chosen. Owners never see your answers.
 
 ## Project layout
 
@@ -196,7 +206,7 @@ python -m app.manage key found    # paste a saved key to put it back
 - **`key lost`** is for when there's no copy anywhere. It says what can't be read any more, asks you to type `LOST`, makes a backup, and starts a new key. It deletes nothing. Two-step sign-in stays on: sign in with a recovery code and set it up again, or use `disable-two-step`. Computers stay paired, and their next check shows as usual. If the key turns up later, `key found` makes everything readable again.
 - **Restoring a backup** checks first that its key is here. If it isn't, nothing is changed, and it says which key it needs. A backup from before encryption is encrypted as it's restored. The file itself stays as it was.
 - **Before the update that encrypts,** `key found` and `key lost` still work, so you can put a missing key back or make a new one first. They only touch the key's file then.
-- **On a shared server** the keys come from its settings. To change the key: put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
+- **On a shared server** the keys come from its settings. To make one, run `key for-server` on your Mac: it goes to your password manager and is never shown. To change the key: make one with a higher `--version`, put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
 
 For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
 
@@ -347,7 +357,9 @@ Security Hub works for one person or a household as well as for a business or te
 - **Just me, or my household:** a 19-item checklist about your own accounts and devices. It covers two-step verification on email and banking, a password manager, recovery details, automatic updates, screen locks, encryption, finding lost devices, backups (including a tested, separate copy), scams and bank alerts, social media, home Wi-Fi and the router, and what to do if an account is taken over.
 - **A business or team:** the original 21-item checklist (staff accounts and MFA, offboarding, admin rights, company devices, email security, remote access, incident plans and vendors).
 
-The choice also sets the wording across the app, for example "Personal security" and "Devices on your list" instead of business terms. Owners can change it, and give the workspace a name such as "Rivera household" or "Acme Ltd", in **Who Security Hub is for** on the Account page. Switching keeps every answer already given: the other checklist's answers are hidden and come back if you switch back. Assets, risks and remediation actions don't change. The score immediately follows the new checklist, and the switch is recorded in the audit log.
+Each item has **Show me how**: short steps, usually for iPhone, Android, Mac and Windows, and links to official help pages (Apple, Google, Microsoft, and the UK's and US's cyber security agencies). The page says when the steps were last checked. They're in `frontend/src/data/howTo.ts`.
+
+The choice also sets the wording across the app. A household sees **Things you own**, **Device checks**, **Checklist**, **Risks** and **To do** where a business sees Asset Inventory, Devices, Security Assessments, Risk Register and Remediation. This guide uses the business names. A household's Things you own page also lists the computers and phones from Device checks, so everything is in one place. Owners can change it, and give the workspace a name such as "Rivera household" or "Acme Ltd", in **Who Security Hub is for** on the Account page. Switching keeps every answer already given: the other checklist's answers are hidden and come back if you switch back. Assets, risks and remediation actions don't change. The score immediately follows the new checklist, and the switch is recorded in the audit log.
 
 Installs from before this setting existed are treated as **business**, so nothing changes for them until an owner switches.
 
@@ -364,11 +376,13 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Stale risk | An open or in-progress risk hasn't changed in over 90 days. Critical and high risks are marked urgent | Everyone |
 | Checklist review | Answers on your checklist are more than a year old (one reminder for all of them) | Everyone |
 | Backup | No backup yet, or none in the last 2 days | Owners |
+| Backup copied somewhere else | Once a month from the 8th, once backups are a week old: is a copy somewhere other than this computer? **Yes, I copied it** puts it away until next month | Owners (not on a shared service) |
 | Quiet device | A paired device hasn't sent a report in 3 days | Owners |
 | Phone to fix | A self-checked phone or tablet has items not done, e.g. "Sam's Pixel: 2 things to fix". Urgent when its screen lock or updates are missing | The phone's owner, and owners |
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
+| New sign-in | Your account was signed in to from a browser, system or country it hadn't been used from before, in the last 7 days. "Was this you?" The new device can't see this or answer it, so someone who has your password can't say it was you | You, on your other devices |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
 
@@ -559,6 +573,7 @@ Owners also get a reminder in the bell when a checked domain's certificate expir
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
 
 - **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up unless the server is shared (see Workspaces below).
+- **Changing a name:** on the **Account** page, choose **Change** next to your own name. Owners can also choose **Rename** next to anyone in People. Tasks that had the old name get the new one, unless two people share it. The audit log keeps the old name.
 - **Adding people (optional):** on the **Account** page, an owner chooses **Invite with a link**, picks Member or Owner, and sends the link however they like (nothing is emailed). The person opens it, chooses their own name, email and password, and is signed straight in to that workspace. See [Invite links](#invite-links). Or, with **Add with a temporary password**, the owner creates the account with a temporary password (one is generated for you) and shares it; that person must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
 - **Forgotten passwords:** see [Forgot your password?](#forgot-your-password) below. An owner can also reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
@@ -651,7 +666,7 @@ Every sign-in attempt is recorded, successful or not, so people can spot sign-in
 - **What's never kept:** passwords, including wrong ones, and the email typed for an account that doesn't exist (people sometimes type their password into the email box). Attempts on emails with no account belong to no workspace and are never shown.
 - **Blocked attempts** are recorded once per account and address per 15-minute lock-out, so a flood of guesses can't fill the table.
 - **Recent sign-ins** on the **Account** page shows your own last 20, like "Chrome on Windows, Austin, US · 2 hours ago". Nobody else's appear there, owners included.
-- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new.
+- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new. Your other devices also ask about it in the [bell](#reminders).
 - **Owners** get a **Sign-ins** tab on the **Audit Log** page: everyone's sign-ins in the workspace, filterable, with **Repeated failed attempts in the last 24 hours** at the top (3 or more on one account, how many addresses they came from, and whether the account is locked right now).
 - **Kept for 90 days.** Older records are deleted every hour while `app.serve` runs, and after sign-ins otherwise. The same clean-up clears the IP address and browser from sign-in audit entries (`auth.*`, and joining with an invite) more than 90 days old: who signed in and when stays in the audit log. Removing a person also removes their sign-in history.
 

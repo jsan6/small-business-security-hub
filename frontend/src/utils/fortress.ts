@@ -25,6 +25,7 @@
  * overdue action (each costs exactly 5 points).
  */
 
+import type { Say } from '../workspace'
 import type { SecurityScore, WrappedParts } from '../services/api'
 import { SCORE_BAND_LABELS, scoreBand, type ScoreBand } from './score'
 
@@ -113,14 +114,18 @@ function scaleDown(counts: number[], max: number): number[] {
   return scaled
 }
 
-const WALL_LABELS: Record<WallState, (count: number) => string> = {
-  in_place: (n) => `Solid wall: ${plural(n, 'control')} in place`,
-  needs_improvement: (n) => `Scaffolding: ${plural(n, 'control')} ${n === 1 ? 'needs' : 'need'} improvement`,
-  not_in_place: (n) => `Gaps in the wall: ${plural(n, 'control')} not in place`,
-  not_assessed: (n) => `Outlines still to build: ${plural(n, 'control')} not assessed yet`,
+const wallLabels = (say: Say): Record<WallState, (count: number) => string> => {
+  const item = say('control', 'checklist item')
+  return {
+    in_place: (n) => `Solid wall: ${plural(n, item)} in place`,
+    needs_improvement: (n) => `Scaffolding: ${plural(n, item)} ${n === 1 ? 'needs' : 'need'} improvement`,
+    not_in_place: (n) => `Gaps in the wall: ${plural(n, item)} not in place`,
+    not_assessed: (n) => `Outlines still to build: ${plural(n, item)} ${say('not assessed', 'not answered')} yet`,
+  }
 }
 
-export function buildFortress(score: SecurityScore): Fortress {
+export function buildFortress(score: SecurityScore, say: Say): Fortress {
+  const labels = wallLabels(say)
   const band = scoreBand(score.score)
   const parts: FortressPart[] = []
   const sentences: string[] = [`Score ${score.score} out of 100: ${SCORE_BAND_LABELS[band]}.`]
@@ -141,12 +146,12 @@ export function buildFortress(score: SecurityScore): Fortress {
   for (const state of WALL_ORDER) {
     const count = wallCounts[state]
     if (count > 0) {
-      parts.push({ id: state, label: WALL_LABELS[state](count), page: 'Security Assessments' })
-      wallBits.push(WALL_LABELS[state](count).toLowerCase())
+      parts.push({ id: state, label: labels[state](count), page: 'Security Assessments' })
+      wallBits.push(labels[state](count).toLowerCase())
     }
   }
   sentences.push(
-    `The wall has ${plural(wallTotal, 'section')}, one per control: ${wallBits.join('; ')}.` +
+    `The wall has ${plural(wallTotal, 'section')}, one per ${say('control', 'checklist item')}: ${wallBits.join('; ')}.` +
       (wallScaled ? ` It's drawn to scale with ${MAX_WALL} sections.` : ''),
   )
 
@@ -252,7 +257,7 @@ const PARTS_WALL = 20
 const PARTS_LANTERNS = 10
 const OVERDUE_POINTS = 5 // backend score.OVERDUE_COST
 
-export function fortressFromParts(parts: WrappedParts): Fortress {
+export function fortressFromParts(parts: WrappedParts, say: Say): Fortress {
   const band = scoreBand(parts.score)
   const share = (points: number, max: number) => (max > 0 ? Math.min(1, Math.max(0, points / max)) : 0)
 
@@ -285,7 +290,7 @@ export function fortressFromParts(parts: WrappedParts): Fortress {
 
   const sentences = [
     `Score ${parts.score} out of 100: ${SCORE_BAND_LABELS[band]}.`,
-    `The wall is ${built} of ${PARTS_WALL} sections built, for ${parts.controls_points} of ${parts.controls_max} control points.`,
+    `The wall is ${built} of ${PARTS_WALL} sections built, for ${parts.controls_points} of ${parts.controls_max} ${say('control', 'checklist')} points.`,
   ]
   if (devices) {
     sentences.push(`${plural(devices.lit, 'lantern')} of ${PARTS_LANTERNS} lit, for ${parts.devices_points} of ${parts.devices_max} device points.`)

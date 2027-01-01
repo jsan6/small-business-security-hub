@@ -9,9 +9,11 @@ import { FormError } from './auth/fields'
 export default function WorkspaceSettings({
   user,
   onChange,
+  onOpenDomains,
 }: {
   user: User
   onChange: (settings: Settings) => void
+  onOpenDomains: () => void
 }) {
   const workspace = useWorkspace()
   const [profile, setProfile] = useState<WorkspaceProfile>(workspace.profile)
@@ -143,6 +145,16 @@ export default function WorkspaceSettings({
             {busy ? 'Saving…' : switching ? 'Switch checklist and save' : 'Save'}
           </button>
         </form>
+      )}
+
+      {workspace.profile === 'personal' && (
+        <p className="mt-5 border-t border-slate-800 pt-4 text-sm text-slate-300">
+          Do you have your own website or email domain?{' '}
+          <button type="button" onClick={onOpenDomains} className="font-medium text-cyan-300 underline-offset-2 hover:underline">
+            Open the Domain check
+          </button>
+          . It’s in the menu once you’ve added one.
+        </p>
       )}
     </section>
   )
