@@ -102,8 +102,11 @@ def test_only_when_signed_in(home):
     assert stranger.delete(f"/online-accounts/{number}").status_code == 401
 
 
-def test_the_database_and_the_audit_log_dont_say_which_accounts(home, caplog):
+def test_the_database_and_the_audit_log_dont_say_which_accounts(home, caplog, monkeypatch):
     caplog.set_level(logging.DEBUG)
+    for name, logger in logging.root.manager.loggerDict.items():  # running migrations in a test turns loggers off
+        if name.startswith("security_hub") and isinstance(logger, logging.Logger):
+            monkeypatch.setattr(logger, "disabled", False)
     made = add(home.owner)
     home.owner.patch(f"/online-accounts/{made['id']}", json={"two_step": "no"})
     home.owner.delete(f"/online-accounts/{add(home.owner)['id']}")
