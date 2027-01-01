@@ -1,6 +1,7 @@
 
 import axios from 'axios'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
+import { todayISO } from '../utils/dates'
 
 export const api = axios.create({
   // Same-origin by default (Vite proxies /api to FastAPI; see vite.config.ts).
@@ -271,6 +272,12 @@ export async function getPasswordWarning(): Promise<{ found: boolean | null }> {
 // Not now: hide the warning until the next sign-in.
 export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
+}
+
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
 }
 
 export async function changePassword(
@@ -753,7 +760,8 @@ export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
     timeout: 60000,
   })
 
-  saveDownload(response.data, response.headers['content-disposition'], 'audit-log.csv')
+  // Named by the person's own date: the server's can already be tomorrow.
+  saveDownload(response.data, null, `audit-log-${todayISO()}.csv`)
 }
 
 /** Save a downloaded file, using the server's file name when it sent one. */
@@ -808,19 +816,31 @@ export async function createBackup(): Promise<BackupFile> {
   return response.data
 }
 
-export async function downloadBackup(name: string): Promise<void> {
-  const response = await api.get<Blob>(`/backups/${encodeURIComponent(name)}`, {
-    responseType: 'blob',
-    timeout: 300000,
-  })
+/** `code`: when two-step sign-in is on. */
+export async function downloadBackup(name: string, password: string, code?: string): Promise<void> {
+  const response = await api
+    .post<Blob>(`/backups/${encodeURIComponent(name)}/download`, { password, code }, { responseType: 'blob', timeout: 300000 })
+    .catch(async (error: unknown) => {
+      // A file was expected, so the reason ("That password isn't right.") arrives as one too.
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
+      }
+      throw error
+    })
   saveDownload(response.data, response.headers['content-disposition'], name)
 }
 
+/** The password again (and the two-step code when it's on). The answer is good for one restore, for 10 minutes. */
+export async function allowRestore(password: string, code?: string): Promise<string> {
+  const response = await api.post<{ permission: string }>('/backups/restore/permission', { password, code })
+  return response.data.permission
+}
+
 /** Replaces ALL data with the backup. Everyone is signed out afterwards. */
-export async function restoreBackup(file: File): Promise<{ previous_data_backup: string }> {
+export async function restoreBackup(file: File, permission: string): Promise<{ previous_data_backup: string }> {
   const response = await api.post<{ previous_data_backup: string }>('/backups/restore', file, {
     params: { filename: file.name },
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Restore-Permission': permission },
     timeout: 600000,
   })
   return response.data
@@ -919,6 +939,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'new_sign_in'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -934,7 +955,7 @@ export interface Reminders {
 
 /** today is the browser's own date (YYYY-MM-DD), so due dates follow local time. */
 export async function getReminders(today: string): Promise<Reminders> {
-  const response = await api.get<Reminders>('/reminders', { params: { today } })
+  const response = await api.get<Reminders>('/reminders', { params: { today, utc_offset_minutes: -new Date().getTimezoneOffset() } })
   return response.data
 }
 
@@ -944,7 +965,7 @@ export async function dismissReminder(key: string): Promise<void> {
 
 /** Hide until the given date (YYYY-MM-DD), in the browser's own calendar. */
 export async function snoozeReminder(key: string, until: string): Promise<void> {
-  await api.post('/reminders/snooze', { key, until })
+  await api.post('/reminders/snooze', { key, until, today: todayISO() })
 }
 
 export async function restoreReminder(key: string): Promise<void> {
@@ -1501,18 +1522,14 @@ async function saveJson(path: string, filename: string): Promise<void> {
   URL.revokeObjectURL(url)
 }
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10)
-}
-
 /** Owners: everything in the workspace, as a JSON file. */
 export function downloadWorkspaceData(): Promise<void> {
-  return saveJson('/workspace/export', `security-hub-workspace-${today()}.json`)
+  return saveJson('/workspace/export', `security-hub-workspace-${todayISO()}.json`)
 }
 
 /** Anyone: their own account's data, as a JSON file. */
 export function downloadAccountData(): Promise<void> {
-  return saveJson('/account/export', `security-hub-account-${today()}.json`)
+  return saveJson('/account/export', `security-hub-account-${todayISO()}.json`)
 }
 
 /** Signs the browser out: the server clears the cookie. */

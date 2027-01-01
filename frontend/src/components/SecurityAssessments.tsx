@@ -261,10 +261,13 @@ function SummaryCard({
 interface FormState {
   control_key: string
   title: string
-  status: AssessmentStatus
+  /** Null until someone chooses: an answer is never chosen for them. */
+  status: AssessmentStatus | null
   evidence_status: EvidenceStatus
   notes: string
 }
+
+type Answered = FormState & { status: AssessmentStatus }
 
 type Editing =
   | { mode: 'catalog'; row: ControlRow }
@@ -275,7 +278,7 @@ function initialForm(editing: Editing): FormState {
     return {
       control_key: '',
       title: '',
-      status: 'in_place',
+      status: null,
       evidence_status: 'customer_reported',
       notes: '',
     }
@@ -286,7 +289,7 @@ function initialForm(editing: Editing): FormState {
   return {
     control_key: row.key,
     title: row.title,
-    status: row.assessment?.status ?? 'in_place',
+    status: row.assessment?.status ?? null,
     evidence_status: row.assessment?.evidence_status ?? 'customer_reported',
     notes: row.assessment?.notes ?? '',
   }
@@ -306,7 +309,7 @@ function AssessmentModal({
   existingKeys: Set<string>
   saving: boolean
   onClose: () => void
-  onSave: (form: FormState) => void
+  onSave: (form: Answered) => void
   onClear: (row: ControlRow) => void
 }) {
   const [form, setForm] = useState<FormState>(() => initialForm(editing))
@@ -322,6 +325,9 @@ function AssessmentModal({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    const { status } = form
+    if (!status) return // the browser asks for one first, because the choices are required
 
     if (isCustomNew) {
       const key = form.control_key.trim().toUpperCase()
@@ -341,11 +347,11 @@ function AssessmentModal({
         return
       }
 
-      onSave({ ...form, control_key: key, title: form.title.trim() })
+      onSave({ ...form, status, control_key: key, title: form.title.trim() })
       return
     }
 
-    onSave(form)
+    onSave({ ...form, status })
   }
 
   return (
@@ -455,6 +461,7 @@ function AssessmentModal({
                     <input
                       type="radio"
                       name="status"
+                      required
                       value={option.value}
                       checked={selected}
                       onChange={() => update('status', option.value)}
@@ -657,7 +664,7 @@ export default function SecurityAssessments() {
 
   const visibleCount = groups.reduce((sum, group) => sum + group.rows.length, 0)
 
-  async function handleSave(form: FormState) {
+  async function handleSave(form: Answered) {
     if (!editing) return
 
     const existing = editing.mode === 'catalog' ? editing.row.assessment : null
@@ -699,8 +706,8 @@ export default function SecurityAssessments() {
 
   async function handleClear(row: ControlRow) {
     const message = row.custom
-      ? `Delete custom control ${row.key}? This removes its assessment.`
-      : `Clear the assessment for ${row.key}? The control will show as not assessed.`
+      ? `Delete custom control ${row.key}? This removes its answer, evidence status and notes, and can't be undone.`
+      : `Clear the assessment for ${row.key}? This removes your answer, evidence status and notes, and can't be undone. It will show as not assessed.`
 
     if (!window.confirm(message)) return
 

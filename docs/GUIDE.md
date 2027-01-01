@@ -75,7 +75,8 @@ The full guide to running, using and developing Security Hub. For a short introd
 │   ├── alembic.ini
 │   ├── tests/                 # API tests and migration checks
 │   ├── requirements.txt       # What the app needs to run
-│   └── requirements-dev.txt   # Plus the test tools
+│   ├── requirements-dev.txt   # Plus the test tools
+│   └── requirements*.lock     # The exact version of each package, as tested
 ├── frontend/
 │   └── src/
 │       ├── App.tsx                    # Layout, navigation, Overview and Asset pages
@@ -156,9 +157,10 @@ If you'd rather not use `start.py`, build the frontend (`npm ci && npm run build
 A backup is a complete copy of the database: every record, account and audit entry.
 
 - **Automatic:** while Security Hub runs, it saves a backup once a day and keeps the last 7 (set `BACKUP_KEEP` to change that). It also saves one before a restore replaces your data, and `apply-migrations` saves one before updating the database.
-- **By hand:** owners can use **Back up now and download** on the **Account** page. That page also lists saved backups for download. Or, from `backend/`, run `python -m app.manage backup`.
+- **By hand:** owners can use **Back up now and download** on the **Account** page. That page also lists saved backups for download. Downloading asks for your password, and your two-step code if that's on. Or, from `backend/`, run `python -m app.manage backup`.
 - **Where:** `backend/backups/` (set `BACKUP_DIR` to change it). Backups stored on the same computer don't protect you if that computer fails or is lost, so **keep a downloaded copy somewhere else**, such as a USB drive or cloud storage. The Overview page warns owners when the last backup is more than two days old.
-- **Restoring:** on the Account page, choose a backup file under **Restore from a backup**, or run `python -m app.manage restore <file>`. Security Hub checks the file first, updates backups from older versions, and refuses files that are damaged, from a newer version, or have no active owner. Your current data is saved as a "before a restore" backup, so a restore can be undone. Everyone is signed out afterwards, because accounts may differ in the backup.
+- **Restoring:** on the Account page, choose a backup file under **Restore from a backup** and enter your password (and your two-step code if that's on), or run `python -m app.manage restore <file>`. Security Hub checks the file first, updates backups from older versions, and refuses files that are damaged, from a newer version, or have no active owner. Your current data is saved as a "before a restore" backup, so a restore can be undone. Everyone is signed out afterwards, because accounts may differ in the backup.
+- **Lost your phone?** A recovery code works instead of the two-step code. The commands on the server's own computer ask for neither.
 - Backups contain password hashes and all your data, so they are created readable only by the account that runs Security Hub. Store copies as carefully as the data itself. Making, downloading and restoring backups are all recorded in the audit log.
 - Built-in backups work with the default SQLite database. If you set `DATABASE_URL` to a database server, use that server's own backup tools.
 
@@ -194,7 +196,7 @@ python -m app.manage key found    # paste a saved key to put it back
 - **`key lost`** is for when there's no copy anywhere. It says what can't be read any more, asks you to type `LOST`, makes a backup, and starts a new key. It deletes nothing. Two-step sign-in stays on: sign in with a recovery code and set it up again, or use `disable-two-step`. Computers stay paired, and their next check shows as usual. If the key turns up later, `key found` makes everything readable again.
 - **Restoring a backup** checks first that its key is here. If it isn't, nothing is changed, and it says which key it needs. A backup from before encryption is encrypted as it's restored. The file itself stays as it was.
 - **Before the update that encrypts,** `key found` and `key lost` still work, so you can put a missing key back or make a new one first. They only touch the key's file then.
-- **On a shared server** the keys come from its settings. To change the key: put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
+- **On a shared server** the keys come from its settings. To make one, run `key for-server` on your Mac: it goes to your password manager and is never shown. To change the key: make one with a higher `--version`, put the new one in `SECURITY_HUB_DATA_KEY` and the one it replaces in `SECURITY_HUB_OLD_DATA_KEYS`, restart, then run `key rotate`. The site can keep running. Keep the old key there while you have backups that need it.
 
 For a throwaway copy of the site, set `SECURITY_HUB_DATA_KEY_FILE` to a new file, so it gets a key of its own.
 
@@ -369,6 +371,7 @@ The bell in the header shows how many things need a look, and opens a list of th
 | Re-check a phone | A phone or tablet has never been checked, or was last checked over 90 days ago | The phone's owner, and owners |
 | Device to fix | A device's latest report has failing checks, e.g. "MacBook Neo: 2 things to fix (Firewall, Time Machine backups)". Urgent when disk encryption, a supported macOS, System Integrity Protection or Gatekeeper fails. Comes back after a dismiss if a different set of checks fails | Owners |
 | Security Wrapped | Days 1–7 of a month: last month's look back is ready. Only once the workspace had a score or activity before this month | Everyone |
+| New sign-in | Your account was signed in to from a browser, system or country it hadn't been used from before, in the last 7 days. "Was this you?" The new device can't see this or answer it, so someone who has your password can't say it was you | You, on your other devices |
 | Confirm your email | Your address isn't confirmed yet, and this Security Hub can send email | You |
 | Certificate | A checked domain's HTTPS certificate expires within 21 days, from its latest check. Urgent within 7 days or once expired | Owners |
 
@@ -382,7 +385,7 @@ A short email on Monday mornings: your security score, how it moved since last w
 
 **What it says, and what it never says.** Only counts by kind of reminder, grouped as *Needs attention now*, *Coming up* and *When you have a moment*. Never titles, names, devices, domains or check results: an email can be forwarded, read on a shared screen or kept for years, so the details stay in Security Hub. Reminders you've dismissed or snoozed are left out, exactly as in the bell. **Preview this week's email** on the Account page shows exactly what would be sent.
 
-**When it's sent.** From 8:00 on Monday in the time zone you choose (your browser's is suggested). If the server was off then, it goes out at the next hourly check that week, and never twice in one week. A quiet week, with nothing to report, sends nothing, except a short "All clear" in the first week of each month so you know it's still working. If sending fails, it's tried again every hour and the Account page shows the reason.
+**When it's sent.** From 8:00 on Monday in the time zone you choose (your browser's is suggested). If the server was off then, it goes out at the next hourly check that week, and never twice in one week. A quiet week, with nothing to report, sends nothing, except a short "All clear" in the first week of each month so you know it's still working. While checklist items have no answer, that note says so instead of "All clear". If sending fails, it's tried again every hour and the Account page shows the reason.
 
 **Unsubscribing.** Every email has an **Unsubscribe** link. It opens a page in Security Hub with a **Stop weekly emails** button, which works without signing in. Nothing changes until the button is pressed, because some mail systems open every link in an email to scan it. Each email has its own link; only its SHA-256 hash is stored, and links from the last 8 emails keep working. You can also turn it off on the Account page.
 
@@ -536,6 +539,7 @@ Owners also get a reminder in the bell when a checked domain's certificate expir
 Everything except `/`, `/health` and the sign-in routes requires a signed-in user.
 
 - **First run:** with no accounts in the database, the app shows **Create your account**. That person becomes the **owner**, and chooses who Security Hub is for (see below). There is no public sign-up unless the server is shared (see Workspaces below).
+- **Changing a name:** on the **Account** page, choose **Change** next to your own name. Owners can also choose **Rename** next to anyone in People. Tasks that had the old name get the new one, unless two people share it. The audit log keeps the old name.
 - **Adding people (optional):** on the **Account** page, an owner chooses **Invite with a link**, picks Member or Owner, and sends the link however they like (nothing is emailed). The person opens it, chooses their own name, email and password, and is signed straight in to that workspace. See [Invite links](#invite-links). Or, with **Add with a temporary password**, the owner creates the account with a temporary password (one is generated for you) and shares it; that person must choose their own password at first sign-in. **Members** can use every page; **owners** can also add, deactivate, reset or remove people. There must always be at least one active owner.
 - **Forgotten passwords:** see [Forgot your password?](#forgot-your-password) below. An owner can also reset another person's password from the Account page. Anyone with access to the server can reset any account, including the only owner's, from `backend/`:
 
@@ -628,7 +632,7 @@ Every sign-in attempt is recorded, successful or not, so people can spot sign-in
 - **What's never kept:** passwords, including wrong ones, and the email typed for an account that doesn't exist (people sometimes type their password into the email box). Attempts on emails with no account belong to no workspace and are never shown.
 - **Blocked attempts** are recorded once per account and address per 15-minute lock-out, so a flood of guesses can't fill the table.
 - **Recent sign-ins** on the **Account** page shows your own last 20, like "Chrome on Windows, Austin, US · 2 hours ago". Nobody else's appear there, owners included.
-- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new.
+- **New device:** a successful sign-in from a browser-and-system pair, or a country, that account hasn't signed in from in the records kept is marked **New device**, and recorded in the audit log ("Signed in from a new device: Firefox on Linux", without the location). Only names are compared, not versions, so a browser update isn't new. An account's first recorded sign-in is never new. Your other devices also ask about it in the [bell](#reminders).
 - **Owners** get a **Sign-ins** tab on the **Audit Log** page: everyone's sign-ins in the workspace, filterable, with **Repeated failed attempts in the last 24 hours** at the top (3 or more on one account, how many addresses they came from, and whether the account is locked right now).
 - **Kept for 90 days.** Older records are deleted every hour while `app.serve` runs, and after sign-ins otherwise. The same clean-up clears the IP address and browser from sign-in audit entries (`auth.*`, and joining with an invite) more than 90 days old: who signed in and when stays in the audit log. Removing a person also removes their sign-in history.
 
@@ -834,6 +838,22 @@ npm run build && npm run test:pages   # The built pages in a hidden Chrome, with
 npm run build     # Type-check and production build
 npm run preview   # Serve the production build locally
 ```
+
+### Changing a package
+
+`requirements*.txt` say which versions are allowed. `requirements*.lock` say which one is used: every package, with its exact version and the fingerprint of each file, so an altered download is refused. CI installs from the lock files. `start.py` and Windows still use the ranges, because the lock files are made on a Mac and leave out what only Windows needs.
+
+After changing a `requirements*.txt` file, make the lock files again (from `backend/`, with the venv active). It needs [pip-tools](https://pip-tools.readthedocs.io/): `pip install pip-tools`.
+
+```bash
+for name in requirements requirements-dev requirements-postgres; do
+  pip-compile --strip-extras --generate-hashes --no-emit-index-url -o $name.lock $name.txt
+done
+```
+
+- **Nothing else moves:** versions already in a lock file stay as they are. To take a newer one, add `--upgrade-package name` to the command.
+- **See what changed before committing:** `git diff --stat`, then `git diff | grep '^[+-][a-z].*=='` lists just the versions.
+- **Then install them:** `pip install --require-hashes -r requirements-dev.lock`, and run the tests.
 
 ### Changing the database schema
 
