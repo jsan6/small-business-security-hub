@@ -12,6 +12,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/auth/setup` | Create the first account (owner) and choose `profile` (`personal` or `business`, default `business`); only works while there are no accounts |
 | POST | `/auth/login`, `/auth/logout` | Sign in (sets the session cookie) or sign out |
 | GET | `/auth/me` | The signed-in user, with `is_admin` (only in your own account details, never in `/users`) |
+| PATCH | `/auth/me` | Change your own name: `{name}`, and nothing else. Your tasks follow it, as with `PATCH /users/{id}` |
 | POST | `/auth/change-password` | Change your password; ends your other sessions. 5 wrong guesses of the current one per 15 minutes |
 | GET | `/devices` | Paired devices, each with its latest report |
 | POST | `/devices/pairing-codes` | A one-time pairing code, valid for 15 minutes (owners only) |
@@ -60,9 +61,9 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
-| PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only) |
+| PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only). A new name also goes on the tasks that had the old one, unless someone else has the same name |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
-| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device |
+| GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device. A new one also makes a `sign_in:` reminder on your other devices; hiding that reminder from the browser that signed in gets 403 |
 | GET | `/sign-ins` | Everyone's sign-ins in the workspace (owners only), newest first. Query: `user_id`, `outcome`, `failed_only`, `limit` (≤200), `before_id`. Returns `{items, next_before_id, repeated_failures}`: accounts with 3 or more failures in the last 24 hours, and whether each is locked now |
 | GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). The token is returned only when it's created. At most 20 open at once |
 | DELETE | `/invites/{id}` | Cancel an invite link; it stops working at once (owners only) |
@@ -72,6 +73,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/dashboard` | Counts of assets, high-criticality assets, assessments, controls needing attention, and open risks |
 | GET | `/assets` | List assets. Query: `search`, `asset_type`, `status`, `criticality`, `skip`, `limit` (≤100). Returns `{items, total, skip, limit}` |
 | POST | `/assets` | Create an asset |
+| POST | `/assets/import` | Create up to 200 at once: `{assets: [...]}`. All of them or none |
 | GET / PATCH / DELETE | `/assets/{id}` | Read, update or delete one asset |
 | GET / POST | `/assessments` | List or record control assessments |
 | PATCH / DELETE | `/assessments/{id}` | Update (re-stamps `assessed_at`) or delete an assessment |
@@ -110,3 +112,14 @@ All timestamps are UTC, in ISO 8601 format with a `Z` suffix. Full request and r
 - Risk `status`: `open`, `in_progress`, `mitigated`, `accepted`
 - Assessment `status` values counted as needing attention: `needs_improvement`, `not_in_place`
 - Remediation `status`: `todo`, `in_progress`, `blocked`, `done`; `priority`: `low`, `medium`, `high`; `due_date`: `YYYY-MM-DD`
+
+## I think I got hacked
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/sign-out-others` | End your other sessions; this one stays. No password needed, so at most 5 an hour. Audited, and emailed to a confirmed address. Returns `{signed_out}` |
+| GET | `/bad-day` | Where you were in "I think I got hacked", or `null`. Only ever your own |
+| PUT | `/bad-day` | Save it: choices only, no free text. The server adds the times. Kept 30 days after the last change. At home, the first save needs `tell_owner` |
+| DELETE | `/bad-day` | Forget it |
+| GET | `/bad-day/who-knows` | Which owners would be told that you started: `{names, choice}`. `choice` is `always` at work, `ask` at home, `nobody` if there's no other owner |
+| GET | `/bad-day/noticed` | For "I think I got hacked": your own last 30 days. New devices, wrong passwords and codes, changes to how you sign in, and your devices with what's left to fix. Never anyone else's, owners included |
