@@ -478,3 +478,82 @@ def test_a_backup_holds_nothing_of_the_key(tmp_path, monkeypatch):
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     saved = backup.create_backup("manual").path.read_bytes()
     assert key.material not in saved and key.text().encode() not in saved
+
+
+# -----------------------------------------
+# key for-server
+# -----------------------------------------
+
+@pytest.fixture
+def terminal(monkeypatch):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+
+
+def given(clipboard) -> data_key.DataKey:
+    """The key that was put on the clipboard."""
+    return data_key.parse(clipboard["history"][0])
+
+
+def test_a_servers_key_goes_to_the_password_manager_and_nowhere_else(clipboard, terminal, monkeypatch, tmp_path, capsys):
+    mine = data_key.create()
+    before = {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()}
+    monkeypatch.setattr(key_commands, "_ask", lambda: clipboard["history"][0])
+    monkeypatch.setattr(key_commands, "SessionLocal", lambda: pytest.fail("it used the database"))
+    monkeypatch.setattr(key_commands, "engine", None)
+    assert manage.main(["key", "for-server"]) == 0
+
+    key = given(clipboard)
+    assert (key.label, key.version) == ("hosted", 1) and key != mine
+    assert clipboard["text"] == ""
+    shown = capsys.readouterr()
+    assert key.fingerprint in shown.out and "SECURITY_HUB_DATA_KEY" in shown.out
+    assert_no_key(shown.out + shown.err, key)
+    # Nothing was saved here, and this computer's own key is as it was.
+    assert {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()} == before
+    assert data_key.load() == mine
+
+    # A shared server takes it, and refuses this computer's.
+    monkeypatch.setenv("SECURITY_HUB_HOSTED", "1")
+    monkeypatch.setenv(data_key.KEY_VARIABLE, key.text())
+    assert data_key.load() == key
+    monkeypatch.setenv(data_key.KEY_VARIABLE, mine.text())
+    with pytest.raises(data_key.DataKeyError):
+        data_key.load()
+
+
+def test_a_servers_key_is_a_new_one_every_time(clipboard, terminal, monkeypatch):
+    monkeypatch.setattr(key_commands, "_ask", lambda: clipboard["history"][-2])
+    for version in ("1", "2"):
+        assert manage.main(["key", "for-server", "--version", version]) == 0
+    first, second = (data_key.parse(text) for text in clipboard["history"] if text)
+    assert first.material != second.material and (first.version, second.version) == (1, 2)
+
+
+@pytest.mark.parametrize("pasted", ["another", "part", "nothing", "stopped"])
+def test_a_servers_key_that_wasnt_saved_whole_mustnt_be_used(pasted, clipboard, terminal, monkeypatch, capsys):
+    def ask():
+        if pasted == "stopped":
+            raise KeyboardInterrupt
+        return {"another": data_key.new_key("hosted").text(), "part": clipboard["history"][0][:30], "nothing": ""}[pasted]
+
+    monkeypatch.setattr(key_commands, "_ask", ask)
+    assert manage.main(["key", "for-server"]) == 1
+    shown = capsys.readouterr()
+    assert "Don't use this key" in shown.err and "is right" not in shown.out
+    assert_no_key(shown.out + shown.err, given(clipboard))
+
+
+def test_a_servers_key_isnt_made_where_it_could_show(clipboard, monkeypatch, capsys):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
+    assert manage.main(["key", "for-server"]) == 1  # no terminal to paste into
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(key_commands, "_clipboard_supported", lambda: False)
+    assert manage.main(["key", "for-server"]) == 1  # not a Mac
+    assert clipboard["history"] == []
+
+
+@pytest.mark.parametrize("version", ["0", "-1", "1000000", "two", "²"])
+def test_a_servers_key_needs_a_real_version(version, clipboard, terminal):
+    with pytest.raises(SystemExit):
+        manage.main(["key", "for-server", f"--version={version}"])
+    assert clipboard["history"] == []

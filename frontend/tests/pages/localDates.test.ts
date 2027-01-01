@@ -8,8 +8,9 @@ test('Files and reminders use the person’s own date, on a day that differs fro
   const browser = await startBrowser()
   const site = await startSite()
   try {
-    site.answers['/audit/export.csv'] = 'made up'
-    site.answers['/account/export'] = {}
+    site.answers['/auth/status'].user.two_step_enabled_at = null // so only the password is asked for
+    site.answers['POST /audit/export.csv'] = 'made up'
+    site.answers['POST /account/export'] = {}
     // At any moment it's another date than in UTC in at least one of these (12 behind, and 14 ahead).
     const [zone, hours] = new Date().getUTCHours() < 12 ? ['Etc/GMT+12', -12] : ['Pacific/Kiritimati', 14]
     const there = new Date(Date.now() + hours * 3_600_000).toISOString().slice(0, 10)
@@ -20,9 +21,17 @@ test('Files and reminders use the person’s own date, on a day that differs fro
     await page.open(site.url)
     await page.shows('Getting started')
     const catchFiles = () => page.run(`window.saved = []; HTMLAnchorElement.prototype.click = function () { window.saved.push(this.download) }`)
+    const password = async () => {
+      const box = `document.querySelector('form[aria-label^="Download"] input[type=password]')`
+      await page.until('the password box', () => page.run<boolean>(`Boolean(${box})`))
+      await page.run(`{ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(${box}, 'made up words')
+        ${box}.dispatchEvent(new Event('input', { bubbles: true })) }`)
+    }
     await catchFiles()
     await page.click('Audit Log', 'aside')
     await page.click('Export all events (CSV)')
+    await password()
+    await page.click('Export')
     await page.until('the audit log', () => page.run<boolean>('window.saved.length === 1'))
     assert.deepEqual(await page.run('window.saved'), [`audit-log-${there}.csv`])
 
@@ -39,6 +48,8 @@ test('Files and reminders use the person’s own date, on a day that differs fro
     await page.click('Account', 'aside')
     await catchFiles()
     await page.click('Download my data (JSON)')
+    await password()
+    await page.click('Download')
     await page.until('their data', () => page.run<boolean>('window.saved.length === 1'))
     assert.deepEqual(await page.run('window.saved'), [`security-hub-account-${there}.json`])
   } finally {
