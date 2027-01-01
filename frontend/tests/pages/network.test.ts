@@ -1375,7 +1375,7 @@ describe('“Set it up safely”', { concurrency: 4 }, () => {
     assert.doesNotMatch(await page.text(), /of 5 done/)
     await page.click('Close', 'dialog')
     await page.click('Add something')
-    await page.run(`{ const box = document.querySelector('form input[placeholder^="e.g. Office"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Lounge TV'); box.dispatchEvent(new Event('input', { bubbles: true })) }`)
+    await page.run(`{ const box = document.querySelector('form input[placeholder^="e.g."]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Lounge TV'); box.dispatchEvent(new Event('input', { bubbles: true })) }`)
     await page.click('Add')
     await page.click('Is it new? Set it up safely')
     await page.shows('Set up Lounge TV safely')
