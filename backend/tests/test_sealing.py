@@ -501,7 +501,8 @@ ENCRYPTED = {"users.two_step_secret", "device_reports.checks", "mobile_checks.an
              "bad_days.answers", "online_accounts.details", "breach_watches.details", "audit_events.changes"}  # of changes, only phone answers
 HASHED = {"users.password_hash", "recovery_codes.code_hash", "user_sessions.id", "invites.token_hash",
           "signup_links.token_hash", "devices.token_hash", "device_pairing_codes.code_hash",
-          "email_preferences.unsubscribe_hashes", "email_codes.code_hash", "email_codes.browser_hash"}
+          "email_preferences.unsubscribe_hashes", "email_codes.code_hash", "email_codes.browser_hash",
+          "helper_links.code_hash"}
 ENCRYPTED |= {"network_devices.seen", "network_people.name", "network_door_checks.results", "server_door_checks.results"}
 READABLE = {
     "assets": "name asset_type manufacturer model operating_system os_version owner criticality status notes",

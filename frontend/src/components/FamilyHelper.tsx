@@ -153,7 +153,7 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
         </div>
         <div>
           <h3 className="font-semibold text-white">They never see</h3>
-          <ul className="list-disc pl-5"><li>“I think I got hacked”</li><li>Your online accounts, devices or network</li><li>Passwords, settings, or who else is here</li></ul>
+          <ul className="list-disc pl-5"><li>“I think I got hacked”</li><li>Which online accounts and devices you have</li><li>Passwords, settings, or who else is here</li></ul>
         </div>
       </div>
       <p>Each time they look, it’s written in your Audit Log. You can stop it here at any time, and it stops at once.</p>
