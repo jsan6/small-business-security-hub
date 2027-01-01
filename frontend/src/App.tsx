@@ -70,6 +70,7 @@ import {
 import SetupGuide from './components/SetupGuide'
 import { guideForAsset } from './data/setupGuides'
 import { useLoading } from './utils/useLoading'
+import type { DeviceStart } from './utils/thisDevice'
 import { useStartAtTop } from './utils/useStartAtTop'
 
 /** The menu, in this order. Overview is first, and in no group: it's about all of them. */
@@ -399,6 +400,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }
 
   /** For the bell and the next step. Some go straight to their section of the Account page; Wrapped opens over the page. */
+  /** "Check this iPhone" on the Overview: the Devices page starts with that. Any other way there starts nothing. */
+  const [deviceStart, setDeviceStart] = useState<DeviceStart | null>(null)
+
   function openFromReminder(page: ReminderPage) {
     if (page === 'Account') openBackups()
     else if (page === 'Two-step sign-in') openAccountSection('two-step-heading')
@@ -415,6 +419,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     // Its numbers may have changed on the page someone comes from.
     if (page === 'Overview' && activePage !== 'Overview') loading.reload()
     setPage(page)
+    setDeviceStart(null)
   }
 
   const [saving, setSaving] = useState(false)
@@ -872,6 +877,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   onChanged={loadData}
                   onOpenWrapped={() => setWrappedOpen(true)}
                   onOpenStep={openFromReminder}
+                  onCheck={(start) => {
+                    setActivePage('Devices')
+                    setDeviceStart(start)
+                  }}
                   onHacked={() => openBadDay(NOT_ME)}
                 >
                 {!empty && user.role === 'owner' && !user.server_hosted && <BackupReminder onOpenBackups={openBackups} />}
@@ -1077,6 +1086,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {activePage === 'Devices' && (
               <Devices
                 user={user}
+                start={deviceStart}
                 listed={loading.ready && savedWorkspace?.profile === 'business' ? assets.map((asset) => asset.name) : null}
                 onListed={() => void loadData()}
               />

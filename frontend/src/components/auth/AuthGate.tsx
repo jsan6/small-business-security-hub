@@ -144,6 +144,8 @@ export default function AuthGate() {
     setInviteToken(null)
   }
 
+  const emails = resetByEmail === 'sent'
+
   // Public: shows the same to everyone, signed in or not.
   if (window.location.pathname === PRIVACY_PATH) return <WholePage><PrivacyPage /></WholePage>
 
@@ -169,6 +171,7 @@ export default function AuthGate() {
     return (
       <SignupLinkScreen
         token={signupToken}
+        emails={emails}
         signedInAs={state.phase === 'signed-in' ? state.user : undefined}
         onDone={(user) => {
           leaveSignup()
@@ -187,6 +190,7 @@ export default function AuthGate() {
     return (
       <InviteScreen
         token={inviteToken}
+        emails={emails}
         signedInAs={state.phase === 'signed-in' ? state.user : undefined}
         onDone={(user) => {
           leaveInvite()
@@ -226,10 +230,10 @@ export default function AuthGate() {
       )
 
     case 'setup':
-      return <SetupScreen onDone={signedIn} />
+      return <SetupScreen emails={emails} onDone={signedIn} />
 
     case 'signup':
-      return <SetupScreen mode="signup" onDone={signedIn} onSignIn={() => setState({ phase: 'login' })} />
+      return <SetupScreen emails={emails} mode="signup" onDone={signedIn} onSignIn={() => setState({ phase: 'login' })} />
 
     case 'login':
       return (

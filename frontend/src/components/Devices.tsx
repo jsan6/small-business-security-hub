@@ -23,6 +23,7 @@ import {
   renameDevice,
   type Device,
   type DeviceCheckStatus,
+  type DeviceReport,
   type InstallCommand,
   type PairingCode,
   type User,
@@ -37,6 +38,7 @@ import { ago } from '../utils/dates'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 import { hasWords } from '../utils/find'
+import type { DeviceStart } from '../utils/thisDevice'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const POLL_WHILE_PAIRING_MS = 4000
@@ -113,6 +115,26 @@ function CommandBox({ command }: { command: string }) {
   )
 }
 
+/** The result, right where they were waiting for it. The card below has the rest. */
+function WhatItFound({ report }: { report: DeviceReport }) {
+  if (report.unreadable) return null
+  const failing = report.checks.filter((check) => check.status === 'fail')
+  return (
+    <div className="mt-4 text-sm">
+      <p className="font-medium text-white">
+        {report.passed} of {plural(report.checks.length, 'check')} passed{failing.length > 0 && `, ${failing.length} to fix`}
+        {report.unknown > 0 && `, ${report.unknown} couldn’t be checked`}.
+      </p>
+      {failing.length > 0 && (
+        <p className="mt-2 text-slate-200">
+          <strong className="font-semibold">Start here: {failing[0].title}.</strong> {failing[0].fix ?? failing[0].evidence}
+          {failing.length > 1 && ' The rest is below.'}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function PairingPanel({
   pairing,
   paired,
@@ -161,6 +183,7 @@ export function PairingPanel({
       </h2>
 
       {paired ? (
+        <>
         <div role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-200">
           <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
           <p>
@@ -173,6 +196,8 @@ export function PairingPanel({
             )}
           </p>
         </div>
+        {paired.latest_report && <WhatItFound report={paired.latest_report} />}
+        </>
       ) : (
         <>
           <p className="mt-1 text-sm text-slate-400">
@@ -655,8 +680,10 @@ function DeviceCard({
 // Page
 // -----------------------------------------
 
-export default function Devices({ user, listed, onListed }: {
-  user: Pick<User, 'id' | 'role'>
+export default function Devices({ user, start = null, listed, onListed }: {
+  user: Pick<User, 'id' | 'role' | 'name'>
+  /** What someone pressed to get here: that starts by itself. */
+  start?: DeviceStart | null
   /** The names in the inventory. Null hides "Add to the inventory": not loaded yet, or a household, whose list shows these anyway. */
   listed: string[] | null
   onListed: () => void
@@ -730,6 +757,14 @@ export default function Devices({ user, listed, onListed }: {
       setCreating(false)
     }
   }
+
+  // They pressed "Check this Mac" to get here, so that's started for them. Once, and only when it's known what's here already.
+  const toStart = useRef(start === 'computer' && canManage)
+  useEffect(() => {
+    if (!toStart.current || devices === null) return
+    toStart.current = false
+    void startPairing()
+  })
 
   function closePairing() {
     setPairing(null)
@@ -825,7 +860,7 @@ export default function Devices({ user, listed, onListed }: {
         </section>
       )}
 
-      <Phones user={user} />
+      <Phones user={user} start={start} />
     </div>
   )
 }

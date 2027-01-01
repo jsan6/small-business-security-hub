@@ -236,6 +236,15 @@ describe('A new account', { concurrency: 4 }, () => {
     assert.deepEqual(what(site, 'POST /auth/setup'), [{ ...SENT, profile: 'personal' }])
   }))
 
+  test('a code by email is only promised where email can be sent', async () => {
+    for (const delivery of ['sent', 'caught', 'unavailable']) {
+      await visit((site) => { Object.assign(site.answers['/auth/status'], { setup_required: true, reset_by_email: delivery }) }, async (_site, page) => {
+        await page.shows("You'll use this to sign in.")
+        assert.equal((await page.text()).includes('a code we email you'), delivery === 'sent', delivery)
+      })
+    }
+  })
+
   test('there’s no way to make one unless the server says so', () => visit(() => {}, async (_site, page) => {
     await page.shows('Forgot your password?')
     assert.ok(!(await page.text()).includes('Create an account'))

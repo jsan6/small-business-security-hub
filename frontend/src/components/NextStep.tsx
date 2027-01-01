@@ -5,6 +5,7 @@ import { apiErrorMessage, dismissReminder, restoreReminder, snoozeReminder, type
 import { getNextStep, type NextStepData, type Step } from '../services/nextStep'
 import { CANT_WAIT, PAGE_LABELS, WHY_FIRST } from '../data/nextStep'
 import { localDateISO, todayISO } from '../utils/dates'
+import { CALLED, isHandheld, thisDevice, type DeviceStart } from '../utils/thisDevice'
 import { useLoading } from '../utils/useLoading'
 import { pageName, useWorkspace } from '../workspace'
 import LoadError from './LoadError'
@@ -18,10 +19,28 @@ function inAWeek() {
   return localDateISO(date)
 }
 
+/** The device in their hand comes first: one press, and the check starts. */
+function FirstDevice({ owner, onCheck }: { owner: boolean; onCheck: (start: DeviceStart) => void }) {
+  const mine = thisDevice()
+  const handheld = isHandheld(mine)
+  const computer = <button key="computer" type="button" onClick={() => onCheck('computer')} className={handheld ? secondary : primary}>
+    {handheld || !mine ? 'Check a computer' : `Check this ${CALLED[mine]}`} {!handheld && <ArrowRight size={16} aria-hidden="true" />}
+  </button>
+  const phone = <button key="phone" type="button" onClick={() => onCheck(handheld ? 'this-phone' : 'phone')} className={handheld || !owner ? primary : secondary}>
+    {handheld ? `Check this ${CALLED[mine]}` : 'Check a phone or tablet'} {(handheld || !owner) && <ArrowRight size={16} aria-hidden="true" />}
+  </button>
+  if (!owner) return phone
+  return handheld ? <>{phone}{computer}</> : <>{computer}{phone}</>
+}
+
 /** The one thing to do now, and what comes after it folded away. The order is in docs/next-step-order.md. */
-export default function NextStep({ refreshKey, onOpen, onHacked, onChanged }: {
+export default function NextStep({ refreshKey, owner, onOpen, onCheck, onHacked, onChanged }: {
   refreshKey: number
+  /** Only owners can add a computer. */
+  owner: boolean
   onOpen: (page: ReminderPage) => void
+  /** Straight into checking a device. */
+  onCheck: (start: DeviceStart) => void
   /** "I think I got hacked", for a sign-in that wasn't them. */
   onHacked: () => void
   /** Something was put away or answered here, so the bell has to look again. */
@@ -93,7 +112,7 @@ export default function NextStep({ refreshKey, onOpen, onHacked, onChanged }: {
                 <button type="button" disabled={busy} className={secondary}
                   onClick={() => void change(() => dismissReminder(step.key), { text: 'Thanks. We won’t ask about that one again.', undo: step.key })}>Yes, it was me</button>
               </>
-            ) : step.kind !== 'bad_day' && (
+            ) : step.kind === 'first_device' ? <FirstDevice owner={owner} onCheck={onCheck} /> : step.kind !== 'bad_day' && (
               <button type="button" onClick={() => onOpen(step.page)} className={primary}>{label(step)} <ArrowRight size={16} aria-hidden="true" /></button>
             )}
             {!CANT_WAIT.has(step.level) && (

@@ -78,13 +78,19 @@ export function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label:
 // First run
 // -----------------------------------------
 
+/** Only promise an email where one can be sent. */
+const emailHint = (emails: boolean) => `You'll use this to sign in.${emails ? ' You can confirm it later with a code we email you.' : ''}`
+
 /** First-run setup, or (mode "signup") a new account with a workspace of its own. */
 export function SetupScreen({
+  emails,
   onDone,
   mode = 'setup',
   onSignIn,
   signupToken,
 }: {
+  /** This server can send email. */
+  emails: boolean
   onDone: (user: User) => void
   mode?: 'setup' | 'signup'
   onSignIn?: () => void
@@ -196,7 +202,7 @@ export function SetupScreen({
           required
           maxLength={254}
           autoComplete="email"
-          hint="You'll use this to sign in. You can confirm it later with a code we email you."
+          hint={emailHint(emails)}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -625,12 +631,14 @@ function LinkProblem({
 /** Opened from an invite link: create an account in the workspace that sent it. */
 export function InviteScreen({
   token,
+  emails,
   signedInAs,
   onDone,
   onLeave,
   onSignOut,
 }: {
   token: string
+  emails: boolean
   /** Someone is already signed in on this browser. */
   signedInAs?: User
   onDone: (user: User) => void
@@ -738,7 +746,7 @@ export function InviteScreen({
           required
           maxLength={254}
           autoComplete="email"
-          hint="You'll use this to sign in. You can confirm it later with a code we email you."
+          hint={emailHint(emails)}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
         />
@@ -860,12 +868,14 @@ export function UnsubscribeScreen({ token, onLeave }: { token: string; onLeave: 
  */
 export function SignupLinkScreen({
   token,
+  emails,
   signedInAs,
   onDone,
   onLeave,
   onSignOut,
 }: {
   token: string
+  emails: boolean
   signedInAs?: User
   onDone: (user: User) => void
   onLeave: () => void
@@ -914,5 +924,5 @@ export function SignupLinkScreen({
 
   if (!found) return <LinkProblem link="sign-up link" refused={refused} loading={loading} onLeave={onLeave} />
 
-  return <SetupScreen mode="signup" signupToken={token} onDone={onDone} onSignIn={onLeave} />
+  return <SetupScreen emails={emails} mode="signup" signupToken={token} onDone={onDone} onSignIn={onLeave} />
 }
