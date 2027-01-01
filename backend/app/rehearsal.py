@@ -276,12 +276,14 @@ def _only_added_to(whole: switch_on.Contents, original: switch_on.Contents) -> b
 
 
 def _set_password(database: Path, person: dict, password: str) -> None:
+    """Only in the copy. Their address counts as confirmed there, too: the summary email isn't sent otherwise."""
     connection = sqlite3.connect(database)
     try:
         with connection:
             connection.execute(
-                "UPDATE users SET password_hash = ?, must_change_password = 0, two_step_last_step = NULL WHERE id = ?",
-                (security.hash_password(password), person["id"]))
+                "UPDATE users SET password_hash = ?, must_change_password = 0, two_step_last_step = NULL, "
+                "email_confirmed_at = ?, email_confirmed_locally = 0 WHERE id = ?",
+                (security.hash_password(password), models.utc_now().strftime("%Y-%m-%d %H:%M:%S.%f"), person["id"]))
     finally:
         connection.close()
 

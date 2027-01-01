@@ -426,6 +426,8 @@ A short email on Monday mornings: your security score, how it moved since last w
 
 **When it's sent.** From 8:00 on Monday in the time zone you choose (your browser's is suggested). If the server was off then, it goes out at the next hourly check that week, and never twice in one week. A quiet week, with nothing to report, sends nothing, except a short "All clear" in the first week of each month so you know it's still working. While checklist items have no answer, that note says so instead of "All clear". If sending fails, it's tried again every hour and the Account page shows the reason.
 
+**Your address first.** Nothing is sent until you've confirmed your email address, higher on the Account page. Otherwise a typing mistake would send your score to a stranger every week. If the summary was already on, it waits and goes out once you've confirmed.
+
 **Unsubscribing.** Every email has an **Unsubscribe** link. It opens a page in Security Hub with a **Stop weekly emails** button, which works without signing in. Nothing changes until the button is pressed, because some mail systems open every link in an email to scan it. Each email has its own link; only its SHA-256 hash is stored, and links from the last 8 emails keep working. You can also turn it off on the Account page.
 
 **Recorded in the audit log** under *Email summaries*: turning it on or off, unsubscribing from a link, each email sent (with how many items, not what they were), and the first failure in a week.
@@ -627,7 +629,7 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 
 **Let someone you trust help** (Account page; only for homes on a shared server). You make a code and give it to them yourself. They type it in their own account, and the bell asks you if it's really them. Only after your yes do they see your score and your open to-dos, and they can't change anything. Each look is in your Audit Log, and you can stop it at any time. In a copy of your own it isn't there: everyone you add already sees the score and to-dos.
 
-**Breach alerts** ("your email appeared in a new data breach") are built but **switched off**, and nothing about them shows until whoever runs the server sets `BREACH_ALERTS=on` and a paid `HIBP_API_KEY`. What it costs and what's sent: [the plan](plans/breach-alerts.md).
+**Breach alerts** ("your email appeared in a new data breach") are built but **switched off**, and nothing about them shows until whoever runs the server sets `BREACH_ALERTS=on` and a paid `HIBP_API_KEY`. What it costs and what's sent: [the plan](plans/breach-alerts.md). An address is only looked up after you showed that it's yours: your own confirmed one, or another after a code that's emailed there. So nobody can look up someone else.
 
 Up to 300 accounts for each workspace. The steps are in `frontend/src/data/onlineAccounts.ts`; they link only to Apple's, Google's and Microsoft's own help pages.
 

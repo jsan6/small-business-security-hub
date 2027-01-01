@@ -1,7 +1,8 @@
 """Codes sent by email: 8 digits that work once, for 15 minutes, with 5 tries.
 
 Used to confirm that an address is yours, or a new one before it replaces it
-(email_address_api.py), and to reset a forgotten password (password_reset_api.py).
+(email_address_api.py), to reset a forgotten password (password_reset_api.py),
+and before another address of yours is watched for data breaches (breach_watch.py).
 
 The code itself is never stored, logged or shown by the site. The database holds
 an HMAC of it, made with the data key. There are only 100 million codes, so a
@@ -41,6 +42,7 @@ TRIES = 5
 CONFIRM = "confirm"
 RESET = "reset"
 CHANGE = "change"
+WATCH = "watch"
 
 # Emails with a code, for one account: 4 an hour and 8 a day.
 hourly_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=4, max_per_client=10)
@@ -63,6 +65,22 @@ def confirmed(user: models.User) -> bool:
     if user.email_confirmed_at is None:
         return False
     return not user.email_confirmed_locally or email_sender.catching()
+
+
+def proven(user: models.User) -> bool:
+    """Confirmed with an email that really went there. For anything that leaves this computer, or that others rely on."""
+    return user.email_proven
+
+
+CONFIRM_FIRST = "Confirm your email address first, on the Account page."
+CANT_CONFIRM = "This needs a confirmed email address, and this Security Hub can't send email yet. Whoever runs it can set that up."
+
+
+def why_not_proven(user: models.User) -> str | None:
+    """What to say to someone whose address isn't proven. None: it is."""
+    if proven(user):
+        return None
+    return CONFIRM_FIRST if email_sender.delivery() == "sent" and plain_email(user.email) else CANT_CONFIRM
 
 
 # -----------------------------------------
@@ -160,12 +178,12 @@ def _make(number: int) -> EmailMessage | None:
         user = db.get(models.User, row.user_id) if row is not None and row.user_id is not None else None
         if user is None or not user.is_active:
             return None
-        to = row.new_address if row.purpose == CHANGE else user.email
+        to = row.new_address if row.purpose in (CHANGE, WATCH) else user.email
         if row.purpose == CHANGE and db.scalar(select(models.User.id).where(models.User.email == to)) is not None:
             # Only whoever reads that mailbox is told. The page says the same as always.
             return _message(to, "This email address already has a Security Hub account", _TAKEN_TEXT)
         code = new_code()
-        text = _change_text(row, code) if row.purpose == CHANGE else _confirm_text(row, code)
+        text = {CHANGE: _change_text, WATCH: _watch_text}.get(row.purpose, _confirm_text)(row, code)
         message = _message(to, "Confirm your email for Security Hub", text)
         row.code_hash = _hash(row, to, code)
         db.commit()
@@ -206,6 +224,14 @@ def _change_text(row: models.EmailCode, code: str) -> str:
             "Someone wants to use this address for their Security Hub account. If that's you, type the code on the "
             "Account page.\n\n"
             "Didn't ask for this? Ignore this email, and nothing will change.\n\n"
+            f"{DONT_SHARE}")
+
+
+def _watch_text(row: models.EmailCode, code: str) -> str:
+    return (f"{_code_lines(row, code)}\n"
+            "Someone wants Security Hub to tell them when this address appears in a data breach. If that's you, type the code "
+            "on the Online accounts page.\n\n"
+            "Didn't ask for this? Ignore this email, and nothing will happen.\n\n"
             f"{DONT_SHARE}")
 
 

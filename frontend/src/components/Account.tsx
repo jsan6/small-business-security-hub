@@ -672,6 +672,9 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                       {isMe && <span className="ml-2 text-sm font-normal text-slate-400">(you)</span>}
                     </p>
                     <p className="break-all text-sm text-slate-300">{user.email}</p>
+                    {user.email_unconfirmed && (
+                      <p className="text-xs text-amber-200">Not confirmed yet: {isMe ? 'you can do that higher on this page' : 'we don’t know that this address is really theirs'}.</p>
+                    )}
                     <p className="mt-1 text-xs text-slate-400">
                       {!user.is_active
                         ? 'Deactivated'

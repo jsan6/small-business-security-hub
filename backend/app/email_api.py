@@ -6,7 +6,8 @@
   Anyone with an email link      POST /email/unsubscribe
 
 Each person turns the summary on for themselves; nobody can turn it on for
-someone else, and it only ever goes to the address they sign in with.
+someone else, and it only ever goes to the address they sign in with, once
+that's confirmed: a typing mistake mustn't send someone's score to a stranger.
 Whether the server can send email at all is set by whoever runs it, through
 environment variables (see email_sender.py). Nothing here stores a password.
 
@@ -21,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
-from . import email_sender, email_summaries, models, schemas, tenancy
+from . import email_codes, email_sender, email_summaries, models, schemas, tenancy
 from .audit import Audit, request_details
 from .auth import _client_id, current_user, get_audit
 from .database import get_db
@@ -36,11 +37,12 @@ unsubscribe_limiter = LoginLimiter(window_seconds=3600, max_per_email=200, max_p
 _UNSUBSCRIBE_KEY = "unsubscribe"
 
 
-def _settings_read(pref: models.EmailPreference) -> schemas.EmailSettingsRead:
+def _settings_read(pref: models.EmailPreference, user: models.User) -> schemas.EmailSettingsRead:
     state = email_sender.status()
     return schemas.EmailSettingsRead(
         available=state["available"],
         problem=state["problem"],
+        confirmed=email_codes.proven(user),
         weekly_summary=pref.weekly_summary,
         time_zone=pref.time_zone,
         last_sent_at=pref.last_sent_at,
@@ -52,7 +54,7 @@ def _settings_read(pref: models.EmailPreference) -> schemas.EmailSettingsRead:
 def get_settings(db: Session = Depends(get_db), user: models.User = Depends(current_user)):
     pref = email_summaries.preference(db, user)
     db.commit()
-    return _settings_read(pref)
+    return _settings_read(pref, user)
 
 
 @router.put("/settings", response_model=schemas.EmailSettingsRead)
@@ -68,6 +70,8 @@ def update_settings(
     turning_on = data.weekly_summary and not pref.weekly_summary
     if turning_on and not email_sender.status()["available"]:
         raise HTTPException(409, "This server isn't set up to send email yet. See the guide's email section.")
+    if turning_on and not email_codes.proven(user):
+        raise HTTPException(409, email_codes.CONFIRM_FIRST)
 
     was_on = pref.weekly_summary
     pref.weekly_summary, pref.time_zone = data.weekly_summary, data.time_zone
@@ -79,7 +83,7 @@ def update_settings(
             changes={"weekly_summary": [was_on, data.weekly_summary]},
         )
     db.commit()
-    return _settings_read(pref)
+    return _settings_read(pref, user)
 
 
 @router.post("/preview", response_model=schemas.EmailPreviewRead)
@@ -125,6 +129,8 @@ def send_test(
         raise HTTPException(429, "That's a few test emails already. Try again later.", headers={"Retry-After": str(wait)})
     if not email_sender.status()["available"]:
         raise HTTPException(409, "This server isn't set up to send email yet. See the guide's email section.")
+    if not email_codes.proven(user):
+        raise HTTPException(409, email_codes.CONFIRM_FIRST)
     test_limiter.record_failure(key, client)  # every attempt counts, sent or not
 
     pref = email_summaries.preference(db, user)
