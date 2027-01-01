@@ -52,6 +52,9 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
             models.NetworkScore(score=72, checked=5),
             models.NetworkDevice(seen={"names": ["Kitchen TV"]}, is_router=False, starting=True, first_seen_at=now, last_seen_at=now),
         ])
+        db.flush()
+        db.add(models.NetworkDoorCheck(
+            device_id=db.scalar(select(models.NetworkDevice.id)), agreed_by_user_id=user_id, state="done", results={"open": [23]}))
         db.commit()
 
 

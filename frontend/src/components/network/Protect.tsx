@@ -222,7 +222,7 @@ export function ProtectButton({ device, open, controls, onClick }: { device: Net
 }
 
 /** What opens under a device: the one thing to do next, and how. */
-export default function Protect({ device, devices, actions, onClose }: PanelProps & { onClose: () => void }) {
+export default function Protect({ device, devices, actions, onClose, onDoors }: PanelProps & { onClose: () => void; onDoors: () => void }) {
   const next = nextFor(device)
   const headingId = `protect-${device.id}`
   if (!next) return null
@@ -246,6 +246,9 @@ export default function Protect({ device, devices, actions, onClose }: PanelProp
               : `${steps.length} short steps. You do them on the device or in its app; Security Hub only shows the way.`}
           </p>
           <Steps device={device} steps={steps} actions={actions} headingId={headingId} />
+          {device.doors && !device.doors.cannot && !device.doors.found && (
+            <button type="button" onClick={onDoors} className={`mt-4 ${linkButton}`}>Also: check which doors are open on it</button>
+          )}
         </>
       )}
     </div>
