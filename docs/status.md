@@ -1,8 +1,8 @@
 # Status
 
-What's built, what isn't, and what to finish before launch. Checked against the code (not notes) on 2026-12-28, at main `5c94f2e`, and updated on 2027-01-01 with PRs #70 to #174. Tick items off as they're done.
+What's built, what isn't, and what to finish before launch. Checked against the code (not notes) on 2026-12-28, at main `5c94f2e`, and updated on 2027-01-01 with PRs #70 to #175. Tick items off as they're done.
 
-## What changed from 2026-12-31 to 2027-01-01 (PRs #101 to #174)
+## What changed from 2026-12-31 to 2027-01-01 (PRs #101 to #175)
 
 | Part | What | PRs |
 |---|---|---|
@@ -18,7 +18,7 @@ What's built, what isn't, and what to finish before launch. Checked against the 
 | Security review | [Threat model](threat-model.md), and what it found fixed. An address has to be confirmed before it's used | #166, #168 |
 | Easier to use | Bigger buttons on phones, and the keyboard never loses its place | #170 |
 | Backup drill | A damaged, empty or missing database can be restored, and a power cut is survived | #171 |
-| A second walk through everything | Who really did it in the audit log, household words on the checklist, each number once | #174 |
+| A second walk through everything | Who really did it in the audit log, household words on the checklist, each number once | #174, #175 |
 | Help | A help page for everything in the menu, and the [launch plan](launch-plan.md) | #173 |
 
 These bring 15 migrations. Apply them with `test-migration`, then `apply-migrations` ([guide](GUIDE.md)).
