@@ -38,6 +38,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/online-accounts` | `{kind, name}`, and optionally `sign_in` (an email address), `user_id`, `importance`, `two_step`, `recovery`, `codes_saved`, `number_lock`. Anything else, such as a password, is refused. Members add only their own |
 | PATCH / DELETE | `/online-accounts/{id}` | Change any of those, or `{reviewed: true}` for "still right"; or take it off the list. Someone else's is "not found" for a member |
 | GET / POST | `/breach-watch` | Breach alerts: whether they're on, and your own watched addresses; or watch one, `{address, agreed: true}`. 409 when they're switched off |
+| GET | `/questionnaire` | Owners of a business: ready answers for a client's security questions, each with `basis` (`checked`, `told` or `unknown`) and `gap`. 404 in a household |
 | GET / POST | `/leaving` | Owners of a business: the leaving checklists. POST `{user_id}` or `{name}` starts one. 404 in a household |
 | PATCH / DELETE | `/leaving/{id}` | Owners of a business: `{step, state: "done" \| "not_needed" \| "open"}` or `{finished}`. Finishing needs every step settled and their sign-in here off (409 otherwise) |
 | GET / POST / DELETE | `/calendar` | Owners: the security calendar. POST turns it on, DELETE off |
