@@ -18,7 +18,14 @@ import {
 } from '../../data/badDay'
 
 type Screen = 'start' | 'happened' | 'accounts' | 'can-sign-in' | 'steps' | 'end'
-type Mark = 'done' | 'skipped'
+export type Mark = 'done' | 'skipped'
+
+export interface Progress {
+  answers: Answers
+  inUS: boolean
+  marks: Record<string, Mark>
+  finished: boolean
+}
 
 const CHECKED_ON = new Date(BAD_DAY_CHECKED).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' })
 
@@ -71,34 +78,66 @@ function toggled<T>(list: T[], item: T) {
   return list.includes(item) ? list.filter((other) => other !== item) : [...list, item]
 }
 
-/** "I think I got hacked": up to three questions, then one step at a time. */
-export default function BadDay() {
-  const [screen, setScreen] = useState<Screen>('start')
-  const [answers, setAnswers] = useState<Answers>(NOTHING)
-  const [marks, setMarks] = useState<Record<string, Mark>>({})
-  const [at, setAt] = useState(0)
-  const [inUS, setInUS] = useState(true)
+interface Props {
+  /** Signed in: what can be done right here for a step, and what to show under Start. */
+  here?: {
+    action: (stepId: string) => ReactNode
+    start: ReactNode
+    /** Above Start: who will know. */
+    beforeStart: ReactNode
+    canStart: boolean
+    /** Already filled in, such as after an alert. */
+    startWith?: Answers
+    /** Where they were: it opens at the first step that isn't marked. */
+    saved?: Progress
+    onProgress: (progress: Progress) => void
+  }
+}
 
-  const steps = stepsFor(answers)
+function firstLeft(progress: Progress) {
+  const left = stepsFor(progress.answers, true).findIndex((step) => !progress.marks[step.id])
+  return Math.max(left, 0)
+}
+
+/** "I think I got hacked": up to three questions, then one step at a time. */
+export default function BadDay({ here }: Props) {
+  const saved = here?.saved
+  const [screen, setScreen] = useState<Screen>(!saved ? 'start' : saved.finished ? 'end' : 'steps')
+  const [answers, setAnswers] = useState<Answers>(saved?.answers ?? here?.startWith ?? NOTHING)
+  const [marks, setMarks] = useState<Record<string, Mark>>(saved?.marks ?? {})
+  const [at, setAt] = useState(() => (saved ? firstLeft(saved) : 0))
+  const [inUS, setInUS] = useState(saved?.inUS ?? true)
+
+  const steps = stepsFor(answers, Boolean(here))
   const step = steps[at]
 
-  function showSteps() {
+  function progress(changed: Partial<Progress>) {
+    here?.onProgress({ answers, inUS, marks, finished: false, ...changed })
+  }
+
+  function showSteps(final = answers) {
+    setAnswers(final)
     setAt(0)
     setScreen('steps')
+    progress({ answers: final })
   }
 
   function afterHappened() {
     const choices = accountChoices(answers.happened)
     const accounts = answers.accounts.filter((account) => choices.includes(account))
-    setAnswers({ ...answers, accounts, canSignIn: undefined })
+    const next = { ...answers, accounts, canSignIn: undefined }
+    setAnswers(next)
     if (choices.length) setScreen('accounts')
-    else showSteps()
+    else showSteps(next)
   }
 
   function mark(as: Mark) {
-    setMarks({ ...marks, [step.id]: as })
-    if (at + 1 < steps.length) setAt(at + 1)
-    else setScreen('end')
+    const next = { ...marks, [step.id]: as }
+    const last = at + 1 === steps.length
+    setMarks(next)
+    if (last) setScreen('end')
+    else setAt(at + 1)
+    progress({ marks: next, finished: last })
   }
 
   function choose(what: Happened) {
@@ -124,9 +163,11 @@ export default function BadDay() {
             another if you can.
           </p>
           <p>In danger right now? Call your local emergency number first.</p>
-          <button type="button" onClick={() => setScreen('happened')} className={BIG_BUTTON}>
+          {here?.beforeStart}
+          <button type="button" disabled={here && !here.canStart} onClick={() => setScreen('happened')} className={BIG_BUTTON}>
             Start
           </button>
+          {here?.start}
         </Page>
       )
 
@@ -184,10 +225,7 @@ export default function BadDay() {
               <button
                 key={answer}
                 type="button"
-                onClick={() => {
-                  setAnswers({ ...answers, canSignIn: answer })
-                  showSteps()
-                }}
+                onClick={() => showSteps({ ...answers, canSignIn: answer })}
                 className={`${QUIET_BUTTON} block w-full bg-slate-900 text-left`}
               >
                 {CAN_SIGN_IN[answer]}
@@ -209,6 +247,7 @@ export default function BadDay() {
           {step.how.map((line) => (
             <p key={line}>{line}</p>
           ))}
+          {here?.action(step.id)}
           {links.length > 0 && (
             <ul className="space-y-3">
               {links.map((link) => (
@@ -250,7 +289,10 @@ export default function BadDay() {
           </div>
           <div className="border-t border-slate-800 pt-4 text-sm leading-6 text-slate-300">
             <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={inUS} onChange={(event) => setInUS(event.target.checked)} className="h-5 w-5" />
+              <input type="checkbox" checked={inUS} onChange={(event) => {
+                  setInUS(event.target.checked)
+                  progress({ inUS: event.target.checked })
+                }} className="h-5 w-5" />
               I’m in the United States (shows US government pages)
             </label>
             <p>

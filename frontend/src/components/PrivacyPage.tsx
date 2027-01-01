@@ -70,6 +70,12 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: `The newest ${facts.checks_kept_per_phone} checks per phone; the phone until you remove it`,
     },
     {
+      what: 'If you use “I think I got hacked” while signed in',
+      holds: 'What you chose, and which steps you did and when (stored encrypted). Only you can see it in Security Hub. The page for people who aren’t signed in keeps nothing.',
+      why: 'So you can stop and carry on later, and show your bank or the police what you did.',
+      kept: `${facts.bad_day_days} days after your last change, or until you delete it`,
+    },
+    {
       what: 'Sign-in records',
       holds: `Each sign-in attempt: when, whether it worked, the internet (IP) address, the browser, system and device type${location}.`,
       why: 'So you can spot sign-ins that weren’t you, and to slow down password guessing.',

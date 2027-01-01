@@ -25,6 +25,16 @@ def backup_dir(tmp_path, monkeypatch):
     return directory
 
 
+PASSWORD_AGAIN = {"password": TEST_OWNER["password"]}
+
+
+def allowed(client):
+    """The header a restore needs, after the password again (tests/test_backup_password.py)."""
+    given = client.post("/backups/restore/permission", json=PASSWORD_AGAIN)
+    assert given.status_code == 200, given.text
+    return {"X-Restore-Permission": given.json()["permission"]}
+
+
 def audit_actions(client, category="backup"):
     return [event["action"] for event in client.get("/audit", params={"category": category}).json()["items"]]
 
@@ -65,7 +75,7 @@ def test_create_list_and_download(client, backup_dir):
     assert [item["name"] for item in status["backups"]] == [made["name"]]
     assert status["last_backup_at"].endswith("Z")
 
-    download = client.get(f"/backups/{made['name']}")
+    download = client.post(f"/backups/{made['name']}/download", json=PASSWORD_AGAIN)
     assert download.status_code == 200
     assert download.content.startswith(backup.SQLITE_HEADER)
     assert made["name"] in download.headers["content-disposition"]
@@ -77,7 +87,7 @@ def test_create_list_and_download(client, backup_dir):
 
 @pytest.mark.parametrize("name", ["../security_hub.db", "..%2Fsecurity_hub.db", "notes.txt", "security-hub-manual-1.db"])
 def test_download_only_serves_backups(client, name):
-    assert client.get(f"/backups/{name}").status_code == 404
+    assert client.post(f"/backups/{name}/download", json=PASSWORD_AGAIN).status_code == 404
 
 
 def test_backups_are_owner_only(client):
@@ -119,7 +129,7 @@ def test_restore_replaces_data_and_signs_everyone_out(client, backup_dir):
             "/backups/restore",
             params={"filename": "my-backup.db"},
             content=backup_file,
-            headers={"Content-Type": "application/octet-stream"},
+            headers={"Content-Type": "application/octet-stream", **allowed(other)},
         )
         assert response.status_code == 200, response.text
         safety = response.json()["previous_data_backup"]
@@ -152,7 +162,7 @@ def test_restore_upgrades_an_older_backup(client, tmp_path):
     older = tmp_path / "older.db"
     make_file_at(older, OLDER_REVISION)
 
-    response = client.post("/backups/restore", content=older.read_bytes())
+    response = client.post("/backups/restore", content=older.read_bytes(), headers=allowed(client))
     assert response.status_code == 200, response.text
 
     sign_in_owner(client)
@@ -162,8 +172,10 @@ def test_restore_upgrades_an_older_backup(client, tmp_path):
 
 
 def test_restore_rejects_bad_files(client, tmp_path, monkeypatch):
+    permission = allowed(client)
+
     def restore(content):
-        return client.post("/backups/restore", content=content)
+        return client.post("/backups/restore", content=content, headers=permission)
 
     assert restore(b"").status_code == 400
     garbage = restore(b"this is not a database")
@@ -295,6 +307,9 @@ def test_single_app_serves_frontend_and_api(tmp_path):
         assert page.headers["x-content-type-options"] == "nosniff"
 
         assert "immutable" in web.get("/assets/app-abc123.js").headers["cache-control"]
+        # A file from before an update is gone, and a browser mustn't remember that for a year.
+        gone = web.get("/assets/app-before.js")
+        assert gone.status_code == 404 and gone.headers["cache-control"] == "no-cache"
 
         health = web.get("/api/health")
         assert health.json()["status"] == "ok"

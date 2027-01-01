@@ -232,16 +232,16 @@ def confirm(db: Session, user: models.User, code: str | None) -> str | None:
     """For sensitive actions: the code is needed only when two-step is on."""
     if not enabled(user):
         return None
-    key = f"user:{user.id}"
-    if wrong_code_limiter.email_retry_after(key):
-        raise HTTPException(429, TOO_MANY)
-    if not code or not code.strip():
-        raise HTTPException(400, CODE_NEEDED)
-    used = check_code(db, user, code)
-    if used is None:
-        wrong_code_limiter.record_failure(key, "confirm")
-        raise HTTPException(400, wrong_code(user))
-    return used
+    with wrong_code_limiter.trying(f"user:{user.id}") as attempt:
+        if attempt.wait:
+            raise HTTPException(429, TOO_MANY)
+        if not code or not code.strip():
+            raise HTTPException(400, CODE_NEEDED)
+        used = check_code(db, user, code)
+        if used is None:
+            attempt.wrong()
+            raise HTTPException(400, wrong_code(user))
+        return used
 
 
 def turn_off(db: Session, user: models.User) -> None:
@@ -363,16 +363,18 @@ def ticket(token: str | None) -> Ticket | None:
         return found
 
 
-def spend_try(token: str) -> int:
-    """One wrong code on this ticket. Returns the tries left; 0 ends it."""
+def take_try(token: str) -> int | None:
+    """One try at a code on this ticket, taken before the code is checked.
+
+    Returns the tries left after it, or None if there was none to take. The last one ends the ticket.
+    """
     with _lock:
         found = _tickets.get(_ticket_id(token))
         if found is None:
-            return 0
+            return None
         found.tries_left -= 1
         if found.tries_left <= 0:
             del _tickets[_ticket_id(token)]
-            return 0
         return found.tries_left
 
 

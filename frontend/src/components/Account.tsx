@@ -4,6 +4,7 @@ import { KeyRound, Link2, RefreshCw, UserPlus, Users } from 'lucide-react'
 import {
   apiErrorMessage,
   cancelInvite,
+  changeMyName,
   createInvite,
   createUser,
   deleteUser,
@@ -24,11 +25,12 @@ import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
 import EmailAddress from './EmailAddress'
+import SignOutOthers from './SignOutOthers'
 import TwoStepSettings from './TwoStepSettings'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
-import { FormError, TextField } from './auth/fields'
+import { CodeField, FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
@@ -339,7 +341,97 @@ function AddPersonForm({
   )
 }
 
-function People({ currentUser }: { currentUser: User }) {
+/** Change a name in place: your own, or as an owner, someone else's. */
+function NameForm({ name, label, onSave, onCancel }: {
+  name: string
+  label: string
+  onSave: (name: string) => Promise<void>
+  onCancel: () => void
+}) {
+  const [value, setValue] = useState(name)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!value.trim()) return setError('Enter a name.')
+    try {
+      setBusy(true)
+      setError('')
+      await onSave(value.trim())
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to save the name. Try again.'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3" noValidate>
+      <FormError message={error} />
+      <TextField label={label} maxLength={120} autoComplete="off" autoFocus value={value}
+        onChange={(event) => setValue(event.target.value)} />
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+          {busy ? 'Saving…' : 'Save name'}
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** An owner's own code, to turn off two-step for someone who has lost theirs. */
+function TurnOffTwoStepForm({ user, onDone, onCancel }: {
+  user: User
+  onDone: (updated: User) => void
+  onCancel: () => void
+}) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    try {
+      setBusy(true)
+      setError('')
+      onDone(await disableMemberTwoStep(user.id, code.trim()))
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Unable to turn off two-step sign-in. Try again.'))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4 rounded-lg border border-amber-400/30 bg-amber-500/10 p-4" noValidate>
+      <p className="text-sm leading-6 text-amber-50">
+        <strong>Turn off two-step sign-in for {user.name}?</strong> Do this only if they’ve lost their phone and their
+        recovery codes. They’ll be signed out, and can sign in with their password and turn it on again.
+      </p>
+      <FormError message={error} />
+      <CodeField
+        label="Your own two-step code"
+        hint={`The 6-digit code from your authenticator app, or one of your recovery codes. Not ${user.name}’s.`}
+        autoFocus
+        required
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy || !code.trim()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+          {busy ? 'Checking…' : 'Turn off two-step'}
+        </button>
+        <button type="button" onClick={onCancel} className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function People({ currentUser, onUserChange }: { currentUser: User; onUserChange: (user: User) => void }) {
   const [users, setUsers] = useState<User[]>([])
   const loading = useLoading('Unable to load people.')
   const { attempt, loaded, failed } = loading
@@ -349,6 +441,8 @@ function People({ currentUser }: { currentUser: User }) {
   const [inviting, setInviting] = useState(false)
   const [invites, setInvites] = useState<Invite[]>([])
   const [newInvite, setNewInvite] = useState<(Invite & { token: string }) | null>(null)
+  // The one form open under a person's name.
+  const [open, setOpen] = useState<{ id: number; form: 'name' | 'two-step' } | null>(null)
 
   useEffect(() => {
     let ignore = false
@@ -437,17 +531,8 @@ function People({ currentUser }: { currentUser: User }) {
       setError('Turn on two-step sign-in for yourself first. Then you can turn it off for someone else, with your own code.')
       return
     }
-    if (!window.confirm(
-      `Turn off two-step sign-in for ${user.name}? Do this only if they've lost their phone and their recovery codes. They'll be signed out, and can sign in with their password and turn it on again.`,
-    )) {
-      return
-    }
-    const code = window.prompt('Enter the code from your authenticator app (or a recovery code) to confirm.')?.trim()
-    if (!code) return
-
-    void run(async () => {
-      replace(await disableMemberTwoStep(user.id, code))
-    }, 'Unable to turn off two-step sign-in.')
+    setError('')
+    setOpen({ id: user.id, form: 'two-step' })
   }
 
   function remove(user: User) {
@@ -568,11 +653,14 @@ function People({ currentUser }: { currentUser: User }) {
           !loading.error && <p role="status" className="text-sm text-slate-400">Loading people…</p>
         ) : (
           <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
-            {users.map((user) => {
-              const isMe = user.id === currentUser.id
+            {users.map((listed) => {
+              const isMe = listed.id === currentUser.id
+              // Your own name can also be changed further up the page.
+              const user = isMe ? { ...listed, name: currentUser.name } : listed
 
               return (
-                <li key={user.id} className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center">
+                <li key={user.id} className="space-y-4 p-4">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-white">
                       {user.name}
@@ -608,6 +696,15 @@ function People({ currentUser }: { currentUser: User }) {
                       <option value="member">Member</option>
                       <option value="owner">Owner</option>
                     </select>
+
+                    <button
+                      type="button"
+                      onClick={() => setOpen({ id: user.id, form: 'name' })}
+                      aria-label={`Change the name of ${user.name}`}
+                      className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                    >
+                      Rename
+                    </button>
 
                     {!isMe && (
                       <>
@@ -649,6 +746,31 @@ function People({ currentUser }: { currentUser: User }) {
                       </>
                     )}
                   </div>
+                  </div>
+
+                  {open?.id === user.id && open.form === 'name' && (
+                    <NameForm
+                      name={user.name}
+                      label={isMe ? 'Your name' : `New name for ${user.name}`}
+                      onCancel={() => setOpen(null)}
+                      onSave={async (name) => {
+                        const updated = await updateUser(user.id, { name })
+                        replace(updated)
+                        setOpen(null)
+                        if (isMe) onUserChange({ ...currentUser, name: updated.name })
+                      }}
+                    />
+                  )}
+                  {open?.id === user.id && open.form === 'two-step' && (
+                    <TurnOffTwoStepForm
+                      user={user}
+                      onCancel={() => setOpen(null)}
+                      onDone={(updated) => {
+                        replace(updated)
+                        setOpen(null)
+                      }}
+                    />
+                  )}
                 </li>
               )
             })}
@@ -667,12 +789,15 @@ export default function Account({
   user,
   onUserChange,
   onWorkspaceChange,
+  onOpenDomains,
 }: {
   user: User
   onUserChange: (user: User) => void
   onWorkspaceChange: (settings: WorkspaceSettingsData) => void
+  onOpenDomains: () => void
 }) {
   const [passwordChanged, setPasswordChanged] = useState(false)
+  const [naming, setNaming] = useState(false)
 
   return (
     <div className="space-y-8 text-slate-100">
@@ -693,7 +818,26 @@ export default function Account({
           <h2 id="profile-heading" className="text-lg font-semibold text-white">Your account</h2>
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
             <dt className="text-slate-400">Name</dt>
-            <dd className="text-white">{user.name}</dd>
+            <dd className="text-white">
+              {naming ? (
+                <NameForm
+                  name={user.name}
+                  label="Your name"
+                  onCancel={() => setNaming(false)}
+                  onSave={async (name) => {
+                    onUserChange({ ...user, name: (await changeMyName(name)).name })
+                    setNaming(false)
+                  }}
+                />
+              ) : (
+                <>
+                  {user.name}{' '}
+                  <button type="button" onClick={() => setNaming(true)} aria-label="Change your name" className="ml-2 text-cyan-300 hover:underline">
+                    Change
+                  </button>
+                </>
+              )}
+            </dd>
             <dt className="text-slate-400">Email</dt>
             <dd className="break-all text-white">{user.email}</dd>
             <dt className="text-slate-400">Role</dt>
@@ -729,15 +873,18 @@ export default function Account({
 
       <EmailAddress user={user} onUserChange={onUserChange} />
 
-      <RecentSignIns />
+      <div className="space-y-4">
+        <RecentSignIns />
+        <SignOutOthers />
+      </div>
 
       <EmailSummary user={user} />
 
-      <WorkspaceSettings user={user} onChange={onWorkspaceChange} />
+      <WorkspaceSettings user={user} onChange={onWorkspaceChange} onOpenDomains={onOpenDomains} />
 
-      {user.role === 'owner' && <People currentUser={user} />}
+      {user.role === 'owner' && <People currentUser={user} onUserChange={onUserChange} />}
 
-      {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups />)}
+      {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups twoStep={Boolean(user.two_step_enabled_at)} />)}
 
       <DeleteWorkspace user={user} />
     </div>

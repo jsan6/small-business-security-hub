@@ -1,5 +1,7 @@
 
 import axios from 'axios'
+
+import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
 import { todayISO } from '../utils/dates'
 
@@ -274,6 +276,12 @@ export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
 }
 
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -365,6 +373,78 @@ export interface WorkspaceLoginEvents {
 /** Your own recent sign-ins (everyone). */
 export async function getMySignIns(): Promise<LoginEvent[]> {
   const response = await api.get<LoginEvent[]>('/auth/sign-ins')
+  return response.data
+}
+
+/** End your other sessions; this browser stays signed in. */
+export async function signOutOthers(): Promise<number> {
+  const response = await api.post<{ signed_out: number }>('/auth/sign-out-others')
+  return response.data.signed_out
+}
+
+/** What Security Hub knows about your last 30 days (see backend/app/bad_day.py). */
+export interface Noticed {
+  days: number
+  new_devices: LoginEvent[]
+  wrong_passwords: number
+  wrong_codes: number
+  changes: { action: string; occurred_at: string; by_you: boolean }[]
+  devices: { name: string; kind: 'computer' | 'phone'; to_fix: number | null; checked_at: string | null }[]
+}
+
+/** Where you were in "I think I got hacked". Only you can see it. */
+export interface BadDayProgress {
+  started_at: string
+  changed_at: string
+  finished_at: string | null
+  owner_told: boolean
+  /** null with `unreadable` when the data key it needs isn't here. */
+  answers: {
+    happened: Happened[]
+    accounts: Account[]
+    can_sign_in: CanSignIn | null
+    in_us: boolean
+    marks: Record<string, { as: 'done' | 'skipped'; at: string }>
+  } | null
+  unreadable: boolean
+}
+
+export async function getBadDay(): Promise<BadDayProgress | null> {
+  const response = await api.get<BadDayProgress | null>('/bad-day')
+  return response.data
+}
+
+/** Which owners would see that you started, and whether that's up to you. */
+export interface WhoKnows {
+  names: string[]
+  choice: 'always' | 'ask' | 'nobody'
+}
+
+export async function getWhoKnows(): Promise<WhoKnows> {
+  const response = await api.get<WhoKnows>('/bad-day/who-knows')
+  return response.data
+}
+
+export async function saveBadDay(progress: {
+  happened: Happened[]
+  accounts: Account[]
+  can_sign_in: CanSignIn | null
+  in_us: boolean
+  marks: Record<string, 'done' | 'skipped'>
+  finished: boolean
+  /** At home, whether the other owners may know. Only counts the first time. */
+  tell_owner: boolean | null
+}): Promise<BadDayProgress> {
+  const response = await api.put<BadDayProgress>('/bad-day', progress)
+  return response.data
+}
+
+export async function forgetBadDay(): Promise<void> {
+  await api.delete('/bad-day')
+}
+
+export async function getNoticed(): Promise<Noticed> {
+  const response = await api.get<Noticed>('/bad-day/noticed')
   return response.data
 }
 
@@ -521,6 +601,12 @@ export interface AssetPayload {
 
 export async function createAsset(data: AssetPayload): Promise<Asset> {
   const response = await api.post('/assets', data)
+  return response.data
+}
+
+/** Adds the whole list, or none of it. */
+export async function importAssets(assets: AssetPayload[]): Promise<Asset[]> {
+  const response = await api.post('/assets/import', { assets })
   return response.data
 }
 
@@ -810,19 +896,31 @@ export async function createBackup(): Promise<BackupFile> {
   return response.data
 }
 
-export async function downloadBackup(name: string): Promise<void> {
-  const response = await api.get<Blob>(`/backups/${encodeURIComponent(name)}`, {
-    responseType: 'blob',
-    timeout: 300000,
-  })
+/** `code`: when two-step sign-in is on. */
+export async function downloadBackup(name: string, password: string, code?: string): Promise<void> {
+  const response = await api
+    .post<Blob>(`/backups/${encodeURIComponent(name)}/download`, { password, code }, { responseType: 'blob', timeout: 300000 })
+    .catch(async (error: unknown) => {
+      // A file was expected, so the reason ("That password isn't right.") arrives as one too.
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
+      }
+      throw error
+    })
   saveDownload(response.data, response.headers['content-disposition'], name)
 }
 
+/** The password again (and the two-step code when it's on). The answer is good for one restore, for 10 minutes. */
+export async function allowRestore(password: string, code?: string): Promise<string> {
+  const response = await api.post<{ permission: string }>('/backups/restore/permission', { password, code })
+  return response.data.permission
+}
+
 /** Replaces ALL data with the backup. Everyone is signed out afterwards. */
-export async function restoreBackup(file: File): Promise<{ previous_data_backup: string }> {
+export async function restoreBackup(file: File, permission: string): Promise<{ previous_data_backup: string }> {
   const response = await api.post<{ previous_data_backup: string }>('/backups/restore', file, {
     params: { filename: file.name },
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Restore-Permission': permission },
     timeout: 600000,
   })
   return response.data
@@ -913,14 +1011,15 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Overview'
 
 export interface Reminder {
   key: string
   kind:
-    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'new_sign_in' | 'bad_day'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
@@ -1531,6 +1630,8 @@ export interface PrivacyFacts {
   contact_email: string | null
   hosted: boolean
   sign_in_records_days: number
+  /** Progress in "I think I got hacked", after the last change. */
+  bad_day_days: number
   /** Failed sign-ins with an email that has no account: kept this long, without what was typed. */
   unknown_sign_in_days: number
   session_days: number
