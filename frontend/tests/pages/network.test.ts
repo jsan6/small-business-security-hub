@@ -46,6 +46,8 @@ const row = (name: string) => `[...document.querySelectorAll('main li')].find((i
 const inRow = (page: Page, name: string, button: string) =>
   page.run(`[...${row(name)}.querySelectorAll('button')].find((item) => item.innerText.trim() === ${JSON.stringify(button)}).click()`)
 const sentTo = (site: Site, to: string) => site.sent.filter((item) => item.to === to).map((item) => item.body)
+/** Everything on screen, except the menu's own "I think I got hacked", which is there on every page. */
+const withoutMenuLink = async (page: Page) => (await page.text()).replace('I think I got hacked', '')
 const focused = (page: Page) => page.run<string>('document.activeElement.id')
 
 describe('Network, before anything works', { concurrency: 4 }, () => {
@@ -658,7 +660,7 @@ describe('Network, one next step for each device', { concurrency: 4 }, () => {
 describe('Network, the score', { concurrency: 4 }, () => {
   /** As the server works it out for these answers (backend/app/network_score.py). */
   const SCORE = {
-    score: 36, checked: 4, of: 8, needed: 0, trend: { change: 6, same_checks: true },
+    score: 36, checked: 4, of: 8, needed: 0, weakness_list: null as string | null, trend: { change: 6, same_checks: true },
     parts: [
       { key: 'setup', most: 30, points: 8, of: 18, checks: [
         { key: 'admin_password', worth: 10, points: 0, done: null, of: null }, { key: 'updates', worth: 8, points: 8, done: null, of: null },
@@ -739,6 +741,99 @@ describe('Network, the score', { concurrency: 4 }, () => {
     await say('guest', 'I don’t know')
     await page.until('both', async () => sentTo(site, 'PATCH /network').length === 2)
     assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { admin_password: 'yes' } }, { answers: { guest: 'unknown' } }])
+  }))
+})
+
+describe('Network, known weaknesses', { concurrency: 4 }, () => {
+  const LISTED = [
+    { id: 'CVE-2026-10002', name: 'Sample Home X100 Made-Up Vulnerability', added: '2026-12-01' },
+    { id: 'CVE-2026-10001', name: 'Sample Home Older Made-Up Vulnerability', added: '2026-11-02' },
+  ]
+  const weak = (network: Network, more = {}) => Object.assign(device(network, 'Garage camera'), {
+    answer: 'mine', ask: false, model: 'X100', weaknesses: { found: LISTED, count: 7, settled: false }, ...more,
+  })
+  const note = (page: Page) => page.run<string>(`document.getElementById('weakness-4')?.closest('section').innerText ?? ''`)
+
+  test('says it may be affected, never that it is, and shows the way', () => onNetwork((network) => {
+    weak(network)
+  }, async (page) => {
+    await page.shows('This model may be affected by a known weakness')
+    assert.match(await note(page), /doesn’t say which versions, so yours may be fixed already/)
+    await page.click('How, and what the list says')
+    await page.shows('And 5 older.')
+    const links = await page.run<{ to: string; rel: string }[]>(`[...document.getElementById('weakness-4').closest('section').querySelectorAll('a')].map((item) => ({ to: item.href, rel: item.rel }))`)
+    // The number only: no maker or model, and not where the visitor came from.
+    assert.deepEqual(links, LISTED.map(({ id }) => ({ to: `https://nvd.nist.gov/vuln/detail/${id}`, rel: 'noopener noreferrer' })))
+    assert.match(await note(page), /Sample Home X100 Made-Up Vulnerability, listed .*2026/)
+    assert.doesNotMatch(await withoutMenuLink(page), /is affected|is vulnerable|you’ve been|hacked|danger/i)
+  }))
+
+  test('“I’ve updated it” saves that, and the note goes', () => onNetwork((network, site) => {
+    weak(network)
+    const after = structuredClone(network)
+    weak(after, { weaknesses: { found: LISTED, count: 7, settled: true }, steps: ['known'] })
+    site.answers['PATCH /network/devices/4'] = after
+  }, async (page, site) => {
+    await page.shows('This model may be affected')
+    await page.click('I’ve updated it')
+    await page.shows('You’ll hear about it again if something newer is listed.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { known: true } }])
+    assert.equal(await note(page), '')
+    assert.equal(await focused(page), 'device-4')
+    await page.click('Details of Garage camera')
+    await page.shows('On the public list, and you updated it since')
+  }))
+
+  test('if it can’t be saved, the note stays', () => onNetwork((network, site) => {
+    weak(network)
+    site.failing.set('/network/devices/4', 'error')
+  }, async (page) => {
+    await page.shows('This model may be affected')
+    await page.click('I’ve updated it')
+    await page.shows('That couldn’t be saved. Try again.')
+    assert.match(await note(page), /may be affected/)
+    assert.doesNotMatch(await page.text(), /You’ll hear about it again/)
+  }))
+
+  test('nothing on the list, and not compared, aren’t the same', () => onNetwork((network) => {
+    weak(network, { weaknesses: { found: [], count: 0, settled: false } })
+    Object.assign(device(network, 'Den printer'), { answer: 'mine', ask: false })
+  }, async (page) => {
+    await page.shows('Yours (4)')
+    await page.click('Details of Garage camera')
+    await page.shows('Nothing on the public list for this model')
+    await page.click('Details of Den printer')
+    await page.until('its details', () => page.run(`${row('Den printer')}.innerText.includes('Why we think so')`))
+    assert.doesNotMatch(await page.run<string>(`${row('Den printer')}.innerText`), /weakness/i)
+    assert.equal(await note(page), '')
+  }))
+
+  for (const [when, list, says] of [
+    ['there’s no list', null, 'This Security Hub doesn’t have the public list to compare your devices with.'],
+    ['no device says its model', '2026-12-31', 'None of your devices tells us its exact model, so there’s nothing to compare.'],
+  ] as const) {
+    test(`the score says why it isn’t checked: ${when}`, () => onNetwork((network) => {
+      const checks = (keys: [string, number][]) => keys.map(([key, worth]) => ({ key, worth, points: null, done: null, of: null }))
+      network.score = {
+        score: 50, checked: 3, of: 7, needed: 0, trend: null, fixes: [], weakness_list: list,
+        parts: [['setup', 30, 'guest'], ['checks', 30, 'ports'], ['actions', 20, 'looked'], ['weaknesses', 20, 'known']]
+          .map(([key, most, check]) => ({ key, most, points: null, of: 0, checks: checks([[check as string, most as number]]) })),
+      }
+    }, async (page) => {
+      await page.shows('Based on 3 of 7 checks')
+      await page.run(`document.querySelector('[aria-labelledby="network-score"] details').open = true`)
+      await page.shows(says)
+    }))
+  }
+
+  test('the fix in the score goes to the note, also in the list by person', () => onNetwork((network) => {
+    weak(network)
+    Object.assign(network.score, { score: 60, checked: 4, needed: 0, fixes: [{ key: 'known', gain: 9, device: { id: 4, name: 'Garage camera' } }] })
+  }, async (page) => {
+    await page.shows('What helps most')
+    await page.run(`[...document.querySelectorAll('main fieldset label')].find((item) => item.innerText.trim() === 'By person').control.click()`)
+    await page.run(`[...document.querySelectorAll('[aria-labelledby="network-score"] ol button')].find((item) => item.innerText.startsWith('Update Garage camera')).click()`)
+    await page.until('focus on the note', async () => (await focused(page)) === 'weakness-4')
   }))
 })
 

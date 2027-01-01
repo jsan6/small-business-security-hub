@@ -56,6 +56,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "bad_day": ("person who may need your help", "people who may need your help"),
     "new_sign_in": ("new sign-in to check", "new sign-ins to check"),
     "network_new": ("new device on your network", "new devices on your network"),
+    "network_weakness": ("device on your network to update", "devices on your network to update"),
     "email_unconfirmed": ("email address to confirm", "email addresses to confirm"),
 }
 OTHER_LABEL = ("other reminder", "other reminders")

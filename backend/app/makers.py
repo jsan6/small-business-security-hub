@@ -6,39 +6,19 @@
   3. what the device says about itself;
   4. None: the page says "Maker unknown".
 
-The list is a file next to the database's folder (never in the repository). The
-whole list is downloaded and searched here, so no address is ever sent out.
-Downloading is OFF unless SECURITY_HUB_MAKER_LIST=on, until its terms have been
-checked, and then happens at most once a month.
+The whole list is downloaded and searched here (public_lists.py), so no address
+is ever sent out. Downloading is OFF unless SECURITY_HUB_MAKER_LIST=on, until its
+terms have been checked, and then happens at most once a month.
 """
 
 import csv
 import io
-import logging
-import os
 import re
-import tempfile
-import threading
-import time
-import urllib.request
-from pathlib import Path
 
-from .database import BACKEND_DIR
-
-logger = logging.getLogger("security_hub")
+from .public_lists import PublicList
 
 LIST_URL = "https://standards-oui.ieee.org/oui/oui.csv"
-DOWNLOAD_EVERY = 30 * 24 * 3600
-TRY_AGAIN_AFTER = 24 * 3600
-MOST_BYTES = 20 * 1024 * 1024
 MOST_LENGTH = 120
-
-_lock = threading.Lock()
-_loaded: tuple[float, dict[str, str]] | None = None
-
-
-def list_path() -> Path:
-    return Path(os.getenv("SECURITY_HUB_LISTS_DIR", BACKEND_DIR / "lists")) / "makers.csv"
 
 
 def is_private(hardware: str | None) -> bool:
@@ -69,74 +49,15 @@ def tidy(name: str | None) -> str | None:
     return text[:MOST_LENGTH] or None
 
 
-def _list() -> dict[str, str]:
-    global _loaded
-    try:
-        changed = list_path().stat().st_mtime
-    except OSError:
-        return {}
-    with _lock:
-        if _loaded is None or _loaded[0] != changed:
-            try:
-                _loaded = (changed, parse(list_path().read_text(encoding="utf-8", errors="replace")))
-            except OSError:
-                return {}
-        return _loaded[1]
-
-
-def forget() -> None:
-    global _loaded
-    _loaded = None
+LIST = PublicList(
+    file="makers.csv", url=LIST_URL, setting="SECURITY_HUB_MAKER_LIST", every=30 * 24 * 3600, fewest=1000, parse=parse,
+    called="The list of device makers",
+)
+forget, update = LIST.forget, LIST.update
 
 
 def maker(hardware: str | None, announced: str | None = None) -> str | None:
     if hardware and not is_private(hardware):
-        if found := _list().get(hardware.replace(":", "").upper()[:6]):
+        if found := (LIST.read() or {}).get(hardware.replace(":", "").upper()[:6]):
             return found
     return tidy(announced)
-
-
-# -----------------------------------------
-# Keeping the list up to date
-# -----------------------------------------
-
-def downloading() -> bool:
-    return os.getenv("SECURITY_HUB_MAKER_LIST", "").strip().lower() == "on"
-
-
-def _fetch(url: str) -> bytes:
-    request = urllib.request.Request(url, headers={"User-Agent": "SecurityHub"})
-    with urllib.request.urlopen(request, timeout=60) as answer:
-        body = answer.read(MOST_BYTES + 1)
-    if len(body) > MOST_BYTES:
-        raise ValueError("too big")
-    return body
-
-
-def update(fetch=_fetch, now: float | None = None) -> bool:
-    """Download the list if that's on and it's a month old. Never raises: an old list, or none, still works."""
-    if not downloading():
-        return False
-    now = time.time() if now is None else now
-    path = list_path()
-    tried = path.with_suffix(".tried")
-    try:
-        if path.exists() and now - path.stat().st_mtime < DOWNLOAD_EVERY:
-            return False
-        if tried.exists() and now - tried.stat().st_mtime < TRY_AGAIN_AFTER:
-            return False
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tried.touch()
-        os.utime(tried, (now, now))
-        body = fetch(LIST_URL)
-        if len(parse(body.decode("utf-8", "replace"))) < 1000:  # an error page, or cut short
-            raise ValueError("doesn't look like the list")
-        handle, temporary = tempfile.mkstemp(dir=path.parent)
-        with os.fdopen(handle, "wb") as file:
-            file.write(body)
-        os.replace(temporary, path)
-        os.utime(path, (now, now))
-        return True
-    except Exception as error:  # noqa: BLE001 - nothing about this may stop the site
-        logger.warning("The list of device makers couldn't be updated: %s", type(error).__name__)
-        return False

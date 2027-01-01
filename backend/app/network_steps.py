@@ -21,7 +21,10 @@ CHECKLISTS = {
     "storage": ("update", "password"), "extender": ("update", "password"),
 }
 
-KEYS = frozenset(NOT_MINE).union(*CHECKLISTS.values())
+# "I've updated it", about a known weakness: any device can have one (weaknesses.py).
+UPDATED = "known"
+
+KEYS = frozenset({UPDATED, *NOT_MINE}).union(*CHECKLISTS.values())
 
 
 def checklist(kind: str, is_router: bool) -> tuple[str, ...]:

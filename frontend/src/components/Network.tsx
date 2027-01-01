@@ -191,7 +191,8 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     else if (key === 'checklists' && device) {
       setProtecting(device.id)
       focusSoon(`protect-${device.id}`)
-    } else showTask(key)
+    } else if (key === 'known') focusSoon(`weakness-${device?.id}`, 'network-yours')
+    else showTask(key)
   }
 
   // The first scan just finished: say so where a keyboard or screen reader is.
