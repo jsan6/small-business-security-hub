@@ -1109,6 +1109,21 @@ class NetworkDevice(WorkspaceScoped, Base):
     )
 
 
+class NetworkScore(WorkspaceScoped, Base):
+    """The network score at a point in time (network_score.py). A row only when it changes."""
+
+    __tablename__ = "network_scores"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+    # Empty: too little was checked for a number.
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # How many checks it's based on.
+    checked: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class SignupLink(Base):
     """A one-time link from the server's admin that lets someone create an
     account in a new workspace of their own (SIGNUP_MODE=invite).

@@ -9,6 +9,9 @@ export interface RouterSteps {
   wifi: string[]
   admin: string[]
   update: string[]
+  /** WPA2 or WPA3. */
+  security: string[]
+  guest: string[]
 }
 
 export interface RouterBrand {
@@ -44,6 +47,16 @@ const GENERAL: RouterSteps = {
     'Install the update if there is one, and turn on automatic updates if it offers them.',
     'The Wi-Fi goes off for a few minutes while it updates.',
   ],
+  security: [
+    'Open your router’s app or settings page and find “Wi-Fi” or “Wireless”, then “Security”.',
+    'Choose WPA3, or “WPA2/WPA3” if you have older devices. WPA2 alone (often “WPA2-PSK [AES]”) is fine too.',
+    'Does it say WEP, WPA or “Open”? Change it. Something very old may not connect any more after that.',
+  ],
+  guest: [
+    'Open your router’s app or settings page and look for “Guest network” or “Guest Wi-Fi”.',
+    'Turn it on, and give it a name and password of its own.',
+    'Leave off anything that lets guests see your other devices. It’s often called “access to local network”.',
+  ],
 }
 
 const NETGEAR: RouterSteps = {
@@ -70,6 +83,16 @@ const NETGEAR: RouterSteps = {
     'In the Nighthawk app: open the menu and look for Router Settings, then Check for Updates.',
     'Or in a browser: open routerlogin.net, choose Advanced, Administration, then Router Update or Firmware Update, and Check.',
     'A modem and router in one box may get its updates from your internet company instead.',
+  ],
+  security: [
+    'Open routerlogin.net in a browser, sign in, and choose Wireless.',
+    'Under Security Options choose WPA3, or WPA2-PSK [AES]. Do this for each Wi-Fi name, then Apply.',
+    'Does it say WEP, WPA or “None”? Change it. Something very old may not connect any more after that.',
+  ],
+  guest: [
+    'In the Nighthawk app: tap Guest WiFi, and turn it on. Or open routerlogin.net and choose Guest Network.',
+    'Give it a name and password of its own.',
+    'Leave “Allow guests to see each other and access my local network” off.',
   ],
 }
 
