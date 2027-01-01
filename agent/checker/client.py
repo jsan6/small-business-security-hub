@@ -1,12 +1,15 @@
 """Talking to Security Hub: pairing this device, sending reports, and keeping its token.
 
-Only two kinds of request are made, both POSTs to the address given when
-pairing: /api/devices/pair and /api/devices/reports. Nothing else is sent, and
-what's sent is exactly the report the checker prints without --pretty.
+Requests only ever go to the address given when pairing. Without network
+scanning there are two kinds, both POSTs: /api/devices/pair and
+/api/devices/reports, and what's sent is exactly the report the checker prints
+without --pretty. Turning on network scanning adds two more, which
+network_run.py describes.
 
 The device token lives in the macOS Keychain, as one generic password item
 (service "Security Hub device checker", account = the server address). That
-item is the only thing the checker ever stores, and only when you pair.
+item is the only thing the checker stores unless you turn on network scanning
+(network_home.py), and only when you pair.
 """
 
 from __future__ import annotations
