@@ -37,7 +37,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | PATCH / DELETE | `/network` | Change the answers about the network (`answers`: `router`, `extenders`, `guest`, `count`, `types`, all optional, plus `asked` once someone has been through the questions or skipped them) or the Mac that scans (`device_id`); or turn scanning off and delete everything it found |
 | POST | `/network/devices/answers` | "Do you recognize this device?": `{ids, answer: "mine" \| "not_mine" \| "not_sure" \| null}` |
 | POST | `/network/devices/assets` | `{ids}`: mark several as yours and add them to Asset Inventory. Leaves out any with the same name as something on another page, and any we know nothing about |
-| PATCH | `/network/devices/{id}` | `{name?, kind?, asset_id?, computer_id?, phone_id?, steps?}` |
+| PATCH | `/network/devices/{id}` | `{name?, kind?, asset_id?, computer_id?, phone_id?, steps?}`. `steps` is `{step: true \| false}`; which steps a type of device gets is its `checklist` on the page |
 | POST | `/network/devices/people` | "Whose is it?": `{ids, whose: {kind: "member" \| "name", id} \| null}` |
 | POST | `/network/people` | A simple name to give devices to: `{name, ids?}`. At most 30, all different (409) |
 | PATCH / DELETE | `/network/people/{id}` | Rename it, or take it away; its devices stay |

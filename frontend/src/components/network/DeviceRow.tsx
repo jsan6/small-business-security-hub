@@ -5,7 +5,9 @@ import {
   changeDevice, joinDevices, type Answer, type DeviceChange, type NetworkDevice, type NetworkPage, type NetworkPerson, type Place,
 } from '../../services/network'
 import { KINDS, kindOf, kindText } from '../../data/deviceKinds'
+import { nextFor } from '../../data/networkSteps'
 import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type Actions } from './ui'
+import Protect, { ProtectButton } from './Protect'
 import Whose from './Whose'
 
 const PAGES: Record<Place, string> = { asset: 'in Asset Inventory', computer: 'on your Devices page', phone: 'on your Devices page' }
@@ -141,6 +143,8 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
   const [open, setOpen] = useState(false)
   const { Icon } = kindOf(device.kind)
   const panelId = useId()
+  const [protecting, setProtecting] = useState(false)
+  const protectId = useId()
   const link = linked(device)
   const owner = people.find((person) => person.kind === device.whose?.kind && person.id === device.whose.id)
   const page = device.asset ? PAGES.asset : PAGES.computer
@@ -198,8 +202,19 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
             </div>
           )}
           {giving && !device.unreadable && <Whose device={device} people={people} actions={actions} inRow />}
+          {!giving && !onChoose && (
+            <ProtectButton
+              device={device}
+              open={protecting}
+              controls={protectId}
+              onClick={() => {
+                setProtecting(!protecting)
+                if (!protecting) focusSoon(`protect-${device.id}`)
+              }}
+            />
+          )}
           {!giving && device.answer === 'mine' && !link && !device.maybe && !device.unreadable && (
-            <button type="button" onClick={() => actions.addAsset(device)} aria-label={`Add ${device.called} to my devices`} className={secondaryButton}>
+            <button type="button" onClick={() => actions.addAsset(device)} aria-label={`Add ${device.called} to my devices`} className={nextFor(device) ? linkButton : secondaryButton}>
               Add to my devices
             </button>
           )}
@@ -250,6 +265,20 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
           )}
         </div>
       )}
+
+      <div id={protectId} className="md:ml-[3.25rem]">
+        {protecting && !giving && (
+          <Protect
+            device={device}
+            devices={devices}
+            actions={actions}
+            onClose={() => {
+              setProtecting(false)
+              focusSoon(`device-${device.id}`)
+            }}
+          />
+        )}
+      </div>
 
       <div id={panelId} className="md:ml-[3.25rem]">
         {open && (

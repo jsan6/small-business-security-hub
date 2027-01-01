@@ -482,7 +482,8 @@ The **Network** page shows what's connected to your home or office network, asks
 2. **First scan.** It takes about half a minute once the Mac picks it up, which can take 2 minutes. If macOS asks whether **Python** may find devices on your local network, click **Allow**: that's the checker. Missed it? System Settings > Privacy & Security > Local Network > Python.
 3. **Five short questions while you wait.** Your router's brand, an extender or mesh, a guest network, about how many devices, and which kinds. Skip any or all of them, and change them later. The page then says things like "Found 18 of about 25" or "You said you have a game console, but we didn't see one", with what to try.
 4. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week. Cameras and doorbells are asked about first.
-5. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
+5. **Protect it.** Each device that's yours has one next step. A computer: install the checker on it. A phone or tablet: run the phone check. A camera, TV, speaker, plug or printer: a short checklist, such as updating it and giving its account a password of its own. Security Hub shows the way; you do the steps on the device or in its app, and mark them as done.
+6. **Whose is it?** Optional. Under **Yours**, choose **By person** and give devices to someone who signs in here, or to a simple name like "Kids" or "Guests". You can also look **By type** or **By connection** (what's behind an extender).
 
 | | |
 |---|---|
