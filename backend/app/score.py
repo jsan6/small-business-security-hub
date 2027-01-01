@@ -71,6 +71,14 @@ PERSONAL_CONTROL_KEYS = (
 )
 
 # The checklist for each workspace profile (see workspace.py).
+# Answers that go out of date by themselves, so the check-up asks about them again.
+# Repeated in frontend/src/data/controls.ts; tests/test_score.py checks they match.
+CHECK_UP_DAYS = 90
+CHECK_UP_KEYS = (
+    "AC-03", "AC-04", "DV-01", "DV-02", "DV-03", "DP-01", "DP-02", "DP-03", "NW-01", "IR-01", "VC-01", "VC-02",
+    "PA-04", "PD-01", "PD-02", "PD-04", "PB-01", "PB-02", "PB-03", "PS-02", "PH-03", "PR-02",
+)
+
 BASELINES = {"business": BUSINESS_CONTROL_KEYS, "personal": PERSONAL_CONTROL_KEYS}
 
 CONTROLS_MAX = 60
