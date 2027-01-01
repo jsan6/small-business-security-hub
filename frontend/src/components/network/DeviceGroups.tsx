@@ -47,7 +47,8 @@ export function Cameras({ waiting, devices, people, actions, onAnswer }: Lists) 
 }
 
 /** "Do you recognize these devices?" One by one, or several at once. */
-export function ToLookAt({ waiting, devices, people, actions, onAnswer, others }: Lists & {
+export function ToLookAt({ waiting, devices, people, actions, onAnswer, others, onGuide }: Lists & {
+  onGuide?: () => void
   /** There's a question about cameras above this one. */
   others: boolean
 }) {
@@ -97,7 +98,7 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others }
           <button type="button" onClick={() => setSeveral(true)} className={secondaryButton}>Choose several</button>
         )}
       </div>
-      <FindOut unknown={waiting.filter((device) => device.kind === 'unknown' && !device.unreadable)} />
+      <FindOut unknown={waiting.filter((device) => device.kind === 'unknown' && !device.unreadable)} onGuide={onGuide} />
       {several && (
         <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-[#0d1524] p-3">
           <p role="status" className="text-sm text-slate-200">{chosen.length} chosen</p>
@@ -147,10 +148,11 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others }
 }
 
 /** One part of the list, with its own heading. Nothing if it's empty. */
-export function Group({ id, title, note, devices, all, people, actions, onAnswer }: {
+export function Group({ id, title, note, onGuide, devices, all, people, actions, onAnswer }: {
   id: string
   title: string
   note?: string
+  onGuide?: () => void
   devices: NetworkDevice[]
   all: NetworkDevice[]
   people: NetworkPerson[]
@@ -163,6 +165,7 @@ export function Group({ id, title, note, devices, all, people, actions, onAnswer
       <div className="mb-3">
         <h2 id={id} tabIndex={-1} className={heading}>{title} ({devices.length})</h2>
         {note && <p className="mt-1 max-w-2xl text-sm text-slate-400">{note}</p>}
+        {onGuide && <button type="button" onClick={onGuide} className={`mt-2 ${linkButton}`}>Find out which is which, step by step</button>}
       </div>
       <ul className={listClass}>
         {[...devices].sort(byName)

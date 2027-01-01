@@ -8,6 +8,7 @@ import {
 import { kindOf } from '../data/deviceKinds'
 import { NETWORK_WORDS } from '../data/networkWords'
 import { matching } from '../utils/findDevices'
+import { saveHunt, savedHunt, startHunt, stillGoing, type Hunt } from '../utils/whichDevice'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
@@ -23,6 +24,7 @@ import RouterCard from './network/RouterCard'
 import ScanStatus from './network/ScanStatus'
 import ScoreCard from './network/ScoreCard'
 import Start from './network/Start'
+import WhichDevice from './network/WhichDevice'
 import Yours from './network/Yours'
 import SetupGuide from './SetupGuide'
 import { guideForKind } from '../data/setupGuides'
@@ -126,6 +128,9 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const [typed, setTyped] = useState('')
   // Going through the questions again.
   const [editing, setEditing] = useState(false)
+  // "Which device is this?": how far that is.
+  const [hunt, setHunt] = useState<Hunt | null>(savedHunt)
+  useEffect(() => saveHunt(hunt), [hunt])
 
   const change = useCallback(async (work: () => Promise<NetworkPage>, failed: string) => {
     setError('')
@@ -247,6 +252,14 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const mine = rest.filter((device) => device.answer === 'mine')
   const shared = { people: page?.people ?? [], actions, onAnswer: answer }
 
+  const hunting = hunt && page && stillGoing(hunt, page, receivedAt) ? hunt : null
+  const guide = () => {
+    if (!page) return
+    setNotice(null)
+    setHunt(startHunt(page, Date.now()))
+    focusSoon('which-heading')
+  }
+
   const bought = devices.find((device) => device.id === settingUp)
   const shown = devices.find((device) => device.id === passport)
   if (shown) {
@@ -290,6 +303,32 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
             onScan={(home) => void doing(() => scanNow(home), 'The scan couldn’t be started. Try again.')}
             onChooseMac={(deviceId) => void doing(() => saveNetwork({ device_id: deviceId }), 'That Mac couldn’t be chosen. Try again.')}
           />
+          {hunting && (
+            <WhichDevice
+              hunt={hunting}
+              page={page}
+              receivedAt={receivedAt}
+              busy={busy}
+              onScan={() => void doing(() => scanNow(), 'The scan couldn’t be started. Try again.').then((saved) => {
+                if (saved?.scan) setHunt({ ...hunting, scan: saved.scan.id })
+              })}
+              onStage={(among) => setHunt({ ...hunting, stage: 'on', among, scan: null })}
+              onAgain={guide}
+              onName={(device, name) => void doing(async () => {
+                const named = await changeDevice(device.id, { name })
+                return device.answer === 'mine' ? named : answerDevices([device.id], 'mine')
+              }, 'The name couldn’t be saved. Try again.').then((saved) => {
+                if (!saved) return
+                setHunt(null)
+                setNotice({ text: `Saved as ${name}. ${hunting.stage === 'off' ? 'You can turn it on again.' : ''}`.trim() })
+                focusSoon('network-questions', 'network-heading')
+              })}
+              onStop={() => {
+                setHunt(null)
+                focusSoon('network-questions', 'network-heading')
+              }}
+            />
+          )}
           {questions && (
             <Questions
               answers={page.answers}
@@ -322,12 +361,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
                 <NotMine key={device.id} device={device} answers={page.answers} actions={actions} onUndo={() => void answer([device], null)} />
               ))}
               {cameras.length > 0 && <Cameras waiting={cameras} devices={devices} {...shared} />}
-              {others.length > 0 && <ToLookAt waiting={others} devices={devices} {...shared} others={cameras.length > 0} />}
+              {others.length > 0 && <ToLookAt waiting={others} devices={devices} {...shared} others={cameras.length > 0} onGuide={hunting ? undefined : guide} />}
               <Yours here={mine.filter((device) => device.here)} away={mine.filter((device) => !device.here)} protecting={protecting} all={devices} searching={Boolean(typed.trim())} {...shared} />
               <Group
                 id="network-not-sure"
                 title="Not sure yet"
                 note="We’ll ask again in a week. To find out sooner: turn something off, scan again, and see what’s gone."
+                onGuide={hunting || others.length ? undefined : guide}
                 devices={rest.filter((device) => device.answer === 'not_sure')}
                 all={devices} {...shared}
               />

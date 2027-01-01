@@ -343,7 +343,7 @@ You can also say what should be open ("this server: only 443"). Anything else op
 
 In the first real tests, 10 of 16 devices stayed "Unknown" (11 of 17 in a later one). 9 of those 10 announce nothing at all and have no name, so better guessing can't help them. The IEEE list would name the maker of about 3. Five are behind an extender that hides even that. So these two matter more than any other improvement: checking the IEEE list's terms, and this:
 
-- *"Which one is this?"* Turn a device off, scan again, and the page says which one went away. #123 explains how to do this by hand. Guided, the page would remember who was there before and ask "Was it this one?". **The best next idea here.**
+- *"Which one is this?"* Turn a device off, scan again, and the page says which one went away. #123 explains how to do this by hand. **Built, guided:** the page remembers which ones were there, and says what went away or came back. Phones, tablets, watches and computers are only counted, as everywhere. An *unknown* device is named here, because finding out which one that is, is what the person asked for. It needs nothing new on the server.
 - *Ask at home:* send "Is this yours?" about one device to someone in your workspace, who answers yes or no. Goes well with "Ask someone" (#87).
 - *New phone, or the same one?* When a private address disappears and a similar device appears the same day, offer "Same device as...". You confirm.
 
