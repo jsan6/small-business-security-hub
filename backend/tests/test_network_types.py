@@ -193,3 +193,26 @@ def test_a_bad_download_keeps_the_old_list(listed, monkeypatch, answer):
     assert makers.update(fetch, now=now) is False and makers.maker("00:00:5e:12:34:56") == "Example Widgets"
     assert makers.update(fetch, now=now + 3600) is False and len(tries) == 1   # and not again until tomorrow
     assert makers.update(fetch, now=now + 25 * 3600) is False and len(tries) == 2
+
+
+@pytest.mark.parametrize("name, kind, maker, called", [
+    ("Kitchen TV", "tv", "Samsung", "Kitchen TV"), (None, "camera", "Arlo Technologies, Inc.", "Arlo camera"),
+    (None, "tv", "LG Electronics", "LG TV"), (None, "extender", "NETGEAR", "NETGEAR Wi-Fi extender"),
+    (None, "printer", None, "Printer"), (None, "unknown", "Espressif Inc.", "Unknown device by Espressif"),
+    (None, "unknown", None, "Unknown device"), (None, "other", "Tuya", "Tuya device"), (None, "other", None, "Smart home device"), (None, "camera", "Inc.", "Camera"),
+])
+def test_what_to_call_it(name, kind, maker, called):
+    assert network_types.called(name, kind, maker) == called
+
+
+@pytest.mark.parametrize("kind, words, wanted", [
+    ("computer", "Sam's MacBook Air", "Laptop"), ("computer", "Study iMac", "Desktop"), ("router", "", "Network Equipment"),
+    ("watch", "", "Mobile Device"), ("tablet", "", "Tablet"), ("printer", "", "Printer"), ("camera", "", "Other"),
+])
+def test_what_asset_inventory_calls_it(kind, words, wanted):
+    assert network_types.asset_type(kind, words) == wanted
+
+
+def test_one_with_the_checker_is_a_computer():
+    assert guess({}, has_checker=True) == network_types.Guess("computer", "It has the checker", True)
+    assert guess({"names": ["Games console"]}).kind == "console"

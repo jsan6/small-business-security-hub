@@ -472,6 +472,26 @@ python -m app.manage show-emails
 - **To one plain address.** An address with a comma, bracket, quote, space or line break is refused, because a mail program could read it as a second address. An older account with such an address can still sign in, but gets no email.
 - **Nothing an email says is logged**, nor who it was for, nor the mail login.
 
+## Network
+
+The **Network** page shows what's connected to your home or office network, asks "Do you recognize this device?", and gives one next step at a time. Only owners see it.
+
+**What you need:** a Mac on that network with the checker (Devices page). The Network page gives you one command to paste on it. Windows PCs can't scan yet.
+
+1. **Say it's yours.** Only scan a network you own or are allowed to scan. The Mac remembers this network and never scans another one.
+2. **First scan.** It takes about half a minute once the Mac picks it up, which can take 2 minutes. If macOS asks whether **Python** may find devices on your local network, click **Allow**: that's the checker. Missed it? System Settings > Privacy & Security > Local Network > Python.
+3. **Answer for each device.** *Yes, mine* offers to add it to Asset Inventory. *No* walks you through blocking it, changing the Wi-Fi password and reconnecting your own devices. *Not sure* asks again in a week.
+
+| | |
+|---|---|
+| How often | When you choose **Scan now** (at most every 5 minutes), and every 6 hours while the Mac is awake and there |
+| What it sends to your devices | One empty message to each address, twice, and questions like "are you a printer?". No passwords, no sign-ins, and it doesn't read traffic |
+| What it can miss | Devices that are asleep, or on a guest network. Your router's own list is the best second opinion |
+| Listed twice | Phones change their address now and then. Open Details and choose **Same device as…** |
+| What's kept | Addresses and names, encrypted. A device not seen for 90 days is removed. **Turn off network scanning** deletes everything |
+
+To try the page without touching your installed checker: `python3 agent/try_network.py` against a throwaway test copy (its first lines explain how).
+
 ## Phones and tablets
 
 Phones and tablets can't run the checker (iOS doesn't let an app read these settings, and Android only does with device-management permissions), so they're **self-checked**: on the Devices page, **Add a phone or tablet**, then **Check now** walks through one setting at a time with the steps for that platform, and each is answered **Done**, **Not yet** or **Not sure**. Nothing is read from the device. Results are always labelled "Self-checked" with the date and who answered, never as verified.

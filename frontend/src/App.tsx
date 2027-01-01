@@ -19,6 +19,7 @@ import {
   Menu,
   MessageSquare,
   Monitor,
+  Network as NetworkIcon,
   Plus,
   RefreshCw,
   Search,
@@ -60,7 +61,7 @@ import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWork
 import Later from './components/Later'
 import LoadError from './components/LoadError'
 import {
-  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Remediation, Reports, RiskRegister,
+  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Network, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
 } from './utils/parts'
 import { useLoading } from './utils/useLoading'
@@ -68,6 +69,7 @@ import { useStartAtTop } from './utils/useStartAtTop'
 
 const navigation = [
   { label: 'Overview', icon: LayoutDashboard },
+  { label: 'Network', icon: NetworkIcon, ownerOnly: true },
   { label: 'Asset Inventory', icon: Monitor },
   { label: 'Devices', icon: Laptop },
   { label: 'Domain check', icon: Globe },
@@ -105,7 +107,7 @@ const emptyForm: AssetPayload = {
 /** These pages have their own big heading, so the bar above isn't a second one. */
 const OWN_HEADING = new Set([
   'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
-  'I think I got hacked',
+  'I think I got hacked', 'Network',
 ])
 
 function hasMoreDetails(asset: Asset | null) {
@@ -375,6 +377,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingAsset, setEditingAsset] = useState<Asset | null>(null)
   const [formData, setFormData] = useState<AssetPayload>(emptyForm)
+  // For whoever opened the form from another page: told the new asset's number once it's saved.
+  const afterCreate = useRef<((assetId: number) => Promise<void>) | undefined>(undefined)
 
   function loadData() {
     setRefreshKey((value) => value + 1)
@@ -410,13 +414,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     onSignedOut()
   }
 
-  function openNewAsset() {
+  function openAssetForm(fill?: Partial<AssetPayload>, saved?: (assetId: number) => Promise<void>) {
+    afterCreate.current = saved
     setEditingAsset(null)
-    setFormData({ ...emptyForm })
+    setFormData({ ...emptyForm, ...fill })
     setError('')
     setSuccess('')
     setModalOpen(true)
   }
+
+  const openNewAsset = () => openAssetForm()
 
   function openEditAsset(asset: Asset) {
     setEditingAsset(asset)
@@ -466,8 +473,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         await updateAsset(editingAsset.id, payload)
         setSuccess(say('Asset updated successfully.', 'Saved.'))
       } else {
-        await createAsset(payload)
-        setSuccess(say('Asset created successfully.', 'Added to your list.'))
+        const created = await createAsset(payload)
+        // Another page that opened the form says so itself, once it has linked the two.
+        if (afterCreate.current) await afterCreate.current(created.id)
+        else setSuccess(say('Asset created successfully.', 'Added to your list.'))
       }
 
       setModalOpen(false)
@@ -1027,6 +1036,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 onListed={() => void loadData()}
               />
             )}
+
+            {/* Network (owners only) */}
+            {activePage === 'Network' && user.role === 'owner' && <Network onAddAsset={openAssetForm} />}
 
             {/* Domain check */}
             {activePage === 'Domain check' && <DomainCheck user={user} />}

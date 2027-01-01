@@ -1,0 +1,349 @@
+// The Network page: nothing is scanned without a yes, every state says what to
+// do, and each answer saves what it says. In a real browser, on the built app:
+// npm run build && npm run test:pages
+import assert from 'node:assert/strict'
+import { after, before, describe, test } from 'node:test'
+import { startBrowser, startSite, type Page, type Site } from './browser.ts'
+
+let browser: Awaited<ReturnType<typeof startBrowser>>
+before(async () => {
+  browser = await startBrowser()
+})
+after(() => browser?.stop())
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Network = any
+
+async function onNetwork(prepare: (page: Network, site: Site) => void, check: (page: Page, site: Site, network: Network) => Promise<void>) {
+  const site = await startSite()
+  const network = site.answers['/network']
+  site.answers['/workspace'].profile = 'personal'
+  prepare(network, site)
+  // Every change answers with the whole page.
+  for (const change of ['POST /network/agree', 'POST /network/scans', 'PATCH /network', 'POST /network/devices/answers', 'POST /network/devices/assets',
+    ...network.devices.flatMap((device: Network) => [`PATCH /network/devices/${device.id}`, `POST /network/devices/${device.id}/join`])]) {
+    site.answers[change] ??= network
+  }
+  const page = await browser.newPage()
+  try {
+    await page.open(site.url)
+    // The page only asks for news while its tab is in sight, and at once when someone comes back to it.
+    // Each test opens a tab in front of the others, so: this one is always in sight.
+    await page.until('the app', () => page.run(`Boolean(document.querySelector('aside'))`))
+    await page.run(`{ Object.defineProperty(document, 'visibilityState', { get: () => window.hiddenNow ? 'hidden' : 'visible' })
+      window.addEventListener('visibilitychange', (event) => window.comeBack || event.stopImmediatePropagation(), true) }`)
+    await page.click('Network', 'aside')
+    await check(page, site, network)
+  } finally {
+    await page.close()
+    site.stop()
+  }
+}
+
+const notAgreed = (network: Network) => Object.assign(network, { agreed_at: null, device_id: null, scan: null, last_done: null, devices: [] })
+const device = (network: Network, name: string | null) => network.devices.find((item: Network) => item.name === name)
+const row = (name: string) => `[...document.querySelectorAll('main li')].find((item) => item.querySelector('h3')?.innerText === ${JSON.stringify(name)})`
+const inRow = (page: Page, name: string, button: string) =>
+  page.run(`[...${row(name)}.querySelectorAll('button')].find((item) => item.innerText.trim() === ${JSON.stringify(button)}).click()`)
+const sentTo = (site: Site, to: string) => site.sent.filter((item) => item.to === to).map((item) => item.body)
+const focused = (page: Page) => page.run<string>('document.activeElement.id')
+
+describe('Network, before anything works', { concurrency: 4 }, () => {
+  test('without a Mac: says why, and gives a command that also turns scanning on', () => onNetwork((network) => {
+    notAgreed(network).macs = []
+  }, async (page, site) => {
+    await page.shows('You need a Mac for this')
+    assert.ok(!site.asked.includes('/devices/pairing-codes'), 'a code was made before anyone asked')
+    await page.click('I have a Mac')
+    await page.shows('Copy command')
+    assert.equal(site.asked.filter((path) => path === '/devices/install-command').length, 1)
+  }))
+
+  test('with only Windows PCs: says it’s Macs for now, and offers adding by hand', () => onNetwork((network) => {
+    Object.assign(notAgreed(network), { macs: [], windows_computers: 2 })
+  }, async (page) => {
+    await page.shows('Your Windows PCs can’t do this yet. It’s planned.')
+    await page.click('Add devices by hand')
+    await page.shows('Add something you own')
+  }))
+
+  test('with a Mac that can’t scan yet: its own command, and the page goes on by itself', () => onNetwork((network, site) => {
+    notAgreed(network).macs[0].on = false
+    site.answers['/devices/1/update-command'] = (asked: URLSearchParams) => ({ ...site.answers['/devices/install-command'], command: `made with network=${asked.get('network')}` })
+  }, async (page, _site, network) => {
+    await page.shows('made with network=true')
+    await page.shows('Allow')
+    network.macs[0].on = true
+    await page.shows('Is this your network?')
+    await page.until('focus on it', async () => (await focused(page)) === 'network-consent')
+  }))
+
+  test('nothing is asked for until the box is ticked', () => onNetwork(notAgreed, async (page, site) => {
+    await page.shows('Only scan a network you own or are allowed to scan.')
+    await page.click('This is my home network')
+    await page.shows('Tick the box first')
+    assert.deepEqual(site.sent.filter((item) => item.to.includes('/network')), [])
+    await page.run(`document.querySelector('main input[type=checkbox]').click()`)
+    await page.click('This is my home network')
+    await page.until('the request', async () => sentTo(site, 'POST /network/agree').length === 1)
+    assert.deepEqual(sentTo(site, 'POST /network/agree'), [{ this_is_mine: true, device_id: 1 }])
+  }))
+
+  test('at work it says office network', () => onNetwork((network, site) => {
+    notAgreed(network)
+    site.answers['/workspace'].profile = 'business'
+  }, async (page) => {
+    await page.shows('This is our office network')
+    assert.doesNotMatch(await page.text(), /home (network|Wi-Fi)/)
+  }))
+
+  test('members don’t see the page', async () => {
+    const site = await startSite()
+    site.answers['/auth/status'].user = { ...site.answers['/auth/status'].user, role: 'member', is_admin: false }
+    const page = await browser.newPage()
+    try {
+      await page.open(site.url)
+      await page.shows('Getting started')
+      assert.equal(await page.run(`[...document.querySelectorAll('aside button')].some((item) => item.innerText.trim() === 'Network')`), false)
+      assert.ok(!site.asked.includes('/network'))
+    } finally {
+      await page.close()
+      site.stop()
+    }
+  })
+
+  test('when it can’t be loaded it says so, and never shows an empty network', () => onNetwork((_network, site) => {
+    site.failing.set('/network', 'error')
+  }, async (page, site) => {
+    await page.shows('Try again')
+    assert.doesNotMatch(await page.text(), /0 devices|You need a Mac/)
+    site.failing.clear()
+    await page.click('Try again')
+    await page.shows('6 devices. 4 you haven’t looked at yet.')
+  }))
+})
+
+describe('Network, how a scan goes', { concurrency: 4 }, () => {
+  const problem = (name: string) => (network: Network) => {
+    network.scan = { ...network.scan, id: 2, state: 'problem', problem: name }
+  }
+  for (const [name, says, does] of [
+    ['not_home', 'Your Mac wasn’t on your home network, so it didn’t scan.', 'A new router or an extender'],
+    ['vpn', 'A VPN is on, so your Mac didn’t scan.', 'Turn the VPN off'],
+    ['no_permission', 'macOS didn’t let the checker look for devices.', 'Privacy & Security, then Local Network'],
+    ['no_answer', 'Your Mac didn’t answer.', 'Wake it up'],
+    ['offline', 'isn’t connected to a network it can scan', 'Connect it to your Wi-Fi'],
+    ['moved', 'Your Mac changed networks during the scan.', 'thrown away'],
+  ]) {
+    test(`${name}: says what happened and what to do, and keeps the last list`, () => onNetwork(problem(name), async (page) => {
+      await page.shows(says)
+      await page.shows(does)
+      await page.shows('What’s below is from the scan')
+      await page.shows('Garage camera')
+    }))
+  }
+
+  test('“My Mac is on your home network” adds this network; Scan now doesn’t', () => onNetwork(problem('not_home'), async (page, site) => {
+    await page.click('My Mac is on your home network')
+    await page.until('the request', async () => sentTo(site, 'POST /network/scans').length === 1)
+    await page.click('Scan now')
+    await page.until('the other request', async () => sentTo(site, 'POST /network/scans').length === 2)
+    assert.deepEqual(sentTo(site, 'POST /network/scans'), [{ this_is_home: true }, { this_is_home: false }])
+  }))
+
+  test('while macOS asks: click Allow, and where to find it', () => onNetwork((network) => {
+    network.scan = { ...network.scan, state: 'running', problem: 'asking' }
+    network.last_done = null
+    network.devices = []
+  }, async (page) => {
+    await page.shows('Click Allow on Study Mac')
+    await page.shows('Python')
+  }))
+
+  test('a Mac that’s asleep: wake it up', () => onNetwork((network) => {
+    network.scan = { ...network.scan, state: 'waiting' }
+    network.macs[0].listening = false
+  }, (page) => page.shows('Wake up Study Mac')))
+
+  test('the first scan shows devices as they’re found, then the summary', () => onNetwork((network) => {
+    network.later = network.last_done
+    network.scan = { ...network.scan, state: 'running', found: 6 }
+    network.last_done = null
+  }, async (page, _site, network) => {
+    await page.shows('6 devices so far')
+    await page.shows('Asking what it is…')
+    assert.doesNotMatch(await page.text(), /Do you recognize/)
+    network.scan = network.last_done = network.later
+    await page.shows('6 devices. 4 you haven’t looked at yet.')
+  }))
+
+  test('in a tab nobody’s looking at, it doesn’t keep asking', () => onNetwork(notAgreed, async (page, site) => {
+    await page.shows('Is this your network?')
+    await page.run('window.hiddenNow = true')
+    await new Promise((done) => setTimeout(done, 200)) // one may be on its way
+    const before = site.asked.length
+    await new Promise((done) => setTimeout(done, 4000)) // it asks every 3 seconds here
+    assert.equal(site.asked.length, before)
+  }))
+
+  test('back on this tab, it’s up to date at once', () => onNetwork(() => {}, async (page, _site, network) => {
+    await page.shows('Garage camera')
+    device(network, 'Garage camera').called = 'Shed camera'
+    await page.run(`window.comeBack = true; document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))`)
+    await page.shows('Shed camera')
+  }))
+
+  test('no Scan now for a while after a scan', () => onNetwork((network) => {
+    network.ask_again_in = 240
+  }, async (page) => {
+    await page.shows('Again in 4 minutes')
+    assert.equal(await page.run(`[...document.querySelectorAll('main button')].find((item) => item.innerText === 'Scan now').disabled`), true)
+  }))
+
+  test('only the router and the Mac: the usual reasons', () => onNetwork((network) => {
+    network.devices = network.devices.slice(0, 2)
+  }, async (page) => {
+    await page.shows('guest network')
+    await page.shows('client isolation')
+  }))
+})
+
+describe('Network, each device', { concurrency: 4 }, () => {
+  test('a guess reads as a guess, and says why', () => onNetwork(() => {}, async (page) => {
+    await page.shows('Probably a camera')
+    assert.match(await page.run<string>(`${row('Kitchen speaker')}.innerText`), /\nSpeaker · Example/)
+    await page.click('Details of Garage camera')
+    await page.shows('Its name sounds like it.')
+  }))
+
+  test('Yes saves it, goes to the next one, and can be undone', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.shows('Garage camera')
+    site.answers['POST /network/devices/answers'] = {
+      ...network, devices: network.devices.map((item: Network) => (item.name === 'Garage camera' ? { ...item, answer: 'mine', ask: false } : item)),
+    }
+    await inRow(page, 'Garage camera', 'Yes, mine')
+    await page.shows('Garage camera: yours.')
+    await page.until('focus on the next question', async () => (await focused(page)) === 'device-3')
+    // Not saved: never says it is.
+    site.failing.set('/network/devices/answers', 'error')
+    await page.click('Undo')
+    await page.until('the reason', async () => page.run<boolean>(`Boolean(document.querySelector('main [role=alert]')?.innerText)`))
+    assert.doesNotMatch(await page.text(), /Undone/)
+    site.failing.clear()
+    site.answers['POST /network/devices/answers'] = network
+    await page.click('Undo')
+    await page.shows('Undone.')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [4], answer: 'mine' }, { ids: [4], answer: null }, { ids: [4], answer: null }])
+  }))
+
+  test('No leads to the steps, in order, for this router', () => onNetwork((network) => {
+    network.answers = { router: 'netgear' }
+  }, async (page, site, network) => {
+    await page.shows('Garage camera')
+    const unwanted = { ...device(network, 'Garage camera'), answer: 'not_mine', ask: false }
+    const others = network.devices.filter((item: Network) => item.name !== 'Garage camera')
+    network.devices = [...others, unwanted]
+    await inRow(page, 'Garage camera', 'No')
+    await page.shows('Get “Garage camera” off your network')
+    await page.until('focus on the steps', async () => (await focused(page)) === 'not-mine-4')
+    const text = await page.text()
+    assert.ok(text.indexOf('Block it in your router') < text.indexOf('Change your Wi-Fi password'))
+    assert.ok(text.indexOf('Change your Wi-Fi password') < text.indexOf('Reconnect your own devices'))
+    assert.match(text, /Nighthawk/)
+    assert.match(text, /routerlogin\.net/)
+    assert.match(text, /00:00:5E:00:53:04/)
+    unwanted.steps = ['block']
+    await page.click('I’ve done this')
+    await page.shows('blocking alone can be undone by someone who has it')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ steps: { block: true } }])
+  }))
+
+  test('several at once', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.click('Choose several')
+    await page.click('Choose all 4')
+    await page.shows('4 chosen')
+    site.answers['POST /network/devices/assets'] = {
+      ...network, devices: network.devices.map((item: Network) => ({ ...item, answer: 'mine', ask: false, asset: item.name ? { id: item.id, name: item.name } : null })),
+    }
+    await page.click('Mine, and add to my devices')
+    await page.shows('All 4 are marked as yours. 1 isn’t in Asset Inventory yet')
+    assert.deepEqual(sentTo(site, 'POST /network/devices/assets').map((body) => [...body.ids as number[]].sort()), [[3, 4, 5, 6]])
+  }))
+
+  test('Add to my devices opens the form filled in, and links the two', () => onNetwork((network) => {
+    Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false })
+  }, async (page, site) => {
+    site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 77 }
+    await page.click('Add Garage camera to my devices')
+    await page.shows('Add something you own')
+    await page.click('Add')
+    await page.shows('Garage camera is in Asset Inventory, and linked.')
+    const [asset] = sentTo(site, 'POST /assets')
+    assert.equal(asset.name, 'Garage camera')
+    assert.equal(asset.manufacturer, 'Sample Home')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4'), [{ asset_id: 77 }])
+  }))
+
+  test('something with the same name on another page is offered, never joined by itself', () => onNetwork((network) => {
+    device(network, 'Den printer').maybe = { place: 'asset', id: 9, name: 'Den printer' }
+  }, async (page, site) => {
+    await page.shows('“Den printer” is in Asset Inventory too.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/6'), [])
+    await page.click('It’s the same one')
+    await page.shows('Linked.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/6'), [{ asset_id: 9 }])
+  }))
+
+  test('one that can’t be read says so, and isn’t asked about', () => onNetwork((network) => {
+    Object.assign(device(network, null), { unreadable: true })
+  }, async (page) => {
+    await page.shows('Its details can’t be read here')
+    assert.doesNotMatch(await page.run<string>(`${row('Unknown device')}.innerText`), /Yes, mine/)
+  }))
+
+  test('when an answer can’t be saved it says so, and the question stays', () => onNetwork((_network, site) => {
+    site.failing.set('/network/devices/answers', 'dropped')
+  }, async (page) => {
+    await page.shows('Garage camera')
+    await inRow(page, 'Garage camera', 'Yes, mine')
+    await page.until('a message', async () => /couldn’t (be saved|reach)|can't reach|couldn't reach/i.test(await page.text()))
+    assert.match(await page.run<string>(`${row('Garage camera')}.innerText`), /Yes, mine/)
+  }))
+})
+
+describe('Network, the router', { concurrency: 4 }, () => {
+  test('asks once whether the guess is right, then shows that brand’s steps', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.shows('Looks like your router is a Netgear. Is that right?')
+    network.answers = { router: 'netgear' }
+    await page.click('Yes')
+    await page.shows('Your router: Netgear')
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { router: 'netgear' } }])
+    assert.doesNotMatch(await page.text(), /Is that right/)
+    await page.shows('Change its admin password')
+  }))
+
+  test('without a guess it asks, and takes “I don’t know”', () => onNetwork((network) => {
+    network.devices[0].maker = null
+  }, async (page, site, network) => {
+    await page.shows('What brand is your router?')
+    await page.run(`{ const list = document.querySelector('[aria-labelledby=network-router] select')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(list, 'unknown')
+      list.dispatchEvent(new Event('change', { bubbles: true })) }`)
+    network.answers = { router: 'unknown' }
+    await page.click('Save', '[aria-labelledby=network-router]')
+    await page.until('the request', async () => sentTo(site, 'PATCH /network').length === 1)
+    await page.shows('Change its admin password')
+    assert.deepEqual(sentTo(site, 'PATCH /network'), [{ answers: { router: 'unknown' } }])
+  }))
+
+  test('turning it off asks first', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.click('Turn off network scanning')
+    await page.shows('This deletes everything the scans found')
+    assert.ok(!site.asked.slice(-3).includes('DELETE'))
+    site.answers['DELETE /network'] = {}
+    notAgreed(network)
+    await page.click('Turn off and delete')
+    await page.shows('Scanning is off, and what it found is deleted.')
+    await page.shows('Is this your network?')
+  }))
+})

@@ -50,6 +50,7 @@ OWNERS = {
     "POST /network/devices/answers",
     "PATCH /network/devices/{number}",
     "POST /network/devices/{number}/join",
+    "POST /network/devices/assets",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

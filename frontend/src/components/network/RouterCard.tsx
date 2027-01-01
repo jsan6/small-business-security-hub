@@ -1,0 +1,122 @@
+import { useId, useState } from 'react'
+import { ExternalLink, Router as RouterIcon } from 'lucide-react'
+
+import type { NetworkDevice } from '../../services/network'
+import { ROUTERS, guessRouter, hasOwnSteps, routerSteps } from '../../data/routers'
+import { card, heading, linkButton, primaryButton, secondaryButton, selectClass } from './ui'
+
+export function StepList({ steps }: { steps: string[] }) {
+  return (
+    <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-200 marker:text-slate-400">
+      {steps.map((step) => <li key={step}>{step}</li>)}
+    </ol>
+  )
+}
+
+/** The maker's own help, and an honest word about our steps. */
+export function RouterHelp({ brand }: { brand: string | undefined }) {
+  const help = ROUTERS[brand ?? '']?.help
+  return (
+    <p className="mt-2 text-xs text-slate-400">
+      {hasOwnSteps(brand) ? 'Names in the menus can differ a little by model.' : 'These steps fit most routers. Names in the menus differ by brand.'}
+      {help && (
+        <>
+          {' '}
+          <a href={help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-cyan-300 underline">
+            {help.label} <ExternalLink size={12} aria-hidden="true" /><span className="sr-only">(opens a new tab)</span>
+          </a>
+        </>
+      )}
+    </p>
+  )
+}
+
+const TASKS = [
+  { key: 'admin', title: 'Change its admin password', why: 'Whoever knows it can change everything on your network. The factory one is often printed in the manual, for anyone to read.' },
+  { key: 'update', title: 'Update it', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
+  { key: 'list', title: 'See its own list of devices', why: 'It also knows devices that were asleep during our scan. Compare the two.' },
+] as const
+
+function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: (brand: string) => void; busy: boolean }) {
+  const [choosing, setChoosing] = useState(guess === null)
+  const [brand, setBrand] = useState('')
+  const id = useId()
+  return (
+    <div className="mt-3">
+      {guess && !choosing ? (
+        <>
+          <p className="text-sm text-slate-200">Looks like your router is a {ROUTERS[guess].name}. Is that right?</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={() => onSave(guess)} className={primaryButton}>Yes</button>
+            <button type="button" disabled={busy} onClick={() => setChoosing(true)} className={secondaryButton}>No, it’s something else</button>
+            <button type="button" disabled={busy} onClick={() => onSave('unknown')} className={secondaryButton}>I don’t know</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label htmlFor={id} className="block text-sm text-slate-200">
+            What brand is your router? It’s usually on the front or on the sticker underneath.
+          </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <select id={id} value={brand} onChange={(event) => setBrand(event.target.value)} className={selectClass}>
+              <option value="">Choose a brand</option>
+              {Object.entries(ROUTERS).map(([key, item]) => <option key={key} value={key}>{item.name}</option>)}
+            </select>
+            <button type="button" disabled={busy || !brand} onClick={() => onSave(brand)} className={primaryButton}>Save</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** "Your router" comes first: it protects everything behind it. */
+export default function RouterCard({ router, brand, onBrand, busy }: {
+  router: NetworkDevice
+  brand: string | undefined
+  onBrand: (brand: string) => void
+  busy: boolean
+}) {
+  const [changing, setChanging] = useState(false)
+  const steps = routerSteps(brand)
+  const known = brand && ROUTERS[brand]?.looksLike ? ROUTERS[brand].name : null
+  return (
+    <section aria-labelledby="network-router" className={card}>
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-300">
+          <RouterIcon size={20} aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="network-router" tabIndex={-1} className={heading}>Your router{known && `: ${known}`}</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+            Everything here connects to the internet through it, so it’s the best place to start.
+          </p>
+          {!brand || changing ? (
+            <BrandQuestion
+              guess={changing ? null : guessRouter([router.maker, router.model, ...router.announced_names])}
+              busy={busy}
+              onSave={(chosen) => {
+                setChanging(false)
+                onBrand(chosen)
+              }}
+            />
+          ) : (
+            <div className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
+              {TASKS.map((task) => (
+                <details key={task.key} className="group p-3">
+                  <summary className="cursor-pointer text-sm font-medium text-white">{task.title}</summary>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">{task.why}</p>
+                  <StepList steps={steps[task.key]} />
+                  <RouterHelp brand={brand} />
+                </details>
+              ))}
+            </div>
+          )}
+          {brand && !changing && (
+            <button type="button" onClick={() => setChanging(true)} className={`mt-3 ${linkButton}`}>Another router?</button>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
