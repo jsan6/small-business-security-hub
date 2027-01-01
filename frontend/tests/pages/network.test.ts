@@ -46,6 +46,8 @@ const row = (name: string) => `[...document.querySelectorAll('main li')].find((i
 const inRow = (page: Page, name: string, button: string) =>
   page.run(`[...${row(name)}.querySelectorAll('button')].find((item) => item.innerText.trim() === ${JSON.stringify(button)}).click()`)
 const sentTo = (site: Site, to: string) => site.sent.filter((item) => item.to === to).map((item) => item.body)
+/** Everything on screen, except the menu's own "I think I got hacked", which is there on every page. */
+const withoutMenuLink = async (page: Page) => (await page.text()).replace('I think I got hacked', '')
 const focused = (page: Page) => page.run<string>('document.activeElement.id')
 
 describe('Network, before anything works', { concurrency: 4 }, () => {
@@ -763,7 +765,7 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
     // The number only: no maker or model, and not where the visitor came from.
     assert.deepEqual(links, LISTED.map(({ id }) => ({ to: `https://nvd.nist.gov/vuln/detail/${id}`, rel: 'noopener noreferrer' })))
     assert.match(await note(page), /Sample Home X100 Made-Up Vulnerability, listed .*2026/)
-    assert.doesNotMatch(await page.text(), /is affected|is vulnerable|you’ve been|hacked|danger/i)
+    assert.doesNotMatch(await withoutMenuLink(page), /is affected|is vulnerable|you’ve been|hacked|danger/i)
   }))
 
   test('“I’ve updated it” saves that, and the note goes', () => onNetwork((network, site) => {
