@@ -8,6 +8,7 @@ import {
   type User,
 } from '../services/api'
 import { formatDate, type Report } from '../utils/report'
+import { pageName, useWorkspace } from '../workspace'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const SHOWN = 6
@@ -46,6 +47,7 @@ export default function MyTasks({
   onChanged: () => void
   onOpenRemediation: () => void
 }) {
+  const { profile } = useWorkspace()
   const [busyId, setBusyId] = useState<number | null>(null)
   // The task just marked as done, as it was before, so it can be put back.
   const [justDone, setJustDone] = useState<RemediationAction | null>(null)
@@ -114,7 +116,7 @@ export default function MyTasks({
           onClick={onOpenRemediation}
           className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
         >
-          Remediation <ArrowRight size={14} aria-hidden="true" />
+          {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 

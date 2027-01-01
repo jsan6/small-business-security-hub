@@ -9,10 +9,12 @@ import {
 import {
   getAllAssets,
   getAssessments,
+  getOverview,
   getRemediationActions,
   getRisks,
   type Asset,
   type Assessment,
+  type OverviewData,
   type RemediationAction,
   type Risk,
 } from '../services/api'
@@ -24,6 +26,7 @@ import {
   ASSESSMENT_LABELS,
   EVIDENCE_LABELS,
   RISK_STATUS_LABELS,
+  aboutReport,
   buildReport,
   capitalize,
   formatDate,
@@ -31,6 +34,7 @@ import {
   noNextActions,
   reportToMarkdown,
 } from '../utils/report'
+import { CHANGES_NOTE, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
@@ -72,6 +76,7 @@ interface ReportData {
   assessments: Assessment[]
   risks: Risk[]
   actions: RemediationAction[]
+  overview: OverviewData | null
 }
 
 function fetchReportData(): Promise<ReportData> {
@@ -80,11 +85,14 @@ function fetchReportData(): Promise<ReportData> {
     getAssessments(),
     getRisks(),
     getRemediationActions(),
-  ]).then(([assets, assessments, risks, actions]) => ({
+    // Only for "what changed": the report is still worth making without it.
+    getOverview().catch(() => null),
+  ]).then(([assets, assessments, risks, actions, overview]) => ({
     assets,
     assessments,
     risks,
     actions,
+    overview,
   }))
 }
 
@@ -197,7 +205,7 @@ function Muted({ children }: { children: ReactNode }) {
 // -----------------------------------------
 
 export default function Reports() {
-  const { profile, wording, displayName } = useWorkspace()
+  const { profile, wording, displayName, say } = useWorkspace()
   const [data, setData] = useState<ReportData | null>(null)
   const loading = useLoading('Unable to load report data.')
   const { attempt, loaded, failed } = loading
@@ -230,6 +238,12 @@ export default function Reports() {
 
   const today = todayISO()
 
+  const [since, setSince] = useState(() => lastReportDay(today))
+  const changes = useMemo(
+    () => (data && since && since <= today ? changesSince(data, since, profile, say) : null),
+    [data, since, today, profile, say],
+  )
+
   const report = useMemo(
     () => (data ? buildReport({ ...data, today, profile }) : null),
     [data, today, profile],
@@ -251,7 +265,8 @@ export default function Reports() {
     const markdown = reportToMarkdown(report, {
       preparedFor: preparedFor.trim(),
       preparedBy: preparedBy.trim(),
-    })
+    }, changes)
+    rememberReport(today)
     const name = slugify(preparedFor) || 'security'
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -311,7 +326,10 @@ export default function Reports() {
             </button>
 
             <button
-              onClick={() => window.print()}
+              onClick={() => {
+                rememberReport(today)
+                window.print()
+              }}
               disabled={!report}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
             >
@@ -323,10 +341,11 @@ export default function Reports() {
 
         <div className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-for" className="mb-2 block text-sm font-medium text-slate-300">
               Prepared for
             </label>
             <input
+              id="report-for"
               value={preparedFor}
               maxLength={120}
               onChange={(event) => updatePreparedFor(event.target.value)}
@@ -335,16 +354,33 @@ export default function Reports() {
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-by" className="mb-2 block text-sm font-medium text-slate-300">
               Prepared by
             </label>
             <input
+              id="report-by"
               value={preparedBy}
               maxLength={120}
               onChange={(event) => updatePreparedBy(event.target.value)}
               placeholder="Your name or firm"
               className={inputClass}
             />
+          </div>
+          <div>
+            <label htmlFor="report-since" className="mb-2 block text-sm font-medium text-slate-300">
+              Show what changed since (optional)
+            </label>
+            <input
+              id="report-since"
+              type="date"
+              value={since}
+              max={today}
+              onChange={(event) => setSince(event.target.value)}
+              className={`${inputClass} [color-scheme:dark]`}
+            />
+            <p className="mt-2 text-xs leading-5 text-slate-400">
+              Filled in with the day of your last report in this browser. Clear it to leave this out.
+            </p>
           </div>
         </div>
 
@@ -365,9 +401,9 @@ export default function Reports() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
               Security Findings Summary
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
               {preparedFor.trim() || displayName}
-            </h1>
+            </h2>
             <p className="mt-2 text-sm text-slate-600">
               Prepared {formatDate(report.today)}
               {preparedBy.trim() && <> by {preparedBy.trim()}</>}
@@ -375,23 +411,21 @@ export default function Reports() {
           </header>
 
           <p className="mt-6 rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-600 ring-1 ring-inset ring-slate-200">
-            This report summarizes records entered in the Security Hub. It is
-            not a vulnerability scan, an audit, or a compliance certification.
-            Statuses are self-reported unless evidence is marked "Reviewed".
+            {aboutReport(say)}
           </p>
 
           {/* Summary */}
           <Section title="Summary">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
               <Stat
-                label="Controls assessed"
+                label={say('Controls assessed', 'Checklist answered')}
                 value={`${report.controls.assessed}/${report.controls.total}`}
                 detail={`${report.controls.inPlace} in place · ${report.controls.attention} need attention`}
               />
               <Stat
-                label="Evidence reviewed"
+                label={say('Evidence reviewed', 'Checked by someone')}
                 value={`${report.controls.reviewedEvidence}/${report.controls.assessed}`}
-                detail="Assessed controls with reviewed evidence"
+                detail={say('Assessed controls with reviewed evidence', 'Answers that someone looked at')}
               />
               <Stat
                 label="Open risks"
@@ -406,12 +440,28 @@ export default function Reports() {
                 alert={report.actions.overdue > 0}
               />
               <Stat
-                label="Assets tracked"
+                label={say('Assets tracked', 'Things you own')}
                 value={report.assets.total}
-                detail={`${report.assets.high.length} high criticality`}
+                detail={`${report.assets.high.length} ${say('high criticality', 'matter most')}`}
               />
             </div>
           </Section>
+
+          {changes && (
+            <Section title={`What changed since ${formatDate(changes.since)}`}>
+              {scoreLine(changes) && <p className="text-sm font-medium text-slate-900">{scoreLine(changes)}</p>}
+              {changes.groups.length === 0 && <Muted>Nothing was added, answered or finished.</Muted>}
+              {changes.groups.map((group) => (
+                <div key={group.title} className="mt-4 text-sm break-inside-avoid">
+                  <h3 className="font-semibold text-slate-900">{group.title} ({group.items.length})</h3>
+                  <ul className="mt-1 list-disc pl-5">
+                    {group.items.map((item, index) => <li key={index}>{item}</li>)}
+                  </ul>
+                </div>
+              ))}
+              <p className="mt-4 text-xs text-slate-500">{CHANGES_NOTE}</p>
+            </Section>
+          )}
 
           {/* Next three actions */}
           <Section title="Next three actions">
@@ -454,9 +504,9 @@ export default function Reports() {
           </Section>
 
           {/* Controls */}
-          <Section title="Control assessment">
+          <Section title={say('Control assessment', 'Your checklist')}>
             <Table
-              headers={['Category', 'In place', 'Needs impr.', 'Not in place', 'N/A', 'Not assessed']}
+              headers={['Category', 'In place', 'Needs impr.', 'Not in place', 'N/A', say('Not assessed', 'Not answered')]}
               numericFrom={1}
             >
               {report.controls.categories.map((category) => (
@@ -476,9 +526,9 @@ export default function Reports() {
             <h3 className="mt-8 text-sm font-semibold text-slate-900">Gaps</h3>
             <div className="mt-3">
               {report.controls.gaps.length === 0 ? (
-                <Muted>{noGaps(report.controls)}</Muted>
+                <Muted>{noGaps(report.controls, say)}</Muted>
               ) : (
-                <Table headers={['Control', 'Status', 'Evidence', 'Notes', 'Planned action']}>
+                <Table headers={[say('Control', 'Item'), 'Status', say('Evidence', 'How you know'), 'Notes', 'Planned action']}>
                   {report.controls.gaps.map((gap) => (
                     <tr key={gap.key} className="break-inside-avoid">
                       <td className={td}>
@@ -538,9 +588,9 @@ export default function Reports() {
           </Section>
 
           {/* Remediation */}
-          <Section title="Remediation plan">
+          <Section title={say('Remediation plan', 'To do')}>
             {report.actions.open.length === 0 ? (
-              <Muted>No open remediation actions.</Muted>
+              <Muted>{say('No open remediation actions.', 'Nothing to do right now.')}</Muted>
             ) : (
               <Table headers={['Action', 'Owner', 'Due', 'Priority', 'Status']}>
                 {report.actions.open.map((action) => {
@@ -569,9 +619,9 @@ export default function Reports() {
           </Section>
 
           {/* Assets */}
-          <Section title="Assets">
+          <Section title={say('Assets', 'Things you own')}>
             <p className="text-sm text-slate-700">
-              {report.assets.total} asset(s) tracked
+              {report.assets.total} {say('asset(s) tracked', 'on your list')}
               {report.assets.byType.length > 0 &&
                 `: ${report.assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`}
               .
@@ -584,7 +634,7 @@ export default function Reports() {
 
             {report.assets.high.length > 0 && (
               <div className="mt-4">
-                <Table headers={['High-criticality asset', 'Type', 'Owner', 'Status']}>
+                <Table headers={[say('High-criticality asset', 'Matters most'), 'Type', 'Owner', 'Status']}>
                   {report.assets.high.map((asset) => (
                     <tr key={asset.id}>
                       <td className={`${td} font-medium text-slate-900`}>{asset.name}</td>

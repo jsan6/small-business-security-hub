@@ -505,8 +505,14 @@ def delete_workspace(email: str) -> int:
 # "key found" and "key lost" are how to have a key before the update that needs
 # one. On such a database they only touch the key's file, never the database.
 ANY_VERSION = {"backup", "list-backups", "restore", "test-migration", "apply-migrations",
-               "key copy", "key check", "key found", "key lost", "rehearse-encryption", "show-emails",
+               "key copy", "key check", "key found", "key lost", "key for-server", "rehearse-encryption", "show-emails",
                "set-email-login", "forget-email-login"}
+
+
+def _key_version(text: str) -> int:
+    if not text.isascii() or not text.isdigit() or not 1 <= int(text) <= 999_999:
+        raise argparse.ArgumentTypeError("must be a whole number from 1 to 999999")
+    return int(text)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -551,6 +557,9 @@ def _parser() -> argparse.ArgumentParser:
     key_actions.add_parser("rotate", help="Change the key. Everything stays readable")
     key_actions.add_parser("lost", help="Go on without a key that's gone for good. Deletes nothing")
     key_actions.add_parser("found", help="Put a saved key back, and read what needed it again")
+
+    for_server = key_actions.add_parser("for-server", help="Make a key for a shared server, and hand it to your password manager")
+    for_server.add_argument("--version", type=_key_version, default=1, help="Higher than the one in use, to change a server's key")
 
     make_admin = commands.add_parser("make-admin", help="Make an account the server's admin")
     make_admin.add_argument("email")
@@ -609,6 +618,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "key":
         if args.key_command in ("copy", "check"):
             return getattr(key_commands, args.key_command)(args.new)
+        if args.key_command == "for-server":
+            return key_commands.for_server(args.version)
         return {"rotate": key_commands.rotate, "lost": key_commands.lost, "found": key_commands.found}[args.key_command]()
     if args.command in ("make-admin", "remove-admin"):
         return set_admin(args.email, args.command == "make-admin")
