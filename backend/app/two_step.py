@@ -58,6 +58,10 @@ TICKET_COOKIE = "security_hub_two_step"
 TICKET_SECONDS = 5 * 60
 TICKET_TRIES = 5
 
+# How long an owner has used two-step before they can turn it off for someone else. Whoever got into an
+# owner's email could otherwise turn it on for themselves, and reach everyone's account a minute later.
+OWNER_WAITS = timedelta(days=3)
+
 # Wrong codes per account across all tickets, so starting again from the
 # password can't be used to keep guessing: 10 an hour.
 wrong_code_limiter = LoginLimiter(window_seconds=60 * 60, max_per_email=10, max_per_client=50)
@@ -117,8 +121,9 @@ def current_step(now: float | None = None) -> int:
 def matching_step(secret: str, code: str, last_step: int | None, now: float | None = None) -> int | None:
     """The time step this code belongs to, if it's valid and not used before."""
     code = "".join(code.split())
-    if len(code) != DIGITS or not code.isdigit():
+    if len(code) != DIGITS or not code.isdecimal():  # not isdigit: that also says yes to "²"
         return None
+    code = "".join(str(int(digit)) for digit in code)  # some keyboards type other digits, such as Arabic ones
     found = None
     step = current_step(now)
     # Check every candidate, so the time taken doesn't depend on which matched.
@@ -242,6 +247,12 @@ def confirm(db: Session, user: models.User, code: str | None) -> str | None:
             attempt.wrong()
             raise HTTPException(400, wrong_code(user))
         return used
+
+
+def owner_waits_until(owner: models.User, now: datetime | None = None) -> datetime | None:
+    """When this owner can turn it off for someone else. None: now."""
+    until = _aware(owner.two_step_enabled_at) + OWNER_WAITS
+    return until if (now or models.utc_now()) < until else None
 
 
 def turn_off(db: Session, user: models.User) -> None:

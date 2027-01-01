@@ -531,7 +531,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
 
   function turnOffTwoStep(user: User) {
     if (!currentUser.two_step_enabled_at) {
-      setError('Turn on two-step sign-in for yourself first. Then you can turn it off for someone else, with your own code.')
+      setError('Turn on two-step sign-in for yourself first. After 3 days you can turn it off for someone else, with your own code.')
       return
     }
     setError('')

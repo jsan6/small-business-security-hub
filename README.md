@@ -120,7 +120,7 @@ It works, on one computer at home. It isn't online yet, and nobody independent h
 
 **Next:** the [first deploy](docs/plans/first-deploy.md), [time limits for old data](docs/plans/retention.md), a [five-minute welcome](docs/plans/welcome-walkthrough.md), and an [iPhone app](docs/plans/iphone-app.md). Known problems and what's done are in [status.md](docs/status.md).
 
-**More:** [guide](docs/GUIDE.md) · [API](docs/API.md) · [decisions](docs/decisions.md) · [privacy](docs/privacy.md) · [deploying](docs/deploy.md) · [Mac checker](agent/README.md) · [Windows checker](agent/windows/README.md) · [product brief](docs/PRODUCT-BRIEF.md)
+**More:** [guide](docs/GUIDE.md) · [API](docs/API.md) · [decisions](docs/decisions.md) · [privacy](docs/privacy.md) · [threat model](docs/threat-model.md) · [deploying](docs/deploy.md) · [Mac checker](agent/README.md) · [Windows checker](agent/windows/README.md) · [product brief](docs/PRODUCT-BRIEF.md)
 
 ## License
 

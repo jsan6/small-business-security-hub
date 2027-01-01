@@ -230,6 +230,10 @@ def test_invalid_or_private_domains_are_refused(value):
     ("127.0.0.1", False), ("10.1.2.3", False), ("172.16.0.1", False), ("192.168.1.1", False),
     ("169.254.169.254", False), ("100.64.0.1", False), ("0.0.0.0", False), ("224.0.0.1", False),
     ("::1", False), ("fd00::1", False), ("fe80::1", False), ("::ffff:127.0.0.1", False), ("::ffff:10.0.0.1", False),
+    # IPv6 that carries an IPv4 address inside. A NAT64 network would connect to that one.
+    ("64:ff9b::127.0.0.1", False), ("64:ff9b::10.0.0.1", False), ("64:ff9b::169.254.169.254", False),
+    ("64:ff9b::93.184.215.14", True), ("2002:a00:1::", False), ("::127.0.0.1", False), ("::ffff:0:10.0.0.1", False),
+    ("fec0::1", False), ("5f00::1", False),
     ("not an address", False),
 ])
 def test_only_public_addresses_count_as_public(address, public):

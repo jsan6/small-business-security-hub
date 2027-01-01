@@ -792,6 +792,7 @@ export type AuditCategory =
   | 'email'
   | 'admin'
   | 'network'
+  | 'workspace'
 
 /** Each changed field as [before, after]. A create has null before; a delete has null after. */
 export type AuditChanges = Record<string, [unknown, unknown]>

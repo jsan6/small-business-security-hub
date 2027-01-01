@@ -172,14 +172,19 @@ def disable_for_member(
 
     Only within the owner's own workspace (_get_user can't see others), and
     with the owner's own code. An owner without two-step can't: otherwise
-    getting into that owner's email would lead to other people's accounts.
+    getting into that owner's email would lead to other people's accounts. For
+    the same reason it must have been on for a few days (two_step.OWNER_WAITS).
     """
     member = _get_user(db, user_id)
     if member.id == owner.id:
         raise HTTPException(422, "Turn off your own two-step sign-in on your Account page.")
     if not two_step.enabled(owner):
         raise HTTPException(403, "Turn on two-step sign-in for yourself first, on your Account page. "
-                                 "Then you can turn it off for someone else, with your own code.")
+                                 "After 3 days you can turn it off for someone else, with your own code.")
+    if until := two_step.owner_waits_until(owner):
+        raise HTTPException(403, "You turned on two-step sign-in less than 3 days ago. To protect everyone here, you can only "
+                                 f"turn it off for someone else from {until:%B} {until.day}, {until:%H:%M} UTC. Until then they "
+                                 "can sign in with one of their recovery codes.")
     two_step.confirm(db, owner, payload.code)
     if not two_step.enabled(member):
         raise HTTPException(409, "Two-step sign-in is already off for this person.")

@@ -34,6 +34,7 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   audit: 'Audit log exports',
   email: 'Email summaries',
   admin: 'Admin (sign-up links, feedback)',
+  workspace: 'Security calendar',
 }
 
 const CATEGORY_BADGES: Record<string, string> = {
@@ -52,6 +53,7 @@ const CATEGORY_BADGES: Record<string, string> = {
   audit: 'bg-slate-700 text-slate-200',
   email: 'bg-fuchsia-500/10 text-fuchsia-300',
   admin: 'bg-orange-500/10 text-orange-300',
+  workspace: 'bg-slate-700 text-slate-200',
 }
 
 const SHORT_CATEGORY: Record<string, string> = {
@@ -70,6 +72,7 @@ const SHORT_CATEGORY: Record<string, string> = {
   audit: 'Audit',
   email: 'Email',
   admin: 'Admin',
+  workspace: 'Calendar',
 }
 
 // What a household reads instead.
