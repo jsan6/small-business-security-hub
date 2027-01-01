@@ -9,8 +9,8 @@ For owners, and only in a business workspace. Security Hub changes nothing outsi
 step is done when an owner says so. The one thing it knows by itself is whether their own
 sign-in here is off, and a list can't be finished before that.
 
-Who is leaving is encrypted, and the audit log only says "leaving checklist 3": everyone in
-the workspace may read the log, and mustn't learn there that someone is going.
+Who is leaving is encrypted, and the audit log only says "leaving checklist 3". Only owners read
+the log, but it's kept for good, can't be edited, and is exported to files that others may see.
 """
 
 from typing import Annotated, Literal
