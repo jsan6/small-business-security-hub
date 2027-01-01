@@ -46,6 +46,8 @@ const row = (name: string) => `[...document.querySelectorAll('main li')].find((i
 const inRow = (page: Page, name: string, button: string) =>
   page.run(`[...${row(name)}.querySelectorAll('button')].find((item) => item.innerText.trim() === ${JSON.stringify(button)}).click()`)
 const sentTo = (site: Site, to: string) => site.sent.filter((item) => item.to === to).map((item) => item.body)
+/** Everything on screen, except the menu's own "I think I got hacked", which is there on every page. */
+const withoutMenuLink = async (page: Page) => (await page.text()).replace('I think I got hacked', '')
 const focused = (page: Page) => page.run<string>('document.activeElement.id')
 
 describe('Network, before anything works', { concurrency: 4 }, () => {
@@ -763,7 +765,7 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
     // The number only: no maker or model, and not where the visitor came from.
     assert.deepEqual(links, LISTED.map(({ id }) => ({ to: `https://nvd.nist.gov/vuln/detail/${id}`, rel: 'noopener noreferrer' })))
     assert.match(await note(page), /Sample Home X100 Made-Up Vulnerability, listed .*2026/)
-    assert.doesNotMatch(await page.text(), /is affected|is vulnerable|you’ve been|hacked|danger/i)
+    assert.doesNotMatch(await withoutMenuLink(page), /is affected|is vulnerable|you’ve been|hacked|danger/i)
   }))
 
   test('“I’ve updated it” saves that, and the note goes', () => onNetwork((network, site) => {
@@ -894,7 +896,7 @@ describe('Network, open doors', { concurrency: 4 }, () => {
     await page.until('focus there', async () => (await focused(page)) === 'doors-4')
     await page.run(`document.getElementById('doors-4').closest('section').querySelector('details').open = true`)
     assert.match(await section(page), /look for “Telnet”/)
-    assert.doesNotMatch(await page.text(), /hacked|danger|attack in progress/i)
+    assert.doesNotMatch(await withoutMenuLink(page), /hacked|danger|attack in progress/i)
   }))
 
   test('open on purpose: sent with what was allowed before, and it can be taken back', () => onNetwork((network, site) => {
@@ -1152,4 +1154,46 @@ describe('Network, with only a keyboard', { concurrency: 4 }, () => {
     await page.press('Tab')
     assert.equal(await page.run(`document.getElementById('device-3').closest('li').contains(document.activeElement)`), true)
   }))
+})
+
+describe('Network, what an unknown device is', { concurrency: 4 }, () => {
+  const how = 'How do I find out what an unknown device is?'
+  const open = (page: Page) => page.run(`[...document.querySelectorAll('main summary')].find((item) => item.innerText === ${JSON.stringify(how)}).click()`)
+
+  test('three ways to find out, and nothing is sent', () => onNetwork(() => {}, async (page, site) => {
+    await page.shows(how)
+    assert.doesNotMatch(await page.text(), /Compare the address/)
+    await open(page)
+    await page.shows('Compare the address.')
+    const text = await page.text()
+    assert.match(text, /not an alarm or a medical device/)
+    assert.match(text, /is probably it/)
+    assert.doesNotMatch(text, /behind a Wi-Fi extender/)
+    assert.deepEqual(site.sent.filter((item) => item.to.includes('/network')), [])
+  }))
+
+  test('behind an extender: look in its app too', () => onNetwork((network) => {
+    Object.assign(network.devices.find((item: Network) => item.kind === 'unknown'), { through: '00:00:5e:00:53:03', hardware: null })
+  }, async (page) => {
+    await page.shows(how)
+    await open(page)
+    await page.shows('look in its own app too')
+  }))
+
+  test('not when every device says what it is', () => onNetwork((network) => {
+    network.devices = network.devices.filter((item: Network) => item.kind !== 'unknown')
+  }, async (page) => {
+    await page.shows('Do you recognize')
+    assert.ok(!(await page.text()).includes(how))
+  }))
+
+  for (const [name, answer] of [['Unknown device', null], ['Garage camera', null], ['Unknown device', 'not_sure']] as const) {
+    test(`${name}, ${answer ?? 'not answered'}: says when it isn’t here now`, () => onNetwork((network) => {
+      Object.assign(network.devices.find((item: Network) => item.called === name), { here: false, answer, ask: answer === null })
+    }, async (page) => {
+      await page.until('the device', () => page.run<boolean>(`Boolean(${row(name)})`))
+      assert.match(await page.run<string>(`${row(name)}.innerText`), /Not here now/)
+      assert.doesNotMatch(await page.run<string>(`${row('Kitchen speaker')}.innerText`), /Not here now/)
+    }))
+  }
 })

@@ -328,3 +328,28 @@ def test_results_are_encrypted_and_go_with_the_domain(owner, network, server):  
 def test_the_page_has_words_for_every_kind_of_door():
     words = (BACKEND_DIR.parent / "frontend" / "src" / "data" / "serverDoors.ts").read_text(encoding="utf-8")
     assert set(re.findall(r"^  (\w+): \{$", words, re.M)) == set(server_doors.DOORS.values())
+
+
+# -----------------------------------------
+# Removing the domain
+# -----------------------------------------
+
+def test_removing_the_domain_removes_what_was_found(owner, network, server):  # noqa: F811
+    network.doors[5432] = "open"
+    assert check(owner, server).json()["found"]["unexpected"] == [5432]
+    assert "5432" in owner.get("/reminders").text
+    assert owner.delete(f"/domains/{server['id']}").status_code == 204
+    with SessionLocal() as db, tenancy.unscoped(db):
+        assert not list(db.scalars(select(models.ServerDoorCheck)))
+    assert "5432" not in owner.get("/reminders").text
+
+
+def test_removing_the_domain_during_its_check(owner, network, server):  # noqa: F811
+    def pause():
+        if network.knocked == [(PUBLIC_IP, next(iter(server_doors.DOORS)))]:
+            assert owner.delete(f"/domains/{server['id']}").status_code == 204
+
+    network.pause = pause
+    assert check(owner, server).status_code == 404
+    with SessionLocal() as db, tenancy.unscoped(db):
+        assert not list(db.scalars(select(models.ServerDoorCheck)))
