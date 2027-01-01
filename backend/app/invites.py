@@ -24,14 +24,13 @@ from sqlalchemy.orm import Session
 from . import email_codes, login_events, models, schemas
 from .audit import Audit, request_audit
 from .auth import (
-    EMAIL_TAKEN,
     _check_password,
     _clean_email,
     _client_id,
-    _email_taken,
     _start_session,
     add_account,
     get_audit,
+    refuse_if_taken,
     require_owner,
 )
 from .database import get_db
@@ -214,8 +213,7 @@ def accept_invite(
 
     email = _clean_email(payload.email)
     _check_password(payload.password, email)
-    if _email_taken(db, email):
-        raise HTTPException(409, EMAIL_TAKEN)
+    refuse_if_taken(db, email, f"invite:{invite.id}", _client_id(request))
 
     # Claim the invite in one statement, so two people opening the same link
     # at the same moment can't both get in.

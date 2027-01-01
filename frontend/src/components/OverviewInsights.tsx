@@ -12,14 +12,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 
 import {
   getAllAssets,
@@ -36,22 +28,18 @@ import {
   type SecurityScore,
   type User,
 } from '../services/api'
-import { todayISO } from '../utils/dates'
+import { shortDate, todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
-import { useWorkspace } from '../workspace'
+import { pageName, useWorkspace } from '../workspace'
 import Fortress from './Fortress'
+import ChartProblem from './charts/ChartProblem'
+import Later from './Later'
 import MyTasks from './MyTasks'
 import { RiskAging, RiskMatrix } from './RiskCharts'
 import LoadError from './LoadError'
+import { ScoreChart, fetchPagesAhead } from '../utils/parts'
 import { useLoading } from '../utils/useLoading'
-
-// Chart colors, checked with the dataviz palette validator against the card
-// surface (#0d1524): the line passes the lightness band and 3:1 contrast.
-const LINE_COLOR = '#0891b2'
-const GRID_COLOR = '#1e293b'
-const AXIS_TEXT = '#94a3b8'
-const SURFACE = '#0d1524'
 
 const RANGES = [
   { days: 30, label: '30 days' },
@@ -71,11 +59,6 @@ const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldChe
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 
 type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation' | 'Devices'
-
-function shortDate(iso: string) {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
 
 function dateTime(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -165,20 +148,21 @@ function ScoreTile({
   history: OverviewData['history']
   onNavigate: (page: Page) => void
 }) {
+  const { say } = useWorkspace()
   if (!score) {
     return (
       <section aria-labelledby="score-heading" className={card}>
         <h2 id="score-heading" className="font-semibold text-white">Security score</h2>
         <p className="mt-4 text-sm leading-6 text-slate-300">
-          No score yet. Assess at least one control and Security Hub will score how well the
-          basics are covered, and track it over time.
+          {say('No score yet. Assess at least one control and Security Hub will score how well the', 'No score yet. Answer one question on the checklist and Security Hub will score how well the')}
+          {' '}basics are covered, and track it over time.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('Security Assessments')}
           className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
         >
-          Start the assessment <ArrowRight size={16} aria-hidden="true" />
+          {say('Start the assessment', 'Start the checklist')} <ArrowRight size={16} aria-hidden="true" />
         </button>
       </section>
     )
@@ -198,13 +182,13 @@ function ScoreTile({
   const openRiskCount = critical + risks.high + risks.medium + risks.low
   const parts = [
     {
-      name: 'Controls',
+      name: say('Controls', 'Checklist'),
       value: score.controls_points,
       max: score.controls_max,
       detail:
         `${score.controls_in_place} of ${score.controls_counted} in place` +
         (score.controls_needs_improvement ? `, ${score.controls_needs_improvement} need improvement` : '') +
-        (score.controls_not_assessed ? `, ${score.controls_not_assessed} not assessed` : ''),
+        (score.controls_not_assessed ? `, ${score.controls_not_assessed} ${say('not assessed', 'not answered')}` : ''),
     },
     ...(score.devices_points === null
       ? []
@@ -304,15 +288,15 @@ function ScoreTile({
         </summary>
         <div className="mt-3 space-y-2 leading-6 text-slate-300">
           <p>
-            <strong className="font-semibold text-white">Controls (up to {score.controls_max}):</strong> each baseline
-            control, plus any custom control you've assessed. In place earns full credit, needs
-            improvement earns half. Not applicable controls aren't counted.
+            <strong className="font-semibold text-white">{say('Controls', 'Checklist')} (up to {score.controls_max}):</strong>{' '}
+            {say("each baseline control, plus any custom control you've assessed.", "each item on it, plus any you've added yourself.")} In
+            place earns full credit, needs improvement earns half. {say("Not applicable controls aren't counted.", "Items that don't apply aren't counted.")}
           </p>
           {score.devices_points === null ? (
             <p>
               <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the
               Devices page, its checks become a part of their own, worth up to 20 points, and the other parts make
-              room for it (Controls {score.network_points === null ? 45 : 35}, Open risks 20).
+              room for it ({say('Controls', 'Checklist')} {score.network_points === null ? 45 : 35}, Open risks 20).
             </p>
           ) : (
             <p>
@@ -334,7 +318,7 @@ function ScoreTile({
           </p>
           <p>
             <strong className="font-semibold text-white">Follow-through (up to {score.actions_max}):</strong> each
-            overdue remediation action costs 5.
+            overdue {say('remediation action', 'task')} costs 5.
           </p>
           <p className="text-slate-400">
             It's a rough guide to direction, not a certification or a guarantee of security.
@@ -412,24 +396,6 @@ function ScoreViews({
 // Score over time
 // -----------------------------------------
 
-interface ChartTooltipProps {
-  active?: boolean
-  payload?: ReadonlyArray<{ value?: unknown }>
-  label?: unknown
-}
-
-function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
-  const value = payload?.[0]?.value
-  if (!active || typeof value !== 'number') return null
-
-  return (
-    <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm shadow-lg">
-      <p className="font-semibold text-white">{value} / 100</p>
-      <p className="text-xs text-slate-400">{shortDate(String(label))}</p>
-    </div>
-  )
-}
-
 function ScoreHistory({ history, headerAction }: { history: OverviewData['history']; headerAction?: ReactNode }) {
   const [days, setDays] = useState<number>(30)
   const summaryId = useId()
@@ -475,60 +441,9 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 
       {known.length > 0 && (
         <figure aria-describedby={summaryId} className="mt-4 h-64">
-          <LineChart
-            responsive
-            title={`Security score over the last ${range.label}`}
-            desc={summary}
-            data={series}
-            margin={{ top: 12, right: 36, bottom: 0, left: -12 }}
-            style={{ width: '100%', height: '100%' }}
-          >
-              <CartesianGrid vertical={false} stroke={GRID_COLOR} strokeWidth={1} />
-              <XAxis
-                dataKey="date"
-                tickFormatter={shortDate}
-                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                tickLine={false}
-                axisLine={{ stroke: GRID_COLOR }}
-                interval="preserveStartEnd"
-                minTickGap={32}
-              />
-              <YAxis
-                domain={[0, 100]}
-                ticks={[0, 25, 50, 75, 100]}
-                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <Tooltip
-                content={(props) => (
-                  <ChartTooltip active={props.active} payload={props.payload} label={props.label} />
-                )}
-                cursor={{ stroke: '#64748b', strokeWidth: 1 }}
-                isAnimationActive={false}
-              />
-              <Line
-                type="stepAfter"
-                dataKey="score"
-                name="Security score"
-                stroke={LINE_COLOR}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                dot={false}
-                activeDot={{ r: 5, fill: LINE_COLOR, stroke: SURFACE, strokeWidth: 2 }}
-                connectNulls={false}
-                isAnimationActive={false}
-                label={({ x, y, index, value }) =>
-                  index === series.length - 1 && value !== null && value !== undefined ? (
-                    <text x={Number(x) + 8} y={Number(y)} dy={4} fill="#e2e8f0" fontSize={13} fontWeight={600}>
-                      {value}
-                    </text>
-                  ) : null
-                }
-              />
-          </LineChart>
+          <Later waiting={null} problem={<ChartProblem />}>
+            <ScoreChart series={series} title={`Security score over the last ${range.label}`} summary={summary} />
+          </Later>
         </figure>
       )}
 
@@ -577,6 +492,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 // -----------------------------------------
 
 function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const { profile } = useWorkspace()
   const today = report.today
   const { total, assessed, unanswered } = report.controls
 
@@ -592,7 +508,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
           onClick={() => onNavigate('Remediation')}
           className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
         >
-          Remediation <ArrowRight size={14} aria-hidden="true" />
+          {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
@@ -655,6 +571,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
 const OVERDUE_SHOWN = 5
 
 function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const { profile } = useWorkspace()
   const overdue = report.actions.open.filter(
     (action) => action.due_date && action.due_date < report.today,
   )
@@ -678,7 +595,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
             onClick={() => onNavigate('Remediation')}
             className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
           >
-            Remediation <ArrowRight size={14} aria-hidden="true" />
+            {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -762,7 +679,7 @@ function GettingStarted({
           ? 'So you know what needs updates, a screen lock and a backup.'
           : 'So you know what needs protecting and who looks after it.',
       done: report.assets.total > 0,
-      action: 'Open Asset Inventory',
+      action: `Open ${pageName('Asset Inventory', profile)}`,
       page: 'Asset Inventory' as const,
     },
     {
@@ -780,7 +697,7 @@ function GettingStarted({
           : `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention, and ${attention === 1 ? 'it has' : 'all have'} a plan.`
         : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
       done: assessed > 0 && unplanned === 0,
-      action: 'Open Remediation',
+      action: `Open ${pageName('Remediation', profile)}`,
       page: 'Remediation' as const,
     },
   ]
@@ -859,6 +776,12 @@ export default function OverviewInsights({
     [result, profile],
   )
 
+  // Only now: any earlier, on a slow connection, they'd hold up what this page is waiting for.
+  const ready = result !== null
+  useEffect(() => {
+    if (ready) void fetchPagesAhead()
+  }, [ready])
+
   if (!result && loading.error) return <LoadError loading={loading} />
 
   if (!result || !report) {
@@ -899,10 +822,13 @@ export default function OverviewInsights({
         />
         <NextSteps report={report} onNavigate={onNavigate} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
-        <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-        <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
-      </div>
+      {/* Empty charts say nothing, so they come with the first risk. */}
+      {result.data.risks.length > 0 && (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <RiskMatrix risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+          <RiskAging risks={result.data.risks} onOpenRegister={() => onNavigate('Risk Register')} />
+        </div>
+      )}
       <div className="grid gap-5 xl:grid-cols-2">
         <OverdueActions report={report} onNavigate={onNavigate} />
       </div>

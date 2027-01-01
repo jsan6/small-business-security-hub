@@ -556,7 +556,7 @@ def test_another_workspace_sees_and_changes_nothing(places):
 
 def test_it_can_all_be_read_in_the_download_and_goes_with_the_workspace(home):
     home.scan(ROUTER, thing(30, names=["Den printer"]))
-    exported = home.owner.get("/workspace/export").json()["tables"]
+    exported = home.owner.post("/workspace/export", json={"password": PASSWORD}).json()["tables"]
     assert "Den printer" in json.dumps(exported["network_devices"]) and exported["network_homes"] and exported["network_macs"]
 
 
