@@ -6,7 +6,7 @@ import json
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ from . import models, schemas
 from .audit import Audit
 from .auth import get_audit, require_owner
 from .database import contains, get_db
+from .deletion import PasswordAgain, _confirm_password
 
 router = APIRouter(
     prefix="/audit",
@@ -22,7 +23,7 @@ router = APIRouter(
     dependencies=[Depends(require_owner)],
 )
 
-Category = Literal["auth", "user", "asset", "assessment", "risk", "remediation", "device", "domain", "backup", "audit", "email", "admin"]
+Category = Literal["auth", "user", "asset", "assessment", "risk", "remediation", "device", "domain", "backup", "audit", "email", "admin", "network"]
 
 EXPORT_LIMIT = 50_000
 
@@ -105,8 +106,10 @@ def _csv_safe(value) -> str:
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
-@router.get("/export.csv")
+@router.post("/export.csv")
 def export_audit_events(
+    payload: PasswordAgain,
+    request: Request,
     category: Category | None = None,
     actor_user_id: int | None = None,
     entity_type: str | None = None,
@@ -115,8 +118,11 @@ def export_audit_events(
     since: datetime | None = None,
     until: datetime | None = None,
     db: Session = Depends(get_db),
+    user: models.User = Depends(require_owner),
     audit: Audit = Depends(get_audit),
 ):
+    """The password again first: the log holds everyone's emails and addresses."""
+    _confirm_password(db, user, payload.password, payload.code, request)
     statement = _filtered(db, category, actor_user_id, entity_type, entity_id, q, since, until)
     events = db.scalars(
         statement.order_by(models.AuditEvent.id.desc()).limit(EXPORT_LIMIT)

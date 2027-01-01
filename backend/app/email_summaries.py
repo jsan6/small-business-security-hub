@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import email_sender, models, reminders, score, tenancy
+from . import email_sender, models, network_score, reminders, score, tenancy
 from .audit import Audit
 from .database import SessionLocal
 
@@ -45,6 +45,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "risk_stale": ("risk to review", "risks to review"),
     "checklist_review": ("checklist area to review", "checklist areas to review"),
     "backup": ("backup to make", "backups to make"),
+    "backup_copy": ("question about where your backups are kept", "questions about where your backups are kept"),
     "device_quiet": ("computer that hasn't reported in", "computers that haven't reported in"),
     "device_failing": ("computer with settings to fix", "computers with settings to fix"),
     "device_outdated": ("device checker to update", "device checkers to update"),
@@ -52,6 +53,11 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "domain_certificate": ("website certificate expiring soon", "website certificates expiring soon"),
     "phone_to_fix": ("phone or tablet with settings to fix", "phones or tablets with settings to fix"),
     "phone_recheck": ("phone or tablet to check", "phones or tablets to check"),
+    "bad_day": ("person who may need your help", "people who may need your help"),
+    "new_sign_in": ("new sign-in to check", "new sign-ins to check"),
+    "network_new": ("new device on your network", "new devices on your network"),
+    "network_weakness": ("device on your network to update", "devices on your network to update"),
+    "network_door": ("open door to look at", "open doors to look at"),
     "email_unconfirmed": ("email address to confirm", "email addresses to confirm"),
 }
 OTHER_LABEL = ("other reminder", "other reminders")
@@ -114,6 +120,9 @@ class Summary:
     total: int = 0
     score: int | None = None
     change: int | None = None  # since a week ago; None if there's no score a week back
+    # The network score and its change, for owners: only they see the Network page.
+    network: int | None = None
+    network_change: int | None = None
     unanswered: int = 0  # checklist items with no answer yet: then nothing may say "all clear"
     all_clear: bool = False  # nothing to say, and it's the first week of the month
 
@@ -158,6 +167,12 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
             .limit(1)
         )
         summary.change = None if week_ago is None else current.score - week_ago
+    if user.role == "owner":
+        latest = network_score.latest(db)
+        if latest is not None and latest.score is not None:
+            summary.network = latest.score
+            trend = network_score.trend(db, latest.score, latest.checked, now)
+            summary.network_change = trend["change"] if trend else None
     return summary
 
 
@@ -209,6 +224,9 @@ def _text(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
     if summary.score is not None:
         change = _change_text(summary.change)
         out += [f"Security score: {summary.score} / 100 ({band(summary.score)})" + (f". {change}." if change else ""), ""]
+    if summary.network is not None:
+        change = _change_text(summary.network_change)
+        out += [f"Network score: {summary.network} / 100" + (f". {change}." if change else ""), ""]
     if intro:
         out += [intro, ""]
     for _severity, heading, _colour, lines in summary.sections:
@@ -246,6 +264,13 @@ def _html(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
                 {f'<div style="margin-top:4px;font-size:13px;color:{colour};">{e(change)}</div>' if change else ''}
               </td></tr>
             </table>
+          </td></tr>''')
+
+    if summary.network is not None:
+        change = _change_text(summary.network_change)
+        rows.append(f'''
+          <tr><td style="padding:4px 40px 8px 40px;font-size:15px;line-height:24px;color:{INK};">
+            Network score: <strong>{summary.network}</strong> / 100{f'<span style="color:{MUTED};">. {e(change)}.</span>' if change else ''}
           </td></tr>''')
 
     if intro:

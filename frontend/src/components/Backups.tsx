@@ -15,6 +15,7 @@ import {
 } from '../services/api'
 import { CodeField, FormError, PasswordField } from './auth/fields'
 import LoadError from './LoadError'
+import PasswordToDownload from './PasswordToDownload'
 
 const KIND_LABELS: Record<BackupKind, string> = {
   auto: 'Automatic',
@@ -135,69 +136,6 @@ export function BackupReminder({ onOpenBackups }: { onOpenBackups: () => void })
         Go to backups
       </button>
     </div>
-  )
-}
-
-// -----------------------------------------
-// The password again, before downloading
-// -----------------------------------------
-
-function DownloadForm({ name, twoStep, onDone, onCancel }: {
-  name: string
-  twoStep: boolean
-  onDone: () => void
-  onCancel: () => void
-}) {
-  const [password, setPassword] = useState('')
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    try {
-      setBusy(true)
-      setError('')
-      await downloadBackup(name, password, twoStep ? code.trim() : undefined)
-      onDone()
-    } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to download this backup.'))
-      setCode('')
-      setBusy(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} noValidate aria-label={`Download ${name}`} className="mt-4 max-w-md space-y-4">
-      <PasswordField
-        label="Your password"
-        hint="A backup holds everything in Security Hub, so your password is needed to download one."
-        autoComplete="current-password"
-        autoFocus
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-      />
-      {twoStep && <CodeField value={code} onChange={(event) => setCode(event.target.value)} />}
-      <FormError message={error} />
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="submit"
-          disabled={busy || !password || (twoStep && !code.trim())}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          <Download size={16} aria-hidden="true" />
-          {busy ? 'Downloading…' : 'Download this backup'}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={busy}
-          className="rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
   )
 }
 
@@ -497,9 +435,13 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
                       </button>
                       </div>
                       {downloading === item.name && (
-                        <DownloadForm
+                        <PasswordToDownload
                           name={item.name}
+                          hint="A backup holds everything in Security Hub, so your password is needed to download one."
+                          button="Download this backup"
+                          failed="Unable to download this backup."
                           twoStep={twoStep}
+                          download={(password, code) => downloadBackup(item.name, password, code)}
                           onCancel={() => setDownloading('')}
                           onDone={() => {
                             setDownloading('')

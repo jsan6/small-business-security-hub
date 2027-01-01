@@ -307,7 +307,7 @@ function WorkspaceSignIns() {
 }
 
 /** The Audit Log page: the existing log of changes, and sign-ins. Owners only. */
-export function ActivityPage() {
+export function ActivityPage({ twoStep }: { twoStep: boolean }) {
   const [tab, setTab] = useState<'changes' | 'sign-ins'>('changes')
   const id = useId()
   const tabs = [
@@ -346,7 +346,7 @@ export function ActivityPage() {
         ))}
       </div>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`}>
-        {tab === 'changes' ? <AuditLog /> : <WorkspaceSignIns />}
+        {tab === 'changes' ? <AuditLog twoStep={twoStep} /> : <WorkspaceSignIns />}
       </div>
     </div>
   )

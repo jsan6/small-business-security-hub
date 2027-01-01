@@ -155,7 +155,12 @@ def test_only_owners_get_install_commands(client):
 # fails: raise CHECKER_VERSION (agent/checker/__init__.py) or
 # $script:CheckerVersion (agent/windows/checks.ps1), and add the new line.
 FINGERPRINTS = {
-    "macos": {"0.2.0": "51fbf9ac453958729aa1cf442d3215fba6efaf8805cc8ccc374010ec307ca015"},
+    "macos": {
+        "0.2.0": "51fbf9ac453958729aa1cf442d3215fba6efaf8805cc8ccc374010ec307ca015",
+        "0.3.0": "9bff830b844a7cc2ac4f857d426dcc342b816cd0dbd54b14ea8d082c3d03053e",
+        "0.4.0": "9da64b6001a79f439163b4c4c0f67f353ef348180f461cf58fccfd69ac6c6362",
+        "0.5.0": "b27dda2723fee52aba29857c1b02a5cab287028811740454f1cc69e7c67df3ef",
+    },
     "windows": {"0.2.0": "465efe834123f2ce885733a399eb688da1b9bcadefeee3e86678eed46ba9a56d"},
 }
 

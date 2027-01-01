@@ -61,7 +61,7 @@ function KindIcon({ kind }: { kind: MobileKind }) {
 // The step-by-step check
 // -----------------------------------------
 
-function CheckWalkthrough({
+export function CheckWalkthrough({
   device,
   checks,
   onClose,

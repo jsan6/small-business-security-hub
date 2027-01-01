@@ -97,3 +97,5 @@ Deleting was checked too. Everything that deletes asks first, and removing a com
 ## d) What was left out on purpose
 
 These came up and don't fit "monitor strongly, act lightly": locking or wiping a device from here, reading messages to spot scams, watching web browsing, and scanning the home network. They need access that Security Hub promises not to have.
+
+**Update, 2026-12-31:** looking for devices on the home network turned out not to need that access, so it's being built (the [plan](plans/network.md)). A Mac can find what's connected without administrator rights, without reading traffic and without signing in to anything. The other three stay out. The ideas for later are in that plan, under "Later".
