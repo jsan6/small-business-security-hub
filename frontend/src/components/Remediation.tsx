@@ -36,7 +36,7 @@ import {
   type Risk,
   requestErrorMessage,
 } from '../services/api'
-import { todayISO } from '../utils/dates'
+import { daysAheadISO, todayISO } from '../utils/dates'
 
 import { CATALOGS } from '../data/controls'
 import { latestForProfile } from '../utils/assessments'
@@ -455,6 +455,19 @@ function ActionModal({
                 onChange={(event) => update('due_date', event.target.value)}
                 className={`${inputClass} [color-scheme:dark]`}
               />
+              {/* Offered, never filled in: a date nobody chose would soon be overdue. */}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([['In a week', 7], ['In 2 weeks', 14], ['In a month', 30]] as const).map(([label, days]) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => update('due_date', daysAheadISO(days))}
+                    className="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div>
@@ -864,7 +877,7 @@ export default function Remediation() {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             <Plus size={17} />
-            New Action
+            {say('New Action', 'New task')}
           </button>
         )}
       </div>
@@ -1051,7 +1064,7 @@ export default function Remediation() {
 
             <p className="mt-2 max-w-sm text-sm text-slate-400">
               {actions.length === 0
-                ? 'Create an action, or start from an item under "Needs a plan".'
+                ? say('Create an action', 'Add a task') + ', or start from an item under "Needs a plan".'
                 : 'Adjust your search or status filter.'}
             </p>
           </div>

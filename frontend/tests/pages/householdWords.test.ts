@@ -32,7 +32,7 @@ const PAGES: [menu: string, ...clicks: string[]][] = [
   ['Device checks'], ['Domain check'],
   ['Checklist'], ['Checklist', 'Answer'], ['Checklist', 'Add your own item'],
   ['Risks'], ['Risks', 'Add Risk'],
-  ['To do'], ['To do', 'New Action'],
+  ['To do'], ['To do', 'New task'],
   ['Reports'], ['Audit Log'], ['Account'],
 ]
 

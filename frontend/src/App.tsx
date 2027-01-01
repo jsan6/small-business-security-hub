@@ -1020,7 +1020,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             
             {/* Devices */}
-            {activePage === 'Devices' && <Devices user={user} />}
+            {activePage === 'Devices' && (
+              <Devices
+                user={user}
+                listed={loading.ready && savedWorkspace?.profile === 'business' ? assets.map((asset) => asset.name) : null}
+                onListed={() => void loadData()}
+              />
+            )}
 
             {/* Domain check */}
             {activePage === 'Domain check' && <DomainCheck user={user} />}
