@@ -109,7 +109,7 @@ function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windo
       <h2 id="network-mac" className={`mt-1 ${heading}`}>{mac ? 'Let your Mac look around' : 'You need a Mac for this'}</h2>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
         A web page can’t see what’s on your network, but a small checker on your own Mac can. It only looks. It can’t
-        open, change or read anything on your other devices.
+        get into your other devices, change them, or see what’s on them.
       </p>
 
       {mac && !adding ? (
@@ -142,8 +142,8 @@ function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windo
 }
 
 const DOES = [
-  'Sends one tiny, empty message to each address on your network, and sees who’s there.',
-  'Listens to what devices say about themselves, such as “I’m a printer”.',
+  'Sends a tiny, empty message to each address on your network, and sees who’s there.',
+  'Asks devices what they are, and reads the short description some of them offer, such as “I’m a printer”.',
   'Remembers this network, and never scans any other.',
 ]
 const DOESNT = [
