@@ -54,6 +54,12 @@ export default function ScoreCard({ score, onFix, onAnswer }: {
         </div>
         <div>
           <h3 className="text-sm font-semibold text-white">{score.fixes.length ? 'What helps most' : 'Nothing left to do from these checks'}</h3>
+          {score.fixes.length > 0 && score.after !== null && (
+            <p className="mt-1 text-sm text-slate-300">
+              {score.fixes.length === 1 ? 'This' : 'Together these'} would bring it from {score.score} to {/* A device you call yours can bring steps of its own. */}
+              {score.fixes.some((fix) => fix.key === 'looked') && 'about '}<strong className="text-white">{score.after}</strong>.
+            </p>
+          )}
           {score.fixes.length ? (
             <ol className="mt-2 space-y-2">
               {score.fixes.map((fix) => (

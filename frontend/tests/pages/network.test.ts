@@ -723,6 +723,7 @@ describe('Network, the score', { concurrency: 4 }, () => {
       { key: 'admin_password', gain: 31, device: null }, { key: 'checklists', gain: 22, device: { id: 4, name: 'Garage camera' } },
       { key: 'looked', gain: 12, device: null },
     ],
+    after: 88 as number | null,
   }
   const scored = (network: Network) => {
     Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false })
@@ -746,8 +747,15 @@ describe('Network, the score', { concurrency: 4 }, () => {
     assert.match(shown, /Up 6 since last week/)
     assert.ok(shown.indexOf('Change your router’s admin password') < shown.indexOf('Do the steps for Garage camera'))
     assert.match(shown, /\+31/)
+    // One of them can bring steps of its own, so it isn’t exact.
+    assert.match(shown, /Together these would bring it from 36 to about 88\./)
     assert.doesNotMatch(await page.text(), /protected|completely secure|100% safe/i)
   }))
+
+  test('one thing left that’s exact: no “about”', () => onNetwork((network) => {
+    scored(network)
+    Object.assign(network.score, { fixes: [{ key: 'admin_password', gain: 31, device: null }], after: 67 })
+  }, async (page) => page.shows('This would bring it from 36 to 67.')))
 
   test('four parts; what isn’t checked yet says so and shows no points', () => onNetwork(scored, async (page) => {
     await page.shows('Based on 4 of 8 checks')
@@ -781,7 +789,7 @@ describe('Network, the score', { concurrency: 4 }, () => {
     const say = (key: string, label: string) => page.run(`{ ${task(key)}.open = true; [...${task(key)}.querySelectorAll('[role=group] button')].find((item) => item.innerText === ${JSON.stringify(label)}).click() }`)
     assert.match(await page.run(`${task('admin_password')}.querySelector('summary').innerText`), /Not yet/)
     network.answers = { ...network.answers, admin_password: 'yes' }
-    network.score = { ...network.score, score: 67, fixes: [] }
+    network.score = { ...network.score, score: 67, fixes: [], after: 67 }
     await say('admin_password', 'Yes')
     await page.shows('67')
     await page.shows('That doesn’t mean nothing can happen.')
@@ -866,7 +874,7 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
     test(`the score says why it isn’t checked: ${when}`, () => onNetwork((network) => {
       const checks = (keys: [string, number][]) => keys.map(([key, worth]) => ({ key, worth, points: null, done: null, of: null }))
       network.score = {
-        score: 50, checked: 3, of: 7, needed: 0, trend: null, fixes: [], weakness_list: list,
+        score: 50, checked: 3, of: 7, needed: 0, trend: null, fixes: [], after: 50, weakness_list: list,
         parts: [['setup', 30, 'guest'], ['checks', 30, 'ports'], ['actions', 20, 'looked'], ['weaknesses', 20, 'known']]
           .map(([key, most, check]) => ({ key, most, points: null, of: 0, checks: checks([[check as string, most as number]]) })),
       }
@@ -879,7 +887,7 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
 
   test('the fix in the score goes to the note, also in the list by person', () => onNetwork((network) => {
     weak(network)
-    Object.assign(network.score, { score: 60, checked: 4, needed: 0, fixes: [{ key: 'known', gain: 9, device: { id: 4, name: 'Garage camera' } }] })
+    Object.assign(network.score, { score: 60, checked: 4, needed: 0, fixes: [{ key: 'known', gain: 9, device: { id: 4, name: 'Garage camera' } }], after: 69 })
   }, async (page) => {
     await page.shows('What helps most')
     await page.run(`[...document.querySelectorAll('main fieldset label')].find((item) => item.innerText.trim() === 'By person').control.click()`)
@@ -1022,7 +1030,7 @@ describe('Network, open doors', { concurrency: 4 }, () => {
   test('from the protect steps, and from the score', () => onNetwork((network) => {
     camera(network)
     Object.assign(device(network, 'Den printer'), { answer: 'mine', ask: false, doors: results(open('ftp', 'risky', [21])) })
-    Object.assign(network.score, { score: 60, checked: 4, needed: 0, fixes: [{ key: 'ports', gain: 9, device: { id: 6, name: 'Den printer' } }] })
+    Object.assign(network.score, { score: 60, checked: 4, needed: 0, fixes: [{ key: 'ports', gain: 9, device: { id: 6, name: 'Den printer' } }], after: 69 })
   }, async (page) => {
     await page.click('Protect it: Garage camera')
     await page.click('Also: check which doors are open on it')
@@ -1136,7 +1144,7 @@ describe('Many devices', { concurrency: 4 }, () => {
 
   test('a fix from the score isn’t hidden by an old search', () => onNetwork((network) => {
     speakers(network, 12)
-    Object.assign(network.score, { score: 60, needed: 0, fixes: [{ key: 'looked', gain: 5, device: null }] })
+    Object.assign(network.score, { score: 60, needed: 0, fixes: [{ key: 'looked', gain: 5, device: null }], after: 65 })
   }, async (page) => {
     await page.shows('Find a device')
     await type(page, 'homewifi')
