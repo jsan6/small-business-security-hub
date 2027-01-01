@@ -15,7 +15,7 @@ and nothing about the tables that were there changes:
 The downgrade drops them all, with everything scans found and every answer.
 
 Revision ID: c7e2a9d4f681
-Revises: f3b7a91d5c28
+Revises: a4d9e6b17c35
 Create Date: 2026-12-31 11:00:00.000000
 
 """
@@ -27,7 +27,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = 'c7e2a9d4f681'
-down_revision: Union[str, Sequence[str], None] = 'f3b7a91d5c28'
+down_revision: Union[str, Sequence[str], None] = 'a4d9e6b17c35'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

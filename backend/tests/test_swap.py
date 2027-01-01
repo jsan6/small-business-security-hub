@@ -557,3 +557,10 @@ def test_no_limit_removes_the_way_back(real, monkeypatch):
     for kind in ("manual", "auto"):
         backup.prune(kind)
     assert {made, left[0]} <= set(names())
+
+
+def test_no_other_test_can_be_given_the_port_used_here():
+    """Servers in tests ask for port 0, "any free one". Ours was picked that way too, so now and then it was theirs."""
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        assert swap.SITE_PORT < 32768 <= other.getsockname()[1]
