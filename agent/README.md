@@ -88,6 +88,11 @@ Each check gives a status: **pass**, **fail** or **unknown**. If a command is mi
 | Updates waiting | `softwareupdate --list` (only with `--check-updates`) | Nothing is waiting |
 | Time Machine | `tmutil destinationinfo`, then `tmutil latestbackup` | A backup disk is set up and the last backup is at most 7 days old |
 | Screen lock | `sysadminctl -screenLock status` | A password is needed at most 5 minutes after the screen saver starts or the display turns off |
+| Automatic login | `sysadminctl -autologin status` | It's off. FileVault turns it off too |
+| Guest account | `sysadminctl -guestAccount status` | It's disabled |
+| Sharing | `launchctl print` for Screen Sharing, File Sharing and Remote Login | All three are off |
+| Find My Mac | `system_profiler SPHardwareDataType` (Activation Lock), then `defaults read` | Activation Lock is on, which needs Find My Mac, or Find My Mac itself is on |
+| XProtect | `xprotect status` and `xprotect version` | Its scans are on, and it was updated in the last 90 days |
 
 **Automatic updates.** The switches under System Settings → General → Software Update → Automatic Updates are stored as preferences in `com.apple.SoftwareUpdate`: `AutomaticDownload`, `AutomaticallyInstallMacOSUpdates`, and `CriticalUpdateInstall` with `ConfigDataInstall` (Security Responses and system files). The checker reads them with `defaults read`, which asks macOS's preferences service for the live values. The `.plist` file on disk can be out of date. The "Check for updates" switch often isn't stored until someone changes it, so it comes from `softwareupdate --schedule`, which reports the effective setting. Settings pushed by an organisation's device management (in `/Library/Managed Preferences`) take priority. A switch that isn't stored anywhere is reported as "not set", which makes the result unknown.
 
@@ -101,7 +106,7 @@ The report contains only:
 - the device's **model name** (for example "MacBook Air") and **macOS version**
 - for each check: its id, title, status, a short piece of evidence (such as `FileVault is On.`) and how to fix it
 
-It does **not** include the serial number, hardware UUID, provisioning UDID, computer name, user name, network details or IP address. `system_profiler` prints the serial number and hardware IDs alongside the model, but the checker keeps only the model name. For Time Machine it reports only the date of the last backup, not the backup's location, which can contain the disk's or computer's name.
+It does **not** include the serial number, hardware UUID, provisioning UDID, computer name, user name, network details or IP address. `system_profiler` prints the serial number and hardware IDs alongside the model, but the checker keeps only the model name and whether Activation Lock is on. If automatic login is on, the checker says so but not for whose account. For Time Machine it reports only the date of the last backup, not the backup's location, which can contain the disk's or computer's name.
 
 ## What it stores and sends (when paired)
 
@@ -113,6 +118,10 @@ It does **not** include the serial number, hardware UUID, provisioning UDID, com
 
 - **Screen lock** reports how soon a password is needed *after* the screen saver starts or the display turns off. It doesn't check *when* that happens, so a Mac whose display never sleeps could still pass. If macOS ever stops reporting this, or words it differently, the result is "unknown". The "screenLock is off" wording comes from Apple's documentation and wasn't seen on a real Mac during development.
 - **Time Machine** needs the backup disk to be connected to read the last backup time. Otherwise the result is "unknown". On some setups, the app running the checker (such as Terminal) needs Full Disk Access to read Time Machine details. If macOS refuses, the result is "unknown" and says so. People who back up another way will see Time Machine fail, and the fix says they can ignore it.
+- **Sharing** fails when any of the three is on, even if you use it on purpose. The fix says when to ignore it. Printer Sharing, Remote Management and the other switches on that page aren't checked.
+- **Find My Mac** has no documented command. Activation Lock is a documented part of `system_profiler`'s report; the preference behind Find My Mac isn't documented, so it's only used when Activation Lock doesn't settle it, and an answer that isn't clearly on or off is "unknown". A Mac that work manages may not allow Find My Mac at all.
+- **XProtect** needs macOS 15 or later for the `xprotect` command. Before that, the result is "unknown".
+- **Not checked, because it can't be read without an administrator or a documented way:** a firmware password (older Intel Macs only; on Apple silicon, FileVault and Activation Lock do that job), and "Background Security Improvements" in macOS 26 and later (System Settings → Privacy & Security).
 - **Firewall** reads the built-in macOS firewall only, not third-party firewalls.
 - The parsers read English messages, so the commands are run with an English locale.
 

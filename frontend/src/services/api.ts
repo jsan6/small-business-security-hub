@@ -276,6 +276,12 @@ export async function dismissPasswordWarning(): Promise<void> {
   await api.post('/auth/password-warning/dismiss')
 }
 
+/** Your own name. */
+export async function changeMyName(name: string): Promise<User> {
+  const response = await api.patch('/auth/me', { name })
+  return response.data
+}
+
 export async function changePassword(
   currentPassword: string,
   newPassword: string,
@@ -391,6 +397,7 @@ export interface BadDayProgress {
   started_at: string
   changed_at: string
   finished_at: string | null
+  owner_told: boolean
   /** null with `unreadable` when the data key it needs isn't here. */
   answers: {
     happened: Happened[]
@@ -407,6 +414,17 @@ export async function getBadDay(): Promise<BadDayProgress | null> {
   return response.data
 }
 
+/** Which owners would see that you started, and whether that's up to you. */
+export interface WhoKnows {
+  names: string[]
+  choice: 'always' | 'ask' | 'nobody'
+}
+
+export async function getWhoKnows(): Promise<WhoKnows> {
+  const response = await api.get<WhoKnows>('/bad-day/who-knows')
+  return response.data
+}
+
 export async function saveBadDay(progress: {
   happened: Happened[]
   accounts: Account[]
@@ -414,6 +432,8 @@ export async function saveBadDay(progress: {
   in_us: boolean
   marks: Record<string, 'done' | 'skipped'>
   finished: boolean
+  /** At home, whether the other owners may know. Only counts the first time. */
+  tell_owner: boolean | null
 }): Promise<BadDayProgress> {
   const response = await api.put<BadDayProgress>('/bad-day', progress)
   return response.data
@@ -581,6 +601,12 @@ export interface AssetPayload {
 
 export async function createAsset(data: AssetPayload): Promise<Asset> {
   const response = await api.post('/assets', data)
+  return response.data
+}
+
+/** Adds the whole list, or none of it. */
+export async function importAssets(assets: AssetPayload[]): Promise<Asset[]> {
+  const response = await api.post('/assets/import', { assets })
   return response.data
 }
 
@@ -870,19 +896,31 @@ export async function createBackup(): Promise<BackupFile> {
   return response.data
 }
 
-export async function downloadBackup(name: string): Promise<void> {
-  const response = await api.get<Blob>(`/backups/${encodeURIComponent(name)}`, {
-    responseType: 'blob',
-    timeout: 300000,
-  })
+/** `code`: when two-step sign-in is on. */
+export async function downloadBackup(name: string, password: string, code?: string): Promise<void> {
+  const response = await api
+    .post<Blob>(`/backups/${encodeURIComponent(name)}/download`, { password, code }, { responseType: 'blob', timeout: 300000 })
+    .catch(async (error: unknown) => {
+      // A file was expected, so the reason ("That password isn't right.") arrives as one too.
+      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+        error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
+      }
+      throw error
+    })
   saveDownload(response.data, response.headers['content-disposition'], name)
 }
 
+/** The password again (and the two-step code when it's on). The answer is good for one restore, for 10 minutes. */
+export async function allowRestore(password: string, code?: string): Promise<string> {
+  const response = await api.post<{ permission: string }>('/backups/restore/permission', { password, code })
+  return response.data.permission
+}
+
 /** Replaces ALL data with the backup. Everyone is signed out afterwards. */
-export async function restoreBackup(file: File): Promise<{ previous_data_backup: string }> {
+export async function restoreBackup(file: File, permission: string): Promise<{ previous_data_backup: string }> {
   const response = await api.post<{ previous_data_backup: string }>('/backups/restore', file, {
     params: { filename: file.name },
-    headers: { 'Content-Type': 'application/octet-stream' },
+    headers: { 'Content-Type': 'application/octet-stream', 'X-Restore-Permission': permission },
     timeout: 600000,
   })
   return response.data
@@ -973,14 +1011,15 @@ export async function updateWorkspace(data: Partial<WorkspaceSettings>): Promise
 
 export type ReminderPage =
   | 'Remediation' | 'Risk Register' | 'Security Assessments' | 'Account' | 'Devices' | 'Wrapped' | 'Domain check'
-  | 'Two-step sign-in' | 'Change password' | 'Your email address'
+  | 'Two-step sign-in' | 'Change password' | 'Your email address' | 'Overview'
 
 export interface Reminder {
   key: string
   kind:
-    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup'
+    | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
+    | 'new_sign_in' | 'bad_day'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string

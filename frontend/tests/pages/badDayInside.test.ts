@@ -17,6 +17,7 @@ async function withApp(check: (site: Site, page: Page) => Promise<void>, noticed
   const site = await startSite()
   const page = await browser.newPage()
   site.answers['/bad-day'] = null
+  site.answers['/bad-day/who-knows'] = { names: [], choice: 'nobody' }
   site.answers['/bad-day/noticed'] = noticed
   site.answers['POST /auth/sign-out-others'] = { signed_out: 2 }
   try {

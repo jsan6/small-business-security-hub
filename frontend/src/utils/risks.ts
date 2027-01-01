@@ -71,3 +71,8 @@ export function daysSinceUpdate(risk: Pick<Risk, 'updated_at'>, now = new Date()
   const startOf = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
   return Math.max(0, Math.round((startOf(now) - startOf(then)) / 86_400_000))
 }
+
+/** An average score: "4.5", or "6" rather than "6.0". */
+export function formatScore(value: number) {
+  return value.toFixed(1).replace(/\.0$/, '')
+}

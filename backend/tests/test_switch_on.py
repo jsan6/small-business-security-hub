@@ -332,6 +332,8 @@ def test_reading_the_battery(monkeypatch, shown, expected):
 @pytest.mark.parametrize("typed", ["", "yes", "0000", "whole"])
 def test_the_last_4_characters_must_be_right(real, key, typed):  # noqa: F811
     before = real.read_bytes()
+    if typed == key.fingerprint[-4:]:
+        typed = "1111"  # the key is random, so once in 65,536 times "0000" is the right answer
     code, said = apply(lambda _question: key.fingerprint if typed == "whole" else typed)
     assert code == 1 and "doesn't match" in said and "Nothing was changed" in said
     assert key.fingerprint[-4:] not in said  # it doesn't give the answer away
