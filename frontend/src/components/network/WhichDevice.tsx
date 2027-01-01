@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { NetworkDevice, NetworkPage } from '../../services/network'
 import { kindOf } from '../../data/deviceKinds'
@@ -58,7 +58,7 @@ export default function WhichDevice({ hunt, page, receivedAt, busy, onScan, onSt
   // Each step takes a keyboard or screen reader to its heading. Not the moment the page opens.
   const step = `${hunt.startedAt} ${hunt.stage} ${found.state}`
   const last = useRef(step)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (last.current !== step) title.current?.focus()
     last.current = step
   }, [step])

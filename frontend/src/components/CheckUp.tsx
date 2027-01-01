@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 
 import { requestErrorMessage, updateAssessment, type Assessment, type AssessmentStatus } from '../services/api'
@@ -28,7 +28,7 @@ export default function CheckUp({ items, label, onSaved, onClose }: {
   const [counts, setCounts] = useState({ same: 0, changed: 0, skipped: 0 })
   const heading = useRef<HTMLHeadingElement>(null)
   // A screen reader starts at the top of each new question.
-  useEffect(() => heading.current?.focus(), [at, changing])
+  useLayoutEffect(() => heading.current?.focus(), [at, changing])
 
   const item = list[at]
   function next(what: keyof typeof counts) {

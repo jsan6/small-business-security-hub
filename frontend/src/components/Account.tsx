@@ -440,6 +440,8 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
   const loading = useLoading('Unable to load people.')
   const { attempt, loaded, failed } = loading
   const [error, setError] = useState('')
+  /** What just happened, for a screen reader: the list shows it, too. */
+  const [said, setSaid] = useState('')
   const [adding, setAdding] = useState(false)
   const [shared, setShared] = useState<{ name: string; password: string } | null>(null)
   const [inviting, setInviting] = useState(false)
@@ -483,24 +485,26 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
       await cancelInvite(invite.id)
       setInvites((current) => current.filter((item) => item.id !== invite.id))
       if (newInvite?.id === invite.id) setNewInvite(null)
-    }, 'Unable to cancel the invite.')
+    }, 'Unable to cancel the invite.', 'The invite is cancelled.')
   }
 
   function replace(updated: User) {
     setUsers((current) => current.map((user) => (user.id === updated.id ? updated : user)))
   }
 
-  async function run(action: () => Promise<void>, fallback: string) {
+  async function run(action: () => Promise<void>, fallback: string, then = '') {
     try {
       setError('')
+      setSaid('')
       await action()
+      setSaid(then)
     } catch (err) {
       setError(apiErrorMessage(err, fallback))
     }
   }
 
   function changeRole(user: User, role: UserRole) {
-    void run(async () => replace(await updateUser(user.id, { role })), 'Unable to change the role.')
+    void run(async () => replace(await updateUser(user.id, { role })), 'Unable to change the role.', `${user.name} is ${role === 'owner' ? 'an owner' : 'a member'} now.`)
   }
 
   function toggleActive(user: User) {
@@ -514,6 +518,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
     void run(
       async () => replace(await updateUser(user.id, { is_active: !user.is_active })),
       'Unable to update this person.',
+      user.is_active ? `${user.name} is deactivated and signed out.` : `${user.name} can sign in again.`,
     )
   }
 
@@ -547,7 +552,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
     void run(async () => {
       await deleteUser(user.id)
       setUsers((current) => current.filter((item) => item.id !== user.id))
-    }, 'Unable to remove this person.')
+    }, 'Unable to remove this person.', `${user.name} is removed.`)
   }
 
   return (
@@ -590,6 +595,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
         )}
       </div>
 
+      <p role="status" className="sr-only">{said}</p>
       <div className="mt-5 space-y-5">
         <FormError message={error} />
         <LoadError loading={loading} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, Download, Printer } from 'lucide-react'
 
 import { getQuestionnaire } from '../services/questionnaire'
@@ -16,7 +16,7 @@ export default function ClientQuestionnaire({ onBack }: { onBack: () => void }) 
   const heading = useRef<HTMLHeadingElement>(null)
   const loading = useLoading('We couldn’t load the answers.')
   const { attempt, loaded, failed } = loading
-  useEffect(() => heading.current?.focus(), [])
+  useLayoutEffect(() => heading.current?.focus(), [])
 
   useEffect(() => {
     let current = true

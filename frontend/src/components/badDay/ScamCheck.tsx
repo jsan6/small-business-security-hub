@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 
 import MessageCheck from './MessageCheck'
@@ -11,7 +11,7 @@ export default function ScamCheck({ onBack }: { onBack: () => void }) {
   const [pasting, setPasting] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   // A screen reader starts at the top of each new screen.
-  useEffect(() => heading.current?.focus(), [done, pasting])
+  useLayoutEffect(() => heading.current?.focus(), [done, pasting])
 
   const questions = Object.keys(QUESTIONS) as Question[]
   const result = verdict(replies)

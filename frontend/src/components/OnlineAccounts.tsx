@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ExternalLink, KeyRound, Plus } from 'lucide-react'
 
 import { apiErrorMessage, type User } from '../services/api'
@@ -203,7 +203,7 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
 /** Puts the focus somewhere once what was saved is on the page. An object, so the same place can be asked for twice. */
 function useGoTo() {
   const [goTo, setGoTo] = useState<{ id: string } | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (goTo) document.getElementById(goTo.id)?.focus()
   }, [goTo])
   return (id: string) => setGoTo({ id })

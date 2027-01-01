@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import type { NetworkAnswers, YesNo } from '../../services/network'
 import { OWNED } from '../../data/networkQuestions'
@@ -52,7 +52,7 @@ export default function Questions({ answers, onDone, busy }: {
   const name = useId()
   const fieldId = useId()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (moved.current) headingRef.current?.focus()
   }, [at])
 

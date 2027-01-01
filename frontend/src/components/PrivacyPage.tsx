@@ -373,7 +373,7 @@ export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-[#080d18] px-4 py-10 text-slate-200">
       <main className="mx-auto max-w-4xl">
-        <a href="/" className="inline-flex items-center gap-2 text-sm text-cyan-300 underline-offset-2 hover:underline">
+        <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-cyan-300 underline-offset-2 hover:underline">
           <ArrowLeft size={16} aria-hidden="true" />
           Back to Security Hub
         </a>
