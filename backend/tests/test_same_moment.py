@@ -169,7 +169,7 @@ def test_a_signup_link(server, olive):
 # The same email, twice at once
 # -----------------------------------------
 
-TAKEN = "An account with that email already exists. Sign in instead."
+TAKEN = auth.EMAIL_TAKEN
 SAME = "sam@example.com"
 
 
@@ -257,7 +257,7 @@ def test_adding_the_same_person_twice(server, olive):
         for n in range(PEOPLE)
     ])
     assert codes == [201] + [409] * (PEOPLE - 1)
-    assert told == ["An account with that email already exists."] * (PEOPLE - 1)
+    assert told == [auth.TAKEN_WHEN_ADDING] * (PEOPLE - 1)
     assert server.count(models.User, models.User.email == SAME) == 1
     assert server.count(models.AuditEvent, models.AuditEvent.action == "user.create") == 1
 

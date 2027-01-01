@@ -362,7 +362,9 @@ def test_downloads_have_no_hashes(olive, post, Session):
     change(Session, models.EmailCode, browser_hash="b" * 64)
     row = row_of(Session)
     for path in ("/workspace/export", "/account/export"):
-        shown = olive.get(path).text
+        answer = olive.post(path, json={"password": PASSWORD})
+        assert answer.status_code == 200
+        shown = answer.text
         assert row.code_hash not in shown and "b" * 64 not in shown
     assert {"code_hash", "browser_hash"} <= deletion.SECRET_COLUMNS
 

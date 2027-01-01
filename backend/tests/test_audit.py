@@ -164,7 +164,7 @@ def test_filters_and_paging(client):
 def test_csv_export_is_safe_and_audited(client):
     client.post("/risks", json={"title": "=HYPERLINK(\"http://evil\")", "description": "d"})
 
-    response = client.get("/audit/export.csv", params={"category": "risk"})
+    response = client.post("/audit/export.csv", params={"category": "risk"}, json={"password": TEST_OWNER["password"]})
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/csv")
     assert "attachment" in response.headers["content-disposition"]
@@ -190,7 +190,7 @@ def test_audit_log_is_owner_only_and_read_only(client):
             "current_password": "temporary pass 123", "new_password": "reader own password",
         })
         assert member.get("/audit").status_code == 403
-        assert member.get("/audit/export.csv").status_code == 403
+        assert member.post("/audit/export.csv", json={"password": "reader own password"}).status_code == 403
 
     with make_client() as anonymous:
         assert anonymous.get("/audit").status_code == 401
