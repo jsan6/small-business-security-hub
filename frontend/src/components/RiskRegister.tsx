@@ -111,7 +111,7 @@ function SummaryCard({
 }
 
 export default function RiskRegister() {
-  const { wording } = useWorkspace()
+  const { wording, say } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
   const loading = useLoading('Unable to load risks.')
   const { attempt, loaded, failed } = loading
@@ -266,7 +266,7 @@ export default function RiskRegister() {
   async function handleDelete(risk: Risk) {
     const confirmed = window.confirm(
       `Delete the risk "${risk.title}"? This can't be undone. ` +
-        'Any remediation actions linked to it stay, without the link.',
+        say('Any remediation actions linked to it stay, without the link.', 'Any tasks linked to it stay, without the link.'),
     )
     if (!confirmed) return
 
@@ -294,11 +294,11 @@ export default function RiskRegister() {
           <div className="flex items-center gap-2 text-sm text-slate-400">
             <span>Security</span>
             <span>/</span>
-            <span className="text-slate-200">Risk Register</span>
+            <span className="text-slate-200">{say('Risk Register', 'Risks')}</span>
           </div>
 
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
-            Risk Register
+            {say('Risk Register', 'Risks')}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
@@ -329,7 +329,7 @@ export default function RiskRegister() {
 
       {!loading.ready && !loading.error && (
         <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          Loading risk register...
+          {say('Loading risk register...', 'Loading your risks...')}
         </p>
       )}
 
@@ -558,7 +558,7 @@ export default function RiskRegister() {
 
           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
             <ArrowUpRight size={13} />
-            Based on recorded assessments
+            {say('Based on recorded assessments', 'Based on what you entered')}
           </span>
         </div>
       </section>
@@ -579,7 +579,7 @@ export default function RiskRegister() {
                 <p className="mt-1 text-sm text-slate-400">
                   {editing
                     ? 'Correct anything that’s wrong or has changed.'
-                    : 'Record the issue and its proposed remediation.'}
+                    : 'Record the issue and what to do about it.'}
                 </p>
               </div>
 
@@ -679,7 +679,7 @@ export default function RiskRegister() {
 
               <div>
                 <label htmlFor="risk-proposed-remediation" className="mb-2 block text-sm font-medium text-slate-300">
-                  Proposed remediation
+                  {say('Proposed remediation', 'What could you do about it?')}
                 </label>
 
                 <textarea

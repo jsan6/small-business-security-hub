@@ -3,6 +3,7 @@ import { ArrowRight, Grid3x3, Hourglass } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 
 import type { Risk } from '../services/api'
+import { pageName, useWorkspace } from '../workspace'
 import {
   RISK_LEVELS,
   RISK_LEVEL_COLORS,
@@ -67,13 +68,14 @@ function Legend({ counts }: { counts?: Record<RiskLevel, number> }) {
 }
 
 function OpenRiskLink({ onOpen }: { onOpen: () => void }) {
+  const { profile } = useWorkspace()
   return (
     <button
       type="button"
       onClick={onOpen}
       className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
     >
-      Risk Register <ArrowRight size={14} aria-hidden="true" />
+      {pageName('Risk Register', profile)} <ArrowRight size={14} aria-hidden="true" />
     </button>
   )
 }
