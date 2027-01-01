@@ -2,6 +2,7 @@ import logging
 from contextlib import asynccontextmanager, nullcontext
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from .admin_api import router as admin_router
 from .feedback import router as feedback_router
 from .usage import router as usage_router
 from .deletion import router as deletion_router
+from .bad_day import router as bad_day_router
 from .privacy import router as privacy_router
 from .two_step_api import router as two_step_router
 from .password_reset_api import router as password_reset_router
@@ -34,8 +36,7 @@ from .security import CSRF_HEADER, CSRF_HEADER_VALUE
 from . import pwned_passwords
 from .network_api import router as network_router
 
-#browser runs the frontend on port 5173, while FastAPI runs on port 8000. We need to enable CORS so they can communicate.
-from fastapi.middleware.cors import CORSMiddleware
+from .guards import BodyLimit, DevelopmentCORS, say_what_was_wrong
 
 # Said once when the server starts (both app.serve and uvicorn --reload),
 # so a broken certificate setup can't quietly turn the leaked-password check off.
@@ -77,6 +78,9 @@ app = FastAPI(
         "or provide compliance certification."
     ),
 )
+app.add_exception_handler(RequestValidationError, say_what_was_wrong)
+
+
 @app.exception_handler(NullCharacterError)
 async def refuse_null_characters(_request: Request, error: NullCharacterError):
     return JSONResponse({"detail": error.message}, status_code=422)
@@ -97,9 +101,9 @@ async def require_csrf_header(request: Request, call_next):
     return await call_next(request)
 
 
-#allows the local React application to communicate with FastAPI. These origins are for local development, not a production deployment
+# For local development only, where the pages are on port 5173. Off under app.serve (see guards.py).
 app.add_middleware(
-    CORSMiddleware,
+    DevelopmentCORS,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
@@ -108,6 +112,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Last added, so it's outermost: nothing reads a body before its size is known.
+app.add_middleware(BodyLimit)
 
 # -----------------------------------------
 # GENERAL
@@ -159,6 +166,22 @@ def create_asset(
     db.refresh(item)
 
     return item
+
+
+@api.post("/assets/import", response_model=list[schemas.AssetRead], status_code=201)
+def import_assets(
+    payload: schemas.AssetImport,
+    db: Session = Depends(get_db),
+    audit: Audit = Depends(get_audit),
+):
+    """Add a whole list at once: all of it, or none."""
+    items = [models.Asset(**asset.model_dump()) for asset in payload.assets]
+    db.add_all(items)
+    for item in items:
+        audit.created("asset", item)
+        usage.record(db, "asset_added")
+    db.commit()
+    return items
 
 
 @api.get("/assets")
@@ -676,6 +699,7 @@ app.include_router(feedback_router)
 app.include_router(usage_router)
 app.include_router(deletion_router)
 app.include_router(privacy_router)
+app.include_router(bad_day_router)
 app.include_router(two_step_router)
 app.include_router(email_address_router)
 app.include_router(password_reset_router)

@@ -36,13 +36,14 @@ import {
   type Risk,
   requestErrorMessage,
 } from '../services/api'
-import { todayISO } from '../utils/dates'
+import { daysAheadISO, todayISO } from '../utils/dates'
 
 import { CATALOGS } from '../data/controls'
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
 import LoadError from './LoadError'
+import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
@@ -342,6 +343,7 @@ function ActionModal({
   risks,
   controlOptions,
   saving,
+  error,
   onClose,
   onSave,
   onDelete,
@@ -350,10 +352,12 @@ function ActionModal({
   risks: Risk[]
   controlOptions: { key: string; title: string }[]
   saving: boolean
+  error: string
   onClose: () => void
   onSave: (form: FormState) => void
   onDelete: (action: RemediationAction) => void
 }) {
+  const { say } = useWorkspace()
   const [form, setForm] = useState<FormState>(() =>
     editing.mode === 'edit' ? formFromAction(editing.action) : editing.initial,
   )
@@ -375,13 +379,11 @@ function ActionModal({
       : controlOptions
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-      <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-
+    <Modal onClose={onClose} error={error}>
         <div className="flex items-center justify-between border-b border-slate-800 p-6">
           <div>
             <h2 className="text-xl font-semibold text-white">
-              {editing.mode === 'edit' ? 'Edit Remediation Action' : 'New Remediation Action'}
+              {editing.mode === 'edit' ? say('Edit Remediation Action', 'Edit this task') : say('New Remediation Action', 'New task')}
             </h2>
             <p className="mt-1 text-sm text-slate-400">
               A concrete step, who owns it, and when it should be done.
@@ -453,6 +455,19 @@ function ActionModal({
                 onChange={(event) => update('due_date', event.target.value)}
                 className={`${inputClass} [color-scheme:dark]`}
               />
+              {/* Offered, never filled in: a date nobody chose would soon be overdue. */}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([['In a week', 7], ['In 2 weeks', 14], ['In a month', 30]] as const).map(([label, days]) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => update('due_date', daysAheadISO(days))}
+                    className="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div>
@@ -516,7 +531,7 @@ function ActionModal({
 
             <div>
               <label htmlFor="action-linked-control" className="mb-2 block text-sm font-medium text-slate-300">
-                Linked control
+                {say('Linked control', 'Linked checklist item')}
               </label>
               <select
                 id="action-linked-control"
@@ -568,8 +583,7 @@ function ActionModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -627,7 +641,7 @@ export default function Remediation() {
     }
   }, [attempt, loaded, failed])
 
-  const { profile, catalog: workspaceCatalog } = useWorkspace()
+  const { profile, catalog: workspaceCatalog, say } = useWorkspace()
   const latest = useMemo(() => latestForProfile(assessments, profile), [assessments, profile])
 
   const risksById = useMemo(
@@ -689,7 +703,7 @@ export default function Remediation() {
           kind: 'risk',
           label: `${priority[0].toUpperCase()}${priority.slice(1)} risk`,
           title: risk.title,
-          detail: plan ? `Proposed: ${plan}` : 'No remediation planned yet',
+          detail: plan ? `Proposed: ${plan}` : say('No remediation planned yet', 'No fix planned yet'),
           initial: {
             ...emptyForm,
             title: plan
@@ -721,7 +735,7 @@ export default function Remediation() {
           kind: 'control',
           label: missing ? 'Not in place' : 'Needs improvement',
           title: `${key}: ${title}`,
-          detail: assessment.notes?.trim() || 'Control assessment flagged a gap',
+          detail: assessment.notes?.trim() || say('Control assessment flagged a gap', 'From your checklist'),
           initial: {
             ...emptyForm,
             title: `${missing ? 'Put in place' : 'Improve'}: ${title}`.slice(0, 200),
@@ -733,7 +747,7 @@ export default function Remediation() {
       })
 
     return [...riskSuggestions, ...controlSuggestions]
-  }, [actions, risks, latest])
+  }, [actions, risks, latest, say])
 
   const visibleActions = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -845,16 +859,15 @@ export default function Remediation() {
           <div className="flex items-center gap-2 text-sm text-slate-400">
             <span>Security</span>
             <span>/</span>
-            <span className="text-slate-200">Remediation</span>
+            <span className="text-slate-200">{say('Remediation', 'To do')}</span>
           </div>
 
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
-            Remediation
+            {say('Remediation', 'To do')}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-            Turn risks and control gaps into concrete actions with an owner and
-            a due date, and track them to done.
+            {say('Turn risks and control gaps into concrete actions with an owner and a due date, and track them to done.', 'Everything you’ve decided to do, who’s doing it and by when.')}
           </p>
         </div>
 
@@ -864,13 +877,13 @@ export default function Remediation() {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             <Plus size={17} />
-            New Action
+            {say('New Action', 'New task')}
           </button>
         )}
       </div>
 
       {/* Error message */}
-      {error && (
+      {error && !editing && (
         <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
           <AlertTriangle size={18} />
           {error}
@@ -881,7 +894,7 @@ export default function Remediation() {
 
       {!loading.ready && !loading.error && (
         <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          Loading remediation actions...
+          {say('Loading remediation actions...', 'Loading your tasks...')}
         </p>
       )}
 
@@ -929,7 +942,7 @@ export default function Remediation() {
               <p className="mt-1 text-sm text-slate-400">
                 {suggestions.length} open{' '}
                 {suggestions.length === 1 ? 'item has' : 'items have'} no
-                remediation action yet.
+                {say('remediation action yet.', 'plan yet.')}
               </p>
             </div>
           </div>
@@ -1005,6 +1018,7 @@ export default function Remediation() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search actions or owners..."
+                aria-label="Search actions or owners"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-64"
               />
             </div>
@@ -1045,12 +1059,12 @@ export default function Remediation() {
             </div>
 
             <h3 className="mt-4 font-semibold text-white">
-              {actions.length === 0 ? 'No remediation actions yet' : 'No actions match'}
+              {actions.length === 0 ? say('No remediation actions yet', 'No tasks yet') : 'No actions match'}
             </h3>
 
             <p className="mt-2 max-w-sm text-sm text-slate-400">
               {actions.length === 0
-                ? 'Create an action, or start from an item under "Needs a plan".'
+                ? say('Create an action', 'Add a task') + ', or start from an item under "Needs a plan".'
                 : 'Adjust your search or status filter.'}
             </p>
           </div>
@@ -1192,6 +1206,7 @@ export default function Remediation() {
           risks={risks}
           controlOptions={controlOptions}
           saving={saving}
+          error={error}
           onClose={() => {
             if (!saving) setEditing(null)
           }}

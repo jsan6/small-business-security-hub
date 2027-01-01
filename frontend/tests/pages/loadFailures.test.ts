@@ -43,6 +43,8 @@ interface Case {
   never: string[]
   /** What shows once it has. */
   then: string[]
+  /** How often it has been asked for once it's on screen, if that's more than once. */
+  loads?: number
   /** Clicks needed to get there from the page. */
   clicks?: string[]
 }
@@ -160,6 +162,7 @@ const CASES: Case[] = [
   },
   {
     name: 'Reminders', menu: 'Overview', clicks: ['Reminders, couldn’t be loaded'], paths: ['/reminders'],
+    loads: 2,  // with the page, and again when the bell opens
     error: 'Unable to load reminders.', never: ['No reminders right now.'], then: ['Dismiss'],
   },
   {
@@ -188,6 +191,8 @@ describe('pages that couldn’t load', { concurrency: 6 }, () => {
         }
 
         // Trying again while it still fails: it asks, and the error stays.
+        // The ones before have to be in first, or one of them passes for the second try.
+        await page.until('the first tries', async () => tries(site, path) >= (item.loads ?? 1))
         const before = tries(site, path)
         await page.click('Try again')
         await page.until('another try', async () => tries(site, path) > before)

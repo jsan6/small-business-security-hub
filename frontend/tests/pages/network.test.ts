@@ -46,6 +46,8 @@ const row = (name: string) => `[...document.querySelectorAll('main li')].find((i
 const inRow = (page: Page, name: string, button: string) =>
   page.run(`[...${row(name)}.querySelectorAll('button')].find((item) => item.innerText.trim() === ${JSON.stringify(button)}).click()`)
 const sentTo = (site: Site, to: string) => site.sent.filter((item) => item.to === to).map((item) => item.body)
+/** Everything on screen, except the menu's own "I think I got hacked", which is there on every page. */
+const withoutMenuLink = async (page: Page) => (await page.text()).replace('I think I got hacked', '')
 const focused = (page: Page) => page.run<string>('document.activeElement.id')
 
 describe('Network, before anything works', { concurrency: 4 }, () => {
@@ -64,7 +66,7 @@ describe('Network, before anything works', { concurrency: 4 }, () => {
   }, async (page) => {
     await page.shows('Your Windows PCs can’t do this yet. It’s planned.')
     await page.click('Add devices by hand')
-    await page.shows('Register New Asset')
+    await page.shows('Add something you own')
   }))
 
   test('with a Mac that can’t scan yet: its own command, and the page goes on by itself', () => onNetwork((network, site) => {
@@ -278,8 +280,8 @@ describe('Network, each device', { concurrency: 4 }, () => {
   }, async (page, site) => {
     site.answers['POST /assets'] = { ...site.answers['/assets'].items[0], id: 77 }
     await page.click('Add Garage camera to my devices')
-    await page.shows('Register New Asset')
-    await page.click('Register Asset')
+    await page.shows('Add something you own')
+    await page.click('Add')
     await page.shows('Garage camera is in Asset Inventory, and linked.')
     const [asset] = sentTo(site, 'POST /assets')
     assert.equal(asset.name, 'Garage camera')
@@ -763,7 +765,7 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
     // The number only: no maker or model, and not where the visitor came from.
     assert.deepEqual(links, LISTED.map(({ id }) => ({ to: `https://nvd.nist.gov/vuln/detail/${id}`, rel: 'noopener noreferrer' })))
     assert.match(await note(page), /Sample Home X100 Made-Up Vulnerability, listed .*2026/)
-    assert.doesNotMatch(await page.text(), /is affected|is vulnerable|you’ve been|hacked|danger/i)
+    assert.doesNotMatch(await withoutMenuLink(page), /is affected|is vulnerable|you’ve been|hacked|danger/i)
   }))
 
   test('“I’ve updated it” saves that, and the note goes', () => onNetwork((network, site) => {
@@ -894,7 +896,7 @@ describe('Network, open doors', { concurrency: 4 }, () => {
     await page.until('focus there', async () => (await focused(page)) === 'doors-4')
     await page.run(`document.getElementById('doors-4').closest('section').querySelector('details').open = true`)
     assert.match(await section(page), /look for “Telnet”/)
-    assert.doesNotMatch(await page.text(), /hacked|danger|attack in progress/i)
+    assert.doesNotMatch(await withoutMenuLink(page), /hacked|danger|attack in progress/i)
   }))
 
   test('open on purpose: sent with what was allowed before, and it can be taken back', () => onNetwork((network, site) => {
@@ -986,7 +988,7 @@ describe('Outside the Network page', { concurrency: 4 }, () => {
     await page.shows('New device on your Wi-Fi: do you recognize it?')
     await page.shows('Porch Cam, first seen')
     await page.run(`[...document.querySelectorAll('button')].find((item) => item.innerText.trim() === 'Open Network').click()`)
-    await page.until('the Network page', () => page.run(`document.querySelector('header h2').innerText === 'Network'`))
+    await page.until('the Network page', () => page.run(`document.querySelectorAll('h1').length === 1 && document.querySelector('h1').innerText === 'Network'`))
   }))
 
   const parts = `[...document.querySelector('[aria-labelledby="score-heading"]').querySelectorAll('li')].map((item) => item.innerText.replace(/\\s+/g, ' '))`
