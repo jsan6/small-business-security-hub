@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.pool import NullPool
 
 SERVER_URL = os.environ.get("TEST_DATABASE_URL", "")
@@ -55,7 +56,7 @@ def _drop(names: list[str]) -> None:
         listed = ", ".join(f"'{name}'" for name in names)
         _on_server(
             f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ({listed}) AND usename = current_user",
-            *(f'DROP DATABASE "{name}"' for name in names),
+            *(f'DROP DATABASE IF EXISTS "{name}"' for name in names),
         )
 
 
@@ -72,7 +73,11 @@ def dropped_afterwards():
     yield
     template = make_url(_template).database if _template else None
     done = [name for name in _made if name not in before and name != template]
-    _drop(done)
+    try:
+        _drop(done)
+    except SQLAlchemyError as problem:  # not this test's fault: what's still there goes at the end
+        print(f"A test database couldn't be dropped yet: {type(problem).__name__}")
+        return
     _made[:] = [name for name in _made if name not in done]
 
 
