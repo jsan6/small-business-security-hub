@@ -102,6 +102,19 @@ describe('Small things', { concurrency: 4 }, () => {
     assert.match(await page.text(), /Made on [A-Z][a-z]{2} \d{1,2}, \d{4}\./)
   }))
 
+  test('a new Mac first wants Apple’s tools, and the steps say so', () => visit(async (page) => {
+    await page.click('Devices', 'aside')
+    await page.click('Add a device')
+    await page.shows('That’s from Apple, and the checker needs it. Choose Install')
+  }, { prepare: (site) => { site.answers['POST /devices/pairing-codes'] = { code: 'ABCD-EFGH', expires_at: new Date(Date.now() + 6e5).toISOString() } } }))
+
+  test('answers for a client have a date people write', () => visit(async (page) => {
+    await page.click('Guides', 'aside')
+    await page.click('See the answers')
+    await page.shows('Dec 30, 2026')
+    assert.ok(!(await page.text()).includes('2026-12-30'))
+  }, { prepare: (site) => { site.answers['/questionnaire'] = { made_on: '2026-12-30', answers: [] } } }))
+
   test('a check that could all be done doesn’t say “0 couldn’t check”', () => visit(async (page) => {
     await page.click('Devices', 'aside')
     await page.shows('MacBook Air')

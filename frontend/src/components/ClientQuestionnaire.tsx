@@ -3,6 +3,7 @@ import { ArrowLeft, Download, Printer } from 'lucide-react'
 
 import { getQuestionnaire } from '../services/questionnaire'
 import { BASIS, FOOTER, asCsv, asText, type Questionnaire } from '../utils/questionnaire'
+import { formatDate } from '../utils/report'
 import { useLoading } from '../utils/useLoading'
 import CopyButton from './CopyButton'
 import LoadError from './LoadError'
@@ -67,7 +68,7 @@ export default function ClientQuestionnaire({ onBack }: { onBack: () => void }) 
         <article aria-label="The answers" className="space-y-5 rounded-xl bg-white p-6 text-sm leading-6 text-slate-800 sm:p-8 print:rounded-none print:p-0">
           <header>
             <h2 className="text-2xl font-semibold text-slate-950">Security questions and answers</h2>
-            <p>{page.made_on}</p>
+            <p>{formatDate(page.made_on)}</p>
           </header>
           <dl className="space-y-4">
             {page.answers.map((one) => (
