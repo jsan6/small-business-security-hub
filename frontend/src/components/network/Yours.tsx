@@ -3,7 +3,7 @@ import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { removeName, renameName, type Answer, type NetworkDevice, type NetworkPerson } from '../../services/network'
 import { KINDS } from '../../data/deviceKinds'
 import DeviceRow from './DeviceRow'
-import { focusSoon, heading, linkButton, listClass, plural, secondaryButton, type Actions } from './ui'
+import { byName, focusSoon, heading, linkButton, listClass, plural, secondaryButton, type Actions } from './ui'
 
 const VIEWS = [['all', 'All'], ['person', 'By person'], ['type', 'By type'], ['connection', 'By connection']] as const
 type View = (typeof VIEWS)[number][0]
@@ -111,7 +111,7 @@ function NameActions({ person, count, actions }: { person: NetworkPerson; count:
 }
 
 /** The devices you recognized: all of them, or by person, type or what they're connected to. */
-export default function Yours({ here, away, all, people, actions, onAnswer, protecting }: {
+export default function Yours({ here, away, all, people, actions, onAnswer, protecting, searching }: {
   here: NetworkDevice[]
   away: NetworkDevice[]
   all: NetworkDevice[]
@@ -120,11 +120,14 @@ export default function Yours({ here, away, all, people, actions, onAnswer, prot
   onAnswer: (devices: NetworkDevice[], answer: Answer | null) => void
   /** The device whose steps are open. */
   protecting: number | null
+  /** What was typed to find it may be about something that isn't here now: show those too. */
+  searching: boolean
 }) {
   const [chosenView, setView] = useState<View>('all')
   // In the list by person there's no room for the steps.
   const view = protecting !== null && chosenView === 'person' ? 'all' : chosenView
-  const [showAway, setShowAway] = useState(false)
+  const [openAway, setOpenAway] = useState(false)
+  const showAway = openAway || searching
   const name = useId()
   // Someone's phone is still theirs when it's out of the house.
   const both = [...here, ...away]
@@ -132,7 +135,7 @@ export default function Yours({ here, away, all, people, actions, onAnswer, prot
 
   const rows = (devices: NetworkDevice[]): ReactNode => (
     <ul className={listClass}>
-      {[...devices].sort((a, b) => Number(b.is_router) - Number(a.is_router) || a.called.localeCompare(b.called) || a.id - b.id)
+      {[...devices].sort((a, b) => Number(b.is_router) - Number(a.is_router) || byName(a, b))
         .map((device) => (
           <DeviceRow key={device.id} device={device} devices={all} people={people} actions={actions} onAnswer={onAnswer} giving={view === 'person'} protecting={protecting === device.id} sayAway={view !== 'all'} />
         ))}
@@ -166,7 +169,7 @@ export default function Yours({ here, away, all, people, actions, onAnswer, prot
           {away.length > 0 && (
             <div className={here.length ? 'mt-6' : ''}>
               <h3 id="network-away" className={`mb-3 ${heading}`}>
-                <button type="button" aria-expanded={showAway} onClick={() => setShowAway(!showAway)} className="text-left hover:underline">
+                <button type="button" aria-expanded={showAway} onClick={() => setOpenAway(!openAway)} className="text-left hover:underline">
                   Yours, but not here now ({away.length})
                 </button>
               </h3>
