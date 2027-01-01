@@ -1036,6 +1036,23 @@ class CalendarItem(WorkspaceScoped, Base):
     done_on: Mapped[date | None] = mapped_column(Date, nullable=True)
 
 
+class Leaving(WorkspaceScoped, Base):
+    """What to take back from someone who leaves the business (see leaving.py)."""
+
+    __tablename__ = "leavings"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    # Their account here, if they have one.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True)
+
+    # {name, had_sign_in, steps: {step: {state, on}}}. Read it as .details; the stored value is encrypted (sealing.py).
+    details_stored: Mapped[dict | str] = mapped_column("details", JSON, nullable=False)
+    details = sealed_property("details")
+
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class OnlineAccount(WorkspaceScoped, Base):
     """An online account someone wants to keep an eye on (see online_accounts.py). Never its password or codes."""
 
