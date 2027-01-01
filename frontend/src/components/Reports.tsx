@@ -289,20 +289,14 @@ export default function Reports() {
       <div className="space-y-6 print:hidden">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <span>Security</span>
-              <span>/</span>
-              <span className="text-slate-200">Reports</span>
-            </div>
-
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
+            <h1 className="text-3xl font-semibold tracking-tight text-white">
               Reports
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
               A findings summary built from your current records, with the next
               three actions to take. Print it, save it as a PDF, or download it
-              as Markdown.
+              as a text file.
             </p>
           </div>
 
@@ -322,7 +316,7 @@ export default function Reports() {
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 disabled:opacity-50"
             >
               <Download size={17} />
-              Markdown
+              Text file
             </button>
 
             <button
@@ -362,7 +356,7 @@ export default function Reports() {
               value={preparedBy}
               maxLength={120}
               onChange={(event) => updatePreparedBy(event.target.value)}
-              placeholder="Your name or firm"
+              placeholder={say('Your name or firm', 'Your name')}
               className={inputClass}
             />
           </div>

@@ -96,7 +96,7 @@ test('the downloaded report uses the same words', async () => {
     await page.shows('Things you own')
     await page.run(`{ const make = URL.createObjectURL
       URL.createObjectURL = (file) => { file.text().then((text) => { window.report = text }); return make(file) } }`)
-    await page.click('Markdown', 'main')
+    await page.click('Text file', 'main')
     await page.until('the file', () => page.run('Boolean(window.report)'))
     const lines = (await page.run<string>('window.report')).split('\n')
     assert.ok(lines.includes('## Things you own'))

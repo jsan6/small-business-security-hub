@@ -73,11 +73,13 @@ function isLocal(hostname: string) {
 // agent/windows/check.ps1 on Windows).
 type Platform = 'macos' | 'windows'
 
-const CHECKERS: Record<Platform, { label: string; open: string; hint: string; folderRun: string; installedRun: string }> = {
+const CHECKERS: Record<Platform, { label: string; open: string; hint: string; once: string; folderRun: string; installedRun: string }> = {
   macos: {
     label: 'Mac',
     open: 'On the Mac, open Terminal (in Applications, then Utilities).',
     hint: 'No administrator password needed. The checker is saved in your Library folder, so it keeps working on its own.',
+    // A new Mac has only a stand-in for Python: the first use opens Apple's installer, and the command stops.
+    once: 'Does your Mac offer to install “command line developer tools”? That’s from Apple, and the checker needs it. Choose Install, wait until it’s done, then paste the command again.',
     folderRun: 'python3 agent/check.py',
     installedRun: 'python3 "$HOME/Library/Application Support/SecurityHub/checker/check.py"',
   },
@@ -85,6 +87,7 @@ const CHECKERS: Record<Platform, { label: string; open: string; hint: string; fo
     label: 'Windows PC',
     open: 'On the PC, open PowerShell (search the Start menu for PowerShell).',
     hint: 'No administrator rights needed. The checker is saved in your AppData folder, so it keeps working on its own.',
+    once: '',
     folderRun: 'powershell -NoProfile -ExecutionPolicy Bypass -File agent\\windows\\check.ps1',
     installedRun: 'powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\\SecurityHub\\checker\\check.ps1"',
   },
@@ -257,6 +260,7 @@ export function PairingPanel({
             </li>
             <li>
               <p className="font-medium text-white">3. Keep this page open.</p>
+              {checker.once && <p className="mt-1 text-xs text-slate-400">{checker.once}</p>}
               <p className="mt-1 text-xs text-slate-400" aria-live="polite">
                 Waiting for the device… It appears here once it pairs.
               </p>
@@ -575,6 +579,7 @@ function DeviceCard({
             {(['fail', 'unknown', 'pass'] as const).map((status) => {
               const count = status === 'pass' ? report.passed : status === 'fail' ? report.failed : report.unknown
               const { label, Icon, className } = STATUS[status]
+              if (status === 'unknown' && count === 0) return null
               return (
                 <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2.5 py-1 text-slate-200">
                   <Icon size={14} className={className} aria-hidden="true" />

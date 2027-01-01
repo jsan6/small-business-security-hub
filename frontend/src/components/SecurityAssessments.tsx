@@ -779,13 +779,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
       {/* Page heading */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <span>Security</span>
-            <span>/</span>
-            <span className="text-slate-200">{say('Security Assessments', 'Checklist')}</span>
-          </div>
-
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
+          <h1 className="text-3xl font-semibold tracking-tight text-white">
             {say('Security Assessments', 'Checklist')}
           </h1>
 
