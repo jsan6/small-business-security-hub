@@ -1,0 +1,16 @@
+# Guides
+
+Longer things that are worth doing once, and lists for a special day. What you tick is saved, and only you see it.
+
+## What's there
+
+- **Freeze your credit** and **Make yourself harder to find** (both for the US): step by step, with official links only.
+- **Emergency kit:** one page to print, for a day without your phone. It says where things are, never the passwords.
+- **Security calendar** (owners): four things that are easy to forget, such as checking that your backup works. It's off until you turn it on.
+- **Someone is leaving** (a business, owners): what to take back from a person who leaves.
+- **Answers for a client** (a business, owners): 21 questions that clients often ask, answered from what Security Hub knows.
+
+## Good to know
+
+- Security Hub never contacts anyone for you.
+- There's no place to type your Social Security number. Only give it on the official page.

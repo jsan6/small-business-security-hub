@@ -33,7 +33,18 @@ Three rules follow from that:
 | **Shows you how.** A 19- or 21-item checklist, each with short steps and links to Apple's, Google's or Microsoft's own help pages | ![A checklist item opened to show four short steps and three links to official help](docs/images/show-me-how.png) |
 | **Helps on a bad day.** "I think I got hacked" works without signing in. A few questions, then one step at a time, most urgent first | ![Three phone screens: a calm start, "What happened?", and the first step with a link to Google's own recovery page](docs/images/hacked.png) |
 
-Also: phones and tablets by guided self-check · email and website checks for a domain (SPF, DMARC, HTTPS) · a risk register with owners and due dates · reports to print · reminders · an optional weekly email that contains only counts · owners, members and invites · an optional shared server where each sign-up is separate.
+**One thing at a time.** The Overview starts with one next step, why it comes first, and a button. Everything else is folded away until you ask for it.
+
+Also:
+
+- **Your network:** a Mac of yours looks for the devices on your Wi-Fi. You say which ones you know, and get one step at a time for them. There's a walk through the house for the ones you don't recognize
+- **Online accounts:** which ones matter most, and the next step for each. There's no place to type a password, on purpose
+- **Guides:** freezing your credit, making yourself harder to find, an emergency kit to print, a yearly calendar, someone leaving a business, and answers for a client who asks about your security
+- **Phones and tablets** by guided self-check, and **email and website checks** for a domain (SPF, DMARC, HTTPS, and a warning before the certificate runs out)
+- **Risks and to-dos** with owners and dates, **reports** to print, **reminders,** and an optional weekly email that contains only counts
+- **Other people:** owners, members and invites, a page that says who sees what, and a helper from outside who can look but not touch
+- **Help** for every page, in the app and in [docs/help](docs/help/start.md)
+- An optional shared server, where each sign-up is separate
 
 *Every name and number in these pictures is made up.*
 
@@ -43,7 +54,8 @@ This app holds a list of someone's weak spots, so it has to be harder to break i
 
 | Question | The choice | Why, and what it doesn't do |
 |---|---|---|
-| **What if the database is stolen?** | Two-step secrets, device results and phone answers are encrypted (AES-GCM). The key is never in the database or its backups | Someone with the file can't see which protections are off. It doesn't help against someone who controls the running server, and names and notes stay readable. [Why](docs/decisions.md) |
+| **What if the database is stolen?** | Two-step secrets, device results, phone answers, online accounts and what was found on your network are encrypted (AES-GCM). The key is never in the database or its backups | Someone with the file can't see which protections are off. It doesn't help against someone who controls the running server, and names and notes stay readable. [Why](docs/decisions.md) |
+| **What if someone typed the wrong email address?** | Until an address is confirmed with a code, that code is the only thing it gets: no weekly email, no leak alerts, no password reset | It's one more step for the owner. The app says what waits for it |
 | **What if a password leaks?** | Argon2id, a check against known leaks that never sends the password, and two-step sign-in with one-time recovery codes | A code works once. Changing the password, turning two-step off and deleting data ask again |
 | **What if someone gets into your email?** | "Forgot your password?" changes the password **only**. Two-step is still asked for afterwards | Email is the usual way around two-step. Losing your phone and codes takes a person to fix, on purpose |
 | **What if one customer could see another's data?** | One place adds the workspace to every database query. A query without one is an error, not "everything" | Nobody has to remember a filter. A test builds two workspaces and tries every way across |
@@ -116,11 +128,11 @@ The browser tests need Google Chrome and Node.js 26. All of them use temporary d
 
 ## Where it stands
 
-It works, on one computer at home. It isn't online yet, and nobody independent has reviewed its security, so don't put other people's data in it.
+It works, on one computer at home. It isn't online yet, and nobody independent has reviewed its security, so don't put other people's data in it. The [launch plan](docs/launch-plan.md) says what has to be true first, and what it costs.
 
-**Next:** the [first deploy](docs/plans/first-deploy.md), [time limits for old data](docs/plans/retention.md), a [five-minute welcome](docs/plans/welcome-walkthrough.md), and an [iPhone app](docs/plans/iphone-app.md). Known problems and what's done are in [status.md](docs/status.md).
+**Next:** the [first deploy](docs/plans/first-deploy.md), [time limits for old data](docs/plans/retention.md), [signing the checker](docs/plans/sign-the-checker.md), and an [iPhone app](docs/plans/iphone-app.md). Known problems and what's done are in [status.md](docs/status.md).
 
-**More:** [guide](docs/GUIDE.md) · [API](docs/API.md) · [decisions](docs/decisions.md) · [privacy](docs/privacy.md) · [threat model](docs/threat-model.md) · [deploying](docs/deploy.md) · [Mac checker](agent/README.md) · [Windows checker](agent/windows/README.md) · [product brief](docs/PRODUCT-BRIEF.md)
+**More:** [help pages](docs/help/start.md) · [guide](docs/GUIDE.md) · [API](docs/API.md) · [decisions](docs/decisions.md) · [privacy](docs/privacy.md) · [threat model](docs/threat-model.md) · [launch plan](docs/launch-plan.md) · [deploying](docs/deploy.md) · [Mac checker](agent/README.md) · [Windows checker](agent/windows/README.md) · [product brief](docs/PRODUCT-BRIEF.md)
 
 ## License
 

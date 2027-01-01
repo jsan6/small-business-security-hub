@@ -6,22 +6,23 @@ import {
   ArrowUpRight,
   BookOpen,
   Building2,
-  Home,
+  CircleHelp,
   FileSpreadsheet,
   FileText,
   Gauge,
   Globe,
   History,
+  Home,
   KeyRound,
   Laptop,
   LayoutDashboard,
   LifeBuoy,
-  LockKeyhole,
   LogOut,
   Menu,
   MessageSquare,
   Monitor,
   Network as NetworkIcon,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -30,7 +31,6 @@ import {
   ShieldCheck,
   Trash2,
   UserCog,
-  Pencil,
   X,
 } from 'lucide-react'
 
@@ -47,6 +47,7 @@ import {
   type AssetPayload,
   type DashboardData,
   type User,
+  HELP_PATH,
   PRIVACY_PATH,
   requestErrorMessage,
   type ReminderPage,
@@ -69,6 +70,7 @@ import {
 } from './utils/parts'
 import SetupGuide from './components/SetupGuide'
 import { guideForAsset } from './data/setupGuides'
+import { HELP_FOR } from './utils/help'
 import { useLoading } from './utils/useLoading'
 import type { DeviceStart } from './utils/thisDevice'
 import { useStartAtTop } from './utils/useStartAtTop'
@@ -717,16 +719,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               <LifeBuoy size={18} aria-hidden="true" />
               {BAD_DAY}
             </button>
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 [@media(max-height:900px)]:hidden">
-              <div className="mb-3 flex items-center gap-2 text-cyan-400">
-                <LockKeyhole size={16} />
-                <span className="text-xs font-semibold">Security Workspace</span>
-              </div>
-              <p className="text-xs leading-5 text-slate-400">
-                Centralized security documentation and risk management.
-              </p>
-            </div>
-            <div className="mt-5 flex items-center gap-3 px-2">
+            <a
+              href={`${HELP_PATH}#${HELP_FOR[activePage] ?? 'start'}`}
+              target="_blank"
+              rel="noopener"
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 hover:bg-slate-800/70 hover:text-white"
+            >
+              <CircleHelp size={18} aria-hidden="true" />
+              Help with this page<span className="sr-only"> (opens a new tab)</span>
+            </a>
+            <div className="mt-3 flex items-center gap-3 px-2">
               <div
                 aria-hidden="true"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white"
