@@ -37,6 +37,8 @@ import PhoneLock from './PhoneLock'
 import { numbersLocked } from '../data/phoneCompanies'
 import { getOnlineAccounts } from '../services/onlineAccounts'
 import { useLoading } from '../utils/useLoading'
+import { hasWords } from '../utils/find'
+import Find from './network/Find'
 
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 const inputClass =
@@ -553,6 +555,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
   const [checks, setChecks] = useState<Definitions | null>(null)
   const [people, setPeople] = useState<User[] | null>(null)
   const [adding, setAdding] = useState(false)
+  const [typed, setTyped] = useState('')
   const [checking, setChecking] = useState<MobileDevice | null>(null)
   const [error, setError] = useState('')
   const loading = useLoading('Unable to load phones and tablets.')
@@ -596,11 +599,13 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
     loading.reload()
   }
 
+  const found = (devices ?? []).filter((device) => hasWords(typed, device.name, KIND_LABELS[device.kind], device.owner_name ?? 'shared'))
+
   return (
     <section aria-labelledby="phones-heading" className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
-          <h2 id="phones-heading" className="font-semibold text-white">Phones and tablets</h2>
+          <h2 id="phones-heading" tabIndex={-1} className="scroll-mt-24 font-semibold text-white focus:outline-none">Phones and tablets</h2>
           <p className="mt-1 text-sm leading-6 text-slate-300">
             Phones and tablets can’t run the checker, so you check them yourself: about 5 minutes with the device in
             hand, one setting at a time, with the steps for each. Results are marked <strong className="font-semibold text-violet-200">self-checked</strong>,
@@ -643,6 +648,7 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
             // for when the person has the device with them.
             focusAddButton.current = true
             setAdding(false)
+            setTyped('')  // it may not be among the found ones
             void changed(`${device.name} added. Use Check now when you have it with you.`)
           }}
         />
@@ -657,21 +663,27 @@ export default function Phones({ user }: { user: Pick<User, 'id' | 'role'> }) {
           </p>
         )
       ) : (
-        <ul className="grid gap-4 xl:grid-cols-2">
-          {devices.map((device) => (
-            <PhoneCard
-              key={device.id}
-              device={device}
-              lockNumber={lockNumbers}
-              checks={checks[device.kind]}
-              people={people}
-              isOwner={isOwner}
-              onCheck={() => setChecking(device)}
-              onChanged={changed}
-              onError={setError}
-            />
-          ))}
-        </ul>
+        <>
+          <Find
+            typed={typed} onType={setTyped} found={found.length} of={devices.length} one="phone or tablet" several="phones and tablets"
+            by="By name, kind or person" none="No phone or tablet matches. Try fewer letters."
+          />
+          <ul className="grid gap-4 xl:grid-cols-2">
+            {found.map((device) => (
+              <PhoneCard
+                key={device.id}
+                device={device}
+                lockNumber={lockNumbers}
+                checks={checks[device.kind]}
+                people={people}
+                isOwner={isOwner}
+                onCheck={() => setChecking(device)}
+                onChanged={changed}
+                onError={setError}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
       {checking && checks && (
