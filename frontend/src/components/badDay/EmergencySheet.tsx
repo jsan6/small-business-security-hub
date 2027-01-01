@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { ArrowLeft, Printer } from 'lucide-react'
 
 import { RECOVERY_PAGES } from '../../data/badDay'
@@ -15,7 +15,7 @@ const TO_FILL_IN: [title: string, hint: string][] = [
 /** A page to print and fill in by hand. Nothing on it is typed in or stored. */
 export default function EmergencySheet({ onBack }: { onBack: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus(), [])
+  useLayoutEffect(() => heading.current?.focus(), [])
   return (
     <div className="space-y-6">
       <div className="space-y-4 text-sm leading-6 text-slate-300 print:hidden">

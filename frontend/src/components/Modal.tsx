@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 
 import { FormError } from './auth/fields'
 
@@ -11,7 +11,8 @@ export default function Modal({ onClose, error = '', children }: { onClose: () =
   const dialogRef = useRef<HTMLDialogElement>(null)
   const id = useId()
 
-  useEffect(() => {
+  // Before anything is drawn, and before what opens next takes the focus.
+  useLayoutEffect(() => {
     const dialog = dialogRef.current
     const before = document.activeElement
     const heading = dialog?.querySelector('h2')

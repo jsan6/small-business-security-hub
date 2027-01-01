@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, ExternalLink } from 'lucide-react'
 
 import {
@@ -39,7 +39,7 @@ const QUIET_BUTTON =
 /** One screen: a heading that gets the focus, so a screen reader says where you are. */
 function Page({ title, children }: { title: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     heading.current?.focus()
     window.scrollTo(0, 0)
   }, [title])

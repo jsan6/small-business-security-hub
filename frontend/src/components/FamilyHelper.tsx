@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { HeartHandshake } from 'lucide-react'
 
 import { apiErrorMessage, type User } from '../services/api'
@@ -131,7 +131,7 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
   const [asking, setAsking] = useState(false)
   const [made, setMade] = useState<HelperCode | null>(null)
   const notice = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (made) notice.current?.focus()
   }, [made])
 

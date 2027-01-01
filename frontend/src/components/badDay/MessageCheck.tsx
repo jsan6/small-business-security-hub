@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 
 import { LONGEST, checkMessage, type Link, type Result } from '../../data/messageCheck'
@@ -51,7 +51,7 @@ export default function MessageCheck({ onBack, onSteps }: { onBack: () => void; 
   const [result, setResult] = useState<Result | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const box = useId()
-  useEffect(() => heading.current?.focus(), [result])
+  useLayoutEffect(() => heading.current?.focus(), [result])
 
   return (
     <div className="space-y-6 text-base leading-7 text-slate-200">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   CheckCircle2,
   ChevronDown,
@@ -161,7 +161,7 @@ export function PairingPanel({
   const headingRef = useRef<HTMLHeadingElement>(null)
   const dailyId = useId()
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     headingRef.current?.focus()
   }, [])
 
