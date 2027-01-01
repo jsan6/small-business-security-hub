@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ages, mobile_checks, models, score, sealing
+from . import ages, mobile_checks, models, newest, score, sealing
 from .auth import require_owner
 from .database import get_db
 
@@ -62,18 +62,10 @@ def _count(number: int, one: str, several: str) -> str:
     return f"{number} {one if number == 1 else several}"
 
 
-def _newest(db: Session, model, device_column, when):
-    """Each device's latest row."""
-    newest = {}
-    for row in db.scalars(select(model).order_by(when, model.id)):
-        newest[getattr(row, device_column)] = row
-    return list(newest.values())
-
-
 def _reports(db: Session, now: datetime) -> tuple[list[dict[str, str]], int, int]:
     """([{check: status}] for each computer that counts, how many were quiet, how many couldn't be read)"""
     fresh, quiet, unreadable = [], 0, 0
-    for report in _newest(db, models.DeviceReport, "device_id", models.DeviceReport.received_at):
+    for report in newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at).values():
         if ages.older_than(report.received_at, REPORT_DAYS, now):
             quiet += 1
             continue
@@ -134,7 +126,7 @@ def _told(row: models.ControlAssessment | None, claim: str, now: datetime) -> di
 
 def _phones(db: Session, now: datetime) -> dict:
     fresh, old, locked, unsure = 0, 0, 0, 0
-    for row in _newest(db, models.MobileCheck, "mobile_device_id", models.MobileCheck.checked_at):
+    for row in newest.of_each(db, models.MobileCheck.mobile_device_id, models.MobileCheck.checked_at).values():
         if ages.older_than(row.checked_at, mobile_checks.STALE_AFTER_DAYS, now):
             old += 1
             continue
@@ -160,7 +152,7 @@ def _phones(db: Session, now: datetime) -> dict:
 def _domains(db: Session, now: datetime) -> dict[str, dict]:
     """About email and the website: the newest check of each domain."""
     found: dict[str, list[dict[str, str]]] = {"email": [], "website": []}
-    for scan in _newest(db, models.DomainScan, "domain_id", models.DomainScan.run_at):
+    for scan in newest.of_each(db, models.DomainScan.domain_id, models.DomainScan.run_at).values():
         if ages.older_than(scan.run_at, DOMAIN_DAYS, now):
             continue
         try:

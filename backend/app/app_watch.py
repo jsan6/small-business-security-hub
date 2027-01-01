@@ -55,7 +55,7 @@ def save(db: Session, device: models.Device, apps: list[schemas.DeviceApp] | Non
     """Keep the newest versions, and since when each one is there. None: this checker doesn't look."""
     if apps is None:
         return
-    row = db.scalar(select(models.DeviceApps).where(models.DeviceApps.device_id == device.id))
+    row = of(db, device)
     before = (_read(row) or {}) if row else {}
     now = {}
     for app in apps:
@@ -99,9 +99,17 @@ def _newest_since(key: str, since: date, entries) -> dict | None:
     return max(found, key=lambda entry: (entry["added"], entry["id"])) if found else None
 
 
-def for_device(db: Session, device: models.Device) -> dict | None:
+def of_all(db: Session) -> dict[int, models.DeviceApps]:
+    """{device id: what's known about its apps}"""
+    return {row.device_id: row for row in db.scalars(select(models.DeviceApps))}
+
+
+def of(db: Session, device: models.Device) -> models.DeviceApps | None:
+    return db.scalar(select(models.DeviceApps).where(models.DeviceApps.device_id == device.id))
+
+
+def describe(row: models.DeviceApps | None) -> dict | None:
     """For the page. None: no report with apps yet."""
-    row = db.scalar(select(models.DeviceApps).where(models.DeviceApps.device_id == device.id))
     apps = _read(row) if row else None
     if apps is None:
         return None
@@ -118,8 +126,8 @@ def for_device(db: Session, device: models.Device) -> dict | None:
     return {"list_date": weaknesses.list_date(), "apps": shown}
 
 
-def to_remind(db: Session, device: models.Device, today: date) -> list[dict]:
-    return [app for app in (for_device(db, device) or {"apps": []})["apps"]
+def to_remind(row: models.DeviceApps | None, today: date) -> list[dict]:
+    return [app for app in (describe(row) or {"apps": []})["apps"]
             if app["may"] and app["may"]["added"] + BELL_AFTER <= today]
 
 
