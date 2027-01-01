@@ -286,3 +286,19 @@ def test_the_guard_itself():
     with pytest.raises(CommandError, match="would downgrade.*can delete data"):
         postgresql.check_allowed("downgrade", {})
     postgresql.check_allowed("upgrade", {"i-have-a-snapshot": "yes"})
+
+
+@postgresql_only
+def test_a_tests_databases_are_dropped_and_others_stay():
+    from tests import databases
+
+    kept = new_database()
+    with databases.dropped_afterwards():
+        gone = new_database()
+        still_open = gone.connect()  # a test that forgets to close it mustn't leave the database behind
+        still_open.execute(text("SELECT 1"))
+    with kept.connect() as connection:
+        names = set(connection.scalars(text("SELECT datname FROM pg_database")))
+    assert kept.url.database in names and gone.url.database not in names
+    with new_database().connect() as connection:  # the template is still there, and no name is used twice
+        assert connection.scalar(text("SELECT count(*) FROM users")) == 0

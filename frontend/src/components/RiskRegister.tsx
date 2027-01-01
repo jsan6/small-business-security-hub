@@ -446,8 +446,8 @@ export default function RiskRegister() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px] text-left">
+          <div className="@container relative overflow-x-auto">
+            <table className="@max-4xl:stacked-table w-full text-left">
               <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-400">
                 <tr>
                   <th className="px-5 py-4 font-medium">Risk</th>
@@ -487,23 +487,23 @@ export default function RiskRegister() {
                         )}
                       </td>
 
-                      <td className="px-5 py-5 text-sm capitalize text-slate-300">
+                      <td data-label="Likelihood" className="px-5 py-5 text-sm capitalize text-slate-300">
                         {risk.likelihood}
                       </td>
 
-                      <td className="px-5 py-5 text-sm capitalize text-slate-300">
+                      <td data-label="Impact" className="px-5 py-5 text-sm capitalize text-slate-300">
                         {risk.impact}
                       </td>
 
-                      <td className="px-5 py-5">
+                      <td data-label="Risk level" className="px-5 py-5">
                         <RiskLevelBadge level={level} />
                       </td>
 
-                      <td className="px-5 py-5">
+                      <td data-label="Status" className="px-5 py-5">
                         <StatusBadge status={risk.status} />
                       </td>
 
-                      <td className="px-5 py-5">
+                      <td data-label="Update status" className="px-5 py-5">
                         <select
                           aria-label={`Status for ${risk.title}`}
                           value={risk.status}

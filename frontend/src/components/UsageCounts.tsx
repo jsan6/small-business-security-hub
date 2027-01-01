@@ -97,8 +97,8 @@ export default function UsageCounts() {
       )}
 
       {usage && (
-        <div className="relative overflow-x-auto rounded-lg border border-slate-800">
-          <table className="w-full min-w-[44rem] text-left text-sm">
+        <div className="@container relative overflow-x-auto rounded-lg border border-slate-800">
+          <table className="@max-2xl:stacked-table w-full text-left text-sm">
             <caption className="sr-only">Usage counts across all workspaces</caption>
             <thead className="bg-slate-900/70 text-xs text-slate-400">
               <tr>
@@ -124,11 +124,11 @@ export default function UsageCounts() {
                       <span className="block text-xs font-normal text-slate-400">once per workspace</span>
                     )}
                   </th>
-                  <td className="px-4 py-3 text-right tabular-nums text-slate-200">{item.last_7_days.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-slate-200">{item.last_30_days.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-slate-200">{item.total.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right tabular-nums text-slate-200">{item.workspaces.toLocaleString()}</td>
-                  <td className="px-4 py-3">
+                  <td data-label="Last 7 days" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.last_7_days.toLocaleString()}</td>
+                  <td data-label="Last 30 days" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.last_30_days.toLocaleString()}</td>
+                  <td data-label="All time" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.total.toLocaleString()}</td>
+                  <td data-label="Workspaces" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.workspaces.toLocaleString()}</td>
+                  <td data-label="Last 8 weeks" className="px-4 py-3">
                     <Trend item={item} weekStarts={usage.week_starts} />
                   </td>
                 </tr>

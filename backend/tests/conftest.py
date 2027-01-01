@@ -84,7 +84,14 @@ def migrated_database():
 
 
 @pytest.fixture(autouse=True)
-def nothing_left_from_the_last_test(monkeypatch):
+def databases_go_after_each_test():
+    """Only the ones this test made: what a whole file or run shares is made before this, and stays."""
+    with databases.dropped_afterwards():
+        yield
+
+
+@pytest.fixture(autouse=True)
+def nothing_left_from_the_last_test(databases_go_after_each_test, monkeypatch):
     """Keys are read again for each test, and apply-migrations doesn't ask about this computer's battery."""
     from app import sealing, switch_on
 
