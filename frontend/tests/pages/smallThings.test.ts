@@ -63,6 +63,15 @@ describe('Small things', { concurrency: 4 }, () => {
     assert.ok(!/Risk Monitoring|Assessment Status/.test(text))
   }, { prepare: (site) => { site.answers['/dashboard'] = { ...site.answers['/dashboard'], controls_assessed: 12, controls_needing_attention: 5 } } }))
 
+  test('a household’s checklist speaks plainly', () => visit(async (page) => {
+    await page.click('Checklist', 'aside')
+    await page.shows('How far you are')
+    await page.run(`[...document.querySelectorAll('main button')].find((e) => /^(Answer|Update)/.test(e.innerText)).click()`)
+    await page.shows('Done for some, but not for all')
+    const text = await page.text()
+    assert.ok(text.includes('Not done yet') && !/Not implemented|inconsistently|Not reviewed/.test(text))
+  }, { home: true }))
+
   test('Devices says shortly what the checker does, and all of it when asked', () => visit(async (page) => {
     await page.click('Devices', 'aside')
     await page.shows('It only looks: it never changes anything.')
