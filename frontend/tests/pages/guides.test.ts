@@ -53,9 +53,23 @@ describe('Guides', { concurrency: 4 }, () => {
     assert.deepEqual(sent(site, 'PUT /guides/credit_freeze'), [{ done: [], remind_on: null }])
   }))
 
+  test('people-search sites: ticks and a reminder of their own', () => onPage([progress({ equifax: '2026-12-01' }), { ...progress({ google: '2026-12-01' }), guide: 'footprint' }], async (site, page) => {
+    await page.shows('0 of 9 sites done')
+    await page.shows('can list you again')
+    site.answers['PUT /guides/footprint'] = { ...progress({ google: '2026-12-01', spokeo: '2026-12-31' }, { remind_on: '2027-07-02' }), guide: 'footprint' }
+    await page.click('Remind me in six months')
+    await page.shows('1 of 9 sites done')
+    await page.shows('Jul 2, 2027')
+    await page.shows('1 of 3 frozen')
+    const [body] = sent(site, 'PUT /guides/footprint') as { done: string[]; remind_on: string }[]
+    assert.deepEqual(body.done, ['google'])
+    const days = (new Date(body.remind_on).getTime() - Date.now()) / 86_400_000
+    assert.ok(days > 180 && days < 185)
+  }))
+
   test('no place to type anything secret, and links say they open a new tab', () => onPage([], async (_site, page) => {
     await page.shows('never here')
-    assert.deepEqual(await page.run(`[...document.querySelectorAll('main input, main textarea')].map((one) => one.type)`), ['checkbox', 'checkbox', 'checkbox', 'date'])
+    assert.deepEqual(await page.run(`[...document.querySelectorAll('main input, main textarea')].map((one) => one.type)`), ['checkbox', 'checkbox', 'checkbox', 'date', ...Array(12).fill('checkbox')])
     assert.equal(await page.run(`[...document.querySelectorAll('main a[target=_blank]')].every((one) => one.textContent.includes('opens a new tab') && one.rel.includes('noreferrer'))`), true)
   }))
 

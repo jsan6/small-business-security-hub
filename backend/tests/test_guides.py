@@ -78,3 +78,15 @@ def test_reminds_on_the_day_and_not_forever(home):
     assert save(home.owner, ["experian"], TODAY - guides.REMINDED_FOR - timedelta(days=1)).status_code == 200
     save(home.owner, ["equifax"])
     assert bell(home.owner) == []
+
+
+def test_each_guide_has_steps_and_a_reminder_of_its_own(home):
+    import typing
+
+    assert set(guides.STEPS) == set(guides.REMINDERS) == set(typing.get_args(guides.Guide))
+    save(home.owner, ["equifax"], TODAY)
+    save(home.owner, ["google"], TODAY, guide="footprint")
+    assert {item["title"] for item in bell(home.owner)} == {title for title, _detail in guides.REMINDERS.values()}
+    assert save(home.owner, ["equifax"], guide="footprint").status_code == 422
+    home.owner.delete("/guides/footprint")
+    assert [one["guide"] for one in home.owner.get("/guides").json()] == ["credit_freeze"]

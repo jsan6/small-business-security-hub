@@ -24,12 +24,22 @@ from . import models, sealing
 from .auth import current_user
 from .database import get_db
 
-Guide = Literal["credit_freeze"]
+Guide = Literal["credit_freeze", "footprint"]
 # The same steps are in the frontend; tests/guides.test.ts compares them.
 STEPS: dict[str, tuple[str, ...]] = {
     "credit_freeze": ("equifax", "experian", "transunion"),
+    "footprint": (
+        "google", "california", "donotcall",
+        "spokeo", "whitepages", "beenverified", "intelius", "truepeoplesearch", "fastpeoplesearch", "radaris", "mylife", "nuwber",
+    ),
 }
-CAN_REMIND = {"credit_freeze"}
+# What the bell says on the day they picked.
+REMINDERS = {
+    "credit_freeze": ("Lift your credit freeze, if you still need to",
+                      "You asked for this reminder. Pick an end date when you lift it, so that you’re protected again afterwards."),
+    "footprint": ("Look again whether people-search sites list you",
+                  "You asked for this reminder. Sites can list you again after a while."),
+}
 FURTHEST = timedelta(days=366 * 2)
 # How long a reminder shows when nothing is done about it.
 REMINDED_FOR = timedelta(days=30)
@@ -72,8 +82,6 @@ def save_guide(guide: Guide, payload: GuideSave, db: Session = Depends(get_db), 
     today = models.utc_now().date()
     row = next((one for one in mine(db, user) if one.guide == guide), None)
     if payload.remind_on is not None and (row is None or row.remind_on != payload.remind_on):
-        if guide not in CAN_REMIND:
-            raise HTTPException(422, "That guide has no reminder.")
         # A day's room: it can still be yesterday where they are.
         if not today - timedelta(days=1) <= payload.remind_on <= today + FURTHEST:
             raise HTTPException(422, "Pick a date from today, at most two years ahead.")

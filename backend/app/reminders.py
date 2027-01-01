@@ -568,8 +568,7 @@ def _helpers(db: Session, user: models.User) -> list[dict]:
 def _guides(db: Session, user: models.User, today: date) -> list[dict]:
     """Only the ones they asked for."""
     return [_reminder(
-        f"guide:{row.guide}:{row.remind_on}", "guide", "info", "Lift your credit freeze, if you still need to",
-        "You asked for this reminder. Pick an end date when you lift it, so that you’re protected again afterwards.", "Guides", row.remind_on,
+        f"guide:{row.guide}:{row.remind_on}", "guide", "info", *guides.REMINDERS[row.guide], "Guides", row.remind_on,
     ) for row in guides.due(db, user, today)]
 
 
