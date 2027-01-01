@@ -17,6 +17,7 @@ import {
 } from '../data/controls'
 
 import { latestForProfile } from './assessments'
+import { CHANGES_NOTE, scoreLine, type Changes } from './changes'
 import { isOpenRisk, riskLevel, riskScore, type RiskLevel } from './risks'
 
 // -----------------------------------------
@@ -441,6 +442,7 @@ function table(headers: string[], rows: (string | number | null | undefined)[][]
 export function reportToMarkdown(
   report: Report,
   meta: { preparedFor: string; preparedBy: string },
+  changes: Changes | null = null,
 ) {
   const { controls, risks, actions, assets, say } = report
   const lines: string[] = []
@@ -469,6 +471,17 @@ export function reportToMarkdown(
   lines.push(`- **${say('Open remediation actions', 'Tasks to do')}:** ${actions.open.length} (${actions.overdue} overdue; ${actions.done} completed)`)
   lines.push(`- **${say('Assets tracked', 'Things you own')}:** ${assets.total} (${assets.high.length} ${say('high criticality', 'that matter most')})`)
   lines.push('')
+
+  if (changes) {
+    const score = scoreLine(changes)
+    lines.push(`## What changed since ${formatDate(changes.since)}`, '')
+    if (score) lines.push(score, '')
+    if (changes.groups.length === 0) lines.push('Nothing was added, answered or finished.', '')
+    for (const group of changes.groups) {
+      lines.push(`**${group.title} (${group.items.length})**`, '', ...group.items.map((item) => `- ${cell(item)}`), '')
+    }
+    lines.push(`_${CHANGES_NOTE}_`, '')
+  }
 
   lines.push('## Next three actions')
   lines.push('')
