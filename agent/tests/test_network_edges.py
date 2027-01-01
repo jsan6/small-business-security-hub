@@ -5,13 +5,19 @@ ones no test noticed. Everything here is made up; nothing real is touched.
 """
 
 import errno
+import ipaddress
 import random
+import socket
 import struct
+import subprocess
+import sys
+import threading
 
 import pytest
 
+import check
 from checker import network_dns as dns, network_doors as doors, network_find as find, network_here as here
-from checker import network_home, network_run, network_scan
+from checker import client, network_home, network_run, network_scan
 from checker.macos import CommandResult
 from checker.network_here import NotAllowed
 from checker.network_home import Memory
@@ -293,3 +299,115 @@ def test_waking_a_device_is_one_empty_packet(monkeypatch):
     monkeypatch.setattr(doors.time, "sleep", naps.append)
     doors._wake(network(), CAMERA)
     assert sock.sent == [(b"", (CAMERA, find.DISCARD_PORT))] and sock.closed and naps == [1]
+
+
+# -----------------------------------------
+# A Keychain that can't be read just now
+# -----------------------------------------
+
+def _keychain(monkeypatch, find, token=0):
+    """`security`, with these exit codes for finding the item and for reading its token."""
+    def security(args, _run, stdin=None):
+        if find == "busy":
+            raise subprocess.TimeoutExpired(args, 15)
+        code = token if "-w" in args else find
+        return subprocess.CompletedProcess(args, code, '    "acct"<blob>="http://localhost:5173"\n' if code == 0 else "", "")
+    monkeypatch.setattr(client, "_security", security)
+    did = []
+    monkeypatch.setattr(check.sys, "platform", "darwin")
+    monkeypatch.setattr(network_run, "turn_off", lambda *a: did.append("off") or True)
+    monkeypatch.setattr(network_run, "check_in", lambda *a, **k: did.append("check-in") or "nothing to do")
+    monkeypatch.setattr(check.schedule, "install_network", lambda *a: did.append("on"))
+    return did
+
+
+@pytest.mark.parametrize("find, token", [(0, 36), (0, 51), (36, 36), (1, 1), ("busy", 0)])
+def test_a_locked_or_busy_keychain_doesnt_turn_scanning_off(monkeypatch, capsys, find, token):
+    did = _keychain(monkeypatch, find, token)
+    assert check.main(["--network-check-in", "--quiet"]) == 1
+    assert did == [] and capsys.readouterr() == ("", "")  # nothing in the log either: the next try is in 2 minutes
+
+
+def test_really_unpaired_does(monkeypatch):
+    did = _keychain(monkeypatch, 44)
+    assert check.main(["--network-check-in", "--quiet"]) == 1 and did == ["off"]
+
+
+@pytest.mark.parametrize("find, says", [(44, "pair this Mac first"), (36, "Keychain couldn't be read"), ("busy", "Keychain couldn't be read")])
+def test_turning_it_on_says_which_it_is(monkeypatch, capsys, find, says):
+    did = _keychain(monkeypatch, find, find)
+    assert check.main(["--network-on"]) == 1 and did == []
+    assert says in capsys.readouterr().err
+
+
+# -----------------------------------------
+# A device that means harm
+# -----------------------------------------
+
+@pytest.mark.parametrize("starts", [b"", b"HTTP/1.1 200 OK\r\nX: ", b"HTTP/1.1 200 OK\r\n\r\n<root>"])
+def test_a_device_that_answers_one_letter_at_a_time_cant_hold_up_the_scan(monkeypatch, starts):
+    """The time limit is for the whole answer: status, headers and page."""
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    ended, hung_up = threading.Event(), threading.Event()
+
+    def slowly():
+        with listener.accept()[0] as connection:
+            try:
+                connection.sendall(starts)
+                while not ended.wait(0.05):  # not time.sleep: these tests don't allow it
+                    connection.sendall(b"H")
+            except OSError:
+                hung_up.set()
+    slow = threading.Thread(target=slowly, daemon=True)
+    slow.start()
+    monkeypatch.setattr(find, "inside", lambda _network, address: address == "127.0.0.1")
+    monkeypatch.setattr(find, "DESCRIPTION_SECONDS", 0.5)
+    if sys.platform != "darwin":
+        monkeypatch.setattr(find, "_IP_BOUND_IF", socket.IP_TOS)
+    own = next(name for _, name in socket.if_nameindex() if name in ("lo0", "lo"))
+    here_ = here.Network(own, "wifi", "127.0.0.1", MAC_HW, "127.0.0.1", ROUTER_HW, ipaddress.ip_network("127.0.0.0/24"))
+    said = []
+
+    def read():
+        try:
+            said.append(find.parse_description(find.read_description("127.0.0.1", listener.getsockname()[1], "/", here_)))
+        except (OSError, find.http.client.HTTPException, ValueError):  # what ask_ssdp skips a device for
+            said.append({})
+    reading = threading.Thread(target=read, daemon=True)
+    reading.start()
+    reading.join(10)
+    held_up = reading.is_alive()
+    we_hung_up = hung_up.wait(0 if held_up else 5)  # it was still sending when we did
+    ended.set()
+    slow.join(5)
+    listener.close()
+    assert not held_up and we_hung_up and said == [{}]
+
+
+def test_garbage_from_other_devices_never_stops_the_scan():
+    """The same thousands of odd packets every time (the dice have a fixed start)."""
+    dice = random.Random(11)
+    real = [
+        answer(record("_ipp._tcp.local", dns.PTR, encode("Office printer._ipp._tcp.local"))),
+        ssdp(SERVER="Example/1.0", LOCATION="http://192.168.7.30/d.xml", ST="urn:schemas-upnp-org:device:MediaRenderer:1"),
+        b'<root><device><friendlyName>Den TV</friendlyName><modelName>X1</modelName></device></root>',
+    ]
+    for turn in range(6000):
+        packet = bytearray(dice.choice(real))
+        for _ in range(dice.randint(1, 8)):
+            what, at = dice.random(), dice.randrange(len(packet) or 1)
+            if what < 0.6 and packet:
+                packet[at] = dice.randrange(256)
+            elif what < 0.8:
+                del packet[at:at + dice.randint(1, 9)]
+            else:
+                packet[at:at] = dice.randbytes(3) if hasattr(dice, "randbytes") else b"\xc0\x0c\xff"
+        heard = find.Bonjour(network())
+        heard.handle(bytes(packet), "192.168.7.30")
+        for found in heard.results().values():
+            assert all(name.isprintable() and len(name) <= 80 for name in found.names)
+        heard.names()
+        find.description_address(find.parse_ssdp(bytes(packet)).get("location", ""), "192.168.7.30", network())
+        assert isinstance(find.parse_description(bytes(packet)), dict)

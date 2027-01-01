@@ -842,6 +842,7 @@ def test_turning_it_on_and_off(commands, capsys, monkeypatch):
     assert "every 2 minutes" in capsys.readouterr().out
     assert check.main(["--network-off"]) == 0 and commands == ["on", "off"]
     monkeypatch.setattr(client, "load_pairing", lambda: None)
+    monkeypatch.setattr(client, "is_unpaired", lambda: True)
     assert check.main(["--network-on"]) == 1 and commands == ["on", "off"]
     assert "pair this Mac first" in capsys.readouterr().err
 
@@ -863,6 +864,7 @@ def test_a_quiet_check_in_logs_nothing_when_offline_and_stops_when_removed(comma
 
 def test_an_unpaired_mac_stops_asking(commands, monkeypatch):
     monkeypatch.setattr(client, "load_pairing", lambda: None)
+    monkeypatch.setattr(client, "is_unpaired", lambda: True)
     assert check.main(["--network-check-in", "--quiet"]) == 1 and commands == ["off"]
 
 

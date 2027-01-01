@@ -1155,3 +1155,45 @@ describe('Network, with only a keyboard', { concurrency: 4 }, () => {
     assert.equal(await page.run(`document.getElementById('device-3').closest('li').contains(document.activeElement)`), true)
   }))
 })
+
+describe('Network, what an unknown device is', { concurrency: 4 }, () => {
+  const how = 'How do I find out what an unknown device is?'
+  const open = (page: Page) => page.run(`[...document.querySelectorAll('main summary')].find((item) => item.innerText === ${JSON.stringify(how)}).click()`)
+
+  test('three ways to find out, and nothing is sent', () => onNetwork(() => {}, async (page, site) => {
+    await page.shows(how)
+    assert.doesNotMatch(await page.text(), /Compare the address/)
+    await open(page)
+    await page.shows('Compare the address.')
+    const text = await page.text()
+    assert.match(text, /not an alarm or a medical device/)
+    assert.match(text, /is probably it/)
+    assert.doesNotMatch(text, /behind a Wi-Fi extender/)
+    assert.deepEqual(site.sent.filter((item) => item.to.includes('/network')), [])
+  }))
+
+  test('behind an extender: look in its app too', () => onNetwork((network) => {
+    Object.assign(network.devices.find((item: Network) => item.kind === 'unknown'), { through: '00:00:5e:00:53:03', hardware: null })
+  }, async (page) => {
+    await page.shows(how)
+    await open(page)
+    await page.shows('look in its own app too')
+  }))
+
+  test('not when every device says what it is', () => onNetwork((network) => {
+    network.devices = network.devices.filter((item: Network) => item.kind !== 'unknown')
+  }, async (page) => {
+    await page.shows('Do you recognize')
+    assert.ok(!(await page.text()).includes(how))
+  }))
+
+  for (const [name, answer] of [['Unknown device', null], ['Garage camera', null], ['Unknown device', 'not_sure']] as const) {
+    test(`${name}, ${answer ?? 'not answered'}: says when it isn’t here now`, () => onNetwork((network) => {
+      Object.assign(network.devices.find((item: Network) => item.called === name), { here: false, answer, ask: answer === null })
+    }, async (page) => {
+      await page.until('the device', () => page.run<boolean>(`Boolean(${row(name)})`))
+      assert.match(await page.run<string>(`${row(name)}.innerText`), /Not here now/)
+      assert.doesNotMatch(await page.run<string>(`${row('Kitchen speaker')}.innerText`), /Not here now/)
+    }))
+  }
+})

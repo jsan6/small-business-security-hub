@@ -110,7 +110,7 @@ class NetworkFound(_Said):
 
 
 class NetworkCheckIn(_Strict):
-    checker_version: str = Field(min_length=1, max_length=20)
+    checker_version: str = Field(min_length=1, max_length=20, pattern=r"^[0-9A-Za-z.\-+]+$")  # as in the daily report
     state: State
 
 
