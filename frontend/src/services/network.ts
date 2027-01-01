@@ -79,8 +79,19 @@ export interface NetworkScan {
   by_itself: boolean
 }
 
+export type YesNo = 'yes' | 'no' | 'unknown'
+
+/** What you said about your network. Everything can be left out. */
 export interface NetworkAnswers {
-  router?: string
+  router?: string | null
+  extenders?: YesNo | null
+  guest?: YesNo | null
+  /** About how many devices. */
+  count?: number | null
+  /** Which kinds, as in data/networkQuestions.ts. */
+  types?: string[] | null
+  /** Went through the questions, or skipped them. */
+  asked?: boolean
 }
 
 export interface NetworkPage {
@@ -93,6 +104,8 @@ export interface NetworkPage {
   ask_again_in: number
   answers: NetworkAnswers
   answered_at: string | null
+  /** Fewer were found than you said, so the Mac looks more often today. */
+  looking_again: boolean
   devices: NetworkDevice[]
 }
 

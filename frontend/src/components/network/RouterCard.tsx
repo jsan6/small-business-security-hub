@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { ExternalLink, Router as RouterIcon } from 'lucide-react'
 
-import type { NetworkDevice } from '../../services/network'
+import type { NetworkAnswers, NetworkDevice } from '../../services/network'
 import { ROUTERS, guessRouter, hasOwnSteps, routerSteps } from '../../data/routers'
 import { card, heading, linkButton, primaryButton, secondaryButton, selectClass } from './ui'
 
@@ -71,13 +71,17 @@ function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: 
 }
 
 /** "Your router" comes first: it protects everything behind it. */
-export default function RouterCard({ router, brand, onBrand, busy }: {
+export default function RouterCard({ router, answers, onBrand, busy }: {
   router: NetworkDevice
-  brand: string | undefined
+  answers: NetworkAnswers
   onBrand: (brand: string) => void
   busy: boolean
 }) {
   const [changing, setChanging] = useState(false)
+  const brand = answers.router ?? undefined
+  const guess = guessRouter([router.maker, router.model, ...router.announced_names])
+  // Someone who said "I don't know" is only asked again if we have a guess.
+  const ask = changing || (!brand && (guess !== null || !answers.asked))
   const steps = routerSteps(brand)
   const known = brand && ROUTERS[brand]?.looksLike ? ROUTERS[brand].name : null
   return (
@@ -91,9 +95,9 @@ export default function RouterCard({ router, brand, onBrand, busy }: {
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
             Everything here connects to the internet through it, so it’s the best place to start.
           </p>
-          {!brand || changing ? (
+          {ask ? (
             <BrandQuestion
-              guess={changing ? null : guessRouter([router.maker, router.model, ...router.announced_names])}
+              guess={changing ? null : guess}
               busy={busy}
               onSave={(chosen) => {
                 setChanging(false)
@@ -112,8 +116,8 @@ export default function RouterCard({ router, brand, onBrand, busy }: {
               ))}
             </div>
           )}
-          {brand && !changing && (
-            <button type="button" onClick={() => setChanging(true)} className={`mt-3 ${linkButton}`}>Another router?</button>
+          {!ask && (
+            <button type="button" onClick={() => setChanging(true)} className={`mt-3 ${linkButton}`}>{brand ? 'Another router?' : 'I know the brand now'}</button>
           )}
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, ShieldQuestionMark } from 'lucide-react'
 
-import { changeDevice, NOT_MINE_STEPS, type NetworkDevice } from '../../services/network'
+import { changeDevice, NOT_MINE_STEPS, type NetworkAnswers, type NetworkDevice } from '../../services/network'
 import { NETWORK_WORDS } from '../../data/networkWords'
 import { routerSteps } from '../../data/routers'
 import { useWorkspace } from '../../workspace'
@@ -9,9 +9,9 @@ import { RouterHelp, StepList } from './RouterCard'
 import { card, day, focusSoon, heading, linkButton, primaryButton, secondaryButton, type Actions } from './ui'
 
 /** "Not mine": what to do about one device, one step at a time. */
-export default function NotMine({ device, brand, actions, onUndo }: {
+export default function NotMine({ device, answers, actions, onUndo }: {
   device: NetworkDevice
-  brand: string | undefined
+  answers: NetworkAnswers
   actions: Actions
   onUndo: () => void
 }) {
@@ -20,7 +20,10 @@ export default function NotMine({ device, brand, actions, onUndo }: {
   const next = NOT_MINE_STEPS.find((step) => !device.steps.includes(step))
   const [open, setOpen] = useState<string | null>(null)
   const shown = open ?? next
+  const brand = answers.router ?? undefined
   const steps = routerSteps(brand)
+  const wifi = answers.extenders === 'yes' ? [...steps.wifi, 'Your extender needs the new password too: change it in its own app or settings page.'] : steps.wifi
+  const visitors = personal ? 'guests' : 'visitors'
   const id = `not-mine-${device.id}`
   const which = device.name ? `“${device.name}”` : `the ${device.called.replace(/^(Unknown|Smart|Game|Streaming|Something)/, (word) => word.toLowerCase())} at ${device.addresses[0]}`
 
@@ -48,7 +51,7 @@ export default function NotMine({ device, brand, actions, onUndo }: {
     wifi_password: {
       title: 'Change your Wi-Fi password',
       why: 'Because blocking alone can be undone by someone who has it: a device can come back with another address.',
-      body: <><StepList steps={steps.wifi} /><RouterHelp brand={brand} /></>,
+      body: <><StepList steps={wifi} /><RouterHelp brand={brand} /></>,
     },
     reconnect: {
       title: 'Reconnect your own devices',
@@ -57,8 +60,8 @@ export default function NotMine({ device, brand, actions, onUndo }: {
         <StepList steps={[
           'Start with your phone and computers: choose your Wi-Fi’s name and type the new password.',
           'Then the TV, printer, speakers and cameras. Most are changed in their own settings or app.',
-          personal ? 'Give guests the guest network, if your router has one. Then they never need this password.'
-            : 'Give visitors the guest network, if your router has one. Then they never need this password.',
+          answers.guest === 'yes' ? `Give ${visitors} your guest network. Then they never need this password.`
+            : `Give ${visitors} a guest network, if your router has one. Then they never need this password.`,
         ]} />
       ),
     },
