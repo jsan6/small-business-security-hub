@@ -76,6 +76,22 @@ describe('Keeping your place', { concurrency: 4 }, () => {
     await moves(page, 'Save it')
   }))
 
+  test('also when saving took only a moment', () => open('Account', async (page) => {
+    await page.shows('People')
+    await page.run(`(async () => {
+      const b = document.createElement('button'); b.textContent = 'Save it'; document.querySelector('main').append(b); b.focus()
+      b.disabled = true
+      while (document.activeElement === b) await new Promise(requestAnimationFrame)
+      b.disabled = false
+    })()`)
+    await moves(page, 'Save it')
+    // That was it: clicking beside it afterwards is a choice.
+    await new Promise((done) => setTimeout(done, 200))
+    await page.run(`document.activeElement.blur(); document.body.append(document.createElement('i'))`)
+    await new Promise((done) => setTimeout(done, 300))
+    assert.equal(await here(page), 'NOWHERE')
+  }))
+
   test('deactivating someone is said out loud', () => open('Account', async (page, site) => {
     const sam = { ...site.answers['/users'][0], id: 77, name: 'Sam Made-up', email: 'sam@example.com', role: 'member', is_active: true }
     site.answers['/users'] = [...site.answers['/users'], sam]

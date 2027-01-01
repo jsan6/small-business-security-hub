@@ -11,7 +11,7 @@
 
 It's for households and small businesses, and runs on your own computer: one command, and your data is kept there, not in a cloud.
 
-![The Overview: a score of 79 out of 100, up 16 points in 30 days, next to the same workspace drawn as a fortress](docs/images/overview.png)
+![The Overview: one next step, turn on two-step sign-in, with why it comes first and a button. Below it, a score of 84 out of 100 in one line](docs/images/overview.png)
 
 **What it isn't:** a virus scanner, a vulnerability scanner or a certificate. It guides and checks. Every number comes from what was recorded, and the app says so.
 
@@ -29,7 +29,7 @@ Three rules follow from that:
 
 | | |
 |---|---|
-| **Checks computers.** A small read-only program looks at disk encryption, firewall, updates, backups, screen lock and more: 14 checks on a Mac, and a version for Windows | ![The Devices page: one Mac passes every check, another has its firewall off and an old backup, with the steps to fix each](docs/images/devices.png) |
+| **Checks computers.** A small read-only program looks at disk encryption, firewall, updates, backups, screen lock and more: 14 checks on a Mac, and a version for Windows | ![The Devices page: one Mac has no backup, with the steps to fix it. Another passes every check, and is folded to one line](docs/images/devices.png) |
 | **Shows you how.** A 19- or 21-item checklist, each with short steps and links to Apple's, Google's or Microsoft's own help pages | ![A checklist item opened to show four short steps and three links to official help](docs/images/show-me-how.png) |
 | **Helps on a bad day.** "I think I got hacked" works without signing in. A few questions, then one step at a time, most urgent first | ![Three phone screens: a calm start, "What happened?", and the first step with a link to Google's own recovery page](docs/images/hacked.png) |
 
@@ -64,11 +64,11 @@ This app holds a list of someone's weak spots, so it has to be harder to break i
 
 ## How it's tested
 
-About 2,100 automated tests:
+About 3,750 automated tests:
 
-- **1,656** for the server, run three times: on SQLite, on PostgreSQL (without the few that only fit SQLite), and on databases whose encryption key has been changed
-- **264** that click through the built site in a real browser, plus 40 smaller ones. They cover failures too: a dead connection, a missing file, a server that never answers
-- **166** for the Mac checker, on the oldest and newest Python it supports, and a PowerShell suite for Windows that installs, pairs and reports on a real Windows machine
+- **2,553** for the server, run three times: on SQLite, on PostgreSQL (without the few that only fit SQLite), and on databases whose encryption key has been changed
+- **600** that click through the built site in a real browser, plus 151 smaller ones. They cover failures too: a dead connection, a missing file, a server that never answers
+- **442** for the Mac checker, on the oldest and newest Python it supports, and a PowerShell suite for Windows that installs, pairs and reports on a real Windows machine
 
 **A passing test proves little until you've seen it fail.** So for each protection, the code is broken on purpose to see that a test notices. When one doesn't, the test gets fixed. The pull requests say how many were caught.
 

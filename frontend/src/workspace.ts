@@ -25,6 +25,9 @@ export interface Wording {
   risksIntro: string
   riskTitlePlaceholder: string
   inPlace: string
+  partly: string
+  notInPlace: string
+  notAssessed: string
   notApplicable: string
   selfReported: string
   notChecked: string
@@ -44,6 +47,9 @@ export const WORDING: Record<WorkspaceProfile, Wording> = {
     risksIntro: 'Identify, assess, and manage security risks across your organization.',
     riskTitlePlaceholder: 'Example: Employee accounts lack MFA',
     inPlace: 'Fully implemented across the business',
+    partly: 'Partly in place or applied inconsistently',
+    notInPlace: 'Not implemented yet',
+    notAssessed: 'Not reviewed yet',
     notApplicable: 'Does not apply to this business',
     selfReported: 'Stated by the business, not verified',
     notChecked: 'No evidence collected yet',
@@ -61,6 +67,9 @@ export const WORDING: Record<WorkspaceProfile, Wording> = {
     risksIntro: "Note what could go wrong, how likely it is, and how much it would matter.",
     riskTitlePlaceholder: 'Example: Same password used on several accounts',
     inPlace: 'Done on all my accounts and devices',
+    partly: 'Done for some, but not for all',
+    notInPlace: 'Not done yet',
+    notAssessed: 'I haven’t looked at this yet',
     notApplicable: "Doesn't apply to me",
     selfReported: 'Checked by me, not by anyone else',
     notChecked: 'Not checked yet',

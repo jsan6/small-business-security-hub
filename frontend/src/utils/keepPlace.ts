@@ -22,16 +22,19 @@ export function keepPlace(page: Document = document) {
   page.addEventListener('focusout', () => {
     // They clicked beside it: that's a choice, not a loss.
     queueMicrotask(() => {
-      if (trail[0]?.isConnected && !isOff(trail[0]) && nowhere()) trail = []
+      if (trail[0]?.isConnected && !wasOff && nowhere()) trail = []
     })
   })
 
   const look = () => {
     const [last] = trail
-    if (!last || !nowhere()) return
+    if (!last) return
+    if (!nowhere()) {
+      if (!isOff(last)) wasOff = false // it's on again, and never lost the focus
+      return
+    }
     if (last.isConnected) {
-      if (isOff(last)) wasOff = true
-      else if (wasOff) (last as HTMLElement).focus({ preventScroll: true })
+      if (wasOff && !isOff(last)) (last as HTMLElement).focus({ preventScroll: true })
       return
     }
     const around = trail.find((one) => one.isConnected)
@@ -47,6 +50,8 @@ export function keepPlace(page: Document = document) {
   // A moment later: what closes a form or opens another page often chooses a place itself, and that comes first.
   let waiting = 0
   new MutationObserver(() => {
+    // At once: saving can be over before the moment is.
+    if (trail[0] && isOff(trail[0])) wasOff = true
     window.clearTimeout(waiting)
     waiting = window.setTimeout(look, 50)
   }).observe(page.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })

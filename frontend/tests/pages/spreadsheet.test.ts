@@ -52,6 +52,7 @@ describe('Add from a spreadsheet', { concurrency: 4 }, () => {
     await page.shows('Also add the 1 with a name')
     await page.run(`document.querySelector('dialog input[type=checkbox]').click()`)
     await page.click('Add 2', 'dialog')
+    await page.shows('Added 2 from your spreadsheet.')
     await page.until('the form to close', () => page.run<boolean>(`!document.querySelector('dialog')`))
     assert.deepEqual(imports(site)[0].assets.map((asset) => asset.name), ['Till', 'Front desk laptop'])
   }))

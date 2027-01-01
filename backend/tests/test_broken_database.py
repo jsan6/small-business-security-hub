@@ -168,3 +168,20 @@ def test_a_backup_works_after_a_power_cut_too(saved):
     info = backup.create_backup("manual")
     with sqlite3.connect(info.path) as copy:
         assert copy.execute("SELECT count(*) FROM sqlite_master WHERE name = 'half'").fetchone()[0] == 0
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Windows has no such permissions")
+def test_the_damaged_file_is_private_before_anything_is_in_it(saved, monkeypatch):
+    path = backup.database_path()
+    backup.engine.dispose()
+    garbage(path)
+    modes, copy = [], backup.shutil.copyfile
+
+    def watched(source, target, **more):
+        if os.path.basename(target).startswith("damaged-"):
+            modes.append(stat.S_IMODE(os.stat(target).st_mode))
+        return copy(source, target, **more)
+
+    monkeypatch.setattr(backup.shutil, "copyfile", watched)
+    assert manage.main(["restore", str(saved.path), "--yes"]) == 0
+    assert modes == [0o600]

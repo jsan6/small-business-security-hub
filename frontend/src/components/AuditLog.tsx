@@ -15,6 +15,7 @@ import { FormError } from './auth/fields'
 import LoadError from './LoadError'
 import { useWorkspace } from '../workspace'
 import PasswordToDownload from './PasswordToDownload'
+import { whoDid } from '../utils/whoDid'
 
 const PAGE_SIZE = 50
 
@@ -177,9 +178,7 @@ function EventRow({ event }: { event: AuditEvent }) {
           </div>
           <p className="mt-2 break-words text-sm text-white">{event.summary}</p>
           <p className="mt-1 break-all text-xs text-slate-400">
-            {event.actor_email
-              ? `By ${event.actor_email}${event.actor_user_id === null && event.action !== 'auth.login_failed' ? ' (account removed)' : ''}`
-              : 'By the command line on the server'}
+            {whoDid(event)}
           </p>
         </div>
 

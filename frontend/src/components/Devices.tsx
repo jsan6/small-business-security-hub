@@ -785,11 +785,16 @@ export default function Devices({ user, start = null, listed, onListed }: {
       <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
           <p className="text-sm leading-6 text-slate-300">
-            Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
-            antivirus, updates, screen lock and more) and sends the results here. On a Mac it also reads the versions of a few
-            well-known apps, such as Chrome and Word. It only reads: it never changes settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
-            page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.
+            A small checker on each computer looks at its security settings and tells you here what to fix. It only looks: it never changes anything.
           </p>
+          <details className="mt-1 text-sm leading-6 text-slate-300">
+            <summary className="cursor-pointer text-cyan-300">What it reads, and what it doesn’t</summary>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>It reads settings such as disk encryption, firewall, antivirus, updates and screen lock. On a Mac also the versions of a few well-known apps, such as Chrome and Word.</li>
+              <li>It doesn’t look at files, browsing, messages or location.</li>
+              <li>If you turn on network scanning, the Network page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.</li>
+            </ul>
+          </details>
           <p className="mt-2 text-xs text-slate-400">
             The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
           </p>

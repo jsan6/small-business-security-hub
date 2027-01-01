@@ -60,7 +60,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 ## Backups
 
 - **Backups made before encryption was switched on aren't encrypted.** The Account page marks them "Made before encryption". Restoring one encrypts what it restores, but the file itself stays as it is.
-- **Built-in (SQLite):** daily automatic backups, the newest 7 kept (`BACKUP_KEEP`). Up to 20 manual, 5 before-upgrade and 5 before-restore backups are also kept. Deleted data stays in backups until they're replaced: about a week for daily backups, longer for the others.
+- **Built-in (SQLite):** daily automatic backups, the newest 7 kept (`BACKUP_KEEP`). Up to 20 manual, 5 before-upgrade and 5 before-restore backups are also kept. Deleted data stays in backups until they're replaced: about a week for daily backups, longer for the others. If the database file is damaged and replaced by a backup, the damaged file stays in the same folder until someone deletes it by hand.
 - **Hosted (PostgreSQL):** the provider's backups, typically 7 to 35 days. Check yours, and update the privacy page if it's outside that range.
 
 ## Deleting

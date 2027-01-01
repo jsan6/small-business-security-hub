@@ -509,6 +509,14 @@ describe('Network, people and cameras', { concurrency: 4 }, () => {
     await page.shows('Get “Garage camera” off your network')
   }))
 
+  test('on a phone the three answers are next to each other', () => onNetwork(() => {}, async (page) => {
+    await page.phone(375)
+    await page.shows('Do you recognize this camera?')
+    const tops = await page.run<number[]>(`[...${row('Garage camera')}.querySelectorAll('[role=group] button')].map((e) => Math.round(e.getBoundingClientRect().top))`)
+    assert.equal(tops.length, 3)
+    assert.equal(new Set(tops).size, 1, tops.join())
+  }))
+
   test('whose is it: a member, nobody, or a new name', () => onNetwork(allMine, async (page, site, network) => {
     await page.shows('Yours (6)')
     await view(page, 'By person')

@@ -55,6 +55,32 @@ describe('Small things', { concurrency: 4 }, () => {
     assert.ok(widest > 0 && widest < 60, String(widest))
   }, { phone: true, prepare: (site) => { site.answers['/remediation'] = [] } }))
 
+  test('the Overview says each number once, with what needs attention next to it', () => visit(async (page) => {
+    await page.until('the numbers', async () => /Controls Assessed\s+\d/i.test(await page.text()))
+    const text = await page.text()
+    assert.match(text, /Controls Assessed\s+1\d?\s+5 need attention/i)
+    assert.equal(text.match(/controls assessed/gi)?.length, 1)
+    assert.ok(!/Risk Monitoring|Assessment Status/.test(text))
+  }, { prepare: (site) => { site.answers['/dashboard'] = { ...site.answers['/dashboard'], controls_assessed: 12, controls_needing_attention: 5 } } }))
+
+  test('a household’s checklist speaks plainly', () => visit(async (page) => {
+    await page.click('Checklist', 'aside')
+    await page.shows('How far you are')
+    await page.run(`[...document.querySelectorAll('main button')].find((e) => /^(Answer|Update)/.test(e.innerText)).click()`)
+    await page.shows('Done for some, but not for all')
+    const text = await page.text()
+    assert.ok(text.includes('Not done yet') && !/Not implemented|inconsistently|Not reviewed/.test(text))
+  }, { home: true }))
+
+  test('Devices says shortly what the checker does, and all of it when asked', () => visit(async (page) => {
+    await page.click('Devices', 'aside')
+    await page.shows('It only looks: it never changes anything.')
+    assert.ok(!(await page.text()).includes('files, browsing, messages or location'))
+    await page.run(`[...document.querySelectorAll('main summary')].find((e) => e.innerText.startsWith('What it reads')).click()`)
+    await page.shows('It doesn’t look at files, browsing, messages or location.')
+    await page.shows('Nothing else can be asked of it.')
+  }))
+
   test('nothing on the Overview looks like a promise that all is well', () => visit(async (page) => {
     await page.shows('Security Overview')
     assert.ok(!/workspace active/i.test(await page.text()))
