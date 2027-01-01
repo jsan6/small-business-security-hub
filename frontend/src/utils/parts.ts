@@ -26,7 +26,7 @@ export const PrivacyPage = part(() => import('../components/PrivacyPage'))
 export const BadDayPage = part(() => import('../components/badDay/BadDayPage'))
 
 export const Account = part(() => import('../components/Account'))
-export const ActivityPage = part<object>(() => import('../components/SignIns').then((file) => ({ default: file.ActivityPage })))
+export const ActivityPage = part<{ twoStep: boolean }>(() => import('../components/SignIns').then((file) => ({ default: file.ActivityPage })))
 export const Admin = part(() => import('../components/Admin'))
 export const AdminFeedback = part(() => import('../components/AdminFeedback'))
 export const BadDayInside = part(() => import('../components/badDay/BadDayInside'))

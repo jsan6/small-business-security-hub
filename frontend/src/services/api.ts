@@ -833,13 +833,20 @@ export async function getAuditEvents(
   return response.data
 }
 
-/** Downloads the filtered log as a CSV file. The export is itself recorded in the log. */
-export async function downloadAuditCsv(filters: AuditFilters): Promise<void> {
-  const response = await api.get<Blob>('/audit/export.csv', {
-    params: filters,
-    responseType: 'blob',
-    timeout: 60000,
+/** A file that needs the password again, and `code` when two-step sign-in is on. */
+function askForFile(path: string, password: string, code?: string, options: { params?: object; timeout?: number } = {}) {
+  return api.post<Blob>(path, { password, code }, { ...options, responseType: 'blob' }).catch(async (error: unknown) => {
+    // A file was expected, so the reason ("That password isn't right.") arrives as one too.
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
+    }
+    throw error
   })
+}
+
+/** Downloads the filtered log as a CSV file. The export is itself recorded in the log. */
+export async function downloadAuditCsv(filters: AuditFilters, password: string, code?: string): Promise<void> {
+  const response = await askForFile('/audit/export.csv', password, code, { params: filters, timeout: 60000 })
 
   // Named by the person's own date: the server's can already be tomorrow.
   saveDownload(response.data, null, `audit-log-${todayISO()}.csv`)
@@ -899,15 +906,7 @@ export async function createBackup(): Promise<BackupFile> {
 
 /** `code`: when two-step sign-in is on. */
 export async function downloadBackup(name: string, password: string, code?: string): Promise<void> {
-  const response = await api
-    .post<Blob>(`/backups/${encodeURIComponent(name)}/download`, { password, code }, { responseType: 'blob', timeout: 300000 })
-    .catch(async (error: unknown) => {
-      // A file was expected, so the reason ("That password isn't right.") arrives as one too.
-      if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
-        error.response.data = await error.response.data.text().then(JSON.parse).catch(() => null)
-      }
-      throw error
-    })
+  const response = await askForFile(`/backups/${encodeURIComponent(name)}/download`, password, code, { timeout: 300000 })
   saveDownload(response.data, response.headers['content-disposition'], name)
 }
 
@@ -1623,24 +1622,14 @@ export async function getDeletionSummary(): Promise<DeletionSummary> {
   return response.data
 }
 
-async function saveJson(path: string, filename: string): Promise<void> {
-  const response = await api.get(path, { responseType: 'blob' })
-  const url = URL.createObjectURL(response.data as Blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  link.click()
-  URL.revokeObjectURL(url)
-}
-
-/** Owners: everything in the workspace, as a JSON file. */
-export function downloadWorkspaceData(): Promise<void> {
-  return saveJson('/workspace/export', `security-hub-workspace-${todayISO()}.json`)
+/** Owners: everything in the workspace, as a JSON file. Named by the person's own date. */
+export async function downloadWorkspaceData(password: string, code?: string): Promise<void> {
+  saveDownload((await askForFile('/workspace/export', password, code)).data, null, `security-hub-workspace-${todayISO()}.json`)
 }
 
 /** Anyone: their own account's data, as a JSON file. */
-export function downloadAccountData(): Promise<void> {
-  return saveJson('/account/export', `security-hub-account-${todayISO()}.json`)
+export async function downloadAccountData(password: string, code?: string): Promise<void> {
+  saveDownload((await askForFile('/account/export', password, code)).data, null, `security-hub-account-${todayISO()}.json`)
 }
 
 /** Signs the browser out: the server clears the cookie. */

@@ -1,10 +1,10 @@
 """Deleting a workspace, leaving one, and downloading your data first.
 
   Owners     GET  /workspace/deletion   what deleting would remove, and the name to type
-             GET  /workspace/export     everything in the workspace, as JSON
+             POST /workspace/export     {password}: everything in the workspace, as JSON
              POST /workspace/delete     {confirm_name, password}
   Members    POST /account/leave        {password}: deletes only their own account
-  Everyone   GET  /account/export       their own account's data, as JSON
+  Everyone   POST /account/export       {password}: their own account's data, as JSON
 
 An account belongs to exactly one workspace, so deleting a workspace deletes
 every account in it, and leaving a workspace deletes your account.
@@ -15,7 +15,8 @@ plus the rows outside workspaces that belong to its accounts: their sessions,
 feedback, and the sign-up links they created. All in one transaction. The
 only trace left is a DeletedWorkspace row: when, how, and the old number.
 
-Confirming asks for the password, and the two-step code when it's on.
+Confirming and downloading ask for the password, and the two-step code when it's on:
+someone at a computer that was left signed in mustn't be able to take everything along.
 
 The server's admin can't delete anyone else's workspace here: every route
 acts on the signed-in person's own workspace. Whoever runs the server can
@@ -198,7 +199,7 @@ class DeleteWorkspaceRequest(BaseModel):
     code: str | None = Field(default=None, max_length=40)  # when two-step sign-in is on
 
 
-class LeaveRequest(BaseModel):
+class PasswordAgain(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     password: str = Field(max_length=1000)
@@ -237,12 +238,15 @@ def deletion_summary(db: Session = Depends(get_db), user: models.User = Depends(
     }
 
 
-@router.get("/workspace/export")
+@router.post("/workspace/export")
 def download_workspace(
+    payload: PasswordAgain,
+    request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(_owner),
     audit: Audit = Depends(get_audit),
 ):
+    _confirm_password(db, user, payload.password, payload.code, request)
     data = export_workspace(db, user.workspace_id)
     audit.log("user.workspace_export", "Downloaded all of the workspace's data", entity_type="user", entity_id=user.id)
     db.commit()
@@ -266,12 +270,15 @@ def delete_my_workspace(
     return _signed_out()
 
 
-@router.get("/account/export")
+@router.post("/account/export")
 def download_account(
+    payload: PasswordAgain,
+    request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
     audit: Audit = Depends(get_audit),
 ):
+    _confirm_password(db, user, payload.password, payload.code, request)
     data = export_account(db, user)
     audit.log("user.account_export", "Downloaded their own account's data", entity_type="user", entity_id=user.id)
     db.commit()
@@ -280,7 +287,7 @@ def download_account(
 
 @router.post("/account/leave", status_code=204)
 def leave_workspace(
-    payload: LeaveRequest,
+    payload: PasswordAgain,
     request: Request,
     db: Session = Depends(get_db),
     user: models.User = Depends(current_user),
