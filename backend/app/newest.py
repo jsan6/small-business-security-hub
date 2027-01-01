@@ -10,6 +10,15 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 
+def columns_of_each(db: Session, belongs_to, *when, columns) -> dict[int, tuple]:
+    """{device id: just these columns of its newest row}, for when the rest isn't needed."""
+    model = belongs_to.class_
+    place = func.row_number().over(
+        partition_by=belongs_to, order_by=[*(column.desc() for column in when), model.id.desc()]).label("place")
+    ranked = select(belongs_to, *columns, place).subquery()
+    return {row[0]: tuple(row[1:-1]) for row in db.execute(select(ranked).where(ranked.c.place == 1))}
+
+
 def of_each(db: Session, belongs_to, *when, only: Iterable[int] | None = None) -> dict[int, object]:
     """{device id: its newest row}. Without rows, it isn't in there.
 

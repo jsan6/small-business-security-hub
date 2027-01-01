@@ -73,7 +73,7 @@ def test_never_another_workspaces(db):
         assert reports(other, only=[theirs, mine]) == {mine: 2}
 
 
-PAGES = ("/devices", "/mobile-devices", "/reminders", "/bad-day/noticed")
+PAGES = ("/devices", "/mobile-devices", "/reminders", "/bad-day/noticed", "/domains", "/next-step", "/email/preview.html")
 
 
 def questions(client, path) -> int:
@@ -130,3 +130,50 @@ def test_the_bells_names_dont_give_away_which_checks_failed(client):
     for start, failed in starts.items():
         [name] = [key for key in keys if key.startswith(start)]
         assert name != start + hashlib.sha256(failed.encode()).hexdigest()[:16]
+
+
+def test_the_network_list_doesnt_compare_each_device_with_each_thing(client, monkeypatch):
+    """With 2,000 devices and 1,000 computers that was two million comparisons, and more than a second."""
+    from datetime import date, timedelta
+
+    from app import network_api
+
+    with owner_db() as db:
+        now = models.utc_now()
+        db.add(models.NetworkHome(agreed_at=now, first_scan_at=now))
+        for number in range(30):
+            db.add(models.Asset(name=f"Thing {number}", asset_type="Laptop"))
+            db.add(models.NetworkDevice(
+                seen={"hardware": f"02:00:00:00:00:{number:02x}", "through": [], "addresses": [f"192.0.2.{number}"], "ipv6": False,
+                      "names": [f"Thing-{number}"], "services": [], "details": {}, "stands_for": None},
+                kind="tv", is_router=False, starting=True, first_seen_at=now - timedelta(days=1), last_seen_at=now))
+        db.commit()
+    looked, plain = [], network_api._plain
+    monkeypatch.setattr(network_api, "_plain", lambda name: looked.append(name) or plain(name))
+    devices = client.get("/network").json()["devices"]
+    assert sorted(item["maybe"]["name"] for item in devices) == sorted(f"Thing {number}" for number in range(30))
+    assert len(looked) < 30 * 8, len(looked)
+
+
+def test_what_a_device_may_be_is_the_first_thing_with_its_name_that_is_free(client):
+    from app import network_api
+
+    with owner_db() as db:
+        things = [models.Asset(name=name, asset_type="Laptop") for name in ("Den TV", "den-tv", "Printer", "!!!")]
+        db.add_all(things)
+        mac = computer(db, "DEN TV", (1, 0))
+        db.commit()
+        first, second, printer, _ = (thing.id for thing in things)
+        nobody = {"asset": set(), "computer": set(), "phone": set()}
+
+        def like(names, **taken):
+            found = network_api._Elsewhere(db, {**nobody, **taken}).like(names)
+            return found and (found["place"], found["id"], found["name"])
+
+        assert like(["den tv"]) == ("asset", first, "Den TV")
+        assert like(["Den TV"], asset={first}) == ("asset", second, "den-tv")
+        assert like(["Den TV"], asset={first, second}) == ("computer", mac, "DEN TV")
+        assert like(["Den TV"], asset={first, second}, computer={mac}) is None
+        assert like(["printer", "den.tv"]) == ("asset", first, "Den TV")  # the first in the list, not in the names
+        assert like(["???", ""]) is None  # a name without letters says nothing
+        assert like([]) is None

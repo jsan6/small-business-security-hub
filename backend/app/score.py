@@ -53,7 +53,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
-from . import account_score, ages, mobile_checks, models, network_score, tenancy
+from . import account_score, ages, mobile_checks, models, network_score, newest, tenancy
 from .database import SessionLocal
 
 # Keep in step with frontend/src/data/controls.ts (tests/test_score.py checks).
@@ -207,39 +207,20 @@ def _latest_status_by_key(db: Session) -> dict[str, str]:
 
 def _device_checks(db: Session) -> dict[int, tuple[int, int]]:
     """Each device's (checks passed, checks failed) from its latest report."""
-    latest: dict[int, tuple] = {}
-    for device_id, received_at, row_id, passed, failed in db.execute(
-        select(
-            models.DeviceReport.device_id,
-            models.DeviceReport.received_at,
-            models.DeviceReport.id,
-            models.DeviceReport.passed,
-            models.DeviceReport.failed,
-        )
-    ):
-        current = latest.get(device_id)
-        if current is None or (received_at, row_id) > current[:2]:
-            latest[device_id] = (received_at, row_id, passed, failed)
-    return {device_id: row[2:] for device_id, row in latest.items()}
+    return newest.columns_of_each(
+        db, models.DeviceReport.device_id, models.DeviceReport.received_at,
+        columns=(models.DeviceReport.passed, models.DeviceReport.failed),
+    )
 
 
 def _self_checks(db: Session, now: datetime | None) -> tuple[dict[int, tuple[int, int]], int]:
     """Each phone's (answers done, answers not done) from its latest self-check, and how many are too old to count."""
-    latest: dict[int, tuple] = {}
-    for device_id, checked_at, row_id, done, not_done in db.execute(
-        select(
-            models.MobileCheck.mobile_device_id,
-            models.MobileCheck.checked_at,
-            models.MobileCheck.id,
-            models.MobileCheck.done,
-            models.MobileCheck.not_done,
-        )
-    ):
-        current = latest.get(device_id)
-        if current is None or (checked_at, row_id) > current[:2]:
-            latest[device_id] = (checked_at, row_id, done, not_done)
+    latest = newest.columns_of_each(
+        db, models.MobileCheck.mobile_device_id, models.MobileCheck.checked_at,
+        columns=(models.MobileCheck.checked_at, models.MobileCheck.done, models.MobileCheck.not_done),
+    )
     fresh = {
-        device_id: row[2:] for device_id, row in latest.items() if not ages.older_than(row[0], mobile_checks.STALE_AFTER_DAYS, now)
+        device_id: row[1:] for device_id, row in latest.items() if not ages.older_than(row[0], mobile_checks.STALE_AFTER_DAYS, now)
     }
     return fresh, len(latest) - len(fresh)
 

@@ -85,26 +85,46 @@ def _read_scan(scan: models.DomainScan) -> dict:
     return {**{field: getattr(scan, field) for field in fields}, "results": results, "unreadable": unreadable}
 
 
-def _read(db: Session, domain: models.Domain) -> dict:
-    scans = db.scalars(
-        select(models.DomainScan)
-        .where(models.DomainScan.domain_id == domain.id)
+def _read_all(db: Session, domains: list[models.Domain]) -> list[dict]:
+    """Three questions to the database, however many domains there are."""
+    ids = [domain.id for domain in domains]
+    place = func.row_number().over(
+        partition_by=models.DomainScan.domain_id, order_by=[models.DomainScan.run_at.desc(), models.DomainScan.id.desc()]).label("place")
+    ranked = select(models.DomainScan.id, place).where(models.DomainScan.domain_id.in_(ids)).subquery()
+    scans: dict[int, list[models.DomainScan]] = {number: [] for number in ids}  # newest first
+    for scan in db.scalars(
+        select(models.DomainScan).join(ranked, ranked.c.id == models.DomainScan.id).where(ranked.c.place <= HISTORY_LIMIT)
         .order_by(models.DomainScan.run_at.desc(), models.DomainScan.id.desc())
-        .limit(HISTORY_LIMIT)
-    ).all()
-    last_verified = _last_verified_scan(db, domain)
-    next_allowed = last_verified + VERIFIED_SCAN_INTERVAL if last_verified else None
-    return {
-        "id": domain.id,
-        "name": domain.name,
-        "created_at": domain.created_at,
-        "verified_at": domain.verified_at,
-        "verification_record": _record(domain),
-        "next_verified_scan_at": next_allowed if next_allowed and next_allowed > models.utc_now() else None,
-        "latest_scan": _read_scan(scans[0]) if scans else None,
-        "history": list(reversed(scans)),
-        "certificate_watch": certificate_watch.describe(certificate_watch.of(db, domain.id)),
-    }
+    ):
+        scans[scan.domain_id].append(scan)
+    last_verified = dict(map(tuple, db.execute(
+        select(models.DomainScan.domain_id, func.max(models.DomainScan.run_at))
+        .where(models.DomainScan.domain_id.in_(ids), models.DomainScan.kind == "verified")
+        .group_by(models.DomainScan.domain_id)
+    )))
+    watches = {watch.domain_id: watch for watch in db.scalars(
+        select(models.CertificateWatch).where(models.CertificateWatch.domain_id.in_(ids)))}
+
+    now = models.utc_now()
+    shown = []
+    for domain in domains:
+        next_allowed = last_verified[domain.id] + VERIFIED_SCAN_INTERVAL if domain.id in last_verified else None
+        shown.append({
+            "id": domain.id,
+            "name": domain.name,
+            "created_at": domain.created_at,
+            "verified_at": domain.verified_at,
+            "verification_record": _record(domain),
+            "next_verified_scan_at": next_allowed if next_allowed and next_allowed > now else None,
+            "latest_scan": _read_scan(scans[domain.id][0]) if scans[domain.id] else None,
+            "history": list(reversed(scans[domain.id])),
+            "certificate_watch": certificate_watch.describe(watches.get(domain.id)),
+        })
+    return shown
+
+
+def _read(db: Session, domain: models.Domain) -> dict:
+    return _read_all(db, [domain])[0]
 
 
 def _wait(seconds: int, message: str) -> HTTPException:
@@ -139,7 +159,7 @@ def _lose_verification(db: Session, domain: models.Domain, audit: Audit) -> None
 @router.get("", response_model=list[schemas.DomainRead])
 def list_domains(db: Session = Depends(get_db), _user: models.User = Depends(current_user)):
     domains = db.scalars(select(models.Domain).order_by(models.Domain.name, models.Domain.id)).all()
-    return [_read(db, domain) for domain in domains]
+    return _read_all(db, domains)
 
 
 # -----------------------------------------
