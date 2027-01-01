@@ -264,12 +264,12 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           </li>
           {(facts.downloads_maker_list || facts.downloads_weakness_list) && (
             <li>
-              For the Network page and the app versions of your Macs, our server downloads{' '}
+              {facts.downloads_weakness_list ? 'For the Network page and the app versions of your Macs' : 'For the Network page'}, our server downloads{' '}
               {[
                 facts.downloads_maker_list && 'the IEEE’s public list of device makers',
                 facts.downloads_weakness_list && 'CISA’s public list of known weaknesses',
               ].filter(Boolean).join(' and ')}
-              . Your devices and apps are compared here, and nothing about them is sent.
+              . Your devices{facts.downloads_weakness_list && ' and apps'} are compared here, and nothing about them is sent.
               {facts.downloads_weakness_list && ' CISA isn’t involved in Security Hub and doesn’t endorse it.'}
             </li>
           )}
