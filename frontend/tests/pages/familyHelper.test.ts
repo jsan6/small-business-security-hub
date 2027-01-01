@@ -57,7 +57,8 @@ describe('Family helper', { concurrency: 4 }, () => {
     await typeIn(page, 'Make a helper code', 'made up words')
     await page.click('Make the code')
     await page.shows('ABCD-EFGH-JKLM')
-    assert.ok(await page.run<boolean>(`document.activeElement.innerText.includes('ABCD-EFGH-JKLM')`))
+    // On the box itself: with nothing focused, "the focused thing" is the whole page, and that has the code in it too.
+    assert.equal(await page.run(`document.activeElement === document.querySelector('code').closest('div')`), true)
     await page.click('Done')
     assert.ok(!(await page.text()).includes('ABCD-EFGH-JKLM'))
     await page.shows('A code nobody has used yet.')
