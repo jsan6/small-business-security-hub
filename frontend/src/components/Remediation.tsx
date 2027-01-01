@@ -354,6 +354,7 @@ function ActionModal({
   onSave: (form: FormState) => void
   onDelete: (action: RemediationAction) => void
 }) {
+  const { say } = useWorkspace()
   const [form, setForm] = useState<FormState>(() =>
     editing.mode === 'edit' ? formFromAction(editing.action) : editing.initial,
   )
@@ -381,7 +382,7 @@ function ActionModal({
         <div className="flex items-center justify-between border-b border-slate-800 p-6">
           <div>
             <h2 className="text-xl font-semibold text-white">
-              {editing.mode === 'edit' ? 'Edit Remediation Action' : 'New Remediation Action'}
+              {editing.mode === 'edit' ? say('Edit Remediation Action', 'Edit this task') : say('New Remediation Action', 'New task')}
             </h2>
             <p className="mt-1 text-sm text-slate-400">
               A concrete step, who owns it, and when it should be done.
@@ -516,7 +517,7 @@ function ActionModal({
 
             <div>
               <label htmlFor="action-linked-control" className="mb-2 block text-sm font-medium text-slate-300">
-                Linked control
+                {say('Linked control', 'Linked checklist item')}
               </label>
               <select
                 id="action-linked-control"
@@ -627,7 +628,7 @@ export default function Remediation() {
     }
   }, [attempt, loaded, failed])
 
-  const { profile, catalog: workspaceCatalog } = useWorkspace()
+  const { profile, catalog: workspaceCatalog, say } = useWorkspace()
   const latest = useMemo(() => latestForProfile(assessments, profile), [assessments, profile])
 
   const risksById = useMemo(
@@ -689,7 +690,7 @@ export default function Remediation() {
           kind: 'risk',
           label: `${priority[0].toUpperCase()}${priority.slice(1)} risk`,
           title: risk.title,
-          detail: plan ? `Proposed: ${plan}` : 'No remediation planned yet',
+          detail: plan ? `Proposed: ${plan}` : say('No remediation planned yet', 'No fix planned yet'),
           initial: {
             ...emptyForm,
             title: plan
@@ -721,7 +722,7 @@ export default function Remediation() {
           kind: 'control',
           label: missing ? 'Not in place' : 'Needs improvement',
           title: `${key}: ${title}`,
-          detail: assessment.notes?.trim() || 'Control assessment flagged a gap',
+          detail: assessment.notes?.trim() || say('Control assessment flagged a gap', 'From your checklist'),
           initial: {
             ...emptyForm,
             title: `${missing ? 'Put in place' : 'Improve'}: ${title}`.slice(0, 200),
@@ -733,7 +734,7 @@ export default function Remediation() {
       })
 
     return [...riskSuggestions, ...controlSuggestions]
-  }, [actions, risks, latest])
+  }, [actions, risks, latest, say])
 
   const visibleActions = useMemo(() => {
     const query = search.trim().toLowerCase()
@@ -845,16 +846,15 @@ export default function Remediation() {
           <div className="flex items-center gap-2 text-sm text-slate-400">
             <span>Security</span>
             <span>/</span>
-            <span className="text-slate-200">Remediation</span>
+            <span className="text-slate-200">{say('Remediation', 'To do')}</span>
           </div>
 
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">
-            Remediation
+            {say('Remediation', 'To do')}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-            Turn risks and control gaps into concrete actions with an owner and
-            a due date, and track them to done.
+            {say('Turn risks and control gaps into concrete actions with an owner and a due date, and track them to done.', 'Everything you’ve decided to do, who’s doing it and by when.')}
           </p>
         </div>
 
@@ -881,7 +881,7 @@ export default function Remediation() {
 
       {!loading.ready && !loading.error && (
         <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          Loading remediation actions...
+          {say('Loading remediation actions...', 'Loading your tasks...')}
         </p>
       )}
 
@@ -929,7 +929,7 @@ export default function Remediation() {
               <p className="mt-1 text-sm text-slate-400">
                 {suggestions.length} open{' '}
                 {suggestions.length === 1 ? 'item has' : 'items have'} no
-                remediation action yet.
+                {say('remediation action yet.', 'plan yet.')}
               </p>
             </div>
           </div>
@@ -1045,7 +1045,7 @@ export default function Remediation() {
             </div>
 
             <h3 className="mt-4 font-semibold text-white">
-              {actions.length === 0 ? 'No remediation actions yet' : 'No actions match'}
+              {actions.length === 0 ? say('No remediation actions yet', 'No tasks yet') : 'No actions match'}
             </h3>
 
             <p className="mt-2 max-w-sm text-sm text-slate-400">

@@ -24,6 +24,7 @@ import {
   ASSESSMENT_LABELS,
   EVIDENCE_LABELS,
   RISK_STATUS_LABELS,
+  aboutReport,
   buildReport,
   capitalize,
   formatDate,
@@ -197,7 +198,7 @@ function Muted({ children }: { children: ReactNode }) {
 // -----------------------------------------
 
 export default function Reports() {
-  const { profile, wording, displayName } = useWorkspace()
+  const { profile, wording, displayName, say } = useWorkspace()
   const [data, setData] = useState<ReportData | null>(null)
   const loading = useLoading('Unable to load report data.')
   const { attempt, loaded, failed } = loading
@@ -375,23 +376,21 @@ export default function Reports() {
           </header>
 
           <p className="mt-6 rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-600 ring-1 ring-inset ring-slate-200">
-            This report summarizes records entered in the Security Hub. It is
-            not a vulnerability scan, an audit, or a compliance certification.
-            Statuses are self-reported unless evidence is marked "Reviewed".
+            {aboutReport(say)}
           </p>
 
           {/* Summary */}
           <Section title="Summary">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
               <Stat
-                label="Controls assessed"
+                label={say('Controls assessed', 'Checklist answered')}
                 value={`${report.controls.assessed}/${report.controls.total}`}
                 detail={`${report.controls.inPlace} in place · ${report.controls.attention} need attention`}
               />
               <Stat
-                label="Evidence reviewed"
+                label={say('Evidence reviewed', 'Checked by someone')}
                 value={`${report.controls.reviewedEvidence}/${report.controls.assessed}`}
-                detail="Assessed controls with reviewed evidence"
+                detail={say('Assessed controls with reviewed evidence', 'Answers that someone looked at')}
               />
               <Stat
                 label="Open risks"
@@ -406,9 +405,9 @@ export default function Reports() {
                 alert={report.actions.overdue > 0}
               />
               <Stat
-                label="Assets tracked"
+                label={say('Assets tracked', 'Things you own')}
                 value={report.assets.total}
-                detail={`${report.assets.high.length} high criticality`}
+                detail={`${report.assets.high.length} ${say('high criticality', 'matter most')}`}
               />
             </div>
           </Section>
@@ -454,9 +453,9 @@ export default function Reports() {
           </Section>
 
           {/* Controls */}
-          <Section title="Control assessment">
+          <Section title={say('Control assessment', 'Your checklist')}>
             <Table
-              headers={['Category', 'In place', 'Needs impr.', 'Not in place', 'N/A', 'Not assessed']}
+              headers={['Category', 'In place', 'Needs impr.', 'Not in place', 'N/A', say('Not assessed', 'Not answered')]}
               numericFrom={1}
             >
               {report.controls.categories.map((category) => (
@@ -476,9 +475,9 @@ export default function Reports() {
             <h3 className="mt-8 text-sm font-semibold text-slate-900">Gaps</h3>
             <div className="mt-3">
               {report.controls.gaps.length === 0 ? (
-                <Muted>{noGaps(report.controls)}</Muted>
+                <Muted>{noGaps(report.controls, say)}</Muted>
               ) : (
-                <Table headers={['Control', 'Status', 'Evidence', 'Notes', 'Planned action']}>
+                <Table headers={[say('Control', 'Item'), 'Status', say('Evidence', 'How you know'), 'Notes', 'Planned action']}>
                   {report.controls.gaps.map((gap) => (
                     <tr key={gap.key} className="break-inside-avoid">
                       <td className={td}>
@@ -538,9 +537,9 @@ export default function Reports() {
           </Section>
 
           {/* Remediation */}
-          <Section title="Remediation plan">
+          <Section title={say('Remediation plan', 'To do')}>
             {report.actions.open.length === 0 ? (
-              <Muted>No open remediation actions.</Muted>
+              <Muted>{say('No open remediation actions.', 'Nothing to do right now.')}</Muted>
             ) : (
               <Table headers={['Action', 'Owner', 'Due', 'Priority', 'Status']}>
                 {report.actions.open.map((action) => {
@@ -569,9 +568,9 @@ export default function Reports() {
           </Section>
 
           {/* Assets */}
-          <Section title="Assets">
+          <Section title={say('Assets', 'Things you own')}>
             <p className="text-sm text-slate-700">
-              {report.assets.total} asset(s) tracked
+              {report.assets.total} {say('asset(s) tracked', 'on your list')}
               {report.assets.byType.length > 0 &&
                 `: ${report.assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`}
               .
@@ -584,7 +583,7 @@ export default function Reports() {
 
             {report.assets.high.length > 0 && (
               <div className="mt-4">
-                <Table headers={['High-criticality asset', 'Type', 'Owner', 'Status']}>
+                <Table headers={[say('High-criticality asset', 'Matters most'), 'Type', 'Owner', 'Status']}>
                   {report.assets.high.map((asset) => (
                     <tr key={asset.id}>
                       <td className={`${td} font-medium text-slate-900`}>{asset.name}</td>

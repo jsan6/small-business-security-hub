@@ -39,7 +39,7 @@ import {
 import { todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
-import { useWorkspace } from '../workspace'
+import { pageName, useWorkspace } from '../workspace'
 import Fortress from './Fortress'
 import MyTasks from './MyTasks'
 import { RiskAging, RiskMatrix } from './RiskCharts'
@@ -165,20 +165,21 @@ function ScoreTile({
   history: OverviewData['history']
   onNavigate: (page: Page) => void
 }) {
+  const { say } = useWorkspace()
   if (!score) {
     return (
       <section aria-labelledby="score-heading" className={card}>
         <h2 id="score-heading" className="font-semibold text-white">Security score</h2>
         <p className="mt-4 text-sm leading-6 text-slate-300">
-          No score yet. Assess at least one control and Security Hub will score how well the
-          basics are covered, and track it over time.
+          {say('No score yet. Assess at least one control and Security Hub will score how well the', 'No score yet. Answer one question on the checklist and Security Hub will score how well the')}
+          {' '}basics are covered, and track it over time.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('Security Assessments')}
           className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
         >
-          Start the assessment <ArrowRight size={16} aria-hidden="true" />
+          {say('Start the assessment', 'Start the checklist')} <ArrowRight size={16} aria-hidden="true" />
         </button>
       </section>
     )
@@ -198,13 +199,13 @@ function ScoreTile({
   const openRiskCount = critical + risks.high + risks.medium + risks.low
   const parts = [
     {
-      name: 'Controls',
+      name: say('Controls', 'Checklist'),
       value: score.controls_points,
       max: score.controls_max,
       detail:
         `${score.controls_in_place} of ${score.controls_counted} in place` +
         (score.controls_needs_improvement ? `, ${score.controls_needs_improvement} need improvement` : '') +
-        (score.controls_not_assessed ? `, ${score.controls_not_assessed} not assessed` : ''),
+        (score.controls_not_assessed ? `, ${score.controls_not_assessed} ${say('not assessed', 'not answered')}` : ''),
     },
     ...(score.devices_points === null
       ? []
@@ -294,15 +295,15 @@ function ScoreTile({
         </summary>
         <div className="mt-3 space-y-2 leading-6 text-slate-300">
           <p>
-            <strong className="font-semibold text-white">Controls (up to {score.controls_max}):</strong> each baseline
-            control, plus any custom control you've assessed. In place earns full credit, needs
-            improvement earns half. Not applicable controls aren't counted.
+            <strong className="font-semibold text-white">{say('Controls', 'Checklist')} (up to {score.controls_max}):</strong>{' '}
+            {say("each baseline control, plus any custom control you've assessed.", "each item on it, plus any you've added yourself.")} In
+            place earns full credit, needs improvement earns half. {say("Not applicable controls aren't counted.", "Items that don't apply aren't counted.")}
           </p>
           {score.devices_points === null ? (
             <p>
               <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the
               Devices page, its checks become a fourth part worth up to 20 points, and the other parts make
-              room for it (Controls 45, Open risks 20).
+              room for it ({say('Controls', 'Checklist')} 45, Open risks 20).
             </p>
           ) : (
             <p>
@@ -318,7 +319,7 @@ function ScoreTile({
           </p>
           <p>
             <strong className="font-semibold text-white">Follow-through (up to {score.actions_max}):</strong> each
-            overdue remediation action costs 5.
+            overdue {say('remediation action', 'task')} costs 5.
           </p>
           <p className="text-slate-400">
             It's a rough guide to direction, not a certification or a guarantee of security.
@@ -561,6 +562,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 // -----------------------------------------
 
 function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const { profile } = useWorkspace()
   const today = report.today
   const { total, assessed, unanswered } = report.controls
 
@@ -576,7 +578,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
           onClick={() => onNavigate('Remediation')}
           className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
         >
-          Remediation <ArrowRight size={14} aria-hidden="true" />
+          {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
@@ -639,6 +641,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
 const OVERDUE_SHOWN = 5
 
 function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
+  const { profile } = useWorkspace()
   const overdue = report.actions.open.filter(
     (action) => action.due_date && action.due_date < report.today,
   )
@@ -662,7 +665,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
             onClick={() => onNavigate('Remediation')}
             className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
           >
-            Remediation <ArrowRight size={14} aria-hidden="true" />
+            {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
           </button>
         )}
       </div>
@@ -746,7 +749,7 @@ function GettingStarted({
           ? 'So you know what needs updates, a screen lock and a backup.'
           : 'So you know what needs protecting and who looks after it.',
       done: report.assets.total > 0,
-      action: 'Open Asset Inventory',
+      action: `Open ${pageName('Asset Inventory', profile)}`,
       page: 'Asset Inventory' as const,
     },
     {
@@ -764,7 +767,7 @@ function GettingStarted({
           : `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention, and ${attention === 1 ? 'it has' : 'all have'} a plan.`
         : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
       done: assessed > 0 && unplanned === 0,
-      action: 'Open Remediation',
+      action: `Open ${pageName('Remediation', profile)}`,
       page: 'Remediation' as const,
     },
   ]
