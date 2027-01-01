@@ -338,3 +338,14 @@ export function isOtherChecklistKey(key: string, profile: WorkspaceProfile): boo
     (other) => other !== profile && KEYS_BY_PROFILE[other].has(upper),
   )
 }
+
+/**
+ * Answers that go out of date by themselves: people join, backups stop, updates
+ * end. The check-up asks about these again after CHECK_UP_DAYS. Both are repeated
+ * in backend/app/score.py for the reminder; tests/test_score.py checks.
+ */
+export const CHECK_UP_DAYS = 90
+export const CHECK_UP_KEYS = [
+  'AC-03', 'AC-04', 'DV-01', 'DV-02', 'DV-03', 'DP-01', 'DP-02', 'DP-03', 'NW-01', 'IR-01', 'VC-01', 'VC-02',
+  'PA-04', 'PD-01', 'PD-02', 'PD-04', 'PB-01', 'PB-02', 'PB-03', 'PS-02', 'PH-03', 'PR-02',
+]

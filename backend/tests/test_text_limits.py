@@ -21,7 +21,7 @@ STORED_IN = {
     "RiskCreate": models.Risk, "RiskUpdate": models.Risk,
     "RemediationCreate": models.RemediationAction, "RemediationUpdate": models.RemediationAction,
     "SetupRequest": models.User, "SignupRequest": models.User, "InviteAccept": models.User,
-    "UserCreate": models.User, "UserUpdate": models.User,
+    "UserCreate": models.User, "UserUpdate": models.User, "NameUpdate": models.User,
     "WorkspaceUpdate": models.WorkspaceSettings,
     "ReminderKey": models.ReminderState, "ReminderSnooze": models.ReminderState,
     "DeviceRename": models.Device, "DeviceIdentity": models.Device,
@@ -68,7 +68,7 @@ NOT_STORED = {
 }
 
 # Kept inside a JSON column, which has no length.
-IN_JSON = {"DeviceCheck", "MobileCheckCreate.answers"}
+IN_JSON = {"DeviceCheck", "MobileCheckCreate.answers", "BadDaySave"}
 
 
 def _routes(routes):
