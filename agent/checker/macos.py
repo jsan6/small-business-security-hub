@@ -23,7 +23,7 @@ import os
 import re
 import subprocess
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional
 
 from .supported_os import AS_OF, SUPPORTED_MACOS_MAJORS
@@ -47,6 +47,8 @@ SOFTWAREUPDATE = "/usr/sbin/softwareupdate"
 TMUTIL = "/usr/bin/tmutil"
 SYSADMINCTL = "/usr/sbin/sysadminctl"
 SYSTEM_PROFILER = "/usr/sbin/system_profiler"
+LAUNCHCTL = "/bin/launchctl"
+XPROTECT = "/usr/bin/xprotect"
 
 # The environment the commands see: the person's own, with a fixed PATH and
 # English output (the parsers read English messages).
@@ -568,6 +570,224 @@ def parse_screen_lock(result: CommandResult) -> dict:
 
 def check_screen_lock(run: Runner = run_command) -> dict:
     return parse_screen_lock(run([SYSADMINCTL, "-screenLock", "status"], DEFAULT_TIMEOUT))
+
+
+# -----------------------------------------
+# Automatic login
+# -----------------------------------------
+#
+# sysadminctl writes its answers to stderr, after a timestamp. When automatic
+# login is on, the answer has the account's name in it, which isn't reported.
+
+AUTO_LOGIN = _Check(
+    "automatic_login",
+    "Automatic login",
+    "Anyone who turns this Mac on is signed in without a password. Open System Settings → Users & Groups "
+    "and set \"Automatically log in as\" to Off.",
+    "System Settings → Users & Groups → Automatically log in as.",
+)
+
+
+def parse_automatic_login(result: CommandResult) -> dict:
+    if result.error:
+        return AUTO_LOGIN.unexpected(result)
+    text = result.output
+    if re.search(r"\bAutomatic login user: ", text):
+        return AUTO_LOGIN.failed("Automatic login is on.")
+    for says in (
+        "Automatic login is OFF.",
+        "Automatic login is disabled because FileVault is enabled.",
+        "Automatic login is disabled by your system administrator.",
+    ):
+        if says in text:
+            return AUTO_LOGIN.passed(says)
+    return AUTO_LOGIN.unknown("sysadminctl gave an answer this checker doesn't know.")
+
+
+def check_automatic_login(run: Runner = run_command) -> dict:
+    return parse_automatic_login(run([SYSADMINCTL, "-autologin", "status"], DEFAULT_TIMEOUT))
+
+
+# -----------------------------------------
+# Guest account
+# -----------------------------------------
+
+GUEST = _Check(
+    "guest_account",
+    "Guest account",
+    "Anyone can use this Mac without a password. Open System Settings → Users & Groups, click the ⓘ next to "
+    "Guest User and turn off \"Allow guests to log in to this computer\".",
+    "System Settings → Users & Groups → Guest User.",
+)
+
+
+def parse_guest_account(result: CommandResult) -> dict:
+    match = re.search(r"\bGuest account (enabled|disabled)\.", result.output)
+    if result.error or not match:
+        return GUEST.unexpected(result)
+    if match.group(1) == "disabled":
+        return GUEST.passed(match.group(0))
+    return GUEST.failed(match.group(0))
+
+
+def check_guest_account(run: Runner = run_command) -> dict:
+    return parse_guest_account(run([SYSADMINCTL, "-guestAccount", "status"], DEFAULT_TIMEOUT))
+
+
+# -----------------------------------------
+# Sharing: ways into this Mac from the network
+# -----------------------------------------
+#
+# Each of these is a system service that macOS only loads while its switch in
+# System Settings → General → Sharing is on. `launchctl print` shows a loaded
+# one, and says "Could not find service" otherwise. (`systemsetup` would need
+# an administrator.)
+
+SHARING_SERVICES = (
+    ("com.apple.screensharing", "Screen Sharing"),
+    ("com.apple.smbd", "File Sharing"),
+    ("com.openssh.sshd", "Remote Login"),
+)
+
+SHARING = _Check(
+    "sharing_services",
+    "Sharing (screen, files, remote login)",
+    "Open System Settings → General → Sharing and turn off what you don't use. If you turned it on yourself and "
+    "use it, you can ignore this: check that only the right people are allowed, with the ⓘ next to it.",
+    "System Settings → General → Sharing: Screen Sharing, File Sharing and Remote Login (under Advanced).",
+)
+
+
+def parse_service_loaded(label: str, result: CommandResult) -> Optional[bool]:
+    """True or False, or None if launchctl said neither."""
+    if result.error:
+        return None
+    if result.returncode == 0 and result.stdout.startswith(f"system/{label} = {{"):
+        return True
+    if result.returncode != 0 and f'Could not find service "{label}" in domain for system' in result.output:
+        return False
+    return None
+
+
+def parse_sharing_services(loaded: Dict[str, Optional[bool]]) -> dict:
+    """loaded: each label in SHARING_SERVICES → True (on), False (off) or None (couldn't tell)."""
+    def named(value):
+        return [name for label, name in SHARING_SERVICES if loaded.get(label) is value]
+
+    on, unsure = named(True), named(None)
+    evidence = "; ".join(part for part in (
+        f"On: {', '.join(on)}" if on else "",
+        f"Couldn't tell: {', '.join(unsure)}" if unsure else "",
+        f"Off: {', '.join(named(False))}" if named(False) else "",
+    ) if part)
+    if on:
+        return SHARING.failed(evidence)
+    if unsure:
+        return SHARING.unknown(evidence)
+    return SHARING.passed(evidence)
+
+
+def check_sharing_services(run: Runner = run_command) -> dict:
+    return parse_sharing_services({
+        label: parse_service_loaded(label, run([LAUNCHCTL, "print", f"system/{label}"], DEFAULT_TIMEOUT))
+        for label, _ in SHARING_SERVICES
+    })
+
+
+# -----------------------------------------
+# Find My Mac and Activation Lock
+# -----------------------------------------
+#
+# macOS has no documented command for Find My Mac. Activation Lock is in
+# system_profiler, and it only goes on together with Find My Mac, so "on" there
+# settles both. Otherwise the switch's own preference is read.
+
+FIND_MY_PREFS = "/Library/Preferences/com.apple.FindMyMac"
+
+FIND_MY = _Check(
+    "find_my_mac",
+    "Find My Mac",
+    "If this Mac is lost or stolen, you couldn't find, lock or erase it, and someone else could set it up as "
+    "their own. Open System Settings → click your name → iCloud → Find My Mac and turn it on. If work looks "
+    "after this Mac, ask them first: they may protect it another way.",
+    "System Settings → click your name → iCloud → Find My Mac.",
+)
+
+
+def parse_activation_lock(result: CommandResult) -> Optional[bool]:
+    """Only this one value is taken: the same output has the serial number."""
+    if result.error:
+        return None
+    try:
+        status = json.loads(result.stdout)["SPHardwareDataType"][0].get("activation_lock_status")
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+        return None
+    return {"activation_lock_enabled": True, "activation_lock_disabled": False}.get(status)
+
+
+def parse_find_my_mac(locked: Optional[bool], find_my: Optional[bool]) -> dict:
+    """Each True, False or None (not set, not on this Mac, or unreadable)."""
+    if locked:
+        return FIND_MY.passed("Activation Lock is on, so Find My Mac is too.")
+    lock = "Activation Lock is off." if locked is False else "This Mac doesn't say whether Activation Lock is on."
+    if find_my:
+        return FIND_MY.passed(f"Find My Mac is on. {lock}")
+    if find_my is False:
+        return FIND_MY.failed(f"Find My Mac is off. {lock}")
+    return FIND_MY.unknown(f"Couldn't tell whether Find My Mac is on. {lock}")
+
+
+def check_find_my_mac(run: Runner = run_command) -> dict:
+    locked = parse_activation_lock(run([SYSTEM_PROFILER, "SPHardwareDataType", "-json"], 30))
+    find_my = None if locked else parse_bool_pref(run([DEFAULTS, "read", FIND_MY_PREFS, "FMMEnabled"], DEFAULT_TIMEOUT))
+    return parse_find_my_mac(locked, find_my)
+
+
+# -----------------------------------------
+# XProtect, the malware scanner built into macOS
+# -----------------------------------------
+
+# Apple usually updates it every few weeks. Three months without one means something stops it.
+MAX_XPROTECT_AGE_DAYS = 90
+
+XPROTECT_CHECK = _Check(
+    "xprotect",
+    "Built-in malware protection (XProtect)",
+    "Restart this Mac and let it stay on and online for a while. Then check that \"Install Security Responses and "
+    "system files\" is on: System Settings → General → Software Update → the ⓘ next to Automatic Updates. If this "
+    "stays, ask whoever looks after this Mac, or Apple Support.",
+    "it can only be checked in Terminal, by typing xprotect status and pressing Return.",
+)
+
+
+def parse_xprotect(status: CommandResult, version: CommandResult, now: datetime) -> dict:
+    """status: `xprotect status`; version: `xprotect version`; now: with its time zone."""
+    if status.error:
+        return XPROTECT_CHECK.unexpected(status)
+    scans = {
+        name: re.search(rf"^XProtect {name} scans: (enabled|disabled)\s*$", status.stdout, re.MULTILINE)
+        for name in ("launch", "background")
+    }
+    if any(found and found.group(1) == "disabled" for found in scans.values()):
+        return XPROTECT_CHECK.failed(" ".join(found.group(0).strip() + "." for found in scans.values() if found))
+    if not all(scans.values()):
+        return XPROTECT_CHECK.unexpected(status)
+
+    dated = re.search(r"^Version: (\d+) Installed: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{4})", version.stdout, re.MULTILINE)
+    if version.error or not dated:
+        return XPROTECT_CHECK.unknown("Its scans are on, but the date of its last update couldn't be read.")
+    updated = datetime.strptime(dated.group(2), "%Y-%m-%d %H:%M:%S %z")
+    days = max(0, (now - updated).days)
+    evidence = f"Scans are on. Version {dated.group(1)}, updated {updated:%Y-%m-%d} ({days} days ago)"
+    if days > MAX_XPROTECT_AGE_DAYS:
+        return XPROTECT_CHECK.failed(evidence)
+    return XPROTECT_CHECK.passed(evidence)
+
+
+def check_xprotect(run: Runner = run_command, now: Optional[datetime] = None) -> dict:
+    status = run([XPROTECT, "status"], DEFAULT_TIMEOUT)
+    version = run([XPROTECT, "version"], DEFAULT_TIMEOUT)
+    return parse_xprotect(status, version, now or datetime.now(timezone.utc))
 
 
 # -----------------------------------------
