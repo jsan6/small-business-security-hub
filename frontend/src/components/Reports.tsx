@@ -341,10 +341,11 @@ export default function Reports() {
 
         <div className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-for" className="mb-2 block text-sm font-medium text-slate-300">
               Prepared for
             </label>
             <input
+              id="report-for"
               value={preparedFor}
               maxLength={120}
               onChange={(event) => updatePreparedFor(event.target.value)}
@@ -353,10 +354,11 @@ export default function Reports() {
             />
           </div>
           <div>
-            <label className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-by" className="mb-2 block text-sm font-medium text-slate-300">
               Prepared by
             </label>
             <input
+              id="report-by"
               value={preparedBy}
               maxLength={120}
               onChange={(event) => updatePreparedBy(event.target.value)}
@@ -399,9 +401,9 @@ export default function Reports() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
               Security Findings Summary
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
               {preparedFor.trim() || displayName}
-            </h1>
+            </h2>
             <p className="mt-2 text-sm text-slate-600">
               Prepared {formatDate(report.today)}
               {preparedBy.trim() && <> by {preparedBy.trim()}</>}

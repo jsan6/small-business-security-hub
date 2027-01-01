@@ -186,6 +186,13 @@ export async function startBrowser() {
         await until(`a “${name}” button`, () => run<boolean>(`Boolean(${button})`))
         await run(`${first}; ${button}.click()`)
       },
+      /** Press a key as a person would: "Tab", "Escape", "Enter". */
+      async key(key: string, shift = false) {
+        const codes: Record<string, number> = { Tab: 9, Enter: 13, Escape: 27 }
+        const one = { key, code: key, windowsVirtualKeyCode: codes[key], modifiers: shift ? 8 : 0, ...(key === 'Enter' && { text: '\r' }) }
+        await send('Input.dispatchKeyEvent', { ...one, type: 'keyDown' }, session)
+        await send('Input.dispatchKeyEvent', { ...one, type: 'keyUp' }, session)
+      },
       /** Put the browser in another time zone, such as Etc/GMT+12. */
       zone: (timezoneId: string) => send('Emulation.setTimezoneOverride', { timezoneId }, session),
       close: () => send('Target.closeTarget', { targetId }),

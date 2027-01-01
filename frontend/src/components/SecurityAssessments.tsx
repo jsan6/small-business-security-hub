@@ -44,6 +44,7 @@ import {
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Say, type Wording } from '../workspace'
 import LoadError from './LoadError'
+import Modal from './Modal'
 import AskSomeone from './AskSomeone'
 import CheckUp from './CheckUp'
 import ShowMeHow from './ShowMeHow'
@@ -316,6 +317,7 @@ function AssessmentModal({
   editing,
   existingKeys,
   saving,
+  error,
   onClose,
   onSave,
   onClear,
@@ -323,6 +325,7 @@ function AssessmentModal({
   editing: Editing
   existingKeys: Set<string>
   saving: boolean
+  error: string
   onClose: () => void
   onSave: (form: Answered) => void
   onClear: (row: ControlRow) => void
@@ -370,9 +373,7 @@ function AssessmentModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm">
-      <div className="my-auto w-full max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-
+    <Modal onClose={onClose} error={error}>
         <div className="flex items-start justify-between gap-4 border-b border-slate-800 p-6">
           <div>
             {row ? (
@@ -566,8 +567,7 @@ function AssessmentModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }
 
@@ -827,7 +827,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
       )}
 
       {/* Error message */}
-      {error && (
+      {error && !editing && (
         <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
           <AlertTriangle size={18} />
           {error}
@@ -927,6 +927,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={say('Search controls...', 'Search the checklist...')}
+                aria-label={say('Search controls', 'Search the checklist')}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-56"
               />
             </div>
@@ -1018,7 +1019,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
                               {row.key}
                             </span>
                             {row.custom && (
-                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-400">
+                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs uppercase tracking-wide text-slate-400">
                                 Custom
                               </span>
                             )}
@@ -1091,6 +1092,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
           editing={editing}
           existingKeys={existingKeys}
           saving={saving}
+          error={error}
           onClose={() => {
             if (!saving) setEditing(null)
           }}
