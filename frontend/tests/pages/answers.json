@@ -524,6 +524,38 @@
   "profile": "business",
   "name": null
  },
+ "/next-step": {
+  "step": {
+   "level": "accounts",
+   "key": "two_step:off",
+   "kind": "two_step_off",
+   "title": "Turn on two-step sign-in",
+   "detail": "Then someone who learns your password still can't sign in as you. It takes about 2 minutes, with an authenticator app on your phone.",
+   "page": "Two-step sign-in",
+   "control": null
+  },
+  "more": [
+   {
+    "level": "repair",
+    "key": "device:1:failing:a3863c5d7ce546d2",
+    "kind": "device_failing",
+    "title": "MacBook Air: 1 thing to fix (Firewall)",
+    "detail": "Open Devices to see how to fix each one.",
+    "page": "Devices",
+    "control": null
+   },
+   {
+    "level": "questions",
+    "key": "step:questions",
+    "kind": "questions",
+    "title": "Go on with the checklist",
+    "detail": "20 questions have no answer yet, so we can\u2019t tell what needs doing. You can stop at any time.",
+    "page": "Security Assessments",
+    "control": null
+   }
+  ],
+  "left": 3
+ },
  "/reminders": {
   "items": [
    {

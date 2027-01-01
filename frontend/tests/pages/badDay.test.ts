@@ -10,7 +10,7 @@ after(() => browser?.stop())
 
 async function withPage(check: (site: Site, page: Page) => Promise<void>) {
   const site = await startSite()
-  const page = await browser.newPage()
+  const page = await browser.newPage({ folded: true }) // so nothing at all is kept in the browser
   try {
     await page.phone(390)
     await check(site, page)
