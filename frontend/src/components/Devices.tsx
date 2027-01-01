@@ -215,8 +215,7 @@ export function PairingPanel({
                     It downloads checker {install.version} from this Security Hub, makes sure the download is complete
                     and is exactly the one shown here (fingerprint{' '}
                     <span className="font-mono">{install.sha256.slice(0, 12)}…</span>), then pairs and sends a first
-                    report. Pairing code <strong className="font-mono text-sm tracking-wider text-white">{pairing.code}</strong>{' '}
-                    works once, until {expires}.
+                    report.
                   </p>
                 </>
               ) : installError ? (
@@ -224,6 +223,15 @@ export function PairingPanel({
               ) : (
                 <p className="mt-2 text-xs text-slate-400" aria-live="polite">Preparing the command…</p>
               )}
+              {/* On its own, so nobody has to pick it out of the long command. */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-700 px-4 py-3">
+                <p className="min-w-0 flex-1 basis-48 text-xs text-slate-400">
+                  Pairing code:{' '}
+                  <strong className="block select-all font-mono text-lg tracking-widest text-white">{pairing.code}</strong>
+                  Already in the command above. Use it alone only if a program on your own computer asks for it, and don’t give it to anyone. It works once, until {expires}.
+                </p>
+                <CopyButton text={pairing.code} label="Copy only the code" />
+              </div>
               <details className="mt-3 text-xs text-slate-400" open={!!installError}>
                 <summary className="cursor-pointer hover:text-slate-200">This computer already has the Security Hub folder?</summary>
                 <p className="mt-2">Open {platform === 'windows' ? 'PowerShell' : 'Terminal'} in that folder and run:</p>
