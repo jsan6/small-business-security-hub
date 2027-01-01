@@ -302,11 +302,15 @@ def _quiet_devices(db: Session, user: models.User, now: datetime) -> list[dict]:
     return found
 
 
-def _failing_devices(db: Session, user: models.User) -> list[dict]:
+def _last_reports(db: Session) -> dict[int, models.DeviceReport]:
+    return newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at)
+
+
+def _failing_devices(db: Session, user: models.User, reports: dict | None = None) -> list[dict]:
     if user.role != "owner":
         return []
     found, hidden = [], sealing.reminder_names(db)
-    reports = newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at)
+    reports = _last_reports(db) if reports is None else reports
     for device in db.scalars(select(models.Device).order_by(models.Device.id)):
         report = reports.get(device.id)
         try:
@@ -355,11 +359,10 @@ def _apps(db: Session, user: models.User, today: date) -> list[dict]:
     return found
 
 
-def _outdated_checkers(db: Session, user: models.User) -> list[dict]:
+def _outdated_checkers(db: Session, user: models.User, reports: dict) -> list[dict]:
     if user.role != "owner":
         return []
     found = []
-    reports = newest.of_each(db, models.DeviceReport.device_id, models.DeviceReport.received_at)
     for device in db.scalars(select(models.Device).order_by(models.Device.id)):
         report = reports.get(device.id)
         if report is None:
@@ -758,6 +761,8 @@ def current(
     list is the same every time.
     """
     now = now or datetime.now(timezone.utc)
+    # Each computer's last report: two parts need it, and only owners see those.
+    reports = _last_reports(db) if user.role == "owner" else {}
     items = (
         _tasks(db, user, today)
         + _stale_risks(db, now)
@@ -765,8 +770,8 @@ def current(
         + _backup(db, user, now)
         + _backup_copied(db, user, today, now)
         + _quiet_devices(db, user, now)
-        + _failing_devices(db, user)
-        + _outdated_checkers(db, user)
+        + _failing_devices(db, user, reports)
+        + _outdated_checkers(db, user, reports)
         + _new_on_the_network(db, user, offset)
         + _weaknesses(db, user)
         + _open_doors(db, user)
