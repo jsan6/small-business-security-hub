@@ -333,6 +333,30 @@ def test_changing_a_shared_servers_key(full, key, monkeypatch, capsys):  # noqa:
 # A lost key
 # -----------------------------------------
 
+def test_everything_encrypted_has_a_name_for_a_person():
+    """A table without one stopped "key lost" with an error, just when someone needs it."""
+    assert set(key_change.NAMES) == {table.name for table, _, _ in key_change._places()}
+
+
+def test_the_lost_key_command_names_a_saved_bad_day(full, key, monkeypatch, capsys):  # noqa: F811
+    db, items = full
+    db.add(models.BadDay(user_id=items["users"].id, answers={"happened": ["SECRET-HAPPENED"]}))
+    db.commit()
+    before = everything_stored(db)
+    monkeypatch.setattr(key_commands, "engine", db.get_bind())
+    monkeypatch.setattr(key_commands, "_site_stopped", key_commands.nullcontext)
+    monkeypatch.setattr(key_commands, "_other_version", lambda: None)
+    monkeypatch.setattr("builtins.input", lambda question: "no")
+    db.rollback()
+    lose(key)
+
+    assert key_commands.lost() == 1
+    said = capsys.readouterr().out
+    assert "1 saved “I think I got hacked” list\n" in said and "1 two-step sign-in\n" in said
+    assert "Nothing was changed." in said and "SECRET" not in said
+    assert everything_stored(db) == before
+
+
 def test_going_on_without_a_lost_key_deletes_nothing_and_finding_it_brings_all_back(full, key):  # noqa: F811
     db, items = full
     engine = db.get_bind()

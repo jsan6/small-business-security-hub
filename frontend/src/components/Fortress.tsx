@@ -12,7 +12,7 @@ import {
   type WallState,
 } from '../utils/fortress'
 import { type ScoreBand } from '../utils/score'
-import { useWorkspace } from '../workspace'
+import { pageName, useWorkspace } from '../workspace'
 
 // The drawing is 800 × 440 units and scales to the card. It's a raised view,
 // like a diorama: a ring of wall round a courtyard with the keep in the
@@ -768,6 +768,7 @@ function Part({
   interactive: boolean
   children: ReactNode
 }) {
+  const { profile } = useWorkspace()
   if (!interactive || !onNavigate) return <g>{children}</g>
 
   function handleKey(event: KeyboardEvent<SVGGElement>) {
@@ -781,7 +782,7 @@ function Part({
     <g
       role="button"
       tabIndex={0}
-      aria-label={`${label}. Open ${page}.`}
+      aria-label={`${label}. Open ${pageName(page, profile)}.`}
       className={`fortress-part${active ? ' fortress-part-active' : ''}`}
       onMouseEnter={() => onActivate(id)}
       onMouseLeave={() => onActivate(null)}
@@ -941,12 +942,13 @@ const LEGEND: { label: string; swatch: ReactNode }[] = [
 ]
 
 function Legend() {
+  const { say } = useWorkspace()
   return (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-400" aria-label="What the fortress shows">
       {LEGEND.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5">
           <svg width={18} height={16} viewBox="0 0 18 16" aria-hidden="true">{item.swatch}</svg>
-          {item.label}
+          {item.label === 'Not assessed' ? say('Not assessed', 'Not answered') : item.label}
         </li>
       ))}
     </ul>
@@ -969,12 +971,12 @@ export default function Fortress({
   viewer: string
   headerAction?: ReactNode
 }) {
-  const { name } = useWorkspace()
+  const { name, say } = useWorkspace()
   const headingId = useId()
   const summaryId = useId()
   const emptyId = useId().replace(/:/g, '')
   const [active, setActive] = useState<PartId | null>(null)
-  const fortress = useMemo(() => (score ? buildFortress(score) : null), [score])
+  const fortress = useMemo(() => (score ? buildFortress(score, say) : null), [score, say])
 
   const storageKey = STORAGE_PREFIX + viewer.toLowerCase()
   // Decided once, when the fortress first appears: did the score rise since last time?
@@ -1047,7 +1049,7 @@ export default function Fortress({
             </svg>
           </div>
           <p className="mt-4 text-sm leading-6 text-slate-300">
-            An empty hill, for now. Each control you assess becomes a section of wall, and the
+            An empty hill, for now. Each {say('control you assess', 'question you answer')} becomes a section of wall, and the
             fortress grows as your score does.
           </p>
           <button
