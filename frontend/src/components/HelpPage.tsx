@@ -86,7 +86,7 @@ export default function HelpPage() {
                   {group.pages.map((page) => (
                     <li key={page}>
                       <a href={`#${page}`} aria-current={page === slug ? 'page' : undefined}
-                        className={`flex min-h-11 items-center text-sm underline-offset-2 hover:underline lg:min-h-9 ${page === slug ? 'font-semibold text-white' : 'text-cyan-300'}`}>
+                        className={`flex min-h-11 items-center text-sm underline-offset-2 hover:underline lg:pointer-fine:min-h-9 ${page === slug ? 'font-semibold text-white' : 'text-cyan-300'}`}>
                         {titleOf(PAGES[page])}
                       </a>
                     </li>
