@@ -14,8 +14,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import backup, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
+from . import backup, bad_day, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
 from .main import app as api_app
+from .guards import ONE_ADDRESS
 from . import makers, network, weaknesses
 
 logger = logging.getLogger("security_hub")
@@ -34,6 +35,9 @@ CONTENT_SECURITY_POLICY = "; ".join([
     "form-action 'self'",
     "frame-ancestors 'none'",
 ])
+
+# Things the pages never use, so nothing that gets into a page can either.
+PERMISSIONS_POLICY = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
 
 HOURLY_SECONDS = 60 * 60
 
@@ -100,6 +104,12 @@ async def _hourly_tasks(auto_backup: bool) -> None:
             logger.exception("Deleting old email codes failed")
 
         try:
+            # "I think I got hacked": 30 days after the last change (bad_day.py).
+            await run_in_threadpool(bad_day.clean_up)
+        except Exception:
+            logger.exception("Deleting old hacked-account progress failed")
+
+        try:
             # Weekly summaries go out on Monday morning in each person's time zone.
             sent = await run_in_threadpool(email_summaries.send_due)
             if sent["sent"] or sent["failed"]:
@@ -138,11 +148,16 @@ def create_app(
         if is_docs and not api_docs:
             return JSONResponse({"detail": "Not Found"}, status_code=404)
 
+        request.scope[ONE_ADDRESS] = True
         response = await call_next(request)
         headers = response.headers
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
         headers.setdefault("Referrer-Policy", "same-origin")
+        headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
+        # Other sites can't load anything from here, or keep hold of its window.
+        headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+        headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         if not is_docs:
             # The interactive API docs load scripts from a CDN, so they're exempt.
             headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
@@ -151,8 +166,9 @@ def create_app(
 
         if path.startswith("/api/"):
             headers.setdefault("Cache-Control", "no-store")
-        elif path.startswith("/assets/"):
-            # Vite puts a content hash in these file names.
+        elif path.startswith("/assets/") and response.status_code < 400:
+            # Vite puts a content hash in these file names. (Not for a missing one: a
+            # browser would then remember for a year that it isn't there.)
             headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
         else:
             headers.setdefault("Cache-Control", "no-cache")
@@ -164,9 +180,11 @@ def create_app(
     if frontend_dir is not None:
         index_page = frontend_dir / "index.html"
 
+        # The app shows these pages by their address, signed in or not:
+        # privacy, and "I think I got hacked".
         @web.get("/privacy", include_in_schema=False)
-        def privacy_page():
-            """The public privacy page: the app shows it for this address, signed in or not."""
+        @web.get("/hacked", include_in_schema=False)
+        def public_page():
             return FileResponse(index_page)
 
         web.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
