@@ -16,7 +16,7 @@ from tests.conftest import CSRF_HEADERS, client  # noqa: F401  (fixture)
 from tests.databases import sqlite_only
 from tests.test_backup import allowed
 from tests.test_two_step import (  # noqa: F401  (fixtures)
-    MEMBER, OLIVE, PASSWORD, add_member, clock, member_id, secret_of, server, turn_on,
+    MEMBER, OLIVE, PASSWORD, add_member, clock, member_id, secret_of, server, turn_on, used_for,
 )
 
 
@@ -154,6 +154,7 @@ def test_what_isnt_on_cant_be_turned_off_or_given_new_codes(server):  # noqa: F8
     # Their own goes through the Account page, which asks for the password too.
     own = owner.post(f"/users/{me}/two-step/disable", json={"code": server["clock"].code(secret)})
     assert own.status_code == 422 and secret_of(server, OLIVE) == secret
+    used_for(server, days=4)
     none = owner.post(f"/users/{member_id(server)}/two-step/disable", json={"code": server["clock"].code(secret)})
     assert none.status_code == 409 and MEMBER["email"] not in none.text
 

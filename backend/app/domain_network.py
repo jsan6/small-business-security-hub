@@ -132,6 +132,10 @@ def _is_ip(text: str) -> bool:
         return False
 
 
+_IPV6_PUBLIC = ipaddress.ip_network("2000::/3")  # the only part that's given out for the internet
+_IPV6_TO_IPV4 = ipaddress.ip_network("64:ff9b::/96")  # NAT64: the last 32 bits are an IPv4 address
+
+
 def is_public_address(text: str) -> bool:
     try:
         address = ipaddress.ip_address(text)
@@ -140,6 +144,10 @@ def is_public_address(text: str) -> bool:
     mapped = getattr(address, "ipv4_mapped", None)
     if mapped is not None:
         address = mapped
+    elif address.version == 6 and address in _IPV6_TO_IPV4:
+        address = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+    if address.version == 6 and address not in _IPV6_PUBLIC:
+        return False  # Python calls some of the rest global, such as ::127.0.0.1
     return address.is_global and not address.is_multicast
 
 
