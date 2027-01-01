@@ -520,6 +520,7 @@ READABLE = {
     "workspace_settings": "profile name",
     "reminder_states": "key",
     "guide_progress": "guide",
+    "calendar_items": "key",
     "devices": "name platform model os_name os_version",
     "device_reports": "checker_version os_version",
     "invites": "role label",

@@ -85,6 +85,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   breach: ShieldAlert,
   helper_waiting: HeartHandshake,
   guide: CalendarClock,
+  calendar: CalendarClock,
   email_unconfirmed: AtSign,
   network_new: Wifi,
   network_weakness: ShieldAlert,

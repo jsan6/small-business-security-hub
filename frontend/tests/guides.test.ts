@@ -27,3 +27,11 @@ test('it doesn’t promise too much', () => {
   assert.ok(!/impossible|guarantee|can’t steal|fully protected/i.test(words))
   assert.match(words, /What it doesn’t stop/)
 })
+
+test('the calendar has the same four things, with the same names, as the bell', () => {
+  const ours = readFileSync(new URL('../src/components/SecurityCalendar.tsx', import.meta.url), 'utf8')
+  const theirs = readFileSync(new URL('../../backend/app/calendar_api.py', import.meta.url), 'utf8')
+  const named = [...theirs.matchAll(/"(\w+)": \{"every": \d+, "first": \d+, "title": "([^"]+)"/g)]
+  assert.equal(named.length, 4)
+  for (const [, key, title] of named) assert.ok(ours.includes(`${key}: { title: '${title}'`), key)
+})

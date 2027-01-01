@@ -8,6 +8,7 @@ import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } 
 import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
 import LoadError from './LoadError'
+import SecurityCalendar from './SecurityCalendar'
 
 const card = 'space-y-5 rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-6 text-slate-300 sm:p-6'
 const quiet = 'min-h-11 rounded-lg border border-slate-600 px-4 py-2.5 font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
@@ -157,7 +158,7 @@ function Footprint(props: GuideProps) {
 }
 
 /** Longer things to do once. What you tick is saved, and only you see it. */
-export default function Guides() {
+export default function Guides({ owner }: { owner: boolean }) {
   const [all, setAll] = useState<GuideProgress[]>([])
   const loading = useLoading('We couldn’t load how far you got.')
   const { attempt, ready, loaded, failed } = loading
@@ -183,8 +184,9 @@ export default function Guides() {
     <div className="space-y-8 text-slate-100">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-white">Guides</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. What you tick is saved, and only you can see it. Security Hub doesn’t contact anyone for you.</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
       </div>
+      {owner && <SecurityCalendar />}
       <LoadError loading={loading} />
       {ready && (
         <>

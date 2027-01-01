@@ -37,6 +37,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/online-accounts` | `{kind, name}`, and optionally `sign_in` (an email address), `user_id`, `importance`, `two_step`, `recovery`, `codes_saved`, `number_lock`. Anything else, such as a password, is refused. Members add only their own |
 | PATCH / DELETE | `/online-accounts/{id}` | Change any of those, or `{reviewed: true}` for "still right"; or take it off the list. Someone else's is "not found" for a member |
 | GET / POST | `/breach-watch` | Breach alerts: whether they're on, and your own watched addresses; or watch one, `{address, agreed: true}`. 409 when they're switched off |
+| GET / POST / DELETE | `/calendar` | Owners: the security calendar. POST turns it on, DELETE off |
+| PATCH | `/calendar/{key}` | Owners: `{done: true}`, or `{next_on}`. Keys: `backup`, `router`, `devices`, `access` |
 | GET | `/guides` | Your own progress through the guides |
 | PUT / DELETE | `/guides/{guide}` | Save it, `{done: [step], remind_on?}`, or forget it. Guides: `credit_freeze`, `footprint` |
 | GET / POST | `/helpers` | Owners of a home on a shared server: who helps; or make a one-time helper code, `{password, code?}`, shown once |
