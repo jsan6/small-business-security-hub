@@ -662,7 +662,7 @@ def leave_in_unused_space(path):
         connection.execute("CREATE TABLE gone (value TEXT)")
         # Enough pages that later migrations' new tables can't reuse them all: some
         # SQLite builds (Ubuntu's) wipe a page as it's reused, and nothing would be left to find.
-        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 5000)
+        connection.executemany("INSERT INTO gone VALUES (?)", [(SECRET,)] * 50_000)
         connection.commit()
         connection.execute("DROP TABLE gone")
     connection.close()
