@@ -64,6 +64,8 @@ import {
   Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Network, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
 } from './utils/parts'
+import SetupGuide from './components/SetupGuide'
+import { guideForAsset } from './data/setupGuides'
 import { useLoading } from './utils/useLoading'
 import { useStartAtTop } from './utils/useStartAtTop'
 
@@ -343,6 +345,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [wrappedOpen, setWrappedOpen] = useState(false)
   const [spreadsheetOpen, setSpreadsheetOpen] = useState(false)
 
+  // "Just bought something": what was added a moment ago, and the steps when they're open.
+  const [justAdded, setJustAdded] = useState<{ name: string; guide: string } | null>(null)
+  const [settingUp, setSettingUp] = useState<{ name?: string; guide: string | null } | null>(null)
+
   useStartAtTop(activePage)
 
   // Open the Account page at one of its sections (<Arrive> goes there once the page is up).
@@ -455,6 +461,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     setSaving(true)
     setError('')
     setSuccess('')
+    setJustAdded(null)
 
     try {
       const payload: AssetPayload = {
@@ -476,7 +483,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         const created = await createAsset(payload)
         // Another page that opened the form says so itself, once it has linked the two.
         if (afterCreate.current) await afterCreate.current(created.id)
-        else setSuccess(say('Asset created successfully.', 'Added to your list.'))
+        else {
+          const guide = guideForAsset(payload.name, payload.asset_type)
+          setJustAdded(guide ? { name: payload.name, guide } : null)
+          setSuccess(say('Asset created successfully.', 'Added to your list.'))
+        }
       }
 
       setModalOpen(false)
@@ -500,6 +511,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       setError('')
       setSuccess('')
       await deleteAsset(asset.id)
+      setJustAdded(null)
       setSuccess(`${asset.name} was deleted.`)
       loadData()
     } catch (err) {
@@ -757,7 +769,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {success && (
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
                 {success}
-                <button onClick={() => setSuccess('')} className="ml-3 underline">
+                {justAdded && (
+                  <button type="button" onClick={() => setSettingUp(justAdded)} className="ml-3 font-medium underline">Is it new? Set it up safely</button>
+                )}
+                <button onClick={() => { setSuccess(''); setJustAdded(null) }} className="ml-3 underline">
                   Dismiss
                 </button>
               </div>
@@ -974,6 +989,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       <p className="mt-1 text-xs text-slate-400">
                         {filteredAssets.length} of {assets.length} {say('assets displayed', 'shown')}
                       </p>
+                      <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-cyan-300 hover:underline">
+                        Just bought something?
+                      </button>
                     </div>
                     <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:justify-end">
                       <div className="relative flex-1 lg:max-w-xs">
@@ -1110,6 +1128,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       </div>
 
       {/* Add / Edit Asset Modal */}
+      {settingUp && <SetupGuide guide={settingUp.guide} name={settingUp.name} onClose={() => setSettingUp(null)} />}
+
       {modalOpen && (
         <Modal onClose={closeModal} error={error}>
             <div className="flex items-center justify-between border-b border-slate-800 p-5">

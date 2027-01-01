@@ -24,6 +24,8 @@ import ScanStatus from './network/ScanStatus'
 import ScoreCard from './network/ScoreCard'
 import Start from './network/Start'
 import Yours from './network/Yours'
+import SetupGuide from './SetupGuide'
+import { guideForKind } from '../data/setupGuides'
 import { useNetwork } from './network/useNetwork'
 import { card, focusSoon, isCamera, linkButton, secondaryButton, type Actions, type AddAsset } from './network/ui'
 
@@ -115,6 +117,8 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const agreedHere = useRef(false)
   // The device whose steps are open.
   const [protecting, setProtecting] = useState<number | null>(null)
+  // The new device whose setup steps are open.
+  const [settingUp, setSettingUp] = useState<number | null>(null)
   // The device whose own page is open.
   const [passport, setPassport] = useState<number | null>(null)
   // What was typed to find a device.
@@ -136,6 +140,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     change,
     say: (text, more) => setNotice({ text, ...more }),
     protect: setProtecting,
+    setUp: (device) => setSettingUp(device.id),
     passport: (id) => {
       setNotice(null)
       setPassport(id)
@@ -241,6 +246,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   const mine = rest.filter((device) => device.answer === 'mine')
   const shared = { people: page?.people ?? [], actions, onAnswer: answer }
 
+  const bought = devices.find((device) => device.id === settingUp)
   const shown = devices.find((device) => device.id === passport)
   if (shown) {
     const back = () => {
@@ -342,6 +348,22 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
             }}
           />
         </>
+      )}
+
+      {bought && (
+        <SetupGuide
+          key={bought.id}
+          guide={guideForKind(bought.kind)}
+          name={bought.called}
+          done={bought.steps}
+          onTick={bought.checklist.length ? (key, done) => {
+            if (bought.checklist.includes(key)) void change(() => changeDevice(bought.id, { steps: { [key]: done } }), 'That step couldn’t be saved. Try again.')
+          } : undefined}
+          onClose={() => {
+            setSettingUp(null)
+            focusSoon(`device-${bought.id}`)
+          }}
+        />
       )}
 
       {/* Always there, so a screen reader hears each new text. */}

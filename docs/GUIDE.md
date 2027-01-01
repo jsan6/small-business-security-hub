@@ -503,6 +503,7 @@ The **Network** page shows what's connected to your home or office network, asks
 7. **What changed.** After the second scan, a card says what's new, what's gone quiet and what you newly recognized. It compares the last two scans and nothing older: a longer history would be a diary of who was home. For the same reason, phones, computers and devices it can't name are only counted when they're gone, never named.
 8. **Map of your network.** Near the bottom: the internet, your router, any extenders, and what's behind each, by type or by person. Choose a device to go to its row. Some extenders and mesh systems don't show what's behind them, so the map can't either.
 9. **Device passport.** In a device's **Details**: everything known about it on one page, with its next step, to read or print. Its addresses are only printed if you tick the box, because a printed page gets read by visitors.
+10. **Just bought something?** A new device that's yours offers **Set it up safely** for its first 30 days: five steps, about five minutes. There are guides for TVs, cameras, speakers, routers, phones, computers, printers, game consoles and smart plugs. They're also offered when you add something to Asset Inventory, and behind **Just bought something?** there.
 
 | | |
 |---|---|
