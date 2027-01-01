@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, breach_watch, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import ages, backup, bad_day, breach_watch, calendar_api, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -572,6 +572,12 @@ def _guides(db: Session, user: models.User, today: date) -> list[dict]:
     ) for row in guides.due(db, user, today)]
 
 
+def _calendar(db: Session, user: models.User, today: date) -> list[dict]:
+    return [_reminder(
+        f"calendar:{row.key}:{row.next_on}", "calendar", "info", item["title"], item["detail"], "Guides", row.next_on,
+    ) for row, item in calendar_api.due(db, user, today)]
+
+
 def _breaches(db: Session, user: models.User) -> list[dict]:
     """One for each address with breaches found since it's being watched, until the person has looked."""
     found = []
@@ -734,6 +740,7 @@ def current(
         + _bad_days(db, user)
         + _breaches(db, user)
         + _guides(db, user, today)
+        + _calendar(db, user, today)
         + _helpers(db, user)
         + _email_address(user)
     )

@@ -1011,6 +1011,18 @@ class GuideProgress(WorkspaceScoped, Base):
     changed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
 
 
+class CalendarItem(WorkspaceScoped, Base):
+    """When something on the security calendar is next (see calendar_api.py). No rows: the calendar is off."""
+
+    __tablename__ = "calendar_items"
+    __table_args__ = (UniqueConstraint("workspace_id", "key", name="uq_calendar_items_workspace_key"),)
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    key: Mapped[str] = mapped_column(String(20), nullable=False)
+    next_on: Mapped[date] = mapped_column(Date, nullable=False)
+    done_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
 class OnlineAccount(WorkspaceScoped, Base):
     """An online account someone wants to keep an eye on (see online_accounts.py). Never its password or codes."""
 

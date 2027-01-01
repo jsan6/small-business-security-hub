@@ -1029,7 +1029,7 @@ export interface Reminder {
     | 'task_overdue' | 'task_due_soon' | 'risk_stale' | 'checklist_review' | 'backup' | 'backup_copy'
     | 'device_quiet' | 'device_failing' | 'device_outdated' | 'wrapped' | 'domain_certificate'
     | 'phone_to_fix' | 'phone_recheck' | 'two_step_off' | 'two_step_alert' | 'email_unconfirmed'
-    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day' | 'breach' | 'helper_waiting' | 'guide'
+    | 'network_new' | 'network_weakness' | 'network_door' | 'new_sign_in' | 'bad_day' | 'breach' | 'helper_waiting' | 'guide' | 'calendar'
   severity: 'urgent' | 'warning' | 'info'
   title: string
   detail: string
