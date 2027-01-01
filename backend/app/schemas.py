@@ -709,9 +709,26 @@ class ScorePoint(BaseModel):
     score: int
 
 
+class ScoreThing(BaseModel):
+    kind: Literal["account", "computer", "phone", "late", "risk", "control", "question"]
+    page: Literal["Online accounts", "Devices", "Remediation", "Risk Register", "Security Assessments"]
+    name: str | None
+    count: int | None
+    control: str | None
+    # On top of the ones before it.
+    gain: int
+
+
+class ScoreUp(BaseModel):
+    # After all of these, if nothing else changes.
+    score: int
+    things: list[ScoreThing]
+
+
 class Overview(BaseModel):
     score: SecurityScore | None
     history: list[ScorePoint]
+    up: ScoreUp | None
 
 
 class WorkspaceRead(BaseModel):

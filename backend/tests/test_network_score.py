@@ -92,6 +92,19 @@ def test_each_fix_is_worth_exactly_what_it_says(answers, devices):
         assert network_score.work_out(after_answers, after)["score"] - before["score"] == fix["gain"], fix
 
 
+def test_the_score_after_all_of_them_is_the_real_one():
+    answers = {"admin_password": "no", "updates": "yes", "guest": "yes"}
+    camera, other = device(2, checklist=("update", "password", "two_step", "guest"), called="Camera"), device(3, "not_mine", ["block"], called="Other")
+    before = network_score.work_out(answers, [device(1, steps=["update", "password"]), camera, other])
+    assert [fix["key"] for fix in before["fixes"]] and before["score"] < before["after"]
+    done = {fix["key"] for fix in before["fixes"]}
+    after = network_score.work_out({**answers, **({"admin_password": "yes"} if "admin_password" in done else {})}, [
+        device(1, steps=["update", "password"]), {**camera, "steps": list(camera["checklist"])} if "checklists" in done else camera,
+        {**other, "steps": list(network_steps.NOT_MINE)} if "not_mine" in done else other])
+    assert after["score"] == before["after"]
+    assert network_score.work_out({}, [])["after"] is None
+
+
 def test_only_finished_things_count():
     devices = [device(1), device(2, "not_sure"), device(3, None), device(4, "not_mine", ["block"]), device(5, "not_mine", network_steps.NOT_MINE)]
     checks = {check["key"]: (check["done"], check["of"]) for check in part(network_score.work_out({}, devices), "actions")["checks"]}

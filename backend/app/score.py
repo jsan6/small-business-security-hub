@@ -205,8 +205,8 @@ def _latest_status_by_key(db: Session) -> dict[str, str]:
     return {key: value[0] for key, value in latest.items()}
 
 
-def _device_checks(db: Session) -> tuple[int, int, int]:
-    """(devices reporting, checks passed, checks failed) from each device's latest report."""
+def _device_checks(db: Session) -> dict[int, tuple[int, int]]:
+    """Each device's (checks passed, checks failed) from its latest report."""
     latest: dict[int, tuple] = {}
     for device_id, received_at, row_id, passed, failed in db.execute(
         select(
@@ -220,15 +220,11 @@ def _device_checks(db: Session) -> tuple[int, int, int]:
         current = latest.get(device_id)
         if current is None or (received_at, row_id) > current[:2]:
             latest[device_id] = (received_at, row_id, passed, failed)
-    return (
-        len(latest),
-        sum(row[2] for row in latest.values()),
-        sum(row[3] for row in latest.values()),
-    )
+    return {device_id: row[2:] for device_id, row in latest.items()}
 
 
-def _self_checks(db: Session, now: datetime | None) -> tuple[int, int, int, int]:
-    """(phones counted, answers done, answers not done, phones too old to count) from each latest self-check."""
+def _self_checks(db: Session, now: datetime | None) -> tuple[dict[int, tuple[int, int]], int]:
+    """Each phone's (answers done, answers not done) from its latest self-check, and how many are too old to count."""
     latest: dict[int, tuple] = {}
     for device_id, checked_at, row_id, done, not_done in db.execute(
         select(
@@ -242,13 +238,10 @@ def _self_checks(db: Session, now: datetime | None) -> tuple[int, int, int, int]
         current = latest.get(device_id)
         if current is None or (checked_at, row_id) > current[:2]:
             latest[device_id] = (checked_at, row_id, done, not_done)
-    fresh = [row for row in latest.values() if not ages.older_than(row[0], mobile_checks.STALE_AFTER_DAYS, now)]
-    return (
-        len(fresh),
-        sum(row[2] for row in fresh),
-        sum(row[3] for row in fresh),
-        len(latest) - len(fresh),
-    )
+    fresh = {
+        device_id: row[2:] for device_id, row in latest.items() if not ages.older_than(row[0], mobile_checks.STALE_AFTER_DAYS, now)
+    }
+    return fresh, len(latest) - len(fresh)
 
 
 def _network(db: Session) -> int | None:
@@ -262,13 +255,25 @@ def current_profile(db: Session) -> str:
     return settings.profile if settings else "business"
 
 
-def compute(
-    db: Session, today: date | None = None, profile: str | None = None, now: datetime | None = None,
-) -> Score | None:
-    """The score. `today` (the person's date) decides what's overdue; `now` decides how old checks are."""
+@dataclass(frozen=True)
+class Facts:
+    """Everything the score is worked out from, so that it can also be worked out as if something were different (score_up.py)."""
+    # Each control that counts on this checklist, and custom ones with an answer.
+    controls: dict[str, str]
+    # By device: (passed, failed), and for phones and tablets (done, not done).
+    computers: dict[int, tuple[int, int]]
+    phones: dict[int, tuple[int, int]]
+    phones_stale: int
+    network: int | None
+    accounts: dict[int, dict]
+    # By number: the level of each open risk.
+    risks: dict[int, str]
+    overdue: frozenset[int]
+
+
+def facts(db: Session, today: date | None = None, profile: str | None = None, now: datetime | None = None) -> Facts:
     today = today or ages.shared_today(now)
     profile = profile or current_profile(db)
-    baseline = BASELINES[profile]
     # Assessments of the other profile's checklist are kept, but don't count:
     # they come back if the workspace is switched back.
     other_checklists = {
@@ -278,20 +283,46 @@ def compute(
         key: status for key, status in _latest_status_by_key(db).items()
         if key not in other_checklists
     }
+    baseline = BASELINES[profile]
+    extra = sorted(key for key, status in statuses.items() if status != "not_assessed" and key not in baseline)
+    phones, stale = _self_checks(db, now)
+    return Facts(
+        controls={key: statuses.get(key, "not_assessed") for key in (*baseline, *extra)},
+        computers=_device_checks(db),
+        phones=phones,
+        phones_stale=stale,
+        network=_network(db),
+        accounts=account_score.read(db),
+        risks={
+            number: risk_level(likelihood, impact) for number, likelihood, impact in db.execute(
+                select(models.Risk.id, models.Risk.likelihood, models.Risk.impact).where(models.Risk.status.in_(["open", "in_progress"])))
+        },
+        overdue=frozenset(db.scalars(
+            select(models.RemediationAction.id)
+            .where(models.RemediationAction.status != "done")
+            .where(models.RemediationAction.due_date < today)
+        )),
+    )
 
-    keys = set(baseline) | {
-        key for key, status in statuses.items() if status != "not_assessed"
-    }
-    status_of = {key: statuses.get(key, "not_assessed") for key in keys}
 
-    if all(status == "not_assessed" for status in status_of.values()):
+def compute(
+    db: Session, today: date | None = None, profile: str | None = None, now: datetime | None = None,
+) -> Score | None:
+    """The score. `today` (the person's date) decides what's overdue; `now` decides how old checks are."""
+    return work_out(facts(db, today, profile, now))
+
+
+def work_out(known: Facts) -> Score | None:
+    if all(status == "not_assessed" for status in known.controls.values()):
         return None
 
-    devices_reporting, checks_passed, checks_failed = _device_checks(db)
-    self_devices, self_done, self_not_done, self_stale = _self_checks(db, now)
+    checks_passed = sum(passed for passed, _ in known.computers.values())
+    checks_failed = sum(failed for _, failed in known.computers.values())
+    self_done = sum(done for done, _ in known.phones.values())
+    self_not_done = sum(not_done for _, not_done in known.phones.values())
     counted_weight = checks_passed + checks_failed + SELF_CHECK_WEIGHT * (self_done + self_not_done)
-    network = _network(db)
-    accounts = account_score.latest(db)
+    network = known.network
+    accounts = account_score.work_out(known.accounts.values())
     most = maxes(devices=bool(counted_weight), network=network is not None, accounts=accounts is not None)
     accounts_points = None if accounts is None else round(most["accounts"] * accounts / 100)
     network_points = None if network is None else round(most["network"] * network / 100)
@@ -301,26 +332,17 @@ def compute(
     else:
         devices_points = None
 
-    counted = [status for status in status_of.values() if status != "not_applicable"]
+    counted = [status for status in known.controls.values() if status != "not_applicable"]
     credit = sum(CONTROL_CREDIT.get(status, 0.0) for status in counted)
     controls_points = round(most["controls"] * credit / len(counted)) if counted else most["controls"]
 
     open_risks = {"critical": 0, "high": 0, "medium": 0, "low": 0}
-    for likelihood, impact in db.execute(
-        select(models.Risk.likelihood, models.Risk.impact).where(
-            models.Risk.status.in_(["open", "in_progress"])
-        )
-    ):
-        open_risks[risk_level(likelihood, impact)] += 1
+    for level in known.risks.values():
+        open_risks[level] += 1
     risk_cost = sum(RISK_COST[level] * count for level, count in open_risks.items())
     risks_points = max(0, most["risks"] - risk_cost)
 
-    overdue = db.scalar(
-        select(func.count())
-        .select_from(models.RemediationAction)
-        .where(models.RemediationAction.status != "done")
-        .where(models.RemediationAction.due_date < today)
-    ) or 0
+    overdue = len(known.overdue)
     actions_points = max(0, most["actions"] - OVERDUE_COST * overdue)
 
     return Score(
@@ -333,7 +355,7 @@ def compute(
         controls_needs_improvement=sum(1 for s in counted if s == "needs_improvement"),
         controls_not_in_place=sum(1 for s in counted if s == "not_in_place"),
         controls_not_assessed=sum(1 for s in counted if s == "not_assessed"),
-        controls_not_applicable=len(status_of) - len(counted),
+        controls_not_applicable=len(known.controls) - len(counted),
         open_risks=open_risks,
         overdue_actions=overdue,
         controls_max=most["controls"],
@@ -341,13 +363,13 @@ def compute(
         actions_max=most["actions"],
         devices_points=devices_points,
         devices_max=most["devices"],
-        devices_reporting=devices_reporting,
+        devices_reporting=len(known.computers),
         device_checks_passed=checks_passed,
         device_checks_failed=checks_failed,
-        self_checked_devices=self_devices,
+        self_checked_devices=len(known.phones),
         self_checks_done=self_done,
         self_checks_not_done=self_not_done,
-        self_checks_stale=self_stale,
+        self_checks_stale=known.phones_stale,
         network_points=network_points,
         network_max=most["network"],
         network_score=network,

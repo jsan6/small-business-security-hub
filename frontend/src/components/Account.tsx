@@ -28,6 +28,7 @@ import EmailAddress from './EmailAddress'
 import FamilyHelper from './FamilyHelper'
 import SignOutOthers from './SignOutOthers'
 import TwoStepSettings from './TwoStepSettings'
+import WhoSeesWhat from './WhoSeesWhat'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
 import { RecentSignIns } from './SignIns'
@@ -887,6 +888,8 @@ export default function Account({
       <WorkspaceSettings user={user} onChange={onWorkspaceChange} onOpenDomains={onOpenDomains} />
 
       {user.role === 'owner' && <People currentUser={user} onUserChange={onUserChange} />}
+
+      <WhoSeesWhat user={user} />
 
       <FamilyHelper user={user} />
 

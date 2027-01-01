@@ -175,7 +175,7 @@ export async function startBrowser() {
     })
   }
 
-  async function newPage() {
+  async function newPage({ folded = false } = {}) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' })
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
     const session = sessionId as string
@@ -183,6 +183,11 @@ export async function startBrowser() {
     // Each page counts as the one in front, as for a person looking at it. Otherwise the next
     // page to open takes the focus away, and Chrome slows this one down as a hidden tab.
     await send('Emulation.setFocusEmulationEnabled', { enabled: true }, session)
+    // The Overview starts folded, with one next step. Tests see all of it, as someone who chose "Show everything"
+    // does, unless they're about that fold (nextStep.test.ts).
+    if (!folded) {
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('securityHub.overview.open', 'yes') } catch {}` }, session)
+    }
     // Remember every text the page ever showed, so a wrong value that only flashes by is caught.
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source: `window.seen = new Set()

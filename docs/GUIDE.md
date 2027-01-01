@@ -8,6 +8,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 
 | Area | Backend API | Frontend UI |
 |---|---|---|
+| Overview: one next step, with the rest folded below | ✅ `GET /next-step`, in [a written order](next-step-order.md) | ✅ Overview page: what to do, why it comes first, what comes after. **Show everything** opens the score, tasks, charts and lists |
 | Overview: security score, score over time, my tasks, what to do next, risk matrix, risk aging, overdue actions | ✅ `GET /overview`, `GET /dashboard` | ✅ Overview page |
 | The Fortress: the security score drawn as a castle | — (uses `GET /overview`) | ✅ Overview page: switch between Fortress and Chart; hover or tab to a part to see what it means, select it to go and fix it |
 | Security Wrapped: a month in review | ✅ `GET /wrapped` (summary figures only, any member) | ✅ **Your month in security** on the Overview, and a reminder in the first week of each month: swipeable cards, save a card as an image, print or save as PDF |
@@ -385,7 +386,9 @@ The choice also sets the wording across the app. A household sees **Things you o
 
 Installs from before this setting existed are treated as **business**, so nothing changes for them until an owner switches.
 
-Until the basics are done, the Overview shows **Getting started**, three steps with progress: list your devices, go through the checklist, and plan fixes for any gaps. It disappears once all three are done.
+The Overview starts with **Your next step**: the single most useful thing to do now, and why it comes first. **Not now** puts it away for a week. What may be happening right now, or stands wide open, can't be put off. How it's picked is written down in [next-step-order.md](next-step-order.md). Everything else is one press away, under **Show everything**, and stays open on that browser once opened.
+
+There, until the basics are done, **Getting started** shows, three steps with progress: list your devices, go through the checklist, and plan fixes for any gaps. It disappears once all three are done.
 
 ## Reminders
 
@@ -619,6 +622,8 @@ A list of the online accounts that matter (email, bank, phone company and so on)
 **Security calendar** (Guides page, owners): four things worth doing again. Check your backup every month, update your router and the devices that don't update themselves every three months, and go through who has access every year. It's off until you turn it on. The bell and the weekly email remind you, you can snooze, and after a month the bell stops by itself.
 
 **Guides** are longer things worth doing once. **Freeze your credit** (US) links to the official page of each of the three credit companies, keeps your ticks, and can remind you when to lift the freeze. Security Hub never contacts them for you, and there's no place to type your Social Security number or a password. **Make yourself harder to find** (US) is a checklist for getting off people-search sites, with a reminder to look again. It links only to pages we've read: the FTC, Google, California and the Do Not Call Registry. Only you see your ticks.
+
+**Who can see what** (Account page, for everyone): a small table of what an owner, a member and, in a home on a shared server, a family helper can see and change. It can't drift from the app: a test signs in as each of them, tries to see and change what someone else added, and the table must say the same (`backend/tests/test_who_sees_what.py`). A new page fails that test until someone decides which row it belongs to.
 
 **Let someone you trust help** (Account page; only for homes on a shared server). You make a code and give it to them yourself. They type it in their own account, and the bell asks you if it's really them. Only after your yes do they see your score and your open to-dos, and they can't change anything. Each look is in your Audit Log, and you can stop it at any time. In a copy of your own it isn't there: everyone you add already sees the score and to-dos.
 
@@ -894,6 +899,8 @@ Once a paired device has reported at least one pass or fail, or a phone or table
 | Follow-through | up to 15 | As above. |
 
 Pairing the first device therefore shows as one step in the score history. Removing every device goes back to three parts.
+
+**What would raise it.** Under the score are up to three things that would add most, and the score they'd bring: "These things would bring it from 37 to 47". The number comes from the real scoring: it's worked out again as if those things were done (`backend/app/score_up.py`), and a test really does them and compares. People only get suggestions about what's theirs, so a member never learns that someone else's account has no two-step sign-in. It's about this score only, not a promise. The [network score](#the-network-score) says the same under "What helps most", with "about" when new devices still have to be looked at, because those can bring steps of their own.
 
 Once the Network page has a [score of its own](#the-network-score), it becomes a part too, worth up to 10: a tenth of the network score. Controls makes room for it (up to 35 with devices, 50 without) and the other parts stay as they are. This also shows as one step in the history, and turning network scanning off takes it out again. Everyone in the workspace sees these points; only owners see the Network page. The Fortress doesn't draw this part yet.
 

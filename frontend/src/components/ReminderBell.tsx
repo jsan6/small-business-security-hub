@@ -37,6 +37,7 @@ import {
   type ReminderPage,
   type Reminders,
 } from '../services/api'
+import { PAGE_LABELS } from '../data/nextStep'
 import { localDateISO, todayISO } from '../utils/dates'
 import LoadError from './LoadError'
 import { pageName, useWorkspace } from '../workspace'
@@ -44,24 +45,6 @@ import { useLoading } from '../utils/useLoading'
 
 const SNOOZE_DAYS = 7
 
-// Backup reminders open the Backups section of the Account page.
-const PAGE_LABELS: Record<ReminderPage, string> = {
-  Remediation: 'Remediation',
-  'Risk Register': 'Risk Register',
-  'Security Assessments': 'Security Assessments',
-  Account: 'Backups',
-  Devices: 'Devices',
-  Wrapped: 'your month in security',
-  'Domain check': 'Domain check',
-  'Two-step sign-in': 'Two-step sign-in',
-  'Change password': 'Change password',
-  'Your email address': 'Your email address',
-  Overview: 'Overview',
-  'Online accounts': 'Online accounts',
-  'Family helper': 'your helpers',
-  Guides: 'Guides',
-  Network: 'Network',
-}
 const RELOAD_EVERY_MS = 10 * 60 * 1000
 
 const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
@@ -269,7 +252,7 @@ export default function ReminderBell({
         aria-controls={panelId}
         aria-label={label}
         title="Reminders"
-        className="relative rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+        className="relative flex size-11 items-center justify-center rounded-lg border border-slate-700 text-slate-300 lg:size-9 hover:bg-slate-800 hover:text-white"
       >
         <Bell size={17} aria-hidden="true" />
         {count > 0 && (
