@@ -108,8 +108,12 @@ function chromePath() {
 
 type Reply = { id?: number; result?: Record<string, unknown>; error?: { message: string } }
 
-/** A Chrome of its own: hidden, with an empty profile, closed again by stop(). */
-export async function startBrowser() {
+// With many starting at once, Chrome on a Mac now and then never gets going, and would be waited for forever.
+// Nothing has been tested by then, so another one is started. A test's own waiting isn't touched by this.
+const START_WITHIN_MS = 30_000
+
+/** Start Chrome, and wait until it can be talked to. */
+async function launch() {
   const profile = mkdtempSync(join(tmpdir(), 'security-hub-pages-'))
   const chrome = spawn(chromePath(), [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1400,1000',
@@ -119,16 +123,34 @@ export async function startBrowser() {
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] })
 
-  const address = await new Promise<string>((resolve, reject) => {
-    let output = ''
+  let output = ''
+  const address = await new Promise<string | null>((resolve, reject) => {
+    const tooLong = setTimeout(() => resolve(null), START_WITHIN_MS)
     chrome.stderr.on('data', (chunk) => {
       output += chunk
       const match = /DevTools listening on (ws:\S+)/.exec(output)
-      if (match) resolve(match[1])
+      if (match) {
+        clearTimeout(tooLong)
+        resolve(match[1])
+      }
     })
     chrome.on('error', reject)
     chrome.on('exit', () => reject(new Error(`Chrome closed before it was ready:\n${output}`)))
   })
+  if (address) return { chrome, profile, address }
+  chrome.removeAllListeners('exit')
+  const gone = new Promise((resolve) => chrome.once('exit', resolve))
+  chrome.kill('SIGKILL')
+  await gone
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  return null
+}
+
+/** A Chrome of its own: hidden, with an empty profile, closed again by stop(). */
+export async function startBrowser() {
+  const started = await launch() ?? await launch()
+  if (!started) throw new Error(`Chrome didn’t start within ${START_WITHIN_MS / 1000} seconds, twice.`)
+  const { chrome, profile, address } = started
 
   const socket = new WebSocket(address)
   await new Promise((resolve, reject) => {
