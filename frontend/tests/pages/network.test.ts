@@ -271,7 +271,7 @@ describe('Network, each device', { concurrency: 4 }, () => {
       ...network, devices: network.devices.map((item: Network) => ({ ...item, answer: 'mine', ask: false, asset: item.name ? { id: item.id, name: item.name } : null })),
     }
     await page.click('Mine, and add to my devices')
-    await page.shows('All 4 are marked as yours. 1 isn’t in Asset Inventory yet')
+    await page.shows('All 4 are marked as yours. 1 isn’t in Things you own yet')
     assert.deepEqual(sentTo(site, 'POST /network/devices/assets').map((body) => [...body.ids as number[]].sort()), [[3, 4, 5, 6]])
   }))
 
@@ -282,7 +282,7 @@ describe('Network, each device', { concurrency: 4 }, () => {
     await page.click('Add Garage camera to my devices')
     await page.shows('Add something you own')
     await page.click('Add')
-    await page.shows('Garage camera is in Asset Inventory, and linked.')
+    await page.shows('Garage camera is in Things you own, and linked.')
     const [asset] = sentTo(site, 'POST /assets')
     assert.equal(asset.name, 'Garage camera')
     assert.equal(asset.manufacturer, 'Sample Home')
@@ -292,7 +292,7 @@ describe('Network, each device', { concurrency: 4 }, () => {
   test('something with the same name on another page is offered, never joined by itself', () => onNetwork((network) => {
     device(network, 'Den printer').maybe = { place: 'asset', id: 9, name: 'Den printer' }
   }, async (page, site) => {
-    await page.shows('“Den printer” is in Asset Inventory too.')
+    await page.shows('“Den printer” is in Things you own too.')
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/6'), [])
     await page.click('It’s the same one')
     await page.shows('Linked.')
@@ -614,7 +614,7 @@ describe('Network, one next step for each device', { concurrency: 4 }, () => {
     await page.shows('Question 1 of')
     assert.deepEqual(sentTo(site, 'POST /mobile-devices'), [{ name: 'Sam’s iPhone', kind: 'iphone', owner_user_id: 1 }])
     await page.run(`document.querySelector('dialog button[aria-label="Close without saving"]').click()`)
-    await page.shows('Linked to Sam’s iPhone on your Devices page.')
+    await page.shows('Linked to Sam’s iPhone on your Device checks page.')
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ phone_id: 88 }])
   }))
 
@@ -654,7 +654,7 @@ describe('Network, one next step for each device', { concurrency: 4 }, () => {
     await page.shows('Is New laptop this device?')
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [])
     await page.click('Yes, link them')
-    await page.shows('Linked to New laptop on your Devices page.')
+    await page.shows('Linked to New laptop on your Device checks page.')
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ computer_id: 77 }])
   }))
 
@@ -670,7 +670,7 @@ describe('Network, one next step for each device', { concurrency: 4 }, () => {
     assert.deepEqual(await page.run(`[...${list}.options].map((item) => item.text)`), ['Choose which one', 'Attic PC'])
     await page.run(`{ Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(${list}, '5');
       ${list}.dispatchEvent(new Event('change', { bubbles: true })) }`)
-    await page.shows('Linked to Attic PC on your Devices page.')
+    await page.shows('Linked to Attic PC on your Device checks page.')
     assert.deepEqual(sentTo(site, 'PATCH /network/devices/3'), [{ computer_id: 5 }])
   }))
 })

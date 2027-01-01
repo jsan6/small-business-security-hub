@@ -12,6 +12,7 @@ import Weakness from './Weakness'
 import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type Actions } from './ui'
 import Protect, { ProtectButton } from './Protect'
 import Whose from './Whose'
+import { useWorkspace } from '../../workspace'
 
 const PAGES: Record<Place, string> = { asset: 'in Asset Inventory', computer: 'on your Devices page', phone: 'on your Devices page' }
 
@@ -154,13 +155,14 @@ interface RowProps {
 }
 
 function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoose, giving, protecting = false, sayAway }: RowProps) {
+  const { named } = useWorkspace()
   const [open, setOpen] = useState(false)
   const { Icon } = kindOf(device.kind)
   const panelId = useId()
   const protectId = useId()
   const link = linked(device)
   const owner = people.find((person) => person.kind === device.whose?.kind && person.id === device.whose.id)
-  const page = device.asset ? PAGES.asset : PAGES.computer
+  const page = named(device.asset ? PAGES.asset : PAGES.computer)
   const detail = [
     kindText(device.kind, device.sure),
     device.maker && !device.called.includes(device.maker) ? device.maker : null,
@@ -264,7 +266,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
             </>
           ) : device.maybe && (
             <>
-              “{device.maybe.name}” is {PAGES[device.maybe.place]} too.{' '}
+              “{device.maybe.name}” is {named(PAGES[device.maybe.place])} too.{' '}
               <button
                 type="button"
                 className={linkButton}

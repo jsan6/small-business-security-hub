@@ -67,6 +67,7 @@ function Missing({ onEdit }: { onEdit: () => void }) {
 }
 
 function TurnOff({ onOff }: { onOff: () => Promise<void> }) {
+  const { named } = useWorkspace()
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   return (
@@ -74,8 +75,7 @@ function TurnOff({ onOff }: { onOff: () => Promise<void> }) {
       {sure ? (
         <>
           <p className="max-w-2xl text-slate-200">
-            This deletes everything the scans found and all your answers here, and tells your Mac to stop. What you added to
-            Asset Inventory stays.
+            {named('This deletes everything the scans found and all your answers here, and tells your Mac to stop. What you added to Asset Inventory stays.')}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -109,7 +109,8 @@ const SAID: Record<Answer, string> = { mine: 'yours', not_mine: 'not yours', not
 
 /** What's on your network, and what to do about it (owners only). */
 export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
-  const words = NETWORK_WORDS[useWorkspace().profile]
+  const { profile, named } = useWorkspace()
+  const words = NETWORK_WORDS[profile]
   const { page, receivedAt, loading, load, change: save } = useNetwork()
   const [notice, setNotice] = useState<Notice | null>(null)
   const [error, setError] = useState('')
@@ -368,7 +369,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
 
       {/* Always there, so a screen reader hears each new text. */}
       <div className={notice ? 'sticky bottom-3 z-20 mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 shadow-xl' : 'sr-only'}>
-        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-slate-100">{notice?.text}</p>
+        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-slate-100">{notice && named(notice.text)}</p>
         {notice?.add && (
           <button type="button" onClick={() => actions.addAsset(notice.add!)} className={linkButton}>Add to my devices</button>
         )}

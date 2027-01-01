@@ -12,6 +12,7 @@ import { CheckWalkthrough } from '../Phones'
 import { StepList } from './RouterCard'
 import Steps from './Steps'
 import { focusSoon, linkButton, primaryButton, secondaryButton, selectClass, type Actions } from './ui'
+import { useWorkspace } from '../../workspace'
 
 const LOOK_AGAIN_MS = 4000
 
@@ -115,6 +116,7 @@ function guessPhone(device: NetworkDevice): MobileKind | '' {
 }
 
 function PhonePanel({ device, devices, actions }: PanelProps) {
+  const { named } = useWorkspace()
   const [kind, setKind] = useState<MobileKind | ''>(() => guessPhone(device))
   const [phones, setPhones] = useState<MobileDevice[]>([])
   const [added, setAdded] = useState<MobileDevice | null>(null)
@@ -180,7 +182,7 @@ function PhonePanel({ device, devices, actions }: PanelProps) {
         <button type="button" onClick={() => void start()} disabled={busy} className={primaryButton}>{busy ? 'Starting…' : 'Start the check'}</button>
       </div>
       <FormError message={error} />
-      <AlreadyThere label="Is it on your Devices page already?" items={free} onChoose={(chosen) => void link(free.find((item) => item.id === chosen)!)} />
+      <AlreadyThere label={named('Is it on your Devices page already?')} items={free} onChoose={(chosen) => void link(free.find((item) => item.id === chosen)!)} />
       {checking && (
         <CheckWalkthrough
           device={checking.phone}

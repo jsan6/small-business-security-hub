@@ -4,6 +4,7 @@
 
 import { createContext, useContext } from 'react'
 
+import { HOME_PAGE_NAMES, inMenuWords } from './utils/menuWords'
 import { CATALOGS, type Catalog, type WorkspaceProfile } from './data/controls'
 
 export type { WorkspaceProfile }
@@ -78,15 +79,6 @@ export type Say = (office: string, home: string) => string
 
 export const sayFor = (profile: WorkspaceProfile): Say => (office, home) => (profile === 'personal' ? home : office)
 
-// Pages keep one name in the code and the API. This is what a household reads instead.
-const HOME_PAGE_NAMES: Record<string, string> = {
-  'Asset Inventory': 'Things you own',
-  Devices: 'Device checks',
-  'Security Assessments': 'Checklist',
-  'Risk Register': 'Risks',
-  Remediation: 'To do',
-}
-
 export function pageName(page: string, profile: WorkspaceProfile): string {
   return sayFor(profile)(page, HOME_PAGE_NAMES[page] ?? page)
 }
@@ -96,6 +88,8 @@ export function useWorkspace(): Workspace & {
   catalog: Catalog
   displayName: string
   say: Say
+  /** See inMenuWords. */
+  named: (text: string) => string
 } {
   const workspace = useContext(WorkspaceContext)
   const wording = WORDING[workspace.profile]
@@ -105,6 +99,7 @@ export function useWorkspace(): Workspace & {
     catalog: CATALOGS[workspace.profile],
     displayName: workspace.name || wording.defaultName,
     say: sayFor(workspace.profile),
+    named: (text) => (workspace.profile === 'personal' ? inMenuWords(text) : text),
   }
 }
 
