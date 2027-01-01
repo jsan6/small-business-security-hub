@@ -288,6 +288,12 @@ def join(db: Session, device: models.NetworkDevice, into: models.NetworkDevice) 
     if into.user_id is None and into.person_id is None:
         into.user_id, into.person_id = device.user_id, device.person_id
     into.is_router = into.is_router or device.is_router
+    # The check of its doors comes along, unless the other one has its own.
+    checks = {check.device_id: check for check in db.scalars(
+        select(models.NetworkDoorCheck).where(models.NetworkDoorCheck.device_id.in_((device.id, into.id))))}
+    if device.id in checks and into.id not in checks:
+        checks[device.id].device_id = into.id
+        db.flush()
     db.delete(device)
 
 
@@ -314,7 +320,7 @@ def forget_old(db: Session, now: datetime) -> None:
 
 def turn_off(db: Session) -> None:
     """Forget everything, and tell each Mac to stop the next time it asks."""
-    for model in (models.NetworkDevice, models.NetworkPerson, models.NetworkScan, models.NetworkScore):
+    for model in (models.NetworkDoorCheck, models.NetworkDevice, models.NetworkPerson, models.NetworkScan, models.NetworkScore):
         db.execute(delete(model))
     score.changed(db)  # it was a part of the overall score
     # asked_at stays, so turning it off and on doesn't get around the five minutes.

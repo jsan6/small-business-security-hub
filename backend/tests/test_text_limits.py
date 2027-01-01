@@ -44,6 +44,7 @@ STORED_ELSEWHERE = {
     ("NetworkCheckIn", "checker_version"): models.NetworkMac.checker_version,
     ("NetworkCheckIn", "state"): models.NetworkMac.state,
     ("NetworkResults", "problem"): models.NetworkScan.problem,
+    ("NetworkDoorResults", "problem"): models.NetworkDoorCheck.problem,
     ("NetworkDeviceAnswers", "answer"): models.NetworkDevice.answer,
     ("NetworkDeviceUpdate", "kind"): models.NetworkDevice.kind,
 }
@@ -63,7 +64,7 @@ NOT_STORED = {
     ("TwoStepPassword", "password"), ("TwoStepConfirm", "password"), ("TwoStepConfirm", "code"),
     ("OwnerCode", "code"), ("TypedCode", "code"),
     ("ChangeEmail", "current_password"), ("ChangeEmail", "code"),
-    ("NetworkResults", "stage"),  # says what the rest is
+    ("NetworkResults", "stage"), ("NetworkDoorResults", "stage"),  # says what the rest is
     ("NetworkWhose", "kind"),  # says which list the number is from
     ("Ask", "email"), ("ResetCode", "code"), ("NewPassword", "new_password"),
 }

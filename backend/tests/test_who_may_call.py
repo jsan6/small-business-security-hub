@@ -27,6 +27,7 @@ PUBLIC = {
 DEVICE = {"POST /devices/reports",
     "POST /network/check-in",
     "POST /network/scans/{scan_id}",
+    "POST /network/doors/{check_id}",
 }
 # Even someone who still has to replace a temporary password.
 OWING_A_PASSWORD = {
@@ -55,6 +56,8 @@ OWNERS = {
     "POST /network/people",
     "PATCH /network/people/{number}",
     "DELETE /network/people/{number}",
+    "POST /network/devices/{number}/doors",
+    "PATCH /network/devices/{number}/doors",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

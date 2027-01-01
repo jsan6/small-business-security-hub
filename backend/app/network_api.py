@@ -9,6 +9,8 @@
            POST   /network/devices/assets     add several to Asset Inventory
            PATCH  /network/devices/{id}       name, type, links, steps
            POST   /network/devices/{id}/join  "Same device as..."
+           POST   /network/devices/{id}/doors  check which doors are open, on one device of yours
+           PATCH  /network/devices/{id}/doors  which ones are open on purpose
            POST   /network/devices/people     "Whose is it?", for one or several
            POST   /network/people             a simple name ("Kids") to give devices to
            PATCH  /network/people/{id}        change it
@@ -16,8 +18,10 @@
 
   A Mac    POST   /network/check-in           with its own token, every 2 minutes
            POST   /network/scans/{id}         what it found, or why it couldn't scan
+           POST   /network/doors/{id}         which doors were open, or why it couldn't check
 
-Nothing is scanned until an owner agrees. A Mac can only answer for a scan it
+Nothing is scanned until an owner agrees, and no door is checked until they
+agree to it for that device. A Mac can only answer for a scan it
 was given, and only into its own workspace (devices.device_from_token).
 """
 
@@ -32,16 +36,18 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from . import checker_download, models, network, network_score, network_steps, network_types, schemas, sealing, usage, weaknesses
+from . import models, network, network_doors, network_score, network_steps, network_types, schemas, sealing, usage, weaknesses
 from .audit import Audit
 from .auth import get_audit, require_owner
 from .database import get_db
 from .devices import device_from_token
 
-NEEDS_CHECKER = (0, 4, 0)
-
 State = Literal["home", "no_home_yet", "not_home", "vpn", "offline", "router_unknown"]
 Problem = Literal["not_home", "vpn", "offline", "router_unknown", "no_permission", "too_soon", "moved"]
+DoorProblem = Literal[
+    "not_home", "vpn", "offline", "router_unknown", "no_permission", "moved", "doors_too_soon", "gone", "not_by_itself"]
+Door = Literal[tuple(network_doors.DOORS)]
+DoorKind = Literal[tuple(dict.fromkeys(network_doors.DOORS.values()))]
 Answer = Literal["mine", "not_mine", "not_sure"]
 Kind = Literal[tuple(network_types.KINDS)]
 YesNo = Literal["yes", "no", "unknown"]
@@ -130,6 +136,23 @@ class NetworkResults(_Strict):
         return self
 
 
+class NetworkDoorResults(_Strict):
+    stage: Literal["done", "problem"]
+    open: list[Door] = Field(default=[], max_length=len(network_doors.DOORS))
+    answered: bool | None = None  # False: silence, not even a "closed"
+    problem: DoorProblem | None = None
+
+    @model_validator(mode="after")
+    def fits(self):
+        if (self.problem is not None) != (self.stage == "problem") or (self.answered is not None) != (self.stage == "done"):
+            raise ValueError("results come with the stage done, and a problem with the stage problem")
+        if self.open and not self.answered:
+            raise ValueError("an open door is an answer")
+        if len(set(self.open)) != len(self.open):
+            raise ValueError("each door may appear only once")
+        return self
+
+
 @router.post("/check-in")
 def check_in(payload: NetworkCheckIn, db: Session = Depends(get_db), device: models.Device = Depends(device_from_token)):
     now = models.utc_now()
@@ -143,8 +166,11 @@ def check_in(payload: NetworkCheckIn, db: Session = Depends(get_db), device: mod
         db.add(mac)
     mac.checked_in_at, mac.state, mac.checker_version = now, payload.state, payload.checker_version
     scan = network.next_for(db, device, payload.state, now)
+    answer = {"scan": {"id": scan.id, "this_is_home": scan.this_is_home} if scan else None}
+    if scan is None and (doors := network_doors.next_for(db, device, now)):  # one thing at a time
+        answer["doors"] = doors
     db.commit()
-    return {"scan": {"id": scan.id, "this_is_home": scan.this_is_home} if scan else None}
+    return answer
 
 
 @router.post("/scans/{scan_id}", status_code=204)
@@ -175,14 +201,33 @@ def scan_results(
     return Response(status_code=204)
 
 
+@router.post("/doors/{check_id}", status_code=204)
+def door_results(
+    check_id: int, payload: NetworkDoorResults,
+    db: Session = Depends(get_db), device: models.Device = Depends(device_from_token),
+):
+    now = models.utc_now()
+    network_doors.give_up_on_old(db, now)
+    check = db.scalar(select(models.NetworkDoorCheck).where(models.NetworkDoorCheck.id == check_id).with_for_update())
+    place = network.agreed(db)
+    if check is None or check.state != "running" or place is None or place.device_id != device.id:
+        db.commit()
+        raise HTTPException(409, "Nobody is waiting for this check any more.")
+    if payload.stage == "problem":
+        check.state, check.problem = "problem", payload.problem
+        if payload.problem in network_doors.NOTHING_SENT:
+            check.started_at = None  # the device wasn't touched, so trying again needn't wait
+    else:
+        network_doors.receive(check, payload.open, payload.answered, now)
+        db.flush()
+        _score(db, place, _devices(db, network.latest_scan(db, "done"), now), now)
+    db.commit()
+    return Response(status_code=204)
+
+
 # -----------------------------------------
 # What the page shows
 # -----------------------------------------
-
-def _version_ok(version: str | None) -> bool:
-    have = checker_download.parse_version(version)
-    return have is not None and have >= NEEDS_CHECKER
-
 
 def _macs(db: Session, now) -> list[dict]:
     """Every paired Mac, ready to scan or not."""
@@ -263,6 +308,9 @@ def _people(db: Session) -> list[dict]:
 def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dict]:
     rows = list(db.scalars(select(models.NetworkDevice).order_by(models.NetworkDevice.id)))
     elsewhere = _Elsewhere(db)
+    place = network.home(db)
+    mac = network_doors.mac_cannot(db, place)
+    door_checks = {check.device_id: check for check in db.scalars(select(models.NetworkDoorCheck))}
     taken = {
         "asset": {row.asset_id for row in rows}, "computer": {row.computer_id for row in rows},
         "phone": {row.phone_id for row in rows},
@@ -279,6 +327,7 @@ def _devices(db: Session, last_done: models.NetworkScan | None, now) -> list[dic
             here=since is None or row.last_seen_at >= since,
             starting=row.starting, steps=sorted(row.steps or {}),
             checklist=network_steps.checklist(item["kind"], row.is_router),
+            doors=network_doors.describe(row, item["kind"], door_checks.get(row.id), place, now, mac),
             whose={"kind": "member", "id": row.user_id} if row.user_id
             else {"kind": "name", "id": row.person_id} if row.person_id else None,
             **linked,
@@ -311,6 +360,7 @@ def _score(db: Session, place: models.NetworkHome, devices: list[dict], now) -> 
 def _page(db: Session) -> dict:
     now = models.utc_now()
     network.give_up_on_old_scans(db, now)
+    network_doors.give_up_on_old(db, now)
     db.commit()
     place = network.home(db)
     on = place is not None and place.agreed_at is not None
@@ -656,6 +706,72 @@ def join_devices(
         raise HTTPException(409, "One of these devices can't be read, so they can't be joined.")
     network.join(db, device, into)
     audit.log("network.join", "Joined two network devices that are the same one", entity_type="network_device", entity_id=into.id)
+    db.commit()
+    return _page(db)
+
+
+# -----------------------------------------
+# Open doors
+# -----------------------------------------
+
+class NetworkDoorsAgree(_Strict):
+    # "Some cheap devices can freeze or restart when checked. Check this device?" There's no other value.
+    check_this_device: Literal[True]
+
+
+class NetworkDoorsAllowed(_Strict):
+    on_purpose: list[DoorKind] = Field(max_length=20)
+
+
+CANNOT_CHECK = {
+    "not_mine": "You can only check a device you said is yours.",
+    "unreadable": "This device's details can't be read, so it can't be checked.",
+    "this_mac": "This is the Mac that does the checking. It can't look at itself from the outside.",
+    "extender": "Several devices share this one's address, so a check couldn't say which one answered.",
+    "no_mac": "Choose the Mac that scans first, and turn scanning on there.",
+    "old_checker": "The checker on your Mac needs an update before it can do this.",
+    "behind": "This device is behind an extender that hides it, so it can't be checked.",
+}
+
+
+@router.post("/devices/{number}/doors")
+def check_doors(
+    number: int, payload: NetworkDoorsAgree, db: Session = Depends(get_db),
+    owner: models.User = Depends(require_owner), audit: Audit = Depends(get_audit),
+):
+    place = _place(db)
+    device = _device(db, number)
+    now = models.utc_now()
+    if why := network_doors.cannot(device, network.read(device), place) or network_doors.mac_cannot(db, place):
+        raise HTTPException(409, CANNOT_CHECK[why])
+    network_doors.give_up_on_old(db, now)
+    if network_doors.busy(db) is not None:
+        raise HTTPException(409, "Your Mac checks one device at a time. Wait until this one is done.")
+    if not network_doors.ask(db, device, owner.id, now):
+        wait = network_doors.describe(device, "unknown", network_doors.of(db, device), place, now)["again_in"]
+        raise HTTPException(
+            429, "You can check a device once an hour, so it isn't bothered too often.", headers={"Retry-After": str(max(1, wait))})
+    # Which device by its number only: its name is encrypted, and the audit log isn't.
+    audit.log(
+        "network.doors", "Agreed to check which doors are open on one of their network devices",
+        entity_type="network_device", entity_id=device.id,
+    )
+    db.commit()
+    return _page(db)
+
+
+@router.patch("/devices/{number}/doors")
+def allow_doors(
+    number: int, payload: NetworkDoorsAllowed, db: Session = Depends(get_db),
+    _owner: models.User = Depends(require_owner),
+):
+    _place(db)
+    check = network_doors.of(db, _device(db, number))
+    if check is None or check.results_at is None:
+        raise HTTPException(409, "Check this device first.")
+    if network_doors.read(check) is None:
+        raise HTTPException(409, "These results can't be read, so they can't be changed.")
+    network_doors.allow(check, payload.on_purpose)
     db.commit()
     return _page(db)
 

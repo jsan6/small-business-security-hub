@@ -6,6 +6,7 @@ import {
 } from '../../services/network'
 import { KINDS, kindOf, kindText } from '../../data/deviceKinds'
 import { nextFor } from '../../data/networkSteps'
+import Doors, { DoorsNote } from './Doors'
 import Weakness from './Weakness'
 import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type Actions } from './ui'
 import Protect, { ProtectButton } from './Protect'
@@ -127,6 +128,8 @@ function Details({ device, devices, people, actions, giving }: {
           </div>
         )}
       </div>
+
+      <Doors device={device} actions={actions} />
     </div>
   )
 }
@@ -163,6 +166,11 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
     giving ? null : owner?.name,
     sayAway && !device.here ? 'Not here now' : null,
   ].filter(Boolean).join(' · ')
+
+  function showDoors() {
+    setOpen(true)
+    focusSoon(`doors-${device.id}`)
+  }
 
   const joinChange = (work: () => Promise<NetworkPage>, said: string, focus: number) =>
     actions.change(work, 'That couldn’t be saved. Try again.').then((saved) => {
@@ -275,6 +283,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
       )}
 
       {!onChoose && <Weakness device={device} actions={actions} />}
+      {!onChoose && <DoorsNote device={device} onShow={showDoors} />}
 
       <div id={protectId} className="md:ml-[3.25rem]">
         {protecting && !giving && (
@@ -282,6 +291,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
             device={device}
             devices={devices}
             actions={actions}
+            onDoors={showDoors}
             onClose={() => {
               actions.protect(null)
               focusSoon(`device-${device.id}`)

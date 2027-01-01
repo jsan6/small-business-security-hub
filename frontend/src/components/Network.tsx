@@ -192,6 +192,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
       setProtecting(device.id)
       focusSoon(`protect-${device.id}`)
     } else if (key === 'known') focusSoon(`weakness-${device?.id}`, 'network-yours')
+    else if (key === 'ports') focusSoon(`doors-note-${device?.id}`, 'network-yours')
     else showTask(key)
   }
 

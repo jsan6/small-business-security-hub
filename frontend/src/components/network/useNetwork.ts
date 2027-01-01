@@ -18,7 +18,8 @@ export function useNetwork() {
   const setUp = page !== null && !page.agreed_at
   const scanning = page?.scan?.state === 'waiting' || page?.scan?.state === 'running'
   const quietMac = page !== null && !setUp && !page.macs.some((mac) => mac.device_id === page.device_id && mac.on)
-  const every = setUp || scanning || quietMac ? WHILE_BUSY_MS : OTHERWISE_MS
+  const checking = page?.devices.some(({ doors }) => doors?.state === 'waiting' || doors?.state === 'running')
+  const every = setUp || scanning || checking || quietMac ? WHILE_BUSY_MS : OTHERWISE_MS
 
   const load = useCallback(() => {
     const before = changes.current

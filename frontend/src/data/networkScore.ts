@@ -3,7 +3,7 @@
 
 export const PARTS: Record<string, { title: string; none: string }> = {
   setup: { title: 'Network setup', none: 'Nothing answered yet' },
-  checks: { title: 'Check results', none: 'Checking your devices for open doors comes later' },
+  checks: { title: 'Check results', none: 'Open Details of a device of yours to check which doors are open' },
   actions: { title: 'What you’ve done here', none: 'Nothing yet' },
   weaknesses: { title: 'Known weaknesses', none: 'This Security Hub doesn’t have the public list to compare your devices with' },
 }
@@ -36,7 +36,10 @@ export const CHECKS: Record<string, CheckWords> = {
     title: 'A guest network', fix: 'Turn on a guest network',
     why: 'Visitors and smart devices stay away from your computers.',
   },
-  ports: { title: 'No risky doors open', fix: '', why: 'An open door is a way in.' },
+  ports: {
+    title: 'Checked devices without a risky door open', fix: 'Close the open door on',
+    why: 'An open door is a way in. Only devices you had checked count.',
+  },
   looked: {
     title: 'Devices you’ve looked at', fix: 'Look at the devices you haven’t yet',
     why: 'You can only spot a stranger if you know who belongs.',

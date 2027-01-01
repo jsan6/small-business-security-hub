@@ -837,6 +837,142 @@ describe('Network, known weaknesses', { concurrency: 4 }, () => {
   }))
 })
 
+describe('Network, open doors', { concurrency: 4 }, () => {
+  const NONE = { cannot: null, state: null, problem: null, again_in: 0, found: null }
+  const open = (door: string, level: string, numbers: number[], allowed = false) => ({ door, level, numbers, allowed })
+  const results = (...doors: ReturnType<typeof open>[]) => ({
+    ...NONE, state: 'done', again_in: 3000,
+    found: { at: '2026-12-31T12:00:00Z', answered: true, open: doors, to_close: doors.filter((item) => item.level === 'risky' && !item.allowed).map((item) => item.door) },
+  })
+  const camera = (network: Network, doors: object | null = NONE) => Object.assign(device(network, 'Garage camera'), { answer: 'mine', ask: false, doors })
+  const section = (page: Page) => page.run<string>(`document.getElementById('doors-4')?.closest('section').innerText ?? ''`)
+  const details = async (page: Page) => {
+    await page.shows('Garage camera')
+    await page.click('Details of Garage camera')
+    await page.until('the section', async () => (await section(page)) !== '')
+  }
+  const CHECK = 'POST /network/devices/4/doors'
+
+  test('asks first, says what can happen, and Not now sends nothing', () => onNetwork((network, site) => {
+    camera(network)
+    const after = structuredClone(network)
+    camera(after, { ...NONE, state: 'waiting' })
+    site.answers[CHECK] = after
+  }, async (page, site) => {
+    await details(page)
+    await page.click('Check which doors are open')
+    await page.shows('Some cheap devices can freeze or restart when checked. Check this device?')
+    await page.until('focus on the question', async () => (await focused(page)) === 'doors-4-ask')
+    assert.deepEqual(sentTo(site, CHECK), [])
+    await page.click('Not now')
+    await page.until('focus back', async () => (await focused(page)) === 'doors-4')
+    assert.doesNotMatch(await section(page), /freeze/)
+    assert.deepEqual(sentTo(site, CHECK), [])
+    await page.click('Check which doors are open')
+    await page.click('Yes, check Garage camera')
+    await page.shows('Your Mac starts within two minutes')
+    assert.deepEqual(sentTo(site, CHECK), [{ check_this_device: true }])
+    assert.doesNotMatch(await section(page), /Yes, check/)
+  }))
+
+  test('the results show up by themselves', () => onNetwork((network) => {
+    camera(network, { ...NONE, state: 'running' })
+  }, async (page, _site, network) => {
+    await details(page)
+    assert.match(await section(page), /checking it now/)
+    camera(network, results(open('telnet', 'risky', [23]), open('settings', 'look', [80, 443]), open('video', 'expected', [554])))
+    await page.until('the results', async () => /Remote sign-in without encryption \(Telnet\)\s+Better closed/.test(await section(page)))
+    assert.match(await section(page), /A settings page\s+Often normal[^]*Ports 80, 443/)
+    assert.match(await section(page), /A video stream\s+Normal for this type of device/)
+    assert.match(await section(page), /You can check it again in 50 minutes/)
+    assert.doesNotMatch(await section(page), /Check again/)
+  }))
+
+  test('something to close: a note on the device leads to what to do', () => onNetwork((network) => {
+    camera(network, results(open('telnet', 'risky', [23])))
+  }, async (page) => {
+    await page.shows('A door is open that’s better closed')
+    await page.click('What it is, and how to close it')
+    await page.until('focus there', async () => (await focused(page)) === 'doors-4')
+    await page.run(`document.getElementById('doors-4').closest('section').querySelector('details').open = true`)
+    assert.match(await section(page), /look for “Telnet”/)
+    assert.doesNotMatch(await withoutMenuLink(page), /hacked|danger|attack in progress/i)
+  }))
+
+  test('open on purpose: sent with what was allowed before, and it can be taken back', () => onNetwork((network, site) => {
+    camera(network, results(open('telnet', 'risky', [23]), open('screen', 'risky', [5900], true)))
+    const after = structuredClone(network)
+    camera(after, results(open('telnet', 'risky', [23], true), open('screen', 'risky', [5900], true)))
+    site.answers['PATCH /network/devices/4/doors'] = after
+  }, async (page, site) => {
+    await details(page)
+    await page.click('It’s open on purpose: Remote sign-in without encryption (Telnet)')
+    await page.shows('open on purpose. It no longer counts.')
+    await page.until('no note', () => page.run(`!document.getElementById('doors-note-4')`))
+    await page.click('Not on purpose: Remote control of its screen')
+    await page.until('both', async () => sentTo(site, 'PATCH /network/devices/4/doors').length === 2)
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/4/doors'), [{ on_purpose: ['telnet', 'screen'] }, { on_purpose: ['telnet'] }])
+  }))
+
+  test('nothing open, and no answer, aren’t the same', () => onNetwork((network) => {
+    camera(network, results())
+    Object.assign(device(network, 'Den printer'), { answer: 'mine', ask: false, doors: { ...results(), found: { ...results().found, answered: false } } })
+  }, async (page) => {
+    await details(page)
+    assert.match(await section(page), /None of the doors on our list is open. Other doors aren’t checked/)
+    await page.click('Details of Den printer')
+    await page.until('its details', () => page.run(`${row('Den printer')}.innerText.includes('It didn’t answer at all')`))
+    assert.doesNotMatch(await page.run<string>(`${row('Den printer')}.innerText`), /None of the doors/)
+  }))
+
+  test('why it didn’t work, with the last results still there', () => onNetwork((network) => {
+    camera(network, { ...results(open('ftp', 'risky', [21])), state: 'problem', problem: 'gone', again_in: 0 })
+  }, async (page) => {
+    await details(page)
+    assert.match(await section(page), /couldn’t find it[^]*try again[^]*\(FTP\)[^]*Check again/)
+  }))
+
+  test('what can’t be checked says why, without a button', () => onNetwork((network) => {
+    camera(network, { ...NONE, cannot: 'behind' })
+  }, async (page) => {
+    await details(page)
+    assert.match(await section(page), /behind an extender that hides it/)
+    assert.equal(await page.run(`document.getElementById('doors-4').closest('section').querySelectorAll('button').length`), 0)
+  }))
+
+  test('not yours: nothing about doors', () => onNetwork((network) => {
+    camera(network, null)
+  }, async (page) => {
+    await page.shows('Garage camera')
+    await page.click('Details of Garage camera')
+    await page.shows('Why we think so')
+    assert.equal(await section(page), '')
+  }))
+
+  test('if it can’t be started it says so', () => onNetwork((network, site) => {
+    camera(network)
+    site.failing.set('/network/devices/4/doors', 'error')
+  }, async (page) => {
+    await details(page)
+    await page.click('Check which doors are open')
+    await page.click('Yes, check Garage camera')
+    await page.shows('The check couldn’t be started. Try again.')
+    assert.doesNotMatch(await section(page), /starts within|checking it now/)
+  }))
+
+  test('from the protect steps, and from the score', () => onNetwork((network) => {
+    camera(network)
+    Object.assign(device(network, 'Den printer'), { answer: 'mine', ask: false, doors: results(open('ftp', 'risky', [21])) })
+    Object.assign(network.score, { score: 60, checked: 4, needed: 0, fixes: [{ key: 'ports', gain: 9, device: { id: 6, name: 'Den printer' } }] })
+  }, async (page) => {
+    await page.click('Protect it: Garage camera')
+    await page.click('Also: check which doors are open on it')
+    await page.until('focus there', async () => (await focused(page)) === 'doors-4')
+    await page.run(`[...document.querySelectorAll('[aria-labelledby="network-score"] ol button')].find((item) => item.innerText.startsWith('Close the open door on Den printer')).click()`)
+    await page.until('focus on the note', async () => (await focused(page)) === 'doors-note-6')
+  }))
+})
+
 describe('Outside the Network page', { concurrency: 4 }, () => {
   const found = {
     key: 'network:device:9:new', kind: 'network_new', severity: 'warning', title: 'New device on your Wi-Fi: do you recognize it?',

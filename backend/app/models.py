@@ -1111,6 +1111,39 @@ class NetworkDevice(WorkspaceScoped, Base):
     )
 
 
+class NetworkDoorCheck(WorkspaceScoped, Base):
+    """Which doors are open on one of your devices: one row for each device someone agreed to check.
+
+    The last results stay while a new check is on its way (network_doors.py).
+    """
+
+    __tablename__ = "network_door_checks"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("network_devices.id", ondelete="CASCADE"), unique=True, index=True, nullable=False
+    )
+
+    # Every check is agreed to by itself: this is the latest one.
+    agreed_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    asked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, nullable=False)
+
+    # waiting, running, done or problem
+    state: Mapped[str] = mapped_column(String(10), default="waiting", nullable=False)
+    problem: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    # When the device was last touched: at most once an hour.
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    # {open, answered, allowed}. Read it as .results; it's stored encrypted (sealing.py).
+    results_stored: Mapped[dict | str] = mapped_column("results", JSON, nullable=False)
+    results = sealed_property("results")
+    results_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
 class NetworkScore(WorkspaceScoped, Base):
     """The network score at a point in time (network_score.py). A row only when it changes."""
 

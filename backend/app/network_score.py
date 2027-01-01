@@ -5,7 +5,8 @@ A guide to what to do next, not a promise that nothing can happen. Four parts:
     Network setup     30   The router's admin password changed (10), its updates
                            on (8), Wi-Fi with WPA2 or WPA3 (7), a guest network (5).
                            From your own answers on the page.
-    Check results     30   What a check of your devices found. Not there yet.
+    Check results     30   Devices you had checked that have no risky door open
+                           (network_doors.py). One that stayed silent isn't counted.
     What you've done  20   Devices you looked at (8), steps for "Not mine"
                            finished (5), checklists of your devices done (7).
     Known weaknesses  20   Whether your models are on the public lists of known
@@ -76,9 +77,21 @@ def _actions(devices: list[dict]) -> list[Check]:
 
 def checks_for(answers: dict, devices: list[dict]) -> list[Check]:
     return [
-        *_setup(answers), Check("ports", "checks", PARTS["checks"], None),
-        *_actions(devices), _known(devices),
+        *_setup(answers), _ports(devices), *_actions(devices), _known(devices),
     ]
+
+
+def _doors(device: dict) -> dict | None:
+    """What the last check of its doors found, if it answered."""
+    found = (device.get("doors") or {}).get("found")
+    return found if found and found["answered"] else None
+
+
+def _ports(devices: list[dict]) -> Check:
+    checked = [found for device in devices if (found := _doors(device))]
+    fine = sum(not found["to_close"] for found in checked)
+    share = fine / len(checked) if checked else None
+    return Check("ports", "checks", PARTS["checks"], share, *((fine, len(checked)) if checked else ()))
 
 
 def _open_weakness(device: dict) -> bool:
@@ -136,6 +149,10 @@ def _fixes(answers: dict, devices: list[dict], now: int) -> list[dict]:
         settled = {**weak, "weaknesses": {**weak["weaknesses"], "settled": True}}
         worth = gain(answers, [settled if d is weak else d for d in devices])
         found.append({"key": "known", "gain": worth, "device": {"id": weak["id"], "name": weak["called"]}})
+    if ajar := next((d for d in devices if (known := _doors(d)) and known["to_close"] and d.get("here", True)), None):
+        closed = {**ajar, "doors": {"found": {**ajar["doors"]["found"], "to_close": []}}}
+        worth = gain(answers, [closed if d is ajar else d for d in devices])
+        found.append({"key": "ports", "gain": worth, "device": {"id": ajar["id"], "name": ajar["called"]}})
     return sorted((fix for fix in found if fix["gain"] > 0), key=lambda fix: -fix["gain"])[:FIXES_SHOWN]
 
 
