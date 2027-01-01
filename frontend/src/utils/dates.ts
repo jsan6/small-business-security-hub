@@ -10,6 +10,13 @@ export function todayISO() {
   return localDateISO(new Date())
 }
 
+/** The date this many days from today in the browser's time zone, as YYYY-MM-DD. */
+export function daysAheadISO(days: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return localDateISO(date)
+}
+
 function count(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
@@ -22,4 +29,10 @@ export function ago(iso: string) {
   const hours = Math.round(minutes / 60)
   if (hours < 24) return `${count(hours, 'hour')} ago`
   return `${count(Math.round(hours / 24), 'day')} ago`
+}
+
+/** "Dec 30", from "2026-12-30". */
+export function shortDate(iso: string) {
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }

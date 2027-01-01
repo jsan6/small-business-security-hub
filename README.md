@@ -7,113 +7,120 @@
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 
-A security workspace for small businesses (5–50 people) and for individuals looking after their own devices and accounts. It records **assets**, **security-control assessments**, **risks** and **remediation**, checks real Macs and Windows PCs with a small read-only checker, and turns all of it into a score, a plan and a short list of what to do next.
+**A security to-do list for people without an IT department.** It checks real Macs and Windows PCs, asks plain questions about the rest, and turns the answers into a score, a plan, and the one thing to do next. If something goes wrong, it walks you through it.
 
-![The Security Hub Overview: a security score of 100 and the workspace drawn as a fortress](docs/images/overview.png)
+It's for households and small businesses, and runs on your own computer: one command, and your data is kept there, not in a cloud.
 
-It is a documentation and workflow tool. It is **not** a full vulnerability scanner or a compliance certification, and it doesn't claim to guarantee security: every number on screen is worked out from what's been recorded, and the app says so. See [docs/PRODUCT-BRIEF.md](docs/PRODUCT-BRIEF.md) for the problem, the target user and the non-goals.
+![The Overview: a score of 79 out of 100, up 16 points in 30 days, next to the same workspace drawn as a fortress](docs/images/overview.png)
+
+**What it isn't:** a virus scanner, a vulnerability scanner or a certificate. It guides and checks. Every number comes from what was recorded, and the app says so.
+
+## Why it exists
+
+Most security advice is written for people with an IT department. Everyone else gets a list of 50 things to do, in words they don't use, with no idea which one matters. This is meant for a family, or for a five-person shop that won't be hiring anyone.
+
+Three rules follow from that:
+
+1. **Honest over impressive.** "Couldn't check" is never shown as a pass. A phone that someone checked by hand counts half as much as a computer the checker looked at.
+2. **Look, don't touch.** The checker reads settings. It never changes one. The server can't send it commands: if you turned on network scanning on a Mac, it can ask that Mac for two things, a scan of your own network and a check of which doors (ports) are open on one device of yours. The Mac decides itself where, how and how often.
+3. **Plain words.** A household sees "Things you own" and "To do", not "assets" and "remediation".
 
 ## What it does
 
-- **Security score and plan.** A 0–100 score built from a 19- or 21-item checklist (personal or business), open risks, overdue actions and device checks. The Overview ranks what to do next, and the Reports page produces a findings report you can print or download as Markdown.
-- **Device checks on Mac and Windows.** Add a device by pasting one command. It downloads the checker from your own Security Hub, verifies it, pairs it with a one-time code and can schedule a daily report. The checker only reads settings such as disk encryption, firewall, updates, antivirus and screen lock. It never changes anything. Phones and tablets get a guided self-check (screen lock, updates, Find My, backups, theft protection and more), clearly labelled as self-reported and counted at half weight.
-- **Domain check.** Grades a domain's email spoofing protection (SPF, DMARC, DKIM), HTTPS, certificate and security headers from 0 to 100, with the exact fix for each problem. Once you prove the domain is yours with a DNS record, it also checks a fixed list of paths such as `/.env` and `/.git`. Private addresses are never contacted, and every redirect is checked.
-  You can also ask which doors (ports) on a server are open. That needs a small file on the server as well as the DNS record, so nobody can point it at someone else's machine.
-- **Network.** Shows what's connected to your home or office network and asks "Do you recognize this device?". Your own Mac does the looking, without administrator rights, only on the one network you said is yours. Each device gets a type with the reason for the guess, and one next step: what to do about a stranger, or how to protect a camera, TV or printer. A network score shows what would help most. It never reads traffic and never signs in to anything. Names and addresses are stored encrypted, and nothing about your devices is sent to an outside service. It can miss devices that are asleep or on a guest network, and says so.
-- **Risk register and remediation.** Likelihood × impact scoring, a risk matrix, risk aging, owners and due dates, and reminders for overdue tasks, stale risks, quiet devices and missing backups.
-- **Weekly email summary.** Opt-in, per person: the score, its change since last week and how many things need attention, on Monday morning in your own time zone. It carries counts only, never titles or names. Quiet weeks send nothing except a monthly all-clear. Mail settings come from environment variables, never the database.
-- **The Fortress.** The score drawn as a castle. Each wall section is a control, each camp outside the walls is an open risk, and each lantern is a device check. Every part can be reached with the keyboard and opens the page that fixes it.
-- **Security Wrapped.** A month in review as shareable cards, worked out on the server from data already stored, without exposing a single audit entry.
-- **Teams.** Owners and members, one-time invite links so no password passes between people, sign-in history with new-device alerts, a field-level audit log with CSV export, backups and restore, and an optional hosted mode where each sign-up gets its own isolated workspace, with invite-only sign-up links for a private beta a Feedback button whose messages only the server's admin can read, and usage counts kept in its own database with no outside trackers.
-
 | | |
 |---|---|
-| ![The Fortress: wall sections, risk camps, device lanterns and a half-full moat for a Fair score](docs/images/fortress.png) | ![Risk matrix and risk aging charts](docs/images/risks.png) |
-| ![The Devices page: two paired Macs, their failing checks and an update prompt](docs/images/devices.png) | ![A Security Wrapped card: the score went from 52 to 82 in November](docs/images/wrapped.png) |
+| **Checks computers.** A small read-only program looks at disk encryption, firewall, updates, backups, screen lock and more: 14 checks on a Mac, and a version for Windows | ![The Devices page: one Mac passes every check, another has its firewall off and an old backup, with the steps to fix each](docs/images/devices.png) |
+| **Shows you how.** A 19- or 21-item checklist, each with short steps and links to Apple's, Google's or Microsoft's own help pages | ![A checklist item opened to show four short steps and three links to official help](docs/images/show-me-how.png) |
+| **Helps on a bad day.** "I think I got hacked" works without signing in. A few questions, then one step at a time, most urgent first | ![Three phone screens: a calm start, "What happened?", and the first step with a link to Google's own recovery page](docs/images/hacked.png) |
 
-*All screenshots use synthetic data.*
+Also: phones and tablets by guided self-check · email and website checks for a domain (SPF, DMARC, HTTPS) · a risk register with owners and due dates · reports to print · reminders · an optional weekly email that contains only counts · owners, members and invites · an optional shared server where each sign-up is separate.
 
-## Engineering highlights
+*Every name and number in these pictures is made up.*
 
-- **Workspace isolation that fails closed.** Tenancy is enforced in one place, [tenancy.py](backend/app/tenancy.py), through SQLAlchemy session hooks, not by each route remembering to filter. Every query on workspace data, including lookups by id, joins and bulk updates, is scoped automatically. Code that queries without a workspace raises an error instead of seeing everything. [test_isolation.py](backend/tests/test_isolation.py) builds two workspaces with data in every feature and proves neither can reach the other.
-- **Read-only device checkers in two languages.** The Mac checker uses only the Python standard library and runs on Python 3.9 and later, with no installs. The Windows checker is PowerShell that runs on both 5.1 and 7. Each check is split into a part that reads facts and a pure function that decides, so a missing fact becomes "couldn't check", never a pass. The checker zips are built byte-for-byte reproducibly, and a fingerprint test stops a release that changes the checker without changing its version.
-- **Tested on real Windows in CI.** A GitHub Actions job runs the Windows checker's tests in PowerShell 5.1 and 7, checks the runner machine for real, then installs, pairs, reports and schedules against a throwaway Security Hub.
-- **Careful authentication.** Argon2id password hashing, HttpOnly session cookies stored only as SHA-256 hashes, a CSRF header on every state-changing request, sign-in rate limits, and device tokens kept separate from user sessions.
-- **An audit log that can't drift from the data.** Each entry is written in the same transaction as the change it describes, with field-level before and after values. The CSV export neutralises spreadsheet formulas.
-- **Schema changes that are checked.** Alembic migrations, with a test that fails if the models and migrations disagree and checks that every migration can be downgraded and applied again.
-- **Accessible by design.** Keyboard-reachable charts and Fortress parts, a table view for every chart, text descriptions for screen readers, `prefers-reduced-motion` support, and status that is never shown by colour alone. Checked with axe-core.
+## The security decisions
 
-## Architecture
+This app holds a list of someone's weak spots, so it has to be harder to break into than what it checks. The longer versions are in [decisions.md](docs/decisions.md).
+
+| Question | The choice | Why, and what it doesn't do |
+|---|---|---|
+| **What if the database is stolen?** | Two-step secrets, device results and phone answers are encrypted (AES-GCM). The key is never in the database or its backups | Someone with the file can't see which protections are off. It doesn't help against someone who controls the running server, and names and notes stay readable. [Why](docs/decisions.md) |
+| **What if a password leaks?** | Argon2id, a check against known leaks that never sends the password, and two-step sign-in with one-time recovery codes | A code works once. Changing the password, turning two-step off and deleting data ask again |
+| **What if someone gets into your email?** | "Forgot your password?" changes the password **only**. Two-step is still asked for afterwards | Email is the usual way around two-step. Losing your phone and codes takes a person to fix, on purpose |
+| **What if one customer could see another's data?** | One place adds the workspace to every database query. A query without one is an error, not "everything" | Nobody has to remember a filter. A test builds two workspaces and tries every way across |
+| **What if the server is taken over?** | The checkers accept no commands, and send nothing but a fixed list of results. If you turned on network scanning, the server can ask that Mac for a scan or a door check, and the Mac keeps to its own limits: only the home network, a fixed list of doors, and not too often | It can't reach into a computer through the checker that's there. It could see which devices are on your network if you turned scanning on. It could offer a bad checker at the next install or update, because that's where the checker comes from. A signed one would close that gap |
+| **What if an update breaks the data?** | The site never changes its own database. One command rehearses the change on a copy, up, down and up again, and compares every count. Another applies it, after a backup | Slower than updating on start, and it takes a person. That's the point |
+
+## How it's tested
+
+About 2,100 automated tests:
+
+- **1,656** for the server, run three times: on SQLite, on PostgreSQL (without the few that only fit SQLite), and on databases whose encryption key has been changed
+- **264** that click through the built site in a real browser, plus 40 smaller ones. They cover failures too: a dead connection, a missing file, a server that never answers
+- **166** for the Mac checker, on the oldest and newest Python it supports, and a PowerShell suite for Windows that installs, pairs and reports on a real Windows machine
+
+**A passing test proves little until you've seen it fail.** So for each protection, the code is broken on purpose to see that a test notices. When one doesn't, the test gets fixed. The pull requests say how many were caught.
+
+Every main page is also checked for contrast, text size, names for screen readers, and use by keyboard, on a computer and a phone. No one who uses a screen reader every day has tried it yet.
+
+## How it's built
 
 ```mermaid
 flowchart LR
-    browser["React 19 + TypeScript<br/>(Vite, Tailwind, Recharts)"]
-    mac["Mac checker<br/>Python stdlib, read-only"]
-    win["Windows checker<br/>PowerShell 5.1 / 7, read-only"]
-    api["FastAPI<br/>auth · CSRF · rate limits"]
-    tenancy["tenancy.py<br/>every query scoped to one workspace"]
-    db[("SQLite or PostgreSQL<br/>SQLAlchemy 2 + Alembic")]
+    browser["Browser<br/>React 19, TypeScript"]
+    mac["Mac checker<br/>Python, nothing to install"]
+    win["Windows checker<br/>PowerShell 5.1 and 7"]
+    api["FastAPI<br/>sign-in, limits, audit log"]
+    tenancy["tenancy.py<br/>one workspace per query"]
+    db[("SQLite at home<br/>PostgreSQL when shared")]
 
-    browser -- "/api with session cookie" --> api
-    mac -- "report with device token" --> api
-    win -- "report with device token" --> api
+    browser -- "session cookie" --> api
+    mac -- "a key that can only send reports" --> api
+    win -- "a key that can only send reports" --> api
     api --> tenancy --> db
 ```
 
-The whole app runs on one port: [app.serve](backend/app/serve.py) serves the built frontend and the API under `/api`, so the session cookie is always first-party.
+- **Server:** Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2
+- **Website:** React 19, TypeScript, Vite, Tailwind CSS 4, Recharts. Each page loads by itself, which cut the sign-in page from 7 seconds to 4 on a slow connection (1.6 Mbit/s)
+- **Checkers:** Python's standard library on the Mac, and PowerShell on Windows. Nothing to install
 
-| Layer | Tools |
-|---|---|
-| Backend | Python 3.11+, FastAPI, SQLAlchemy 2, Alembic, Pydantic 2, Argon2, SQLite (PostgreSQL supported via `DATABASE_URL`) |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, Recharts, lucide-react |
-| Device checkers | Python 3.9+ standard library (macOS), PowerShell 5.1 and 7 (Windows) |
-| Testing | pytest (225 API and migration tests, 115 Mac checker tests), a PowerShell test suite (about 100 checks), ESLint, `tsc` |
+One process serves the website and the API from one address, so there's no cross-site cookie to get wrong.
 
-## Quick start
+**Places to start reading:** [tenancy.py](backend/app/tenancy.py) (keeping workspaces apart), [sealing.py](backend/app/sealing.py) (encryption), [migration_tools.py](backend/app/migration_tools.py) (rehearsing database changes) and [check.py](agent/check.py) (the Mac checker).
 
-You need Python 3.11 or newer and, for the first run, Node.js 20.19 or newer.
+## Run it
+
+You need Python 3.11 or newer, and Node.js 20.19 or newer.
 
 ```bash
+git clone https://github.com/jsan6/small-business-security-hub.git
+cd small-business-security-hub
 python3 start.py        # Windows: py start.py
 ```
 
-This sets up a private Python environment, builds the web interface, creates the database and opens Security Hub at http://localhost:8000. The first time, it asks you to create the owner account. See the [guide](docs/GUIDE.md#getting-started) for options, backups and the two-server development setup.
+The first start takes a few minutes. Then it opens http://localhost:8000 and asks you to make an account. Your data is kept on your computer. The [guide](docs/GUIDE.md) has the rest.
 
-## Running the tests
+<details>
+<summary>Run the tests</summary>
 
-From the project folder, after the [development setup](docs/GUIDE.md#development-setup-two-servers-live-reload):
+After the [development setup](docs/GUIDE.md#development-setup-two-servers-live-reload), from the project folder:
 
 ```bash
-(cd backend && .venv/bin/python -m pytest -n 4 --dist loadfile)  # API, isolation and migration tests
-backend/.venv/bin/python -m pytest agent/tests          # Mac checker
-pwsh agent/windows/tests/run-tests.ps1                  # Windows checker
-(cd frontend && npm run lint && npm run build)          # lint, type-check and build
+(cd backend && .venv/bin/python -m pytest -n 4 --dist loadfile)      # server
+backend/.venv/bin/python -m pytest agent/tests                       # Mac checker
+(cd frontend && npm run lint && npm run build && npm test && npm run test:pages)
+pwsh agent/windows/tests/run-tests.ps1                               # Windows checker
 ```
 
-The tests build their own temporary databases and never touch `security_hub.db`.
+The browser tests need Google Chrome and Node.js 26. All of them use temporary data, and never your own database.
+</details>
 
-## Documentation
+## Where it stands
 
-- [Guide](docs/GUIDE.md): installing, backups, development setup, accounts, workspaces, reminders, the audit log, and how the score, the Fortress and Wrapped are worked out
-- [API overview](docs/API.md): every route, with its parameters and who can use it
-- [Mac checker](agent/README.md) and [Windows checker](agent/windows/README.md): what each check reads, and how to run the checker by hand
-- [Product brief](docs/PRODUCT-BRIEF.md): the problem, the target user and the non-goals
-- [Decisions](docs/decisions.md): the choices that shape the product, why they were made, and which are built
-- [Privacy](docs/privacy.md): what's stored, why and for how long, deleting a workspace, and what still needs a decision (the public page is at `/privacy`)
-- [Deploying online](docs/deploy.md): a checklist for hosting a copy safely (HTTPS, managed PostgreSQL, secrets, the encryption key, error reporting)
+It works, on one computer at home. It isn't online yet, and nobody independent has reviewed its security, so don't put other people's data in it.
 
-## Status and roadmap
+**Next:** the [first deploy](docs/plans/first-deploy.md), [time limits for old data](docs/plans/retention.md), a [five-minute welcome](docs/plans/welcome-walkthrough.md), and an [iPhone app](docs/plans/iphone-app.md). Known problems and what's done are in [status.md](docs/status.md).
 
-An MVP in active development. "Small Business Security Hub" is a working name; the name, domain and trademark will be screened before any public launch.
-
-Next up:
-
-1. Letting one person belong to several workspaces.
-2. Audit log retention settings, and shipping entries to append-only storage outside the server.
-3. Downloadable releases with the web interface already built, so installing doesn't need Node.js.
-4. PostgreSQL deployment, configurable CORS origins, and a shared store for sign-in rate limits.
-
-Before any production use, it still needs off-site copies of backups and the audit log, secret management, privacy terms and an independent security review. During development, use synthetic data only, and don't expose the development servers to the internet.
+**More:** [guide](docs/GUIDE.md) · [API](docs/API.md) · [decisions](docs/decisions.md) · [privacy](docs/privacy.md) · [deploying](docs/deploy.md) · [Mac checker](agent/README.md) · [Windows checker](agent/windows/README.md) · [product brief](docs/PRODUCT-BRIEF.md)
 
 ## License
 
