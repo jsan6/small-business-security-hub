@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import email_sender, models, network_score, reminders, score, tenancy
+from . import email_codes, email_sender, models, network_score, reminders, score, tenancy
 from .audit import Audit
 from .database import SessionLocal
 
@@ -498,6 +498,9 @@ def plan(now: datetime | None = None) -> list[tuple[str, str]]:
         with SessionLocal() as db:
             tenancy.use_workspace(db, workspace_id)
             for pref, user in _subscribers(db):
+                if not email_codes.proven(user):
+                    rows.append((user.email, "nothing, until they confirm this address"))
+                    continue
                 if not is_due(pref, now):
                     rows.append((user.email, "not due (already handled this week, or before Monday 08:00 their time)"))
                     continue
@@ -520,6 +523,11 @@ def send_due(now: datetime | None = None) -> dict[str, int]:
             tenancy.use_workspace(db, workspace_id)
             audit = Audit(db, None, None, "weekly email summary")
             for pref, user in _subscribers(db):
+                if not email_codes.proven(user):  # it could be a stranger's. Not marked as done, so it goes out once it's confirmed
+                    if pref.last_error != email_codes.CONFIRM_FIRST:
+                        pref.last_error, pref.last_error_at = email_codes.CONFIRM_FIRST, now
+                        db.commit()
+                    continue
                 try:
                     totals[send_one(db, user, pref, now, audit)] += 1
                 except Exception:  # one person's problem never stops the others

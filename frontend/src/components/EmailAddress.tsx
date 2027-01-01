@@ -22,7 +22,7 @@ const secondary =
   'inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60'
 
 /** Which email to look for, and the box for the code in it. */
-function EmailedCode({ waiting, caught, where, label, busy, onCode, children }: {
+export function EmailedCode({ waiting, caught, where, label, busy, onCode, children }: {
   waiting: WaitingCode
   /** Email isn't set up: the code waits on the computer that runs this. */
   caught: boolean

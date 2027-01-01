@@ -508,6 +508,9 @@ def test_weekly_emails_tell_each_workspace_only_its_own(world, monkeypatch):
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(email_sender, "current_sender", lambda: (email_sender.settings(), Fake()))
     monkeypatch.setattr(email_summaries, "SessionLocal", world["Session"])
+    with world["Session"]() as db, tenancy.unscoped(db):
+        db.query(models.User).update({"email_confirmed_at": models.utc_now(), "email_confirmed_locally": False})
+        db.commit()
     for client in (world["a"], world["b"]):
         assert client.put("/email/settings", json={"weekly_summary": True, "time_zone": "UTC"}).status_code == 200
 

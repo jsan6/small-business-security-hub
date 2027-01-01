@@ -37,7 +37,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/online-accounts` | The Online accounts page: your accounts, or everyone's for an owner, and the people one can belong to |
 | POST | `/online-accounts` | `{kind, name}`, and optionally `sign_in` (an email address), `user_id`, `importance`, `two_step`, `recovery`, `codes_saved`, `number_lock`. Anything else, such as a password, is refused. Members add only their own |
 | PATCH / DELETE | `/online-accounts/{id}` | Change any of those, or `{reviewed: true}` for "still right"; or take it off the list. Someone else's is "not found" for a member |
-| GET / POST | `/breach-watch` | Breach alerts: whether they're on, and your own watched addresses; or watch one, `{address, agreed: true}`. 409 when they're switched off |
+| GET / POST | `/breach-watch` | Breach alerts: whether they're on, and your own watched addresses; or watch one, `{address, agreed: true}`. Your own confirmed address at once, any other after its code. 409 when they're switched off, or the address can't be confirmed because email isn't set up |
+| POST / DELETE | `/breach-watch/code` | `{code}`: the 8 digits emailed to that other address; or never mind |
 | GET | `/questionnaire` | Owners of a business: ready answers for a client's security questions, each with `basis` (`checked`, `told` or `unknown`) and `gap`. 404 in a household |
 | GET / POST | `/leaving` | Owners of a business: the leaving checklists. POST `{user_id}` or `{name}` starts one. 404 in a household |
 | PATCH / DELETE | `/leaving/{id}` | Owners of a business: `{step, state: "done" \| "not_needed" \| "open"}` or `{finished}`. Finishing needs every step settled and their sign-in here off (409 otherwise) |
@@ -47,7 +48,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | PUT / DELETE | `/guides/{guide}` | Save it, `{done: [step], remind_on?}`, or forget it. Guides: `credit_freeze`, `footprint` |
 | GET / POST | `/helpers` | Owners of a home on a shared server: who helps; or make a one-time helper code, `{password, code?}`, shown once |
 | POST / DELETE | `/helpers/{id}/confirm`, `/helpers/{id}` | Owners: "yes, that's them"; or end it, or take a code back |
-| GET / POST | `/helping` | The homes you help; or offer to help with `{code}` |
+| GET / POST | `/helping` | The homes you help; or offer to help with `{code}`. 409 until your own email address is confirmed |
 | GET / DELETE | `/helping/{id}` | What a helper sees: name, score and parts, open to-dos (title, date, priority). Every look is in that home's audit log. Or stop helping |
 | PATCH / DELETE | `/breach-watch/{id}` | `{seen: true}` stops the reminder; DELETE stops watching and forgets what was found |
 | GET | `/network` | Everything the Network page shows (owners only, like every route below except the last three): whether someone agreed, the Macs that can scan, the latest scans, the answers (also whether the router's `admin_password`, `updates`, `wifi_security`, `wps`, `upnp` and `file_sharing` are done, which for the last three means turned off: `"yes" \| "no" \| "unknown"`; and `looking_again`: whether it scans more often because fewer were found than you said), the `score` ([how it's worked out](GUIDE.md#the-network-score)) the devices, and `changes`: what's different between the last two finished scans (`new`, `quiet` and `recognized` as device numbers; what people carry is only counted, in `quiet_carried`). Every change below returns the same page |
@@ -79,10 +80,10 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/auth/email/change` | `{new_email, current_password, code}` (`code` when two-step is on): email a code to the new address. Counts towards the same 4 an hour and 8 a day. The same answer if that address has an account |
 | POST | `/auth/email/change/confirm` | `{code}`: use the new address from now on. Ends your other sessions and tells the old address; 409 if the address got an account in the meantime |
 | DELETE | `/auth/email/change` | Stop a change that's waiting for its code |
-| GET / PUT | `/email/settings` | Your own weekly email summary setting: `{available, problem, weekly_summary, time_zone, last_sent_at, last_error}`. PUT `{weekly_summary, time_zone}` (an IANA name such as `Europe/London`); 409 when turning it on while the server can't send email. There is no way to change anyone else's |
+| GET / PUT | `/email/settings` | Your own weekly email summary setting: `{available, problem, confirmed, weekly_summary, time_zone, last_sent_at, last_error}`. PUT `{weekly_summary, time_zone}` (an IANA name such as `Europe/London`); 409 when turning it on while the server can't send email, or before your address is confirmed. There is no way to change anyone else's |
 | POST | `/email/preview` | This week's summary for you, as it would be sent: `{subject, text, html, would_send}`. Sends and saves nothing |
 | GET | `/email/preview.html` | The same email as a page, with its own strict Content-Security-Policy (no scripts, frameable only by Security Hub), for the Account page's preview |
-| POST | `/email/test` | Send your summary now to your own address, marked "Test:". 3 an hour per person; 409 if email isn't set up, 502 if the mail server refuses |
+| POST | `/email/test` | Send your summary now to your own address, marked "Test:". 3 an hour per person; 409 if email isn't set up or your address isn't confirmed, 502 if the mail server refuses |
 | POST | `/email/unsubscribe` | For an email's unsubscribe link: `{token}` turns that person's summary off (public). Unknown tokens get 404 and are rate-limited |
 | GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |

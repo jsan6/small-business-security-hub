@@ -358,7 +358,7 @@ def test_an_older_account_with_one_gets_nothing_and_still_works(server):
         assert outbox.outbox.wait_until_idle(10)
         server.received, server.tries = [], 0  # the code for confirming their address, while it was still plain
         with owner_db() as db:
-            db.query(models.User).update({"email": "x,victim@example.com"})
+            db.query(models.User).update({"email": "x,victim@example.com", "email_confirmed_at": models.utc_now()})
             db.commit()
         assert owner.post("/email/test").status_code == 502
         assert owner.post("/email/preview").status_code == 200

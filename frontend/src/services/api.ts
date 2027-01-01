@@ -66,6 +66,8 @@ export interface User {
   server_hosted?: boolean
   /** When two-step sign-in was turned on; null when it's off. */
   two_step_enabled_at?: string | null
+  /** Nobody has shown yet that this address is theirs. Only true where email is set up. */
+  email_unconfirmed?: boolean
 }
 
 export interface AuthStatus {
@@ -1449,6 +1451,8 @@ export interface EmailSettings {
   /** Whether this server can send email at all (set up by whoever runs it). */
   available: boolean
   problem: string | null
+  /** Nothing is sent before this person's address is confirmed. */
+  confirmed: boolean
   weekly_summary: boolean
   time_zone: string
   last_sent_at: string | null

@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
-from app import deletion, helpers, models
+from app import deletion, email_sender, helpers, models
 from app.main import app
 from tests.conftest import CSRF_HEADERS
 from tests.test_network import PASSWORD, Place, places  # noqa: F401
@@ -24,7 +24,17 @@ def no_tries_left_over():
         limiter.reset()
 
 
+def proven(place):
+    """Everyone here typed in a code that was sent to their address."""
+    with place.db() as db:
+        for person in db.scalars(select(models.User)):
+            person.email_confirmed_at, person.email_confirmed_locally = models.utc_now(), False
+        db.commit()
+    return place
+
+
 def as_home(place, name="Rivera household"):
+    proven(place)
     assert place.owner.patch("/workspace", json={"profile": "personal", "name": name}).status_code == 200
     return place
 
@@ -65,6 +75,26 @@ def log(home):
 
 def bell(client):
     return [item for item in client.get("/reminders").json()["items"] if item["kind"] == "helper_waiting"]
+
+
+@pytest.mark.parametrize("locally", [None, True])
+def test_a_made_up_address_cant_offer_to_help(two, monkeypatch, locally):
+    """The attack: sign up with the address of someone the home trusts, and use a code you saw."""
+    home, other = two
+    with other.db() as db:
+        for person in db.scalars(select(models.User)):
+            person.email_confirmed_at = models.utc_now() if locally else None
+            person.email_confirmed_locally = bool(locally)
+        db.commit()
+    code = invite(home).json()["code"]
+    monkeypatch.setattr(email_sender, "delivery", lambda: "sent")
+    refused = offer(other.owner, code)
+    assert refused.status_code == 409 and refused.json()["detail"] == "Confirm your email address first, on the Account page."
+    monkeypatch.setattr(email_sender, "delivery", lambda: "unavailable")
+    assert "can't send email yet" in offer(other.owner, code).json()["detail"]
+    assert home.owner.get("/helpers").json()["helpers"][0]["state"] == "invited"  # the code still works for the right person
+    proven(other)
+    assert offer(other.owner, code).status_code == 201
 
 
 def test_a_code_then_a_yes_then_a_look(two):
@@ -177,7 +207,7 @@ def test_a_code_works_once_for_two_days_and_says_nothing(two, places):  # noqa: 
     home, other = two
     code = invite(home).json()["code"]
     assert offer(other.owner, code).status_code == 201
-    third = places("c").owner
+    third = proven(places("c")).owner
     assert offer(third, code).status_code == 400
     late = invite(home).json()
     with home.db() as db:
@@ -218,6 +248,7 @@ def test_only_for_homes_on_a_shared_server(two, monkeypatch):
 def test_it_goes_when_the_helpers_account_goes(two):
     home, other = two
     member = other.member()
+    proven(other)
     helping(home, member)
     assert other.owner.delete(f"/users/{member.get('/auth/me').json()['id']}").status_code in (200, 204)
     assert home.owner.get("/helpers").json()["helpers"] == []

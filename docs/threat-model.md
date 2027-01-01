@@ -36,6 +36,7 @@ We don't have passwords, PINs or recovery codes of anyone's other accounts. Ther
 |---|---|
 | Guessing passwords | 5 wrong tries per email and 20 per network address in 15 minutes. A try is counted before the password is checked, so many at the same moment don't help. Passwords are stored with Argon2id |
 | Finding out who has an account | The same answer and the same work for known and unknown emails, at sign-in and at "Forgot your password?". Emails go out in the background, so their time doesn't show either |
+| Using someone else's email address | Anything that reaches other people or outside services (breach alerts, helping a home, the weekly email) waits until the address is confirmed with a code from an email that was really sent. A password reset needs a confirmed address too |
 | Guessing codes and links | Emailed codes: 8 digits, 15 minutes, 5 tries. Invites, sign-up links, pairing and helper codes are long or short-lived, limited, and work once. Only hashes are stored |
 | Acting through your browser from another website | Every change needs a header that other websites can't send, and the session cookie doesn't go along with their hidden requests |
 | Filling the server | Request size limit of 2 MB before anything is read |
@@ -114,6 +115,9 @@ The checker on a Mac decides for itself. The server can ask for a scan, or a che
 |---|---|
 | An owner could turn two-step off for others right after turning it on for themselves | Getting into the email of an owner without two-step led to everyone's account |
 | Some IPv6 addresses that carry a private IPv4 address counted as public | On some hosting networks, a domain check could have reached the server's own inside network. The page itself is never shown, only what the check found about it |
+| Breach alerts looked up any address someone typed | With breach alerts on (they're off by default), a person could learn where a neighbour or colleague has accounts. Now the address is first shown to be theirs, with a code sent to it |
+| Someone could offer to help a home under an email address that isn't theirs | The home decides by that address whether it's the person they asked, so a made-up one could have fooled them. Now it must be confirmed first |
+| The weekly email went to an address nobody had confirmed | One typing mistake at sign-up, and a stranger would get the summary every week |
 | A sign-in code typed with unusual digits crashed the request | An error instead of "That code isn't right". Nothing was let in |
 | The audit log couldn't be filtered for the security calendar | Only a nuisance |
 

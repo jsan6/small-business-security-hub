@@ -879,6 +879,7 @@
  "/email/settings": {
   "available": false,
   "problem": "Email is off on this Security Hub (EMAIL_MODE isn't set).",
+  "confirmed": false,
   "weekly_summary": false,
   "time_zone": "UTC",
   "last_sent_at": null,

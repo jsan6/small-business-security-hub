@@ -80,7 +80,9 @@ def owner(migrated_database):
     for limiter in (login_limiter, email_api.test_limiter, email_api.unsubscribe_limiter):
         limiter.reset()
     with make_client() as client:
-        yield sign_in_owner(client)
+        signed_in = sign_in_owner(client)
+        confirm(TEST_OWNER["email"])
+        yield signed_in
     for limiter in (login_limiter, email_api.test_limiter, email_api.unsubscribe_limiter):
         limiter.reset()
 
@@ -95,7 +97,16 @@ def member(owner):
             "current_password": MEMBER["temporary_password"], "new_password": MEMBER_PASSWORD,
         })
         client.user_id = created.json()["id"]
+        confirm(MEMBER["email"])
         yield client
+
+
+def confirm(email, when=datetime(2026, 12, 1, tzinfo=timezone.utc), locally=False):
+    """They typed in a code that was sent there. None: nobody has."""
+    with owner_db() as db:
+        person = db.scalar(select(models.User).where(models.User.email == email))
+        person.email_confirmed_at, person.email_confirmed_locally = when, locally
+        db.commit()
 
 
 def turn_on(client, zone="UTC"):
@@ -201,6 +212,45 @@ def test_turning_on_needs_email_set_up(owner, no_mail):
     assert owner.put("/email/settings", json={"weekly_summary": True, "time_zone": "UTC"}).status_code == 409
     # Turning it off, or changing the time zone, still works.
     assert owner.put("/email/settings", json={"weekly_summary": False, "time_zone": "Asia/Tokyo"}).status_code == 200
+
+
+@pytest.mark.parametrize("unproven", [{"when": None}, {"locally": True}])
+def test_an_address_nobody_confirmed_gets_nothing(owner, mail, unproven):
+    """A typing mistake at sign-up: the score would go to a stranger every week."""
+    turn_on(owner)
+    overdue_task()
+    confirm(TEST_OWNER["email"], **unproven)
+    due = at(MONDAY, 9)
+    assert email_summaries.send_due(due)["sent"] == 0 and mail.sent == []
+    assert email_summaries.plan(due) == [(TEST_OWNER["email"], "nothing, until they confirm this address")]
+    settings = owner.get("/email/settings").json()
+    assert settings["confirmed"] is False and settings["last_error"].startswith("Confirm your email address first")
+    assert owner.post("/email/test").status_code == 409
+    owner.put("/email/settings", json={"weekly_summary": False, "time_zone": "UTC"})  # off always works
+    again = owner.put("/email/settings", json={"weekly_summary": True, "time_zone": "UTC"})
+    assert again.status_code == 409 and mail.sent == []
+
+
+def test_once_its_confirmed_this_weeks_still_goes_out(owner, mail):
+    turn_on(owner)
+    overdue_task()
+    confirm(TEST_OWNER["email"], when=None)
+    due = at(MONDAY, 9)
+    email_summaries.send_due(due)
+    confirm(TEST_OWNER["email"])
+    assert email_summaries.send_due(due)["sent"] == 1 and len(mail.sent) == 1
+    assert owner.get("/email/settings").json()["last_error"] is None
+
+
+def test_owners_see_whose_address_isnt_confirmed(owner, member, mail, monkeypatch):
+    def shown():
+        return {one["email"]: one["email_unconfirmed"] for one in owner.get("/users").json()}
+
+    confirm(MEMBER["email"], when=None)
+    assert shown() == {TEST_OWNER["email"]: False, MEMBER["email"]: True}
+    assert "email_proven" not in owner.get("/users").text
+    monkeypatch.setenv("EMAIL_MODE", "off")  # where nobody could confirm it, there's nothing to say
+    assert shown() == {TEST_OWNER["email"]: False, MEMBER["email"]: False}
 
 
 def test_time_zone_must_be_real(owner, mail):
