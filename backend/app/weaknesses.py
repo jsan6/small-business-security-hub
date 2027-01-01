@@ -12,8 +12,12 @@ list names by its system ("iOS", "Windows") and not by its model: computers,
 phones and tablets, and anything by the makers in BY_SYSTEM.
 
 The whole list is downloaded and searched here (public_lists.py), so no maker or
-model is ever sent out. Downloading is OFF unless SECURITY_HUB_WEAKNESS_LIST=on,
-until its terms have been checked, and then happens at most once a day.
+model is ever sent out. It's downloaded at most once a day, and only once someone
+here uses the Network page (web.py). SECURITY_HUB_WEAKNESS_LIST=off turns that off.
+
+CISA gives the list away for any use (CC0 1.0), without its logo and without
+saying or hinting that it endorses anything:
+https://www.cisa.gov/sites/default/files/licenses/kev/license.txt
 """
 
 import json
@@ -68,7 +72,7 @@ def parse(text: str) -> list[dict]:
 
 LIST = PublicList(
     file="weaknesses.json", url=LIST_URL, setting="SECURITY_HUB_WEAKNESS_LIST", every=24 * 3600, fewest=500, parse=parse,
-    called="The list of known weaknesses",
+    called="The list of known weaknesses", normally=True,
 )
 forget, update = LIST.forget, LIST.update
 

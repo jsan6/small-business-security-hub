@@ -531,10 +531,12 @@ From 0 to 100, on the Network page. A tenth of it counts in the [security score]
 Security Hub can compare the models of your devices with CISA's public list of weaknesses that attackers have used.
 
 - **It only ever says "may be affected".** The list names models, not versions, so an update may have fixed yours already.
+- **Not being named isn't a clean bill of health.** Some entries only say "multiple routers" by a maker, and new ones are added every week.
 - **Most devices can't be compared,** because they don't tell the network their exact model. Computers, phones, tablets and anything by Apple, Google or Microsoft aren't compared either: the list names their system, not their model. That counts as "not checked", never as "fine".
 - **I've updated it** settles a device until something newer is listed for it.
 - **Nothing about your devices is sent out.** The server downloads the whole list and compares here. Opening a weakness in the public database is an ordinary link, and only asks for that weakness's number.
-- **It's off** unless whoever runs the server sets `SECURITY_HUB_WEAKNESS_LIST=on`. Then the list is downloaded at most once a day, into `backend/lists/`.
+- **At most once a day,** and only once someone here uses the Network page. The list is kept next to the data key (`lists/`), not in the folder with the code. Whoever runs the server can turn it off with `SECURITY_HUB_WEAKNESS_LIST=off`.
+- **The list is free for any use** ([CC0 1.0](https://www.cisa.gov/sites/default/files/licenses/kev/license.txt)). CISA has nothing to do with Security Hub, and doesn't endorse it.
 
 ### Open doors
 
