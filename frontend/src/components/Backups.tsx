@@ -330,8 +330,8 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
           </h2>
           <p className="mt-1 text-sm text-slate-400">
             A backup is a complete copy of everything in Security Hub. Keep one somewhere other than
-            this computer, such as a USB drive or cloud storage. Backups include account details and
-            password hashes, so store them as carefully as the data itself.
+            this computer, such as a USB drive or cloud storage. Backups include everyone’s
+            details and their scrambled passwords, so keep them as safe as the data itself.
           </p>
         </div>
 

@@ -67,7 +67,7 @@ describe('What changed since', { concurrency: 4 }, () => {
     await page.run(`window.print = () => {}; URL.createObjectURL = (blob) => { blob.text().then((text) => { window.file = text }); return 'blob:x' }`)
     await choose(page, '2026-12-01')
     await page.until('the section', async () => Boolean(await section(page)))
-    await page.click('Markdown')
+    await page.click('Text file')
     await page.until('the file', () => page.run('Boolean(window.file)'))
     const file = await page.run<string>('window.file')
     for (const there of ['## What changed since', 'Security score: 30 then, 37 now', '- Finished since', '- Answered since: In place']) assert.ok(file.includes(there), there)

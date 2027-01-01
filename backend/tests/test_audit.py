@@ -1,10 +1,13 @@
+import ast
 import csv
 import io
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import get_args
 
 from sqlalchemy import select
 
-from app import models
+from app import audit_api, models
 from app.database import SessionLocal
 from app.tenancy import unscoped
 from tests.conftest import TEST_OWNER, make_client
@@ -159,6 +162,18 @@ def test_filters_and_paging(client):
     assert len(events(client, since=past, q="Paging risk")["items"]) == 5
 
     assert client.get("/audit", params={"category": "nonsense"}).status_code == 422
+
+
+def test_everything_thats_logged_can_be_found_with_the_filter():
+    """A kind that isn't on the list can't be filtered for, on the page or in a download."""
+    logged = set()
+    for file in Path(audit_api.__file__).parent.glob("*.py"):
+        for call in ast.walk(ast.parse(file.read_text())):
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "log":
+                logged |= {word.value.split(".")[0] for word in ast.walk(call.args[0]) if isinstance(word, ast.Constant)
+                           and isinstance(word.value, str) and "." in word.value.strip(".")} if call.args else set()
+    assert {"auth", "network", "workspace", "leaving"} <= logged  # it does find them
+    assert logged <= set(get_args(audit_api.Category))
 
 
 def test_csv_export_is_safe_and_audited(client):

@@ -100,6 +100,14 @@ def turn_on(server, signed_in, email=OWNER["email"], password=PASSWORD):
     return secret, enabled.json()["codes"]
 
 
+def used_for(server, days, email=OWNER["email"]):
+    """Two-step has been on for this long."""
+    with server["Session"]() as db, tenancy.unscoped(db):
+        db.execute(update(models.User).where(models.User.email == email)
+                   .values(two_step_enabled_at=models.utc_now() - timedelta(days=days)))
+        db.commit()
+
+
 def add_member(server):
     token = server["owner"].post("/invites", json={}).json()["token"]
     member = client()
@@ -474,6 +482,7 @@ def test_an_owner_can_turn_it_off_for_a_member(server):
     assert secret_of(server, MEMBER["email"]) is not None and member.get("/auth/me").status_code == 200
 
     secret, _codes = turn_on(server, server["owner"])
+    used_for(server, days=4)
     done = server["owner"].post(path, json={"code": server["clock"].code(secret)})
     assert done.status_code == 200 and done.json()["two_step_enabled_at"] is None
     assert member.get("/auth/me").status_code == 401   # signed out
@@ -485,10 +494,42 @@ def test_an_owner_with_two_step_on_needs_their_own_code(server):
     member = add_member(server)
     turn_on(server, member, email=MEMBER["email"])
     secret, _codes = turn_on(server, server["owner"])
+    used_for(server, days=4)
     path = f"/users/{member_id(server)}/two-step/disable"
     assert server["owner"].post(path, json={}).json()["detail"] == two_step.CODE_NEEDED
     assert server["owner"].post(path, json={"code": "000000"}).status_code == 400
     assert server["owner"].post(path, json={"code": server["clock"].code(secret)}).status_code == 200
+
+
+def test_turning_it_on_just_now_isnt_enough_to_turn_it_off_for_someone_else(server):
+    """The attack: get into an owner's email, reset their password, turn two-step on, and then off for everyone else."""
+    member = add_member(server)
+    turn_on(server, member, email=MEMBER["email"])
+    secret, _codes = turn_on(server, server["owner"])
+    path = f"/users/{member_id(server)}/two-step/disable"
+    for days in (0, 2.9):
+        used_for(server, days=days)
+        refused = server["owner"].post(path, json={"code": server["clock"].code(secret)})
+        assert refused.status_code == 403 and "less than 3 days ago" in refused.json()["detail"]
+        assert "recovery codes" in refused.json()["detail"]
+    assert secret_of(server, MEMBER["email"]) is not None and member.get("/auth/me").status_code == 200
+    used_for(server, days=3.1)
+    assert server["owner"].post(path, json={"code": server["clock"].code(secret)}).status_code == 200
+
+
+@pytest.mark.parametrize("typed", ["²²²²²²", "①②③④⑤⑥", "１２３４５x", "١٢٣٤٥٦"])
+def test_odd_digits_are_a_wrong_code_and_not_a_crash(server, typed):
+    turn_on(server, server["owner"])
+    c, _ = password_step()
+    got = c.post("/auth/login/two-step", json={"code": typed})
+    assert got.status_code == 400 and got.json()["detail"].startswith("That code isn't right.")
+
+
+def test_a_code_typed_with_other_digits_works(server):
+    secret, _codes = turn_on(server, server["owner"])
+    c, _ = password_step()
+    arabic = server["clock"].code(secret).translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩"))
+    assert c.post("/auth/login/two-step", json={"code": arabic}).status_code == 200
 
 
 def test_an_owner_cant_reach_another_workspaces_members(server):

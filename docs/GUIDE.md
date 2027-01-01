@@ -761,7 +761,7 @@ On the sign-in page, choose **Forgot your password?**, type your email, then the
 | Your password | Forgot your password? |
 | Your phone | Sign in with a recovery code, then set up two-step again |
 | Your password and your phone | Forgot your password?, then sign in with a recovery code |
-| Your phone and your recovery codes | An owner with two-step on can turn yours off. The only owner needs whoever runs the server: `manage disable-two-step` |
+| Your phone and your recovery codes | An owner who has used two-step for 3 days can turn yours off. The only owner needs whoever runs the server: `manage disable-two-step` |
 | Your password and your email | An owner can reset your password. The only owner needs whoever runs the server: `manage reset-password`. Then change your address on the Account page, or `manage set-email` does it |
 | Everything | Whoever runs the server can do both. On a shared server, they must be sure it's really you first |
 
@@ -775,7 +775,7 @@ Optional for everyone; the bell reminds people who haven't turned it on.
 - **Signing in:** password first, then a code from the app or a recovery code (`7kq4 m2xd 9wph` works as well as `7KQ4-M2XD-9WPH`). Each recovery code works once. You have 5 minutes and 5 tries per sign-in, and at most 10 wrong codes an hour per account.
 - **Also asked for** when changing your password, deleting the workspace, leaving, turning two-step off and making new recovery codes. Changing your password keeps two-step on.
 - **Someone knows your password:** a right password with a wrong code is recorded in sign-in history ("Right password, wrong two-step code") and the audit log, and the bell shows an urgent alert, at most once an hour.
-- **Lost your phone and your recovery codes:** an owner who uses two-step can choose **Turn off two-step** for you in People, with their own code. An owner who doesn't use it has to turn it on first: otherwise, getting into that owner's email would lead to your account too. For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
+- **Lost your phone and your recovery codes:** an owner who uses two-step can choose **Turn off two-step** for you in People, with their own code. An owner who doesn't use it has to turn it on first, and then wait 3 days: otherwise, getting into that owner's email would lead to your account too. For the only owner, whoever runs the server can run `python -m app.manage disable-two-step you@example.com` from `backend/`.
 - **How it works:** standard time-based codes (TOTP, RFC 6238: 6 digits, 30 seconds, one step of clock drift allowed, no code used twice). The QR code is drawn on the server with [segno](https://pypi.org/project/segno/). The secret is stored encrypted (see [The data key](#the-data-key)); recovery codes are stored only as SHA-256 hashes.
 
 ### Invite links

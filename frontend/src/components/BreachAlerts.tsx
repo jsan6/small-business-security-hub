@@ -134,7 +134,7 @@ export default function BreachAlerts({ email }: { email: string }) {
       )}
       {page.on && waiting && (
         <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-4">
-          <EmailedCode key={waiting.reference} waiting={waiting} where={waiting.address} label="Watch this address" busy={busy}
+          <EmailedCode key={waiting.reference} waiting={waiting} caught={false} where={waiting.address} label="Watch this address" busy={busy}
             onCode={(code) => void trying(() => finishWatching(code), WATCHING)}>
             <button type="button" disabled={busy} onClick={() => void trying(stopWaiting, 'OK, that address isn’t watched.')} className={secondary}>Never mind</button>
           </EmailedCode>
