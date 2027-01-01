@@ -213,7 +213,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
           </div>
         </div>
 
-        <div className="order-last flex w-full flex-wrap items-center gap-2 pl-[3.25rem] empty:hidden md:order-none md:w-auto md:pl-0">
+        <div className="order-last flex w-full flex-wrap items-center gap-2 empty:hidden sm:pl-[3.25rem] md:order-none md:w-auto md:pl-0">
           {device.ask && !onChoose && !device.unreadable && (
             <div role="group" aria-label={`Do you recognize ${device.called}?`} className="flex flex-wrap gap-2">
               <button type="button" onClick={() => onAnswer([device], 'mine')} className={secondaryButton}>Yes, mine</button>

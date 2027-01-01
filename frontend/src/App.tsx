@@ -610,7 +610,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       label: say('Controls Assessed', 'Checklist'),
       value: dashboard?.controls_assessed ?? '—',
       icon: ShieldCheck,
-      detail: say('Security controls reviewed', 'Questions answered'),
+      detail: dashboard?.controls_needing_attention
+        ? `${dashboard.controls_needing_attention} ${dashboard.controls_needing_attention === 1 ? 'needs' : 'need'} attention`
+        : say('Security controls reviewed', 'Questions answered'),
     },
     {
       label: 'Open Risks',
@@ -908,57 +910,28 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   })}
                 </section>
 
-                <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] xl:col-span-2">
-                    <div className="flex items-center justify-between border-b border-slate-800 p-5">
-                      <div>
-                        <h2 className="font-semibold text-white">{say('Asset Inventory', 'Things you own')}</h2>
-                        <p className="mt-1 text-xs text-slate-400">{say('Recently registered assets', 'Added most recently')}</p>
-                      </div>
-                      <button
-                        onClick={() => setActivePage('Asset Inventory')}
-                        className="flex items-center gap-1 text-xs text-cyan-400"
-                      >
-                        {say('View inventory', 'See the whole list')} <ArrowUpRight size={14} />
-                      </button>
+                <section className="rounded-xl border border-slate-800 bg-[#0d1524]">
+                  <div className="flex items-center justify-between border-b border-slate-800 p-5">
+                    <div>
+                      <h2 className="font-semibold text-white">{say('Asset Inventory', 'Things you own')}</h2>
+                      <p className="mt-1 text-xs text-slate-400">{say('Recently registered assets', 'Added most recently')}</p>
                     </div>
-                    <AssetTable
-                      assets={assets.slice(-RECENT_ASSETS).reverse()}
-                      onEdit={openEditAsset}
-                      onDelete={(asset) => void handleDelete(asset)}
-                      onAddFirst={assets.length ? undefined : () => {
-                        setActivePage('Asset Inventory')
-                        openNewAsset()
-                      }}
-                    />
+                    <button
+                      onClick={() => setActivePage('Asset Inventory')}
+                      className="flex items-center gap-1 text-xs text-cyan-400"
+                    >
+                      {say('View inventory', 'See the whole list')} <ArrowUpRight size={14} />
+                    </button>
                   </div>
-
-                  <div className="space-y-5">
-                    <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck size={18} className="text-cyan-400" />
-                        <h2 className="font-semibold text-white">{say('Assessment Status', 'Your checklist')}</h2>
-                      </div>
-                      <p className="mt-5 text-3xl font-bold text-white">
-                        {dashboard?.controls_assessed ?? '—'}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">{say('Controls assessed', 'Questions answered')}</p>
-                      <p className="mt-4 text-xs text-slate-400">
-                        Needing attention: {dashboard?.controls_needing_attention ?? '—'}
-                      </p>
-                    </div>
-
-                    <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle size={18} className="text-amber-400" />
-                        <h2 className="font-semibold text-white">Risk Monitoring</h2>
-                      </div>
-                      <p className="mt-5 text-3xl font-bold text-white">
-                        {dashboard?.open_risks ?? '—'}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">Open security risks</p>
-                    </div>
-                  </div>
+                  <AssetTable
+                    assets={assets.slice(-RECENT_ASSETS).reverse()}
+                    onEdit={openEditAsset}
+                    onDelete={(asset) => void handleDelete(asset)}
+                    onAddFirst={assets.length ? undefined : () => {
+                      setActivePage('Asset Inventory')
+                      openNewAsset()
+                    }}
+                  />
                 </section>
                 </>
                 )}
