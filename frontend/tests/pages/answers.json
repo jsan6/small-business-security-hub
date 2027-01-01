@@ -1064,6 +1064,7 @@
    }
   ]
  },
+ "/guides": [],
  "/helpers": {"available": true, "most": 5, "helpers": []},
  "/helping": {"available": true, "homes": []},
  "/breach-watch": {"on": false, "most": 5, "watches": []},

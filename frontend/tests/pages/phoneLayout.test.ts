@@ -49,6 +49,7 @@ const PAGES: [menu: string, shows: string, opens?: Record<string, string>][] = [
   ['Security Assessments', 'controls assessed', { Assess: 'Is this control in place?', 'Custom Control': 'Add a Custom Control' }],
   ['Risk Register', 'Old laptop has no updates', { 'Add Risk': 'Document a Security Risk' }],
   ['Remediation', 'Replace the old laptop', { 'New Action': 'New Remediation Action' }],
+  ['Guides', 'Freeze your credit (US)'],
   ['Reports', 'SECURITY FINDINGS SUMMARY'],
   ['Audit Log', 'newest first'],
   ['Account', 'Recent sign-ins'],

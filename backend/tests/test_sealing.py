@@ -498,7 +498,7 @@ def test_the_site_wont_start_with_a_wrong_or_missing_key(on, key, monkeypatch, t
 # Every text column has to be listed, so a new one can't be added without
 # deciding: encrypt it (sealing.py), hash it, or leave it readable (docs/decisions.md, 3).
 ENCRYPTED = {"users.two_step_secret", "device_reports.checks", "mobile_checks.answers", "domain_scans.results",
-             "bad_days.answers", "online_accounts.details", "breach_watches.details", "audit_events.changes"}  # of changes, only phone answers
+             "bad_days.answers", "online_accounts.details", "breach_watches.details", "guide_progress.details", "audit_events.changes"}  # of changes, only phone answers
 HASHED = {"users.password_hash", "recovery_codes.code_hash", "user_sessions.id", "invites.token_hash",
           "signup_links.token_hash", "devices.token_hash", "device_pairing_codes.code_hash",
           "email_preferences.unsubscribe_hashes", "email_codes.code_hash", "email_codes.browser_hash",
@@ -519,6 +519,7 @@ READABLE = {
     "login_events": "outcome ip_address browser os device_type city country",
     "workspace_settings": "profile name",
     "reminder_states": "key",
+    "guide_progress": "guide",
     "devices": "name platform model os_name os_version",
     "device_reports": "checker_version os_version",
     "invites": "role label",

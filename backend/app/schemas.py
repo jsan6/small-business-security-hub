@@ -732,12 +732,12 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "backup_copy", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "network_new", "network_weakness", "network_door", "bad_day", "breach", "helper_waiting"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "backup_copy", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "network_new", "network_weakness", "network_door", "bad_day", "breach", "helper_waiting", "guide"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
     # The page that deals with it, by its name in the app's navigation.
-    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address", "Network", "Online accounts", "Family helper", "Overview"]
+    page: Literal["Remediation", "Risk Register", "Security Assessments", "Account", "Devices", "Wrapped", "Domain check", "Two-step sign-in", "Change password", "Your email address", "Network", "Online accounts", "Family helper", "Guides", "Overview"]
     # The date it is about: a due date, a last update, the oldest answer, the last backup.
     on: date | None = None
 

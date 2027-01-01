@@ -327,6 +327,7 @@ SEALED_COLUMNS = {
     "bad_days": ("answers",),
     "online_accounts": ("details",),
     "breach_watches": ("details",),
+    "guide_progress": ("details",),
 }
 
 
@@ -414,4 +415,5 @@ def register(models) -> None:
     _seal_when_saved(models.BadDay, "answers")
     _seal_when_saved(models.OnlineAccount, "details")
     _seal_when_saved(models.BreachWatch, "details")
+    _seal_when_saved(models.GuideProgress, "details")
     _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)

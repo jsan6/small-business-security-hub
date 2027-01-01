@@ -4,6 +4,7 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
   Building2,
   Home,
   FileSpreadsheet,
@@ -62,7 +63,7 @@ import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWork
 import Later from './components/Later'
 import LoadError from './components/LoadError'
 import {
-  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Network, OnlineAccounts, Remediation, Reports, RiskRegister,
+  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Guides, Network, OnlineAccounts, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
 } from './utils/parts'
 import SetupGuide from './components/SetupGuide'
@@ -80,6 +81,7 @@ const navigation = [
   { label: 'Security Assessments', icon: ShieldCheck },
   { label: 'Risk Register', icon: AlertTriangle },
   { label: 'Remediation', icon: Activity },
+  { label: 'Guides', icon: BookOpen },
   { label: 'Reports', icon: FileText },
   { label: 'Audit Log', icon: History, ownerOnly: true },
   { label: 'Account', icon: UserCog },
@@ -111,7 +113,7 @@ const emptyForm: AssetPayload = {
 /** These pages have their own big heading, so the bar above isn't a second one. */
 const OWN_HEADING = new Set([
   'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
-  'I think I got hacked', 'Network', 'Online accounts',
+  'I think I got hacked', 'Network', 'Online accounts', 'Guides',
 ])
 
 function hasMoreDetails(asset: Asset | null) {
@@ -1064,6 +1066,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             {/* Network (owners only) */}
+            {activePage === 'Guides' && <Guides />}
             {activePage === 'Online accounts' && <OnlineAccounts user={user} />}
             {activePage === 'Network' && user.role === 'owner' && <Network onAddAsset={openAssetForm} />}
 
