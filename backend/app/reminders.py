@@ -12,6 +12,9 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       Before that, a check-up: answers that go out of date by
                       themselves (score.CHECK_UP_KEYS), after 90 days
     Backup            owners only: no backup in the last 2 days, or none yet
+    Copied elsewhere  owners only, once a month from the 8th: is a copy of the
+                      backups somewhere other than this computer? "Yes" is the
+                      same as dismissing it. Not in the first week of backups
     Quiet device      owners only: a paired device hasn't reported in 3 days
     Device to fix     owners only: a device's latest report has failing checks
                       (urgent when a core protection is off)
@@ -28,6 +31,9 @@ and a new situation (a changed due date, a fresh update) brings it back.
                       but not their two-step code, in the last 7 days. Keyed
                       by the hour of the latest attempt, so it shows at most
                       once an hour
+    Someone hacked    owners only: someone started "I think I got hacked", or
+                      finished it. At home, only if they chose to say so
+                      (bad_day.py). Never what they answered
     New sign-in       urgent: a sign-in from a browser, system or country this
                       account hadn't used before, in the last 7 days. "Was this
                       you?" Whoever just signed in there can't see it or answer
@@ -44,7 +50,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, checker_download, email_codes, email_sender, login_events, mobile_checks, models, schemas, score, sealing, tenancy
+from . import ages, backup, bad_day, checker_download, email_codes, email_sender, login_events, mobile_checks, models, schemas, score, sealing, tenancy
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -55,6 +61,7 @@ DUE_SOON_DAYS = 7
 STALE_RISK_DAYS = 90
 REVIEW_AFTER_DAYS = 365
 BACKUP_STALE_DAYS = 2
+BACKUP_COPY_FROM_DAY = 8  # a yes on the 31st isn't followed by the same question the next day
 DEVICE_QUIET_DAYS = 3  # a daily schedule, with room for a long weekend
 MAX_SNOOZE_DAYS = 90
 REVIEW_TITLES_SHOWN = 3
@@ -223,6 +230,25 @@ def _backup(db: Session, user: models.User, now: datetime) -> list[dict]:
         "Time for a backup",
         f"Your last backup was {_plural(age.days, 'day')} ago.",
         "Account", created.date(),
+    )]
+
+
+def _backup_copied(db: Session, user: models.User, today: date, now: datetime) -> list[dict]:
+    """Security Hub can't see where a copy went, so it asks."""
+    if user.role != "owner" or today.day < BACKUP_COPY_FROM_DAY or not backup.supported() or not backup_api_allowed(db):
+        return []
+    made = [info.created_at for info in backup.list_backups()]
+    if not made:
+        return []
+    first = made[-1] if made[-1].tzinfo else made[-1].replace(tzinfo=timezone.utc)
+    if now - first < timedelta(days=7):
+        return []
+    return [_reminder(
+        f"backup-copy:{today:%Y-%m}", "backup_copy", "info",
+        "Is there a copy of your backups somewhere else?",
+        "If this computer breaks or is stolen, the backups on it go too. "
+        "Download the newest one and copy it to a USB drive or cloud storage.",
+        "Account",
     )]
 
 
@@ -418,6 +444,22 @@ def _domain_certificates(db: Session, user: models.User, now: datetime) -> list[
     return found
 
 
+def _bad_days(db: Session, user: models.User) -> list[dict]:
+    found = []
+    for row, name in bad_day.told_to(db, user):
+        done = row.finished_at is not None
+        when = row.finished_at or row.started_at
+        found.append(_reminder(
+            # With the time: SQLite can give a new row a deleted one's number.
+            f"bad_day:{row.id}:{int(row.started_at.timestamp())}:{'finished' if done else 'started'}", "bad_day",
+            "info" if done else "urgent",
+            f"{name} finished “I think I got hacked”" if done else f"{name} started “I think I got hacked”",
+            f"{when:%b} {when.day} at {when:%H:%M} UTC. Ask how you can help. Their answers are private.",
+            "Overview", when.date(),
+        ))
+    return found
+
+
 TWO_STEP_ALERT_DAYS = 7
 
 
@@ -547,6 +589,7 @@ def current(
         + _stale_risks(db, now)
         + _checklist_review(db, now)
         + _backup(db, user, now)
+        + _backup_copied(db, user, today, now)
         + _quiet_devices(db, user, now)
         + _failing_devices(db, user)
         + _outdated_checkers(db, user)
@@ -555,6 +598,7 @@ def current(
         + _domain_certificates(db, user, now)
         + _two_step(db, user, now)
         + _sign_in_reminders(db, user, now)
+        + _bad_days(db, user)
         + _email_address(user)
     )
     return sorted(items, key=lambda item: (SEVERITY_ORDER[item["severity"]], item["on"] or date.max))

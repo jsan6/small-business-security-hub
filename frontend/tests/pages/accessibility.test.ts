@@ -9,15 +9,16 @@ let browser: Awaited<ReturnType<typeof startBrowser>>
 before(async () => { browser = await startBrowser() })
 after(() => browser?.stop())
 
-async function open(menu: string, check: (page: Page, site: Site) => Promise<void>, width?: number) {
+async function open(menu: string, check: (page: Page, site: Site) => Promise<void>, width?: number, answers = {}) {
   const site = await startSite()
+  Object.assign(site.answers, answers)
   const page = await browser.newPage()
   try {
     await page.still()
     if (width) await page.phone(width)
     await page.open(site.url)
     await page.click(menu, 'aside')
-    await page.until('the page to load', async () => !/Loading/.test(await page.text()))
+    await page.until('the page to load', async () => !/Loading|Opening…/.test(await page.text()))
     await check(page, site)
   } finally {
     await page.close()
@@ -37,6 +38,60 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
       }, width))
     }
   }
+
+  // Bad Day Mode is several screens on one page, so each is looked at on the way through.
+  for (const path of ['', 'hacked']) {
+    for (const width of [undefined, 390]) {
+      test(`I think I got hacked${path && ' (the public page)'}${width ? ' on a phone' : ''}: every screen`, async () => {
+        const site = await startSite()
+        Object.assign(site.answers, {
+          '/bad-day': null, '/bad-day/who-knows': { names: [], choice: 'nobody' },
+          '/bad-day/noticed': { days: 30, new_devices: [], wrong_passwords: 3, wrong_codes: 0, changes: [], devices: [] },
+        })
+        const page = await browser.newPage()
+        const fine = async (heading: string) => {
+          await page.shows(heading)
+          assert.deepEqual([heading, ...await page.run<string[]>(AUDIT)], [heading])
+        }
+        try {
+          await page.still()
+          if (width) await page.phone(width)
+          await page.open(site.url + path)
+          if (!path) await page.click('I think I got hacked', 'aside')
+          await fine('You’re not in trouble')
+          assert.match(await page.run('document.title'), /^I think I got hacked · Security Hub$/)
+          await page.click('Start')
+          await fine('What happened?')
+          await page.click('Someone got into my email')
+          await page.click('Continue')
+          await fine('Which account?')
+          await page.click('Google or Gmail')
+          await page.click('Continue')
+          await fine('Can you still sign in to it?')
+          await page.click('No')
+          await fine('Get back into your account')
+          const more = () => page.run<boolean>(`[...document.querySelectorAll('main button')].some((b) => b.innerText.trim() === 'Skip for now')`)
+          for (let i = 0; i < 12 && await more(); i++) {
+            await page.click('Skip for now')
+            assert.deepEqual(await page.run(AUDIT), [])
+          }
+          await fine('That’s the end of the list')
+        } finally {
+          await page.close()
+          site.stop()
+        }
+      })
+    }
+  }
+
+  test('“Is this a scam?” on a phone', () => open('I think I got hacked', async (page) => {
+    await page.click('Not sure if a message is real? Check it')
+    await page.shows('Nothing is saved or sent.')
+    assert.deepEqual(await page.run(AUDIT), [])
+    await page.run(`document.querySelectorAll('fieldset').forEach((set) => set.querySelector('label').click())`)
+    await page.click('What should I do?')
+    assert.deepEqual(await page.run(AUDIT), [])
+  }, 390, { '/bad-day': null, '/bad-day/who-knows': { names: [], choice: 'nobody' } }))
 
   for (const [name, button] of FORMS) {
     test(`${button}: the keyboard goes into the form, stays there, and Escape goes back`, () => open(name, async (page) => {

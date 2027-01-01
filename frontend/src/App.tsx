@@ -12,6 +12,7 @@ import {
   History,
   Laptop,
   LayoutDashboard,
+  LifeBuoy,
   LockKeyhole,
   LogOut,
   Menu,
@@ -45,27 +46,22 @@ import {
   PRIVACY_PATH,
   requestErrorMessage,
 } from './services/api'
-import RiskRegister from './components/RiskRegister'
-import SecurityAssessments from './components/SecurityAssessments'
-import Remediation from './components/Remediation'
-import Reports from './components/Reports'
-import Account from './components/Account'
-import Admin from './components/Admin'
-import AdminFeedback from './components/AdminFeedback'
+import type { Answers } from './data/badDay'
 import SendFeedback from './components/SendFeedback'
-import { ActivityPage } from './components/SignIns'
 import Modal from './components/Modal'
 import { useSideMenu } from './utils/useSideMenu'
-import Devices from './components/Devices'
-import DomainCheck from './components/DomainCheck'
 import { BackupReminder } from './components/Backups'
 import PasswordBreachBanner from './components/PasswordBreachBanner'
 import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
-import Wrapped from './components/Wrapped'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Workspace } from './workspace'
+import Later from './components/Later'
 import LoadError from './components/LoadError'
+import {
+  Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, Remediation, Reports, RiskRegister,
+  SecurityAssessments, Wrapped,
+} from './utils/parts'
 import { useLoading } from './utils/useLoading'
 import { useStartAtTop } from './utils/useStartAtTop'
 
@@ -84,6 +80,11 @@ const navigation = [
   { label: 'Admin', icon: Gauge, adminOnly: true },
   { label: 'Feedback', icon: MessageSquare, adminOnly: true },
 ]
+
+/** Not in the menu's list: always at the bottom of it instead. */
+const BAD_DAY = 'I think I got hacked'
+/** Already filled in after "Was this you?" about a Security Hub sign-in. */
+const NOT_ME: Answers = { happened: ['signin'], accounts: ['hub'] }
 
 const LOAD_FAILED = 'Your data couldn’t be loaded. Try again.'
 
@@ -244,6 +245,34 @@ function initials(name: string) {
   return letters.join('').toUpperCase()
 }
 
+/**
+ * Goes to a heading and focuses it. Put it after the page, inside the same <Later>, so both appear together.
+ * The sections above it are still loading and growing, so it stays at the heading until they've
+ * had time to, or until the person does something.
+ */
+function Arrive({ at, onArrived }: { at: string; onArrived: (next: '') => void }) {
+  useEffect(() => {
+    const heading = document.getElementById(at)
+    const go = () => heading?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    go()
+    heading?.focus({ preventScroll: true })
+
+    const arrived = () => onArrived('')
+    const growing = new ResizeObserver(go)
+    growing.observe(document.body)
+    const timer = window.setTimeout(arrived, 3000)
+    const actions = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    for (const action of actions) window.addEventListener(action, arrived)
+    return () => {
+      growing.disconnect()
+      window.clearTimeout(timer)
+      for (const action of actions) window.removeEventListener(action, arrived)
+      arrived() // Leaving the page counts too: opening it again from the menu starts at its top.
+    }
+  }, [at, onArrived])
+  return null
+}
+
 interface AppProps {
   user: User
   onUserChange: (user: User) => void
@@ -256,6 +285,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
   const [activePage, setActivePage] = useState('Overview')
+  // `opened` counts up, so choosing it again from an alert starts from that alert.
+  const [badDay, setBadDay] = useState<{ opened: number; startWith?: Answers }>({ opened: 0 })
   // Null until it has loaded: the wrong wording or checklist would be worse than waiting.
   const [savedWorkspace, setWorkspace] = useState<Workspace | null>(null)
   const workspace = savedWorkspace ?? DEFAULT_WORKSPACE
@@ -310,14 +341,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
   useStartAtTop(activePage)
 
-  // Open the Account page and move focus to one of its sections, once it has rendered.
+  // Open the Account page at one of its sections (<Arrive> goes there once the page is up).
+  const [accountSection, setAccountSection] = useState('')
   function openAccountSection(headingId: string) {
     setActivePage('Account')
-    window.setTimeout(() => {
-      const heading = document.getElementById(headingId)
-      heading?.scrollIntoView({ block: 'start' })
-      heading?.focus({ preventScroll: true })
-    }, 0)
+    setAccountSection(headingId)
+  }
+
+  function openBadDay(startWith?: Answers) {
+    setBadDay((current) => ({ opened: current.opened + 1, startWith }))
+    setActivePage(BAD_DAY)
   }
 
   function openPasswordForm() {
@@ -325,13 +358,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }
 
   function openBackups() {
-    setActivePage('Account')
-    // Wait for the Account page to render, then move focus to its Backups section.
-    window.setTimeout(() => {
-      const heading = document.getElementById('backups-heading')
-      heading?.scrollIntoView({ block: 'start' })
-      heading?.focus({ preventScroll: true })
-    }, 0)
+    openAccountSection('backups-heading')
   }
   const loading = useLoading(LOAD_FAILED)
   const { attempt, loaded, failed } = loading
@@ -535,12 +562,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-y-auto overscroll-contain border-r border-slate-800 bg-[#0b1220] transition-transform lg:static lg:translate-x-0 lg:overflow-visible print:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0b1220] transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 print:hidden ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
           inert={menuAway}
         >
-          <div className="flex h-20 items-center gap-3 border-b border-slate-800 px-6">
+          <div className="flex h-20 shrink-0 items-center gap-3 border-b border-slate-800 px-6">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
               <Shield size={23} />
             </div>
@@ -559,7 +586,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </button>
           </div>
 
-          <div className="px-4 py-6">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6">
             {[
               {
                 heading: 'Workspace',
@@ -605,8 +632,21 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               ))}
           </div>
 
-          <div className="mt-auto border-t border-slate-800 p-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+          {/* Always in sight, however long the page or the list above. */}
+          <div className="mt-auto shrink-0 border-t border-slate-800 p-4">
+            <button
+              type="button"
+              aria-current={activePage === BAD_DAY ? 'page' : undefined}
+              onClick={() => {
+                openBadDay()
+                setMobileMenuOpen(false)
+              }}
+              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-3 py-3 text-left text-sm font-medium text-slate-100 hover:bg-slate-800"
+            >
+              <LifeBuoy size={18} aria-hidden="true" />
+              {BAD_DAY}
+            </button>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 [@media(max-height:900px)]:hidden">
               <div className="mb-3 flex items-center gap-2 text-cyan-400">
                 <LockKeyhole size={16} />
                 <span className="text-xs font-semibold">Security Workspace</span>
@@ -680,6 +720,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     : page === 'Wrapped' ? setWrappedOpen(true)
                     : setActivePage(page)
                 }
+                onHacked={() => openBadDay(NOT_ME)}
               />
               {savedWorkspace && <div className="hidden items-center gap-2 sm:flex">
                 {workspace.profile === 'personal' ? (
@@ -719,10 +760,20 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             {/* The pages: only once we know who this is for, since that picks the checklist and wording. */}
             {savedWorkspace && (
-              <>
+              // A new one for each page, so a page that couldn't be opened doesn't block the others.
+              <Later key={activePage}>
             {/* Overview page */}
             {activePage === 'Overview' && (
               <>
+                {/* On a phone the menu is hidden, and this shouldn't take two taps. */}
+                <button
+                  type="button"
+                  onClick={() => openBadDay()}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-4 py-3 text-left text-sm font-medium text-slate-100 lg:hidden"
+                >
+                  <LifeBuoy size={18} aria-hidden="true" />
+                  {BAD_DAY}
+                </button>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
                     <div className="mb-2 flex items-center gap-2">
@@ -989,14 +1040,21 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
             {/* Account */}
+            {activePage === BAD_DAY && (
+              <BadDayInside key={badDay.opened} user={user} onUserChange={onUserChange} startWith={badDay.startWith} />
+            )}
+
             {activePage === 'Account' && (
-              <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} onOpenDomains={() => setActivePage('Domain check')} />
+              <>
+                <Account user={user} onUserChange={onUserChange} onWorkspaceChange={setWorkspace} onOpenDomains={() => setActivePage('Domain check')} />
+                {accountSection && <Arrive at={accountSection} onArrived={setAccountSection} />}
+              </>
             )}
 
             {/* Admin (the server's admin only; the API refuses everyone else) */}
             {activePage === 'Admin' && user.is_admin && <Admin />}
             {activePage === 'Feedback' && user.is_admin && <AdminFeedback />}
-              </>
+              </Later>
             )}
 
 
@@ -1010,7 +1068,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </footer>
           </div>
         </main>
-        {wrappedOpen && <Wrapped onClose={() => setWrappedOpen(false)} />}
+        {wrappedOpen && <Later waiting={null}><Wrapped onClose={() => setWrappedOpen(false)} /></Later>}
       </div>
 
       {/* Add / Edit Asset Modal */}

@@ -12,14 +12,6 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 
 import {
   getAllAssets,
@@ -36,22 +28,18 @@ import {
   type SecurityScore,
   type User,
 } from '../services/api'
-import { todayISO } from '../utils/dates'
+import { shortDate, todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
 import { pageName, useWorkspace } from '../workspace'
 import Fortress from './Fortress'
+import ChartProblem from './charts/ChartProblem'
+import Later from './Later'
 import MyTasks from './MyTasks'
 import { RiskAging, RiskMatrix } from './RiskCharts'
 import LoadError from './LoadError'
+import { ScoreChart, fetchPagesAhead } from '../utils/parts'
 import { useLoading } from '../utils/useLoading'
-
-// Chart colors, checked with the dataviz palette validator against the card
-// surface (#0d1524): the line passes the lightness band and 3:1 contrast.
-const LINE_COLOR = '#0891b2'
-const GRID_COLOR = '#1e293b'
-const AXIS_TEXT = '#94a3b8'
-const SURFACE = '#0d1524'
 
 const RANGES = [
   { days: 30, label: '30 days' },
@@ -71,11 +59,6 @@ const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldChe
 const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
 
 type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation' | 'Devices'
-
-function shortDate(iso: string) {
-  const [year, month, day] = iso.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-}
 
 function dateTime(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -397,24 +380,6 @@ function ScoreViews({
 // Score over time
 // -----------------------------------------
 
-interface ChartTooltipProps {
-  active?: boolean
-  payload?: ReadonlyArray<{ value?: unknown }>
-  label?: unknown
-}
-
-function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
-  const value = payload?.[0]?.value
-  if (!active || typeof value !== 'number') return null
-
-  return (
-    <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm shadow-lg">
-      <p className="font-semibold text-white">{value} / 100</p>
-      <p className="text-xs text-slate-400">{shortDate(String(label))}</p>
-    </div>
-  )
-}
-
 function ScoreHistory({ history, headerAction }: { history: OverviewData['history']; headerAction?: ReactNode }) {
   const [days, setDays] = useState<number>(30)
   const summaryId = useId()
@@ -460,60 +425,9 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 
       {known.length > 0 && (
         <figure aria-describedby={summaryId} className="mt-4 h-64">
-          <LineChart
-            responsive
-            title={`Security score over the last ${range.label}`}
-            desc={summary}
-            data={series}
-            margin={{ top: 12, right: 36, bottom: 0, left: -12 }}
-            style={{ width: '100%', height: '100%' }}
-          >
-              <CartesianGrid vertical={false} stroke={GRID_COLOR} strokeWidth={1} />
-              <XAxis
-                dataKey="date"
-                tickFormatter={shortDate}
-                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                tickLine={false}
-                axisLine={{ stroke: GRID_COLOR }}
-                interval="preserveStartEnd"
-                minTickGap={32}
-              />
-              <YAxis
-                domain={[0, 100]}
-                ticks={[0, 25, 50, 75, 100]}
-                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
-                tickLine={false}
-                axisLine={false}
-                width={44}
-              />
-              <Tooltip
-                content={(props) => (
-                  <ChartTooltip active={props.active} payload={props.payload} label={props.label} />
-                )}
-                cursor={{ stroke: '#64748b', strokeWidth: 1 }}
-                isAnimationActive={false}
-              />
-              <Line
-                type="stepAfter"
-                dataKey="score"
-                name="Security score"
-                stroke={LINE_COLOR}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-                dot={false}
-                activeDot={{ r: 5, fill: LINE_COLOR, stroke: SURFACE, strokeWidth: 2 }}
-                connectNulls={false}
-                isAnimationActive={false}
-                label={({ x, y, index, value }) =>
-                  index === series.length - 1 && value !== null && value !== undefined ? (
-                    <text x={Number(x) + 8} y={Number(y)} dy={4} fill="#e2e8f0" fontSize={13} fontWeight={600}>
-                      {value}
-                    </text>
-                  ) : null
-                }
-              />
-          </LineChart>
+          <Later waiting={null} problem={<ChartProblem />}>
+            <ScoreChart series={series} title={`Security score over the last ${range.label}`} summary={summary} />
+          </Later>
         </figure>
       )}
 
@@ -845,6 +759,12 @@ export default function OverviewInsights({
     () => (result ? buildReport({ ...result.data, today: todayISO(), profile }) : null),
     [result, profile],
   )
+
+  // Only now: any earlier, on a slow connection, they'd hold up what this page is waiting for.
+  const ready = result !== null
+  useEffect(() => {
+    if (ready) void fetchPagesAhead()
+  }, [ready])
 
   if (!result && loading.error) return <LoadError loading={loading} />
 
