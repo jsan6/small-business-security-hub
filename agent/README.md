@@ -150,6 +150,7 @@ The report contains only:
 - the checker version, the time of the check, and the platform (`macos`)
 - the device's **model name** (for example "MacBook Air") and **macOS version**
 - for each check: its id, title, status, a short piece of evidence (such as `FileVault is On.`) and how to fix it
+- which of 16 well-known apps are there, and their versions. The list is in [`checker/apps.py`](checker/apps.py). It looks for those names in `/Applications` and `~/Applications`, and reads only the version from each one's `Info.plist`. No other app is looked at or mentioned, and no app is opened
 
 It does **not** include the serial number, hardware UUID, provisioning UDID, computer name, user name, network details or IP address (network scanning, if you turn it on, sends its own list: see [above](#scan-your-home-network)). `system_profiler` prints the serial number and hardware IDs alongside the model, but the checker keeps only the model name and whether Activation Lock is on. If automatic login is on, the checker says so but not for whose account. For Time Machine it reports only the date of the last backup, not the backup's location, which can contain the disk's or computer's name.
 
@@ -178,6 +179,7 @@ agent/
   checker/
     __init__.py         # CHECKER_VERSION
     macos.py            # one check_*/parse_* pair per check
+    apps.py             # the versions of a few well-known apps
     report.py           # puts the checks together; JSON and --pretty output
     client.py           # pairing, sending, and the Keychain item
     schedule.py         # the LaunchAgents: daily (--schedule) and network scanning (--network-on)

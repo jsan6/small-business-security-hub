@@ -290,9 +290,9 @@ def open_changes(connection, action: str, changes: dict | None, record: int) -> 
 # Dismissed reminders
 # -----------------------------------------
 
-# Named after a hash of which checks failed, or which breaches are new. There are few enough that
+# Named after a hash of which checks failed, which breaches are new, or which apps may have a weakness. There are few enough that
 # someone with the database could try every combination, so the key is mixed in.
-_NAMES_CHECKS = re.compile(r"(device:\d+:failing|phone:\d+:fix|breach:\d+:new):([0-9a-f]{16})")
+_NAMES_CHECKS = re.compile(r"(device:\d+:failing|phone:\d+:fix|breach:\d+:new|apps:\d+:may):([0-9a-f]{16})")
 
 
 def hide_reminder(key: data_key.DataKey, name: str) -> str:
@@ -328,6 +328,7 @@ SEALED_COLUMNS = {
     "online_accounts": ("details",),
     "breach_watches": ("details",),
     "guide_progress": ("details",),
+    "device_apps": ("apps",),
 }
 
 
@@ -416,4 +417,5 @@ def register(models) -> None:
     _seal_when_saved(models.OnlineAccount, "details")
     _seal_when_saved(models.BreachWatch, "details")
     _seal_when_saved(models.GuideProgress, "details")
+    _seal_when_saved(models.DeviceApps, "apps")
     _seal_when_saved(models.AuditEvent, "changes", AUDIT_FIELD, lambda item: item.action == AUDIT_ACTION)

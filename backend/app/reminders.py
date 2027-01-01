@@ -57,7 +57,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import ages, backup, bad_day, breach_watch, calendar_api, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
+from . import ages, app_watch, backup, bad_day, breach_watch, calendar_api, checker_download, email_codes, email_sender, guides, helpers, login_events, mobile_checks, models, network, network_doors, schemas, score, sealing, server_doors, tenancy, weaknesses
 from .audit import Audit
 from .auth import current_user, get_audit
 from .database import get_db
@@ -313,6 +313,23 @@ def _failing_devices(db: Session, user: models.User) -> list[dict]:
             f"{device.name}: {_plural(len(failing), 'thing')} to fix ({names})",
             "Open Devices to see how to fix each one.",
             "Devices", collected.date() if collected else None,
+        ))
+    return found
+
+
+def _apps(db: Session, user: models.User, today: date) -> list[dict]:
+    if user.role != "owner":
+        return []
+    found = []
+    for device in db.scalars(select(models.Device).order_by(models.Device.name, models.Device.id)):
+        apps = app_watch.to_remind(db, device, today)
+        if not apps:
+            continue
+        which = hashlib.sha256(",".join(sorted(f"{app['key']} {app['may']['id']}" for app in apps)).encode()).hexdigest()[:16]
+        names = ", ".join(app["name"] for app in apps[:3]) + (f" and {len(apps) - 3} more" if len(apps) > 3 else "")
+        found.append(_reminder(
+            sealing.reminder_name(db, f"apps:{device.id}:may:{which}"), "app_weakness", "warning", f"{device.name}: update {names}",
+            "Attackers have used a weakness in an older version. Yours may be affected.", "Devices", max(app["may"]["added"] for app in apps),
         ))
     return found
 
@@ -741,6 +758,7 @@ def current(
         + _breaches(db, user)
         + _guides(db, user, today)
         + _calendar(db, user, today)
+        + _apps(db, user, today)
         + _helpers(db, user)
         + _email_address(user)
     )

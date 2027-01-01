@@ -59,8 +59,8 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Computers you pair',
       holds:
-        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found (the report’s details are stored encrypted). Its key is stored only as a hash.',
-      why: 'To show each computer’s security and count it in your score.',
+        'Each computer’s name, model and system version, and its checker’s reports: which checks passed or failed, with a short note on what was found (the report’s details are stored encrypted). From a Mac, also which of 16 well-known apps are on it, such as Chrome or Word, and their versions (stored encrypted). No other app is looked at. Its key is stored only as a hash.',
+      why: 'To show each computer’s security, count it in your score, and say when an app may need an update.',
       kept: `The newest ${facts.reports_kept_per_computer} reports per computer; the computer until you remove it`,
     },
     {
@@ -264,12 +264,12 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           </li>
           {(facts.downloads_maker_list || facts.downloads_weakness_list) && (
             <li>
-              For the Network page, our server downloads{' '}
+              {facts.downloads_weakness_list ? 'For the Network page and the app versions of your Macs' : 'For the Network page'}, our server downloads{' '}
               {[
                 facts.downloads_maker_list && 'the IEEE’s public list of device makers',
                 facts.downloads_weakness_list && 'CISA’s public list of known weaknesses',
               ].filter(Boolean).join(' and ')}
-              . Your devices are compared here, and nothing about them is sent.
+              . Your devices{facts.downloads_weakness_list && ' and apps'} are compared here, and nothing about them is sent.
               {facts.downloads_weakness_list && ' CISA isn’t involved in Security Hub and doesn’t endorse it.'}
             </li>
           )}
@@ -280,7 +280,7 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
 
       <Section id="privacy-encryption" title="What’s encrypted">
         <p>
-          Two-step sign-in secrets, computer reports, phone checklist answers, domain check results, what a
+          Two-step sign-in secrets, computer reports and app versions, phone checklist answers, domain check results, what a
           network scan finds and which doors are open are encrypted in our database, with a key that’s kept apart from it. A stolen copy of the database or a backup doesn’t show
           them. Someone who controlled the running server could still read them, because the server needs the key.
         </p>

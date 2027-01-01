@@ -55,6 +55,7 @@ KIND_LABELS: dict[str, tuple[str, str]] = {
     "phone_recheck": ("phone or tablet to check", "phones or tablets to check"),
     "bad_day": ("person who may need your help", "people who may need your help"),
     "helper_waiting": ("helper waiting for your yes", "helpers waiting for your yes"),
+    "app_weakness": ("computer with an app to update", "computers with apps to update"),
     "calendar": ("thing on your security calendar", "things on your security calendar"),
     "guide": ("reminder you asked for", "reminders you asked for"),
     "breach": ("email address in a new data breach", "email addresses in new data breaches"),

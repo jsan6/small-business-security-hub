@@ -89,6 +89,7 @@ const KIND_ICONS: Record<Reminder['kind'], typeof Bell> = {
   email_unconfirmed: AtSign,
   network_new: Wifi,
   network_weakness: ShieldAlert,
+  app_weakness: ShieldAlert,
   network_door: ShieldAlert,
 }
 

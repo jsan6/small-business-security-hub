@@ -727,6 +727,19 @@ class DeviceReport(WorkspaceScoped, Base):
     checks = sealed_property("checks")
 
 
+class DeviceApps(WorkspaceScoped, Base):
+    """The versions of a few well-known apps on a paired Mac (see app_watch.py). One row for each Mac that sent them."""
+
+    __tablename__ = "device_apps"
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    device_id: Mapped[int] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"), index=True, unique=True, nullable=False)
+
+    # {app: {version, since}}. Read it as .apps; the stored value is encrypted (sealing.py).
+    apps_stored: Mapped[dict | str] = mapped_column("apps", JSON, nullable=False)
+    apps = sealed_property("apps")
+
+
 class DevicePairingCode(WorkspaceScoped, Base):
     """A one-time code an owner creates so a device can pair. Only its hash is stored."""
 

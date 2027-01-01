@@ -732,7 +732,7 @@ class WorkspaceUpdate(BaseModel):
 
 class ReminderRead(BaseModel):
     key: str
-    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "backup_copy", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "network_new", "network_weakness", "network_door", "bad_day", "breach", "helper_waiting", "guide", "calendar"]
+    kind: Literal["task_overdue", "task_due_soon", "risk_stale", "checklist_review", "backup", "backup_copy", "device_quiet", "device_failing", "device_outdated", "wrapped", "domain_certificate", "phone_to_fix", "phone_recheck", "two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "network_new", "network_weakness", "network_door", "bad_day", "breach", "helper_waiting", "guide", "calendar", "app_weakness"]
     severity: Literal["urgent", "warning", "info"]
     title: str
     detail: str
@@ -798,6 +798,14 @@ class DeviceReportSummary(BaseModel):
     unknown: int = Field(ge=0, le=100)
 
 
+class DeviceApp(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # A newer checker may send one this server doesn't know: that one is ignored (app_watch.py).
+    key: str = Field(min_length=1, max_length=30, pattern=r"^[a-z0-9_]+$")
+    version: str = Field(min_length=1, max_length=40, pattern=r"^[0-9][0-9A-Za-z.\-]*$")
+
+
 class DeviceReportUpload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -807,6 +815,8 @@ class DeviceReportUpload(BaseModel):
     device: DeviceIdentity
     summary: DeviceReportSummary
     checks: list[DeviceCheck] = Field(min_length=1, max_length=50)
+    # The versions of a few well-known apps. Left out by older checkers, and by Windows ones.
+    apps: list[DeviceApp] | None = Field(default=None, max_length=100)
 
 
 class DevicePairRequest(BaseModel):
@@ -856,6 +866,22 @@ class DeviceLatestReport(BaseModel):
     unreadable: bool = False
 
 
+class DeviceAppRead(BaseModel):
+    key: str
+    name: str
+    version: str
+    # Since when this version is there, as far as this server knows.
+    since: date
+    # {id, name, added}: a weakness listed after that.
+    may: dict | None
+
+
+class DeviceAppsRead(BaseModel):
+    # When this server got the public list. None: it has none, so nothing was compared.
+    list_date: date | None
+    apps: list[DeviceAppRead]
+
+
 class DeviceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -870,6 +896,8 @@ class DeviceRead(BaseModel):
     latest_report: DeviceLatestReport | None = None
     # The newer checker version this Security Hub offers, if the device's is older.
     checker_update: str | None = None
+    # A few well-known apps and what may be wrong with them (app_watch.py). None: its checker doesn't look yet.
+    apps: DeviceAppsRead | None = None
 
 
 # -----------------------------------------

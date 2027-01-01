@@ -28,6 +28,7 @@ import {
   type User,
 } from '../services/api'
 import CopyButton from './CopyButton'
+import DeviceApps from './DeviceApps'
 import { FormError } from './auth/fields'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
@@ -166,7 +167,7 @@ export function PairingPanel({
       ) : (
         <>
           <p className="mt-1 text-sm text-slate-400">
-            The checker runs on the device and only reads its settings. It never changes anything.
+            The checker runs on the device and only reads its settings{platform === 'macos' && ' and the versions of a few well-known apps'}. It never changes anything.
           </p>
 
           <div role="group" aria-label="Kind of device" className="mt-3 inline-flex rounded-lg border border-slate-700 p-0.5">
@@ -576,6 +577,8 @@ function DeviceCard({
             </div>
           )}
 
+          {device.apps && <DeviceApps list={device.apps} device={device.name} />}
+
           <details className="group mt-4 text-sm" hidden={report.unreadable}>
             <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-cyan-300 hover:underline">
               <ChevronDown size={15} className="transition group-open:rotate-180" aria-hidden="true" />
@@ -708,8 +711,8 @@ export default function Devices({ user, listed, onListed }: {
         <div className="max-w-2xl">
           <p className="text-sm leading-6 text-slate-300">
             Each paired device runs a small checker that reads its security settings (disk encryption, firewall,
-            antivirus, updates, screen lock and more) and sends the results here. It only reads: it never changes
-            settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
+            antivirus, updates, screen lock and more) and sends the results here. On a Mac it also reads the versions of a few
+            well-known apps, such as Chrome and Word. It only reads: it never changes settings or looks at files, browsing, messages or location. If you turn on network scanning, the Network
             page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.
           </p>
           <p className="mt-2 text-xs text-slate-400">

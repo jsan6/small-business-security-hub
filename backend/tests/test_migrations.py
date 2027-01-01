@@ -456,3 +456,25 @@ def test_adding_calendar_items_changes_no_other_table():
         assert tables() == before
     finally:
         file_engine.dispose()
+
+
+def test_adding_device_apps_changes_no_other_table():
+    from sqlalchemy import inspect
+
+    file_engine, migrate = _own_database()
+    try:
+        def tables():
+            look = inspect(file_engine)
+            return {name: sorted(column["name"] for column in look.get_columns(name)) for name in look.get_table_names()}
+
+        migrate("c4f8a2e6d139")
+        before = tables()
+        migrate("e6b3d9f1a742")
+        after = tables()
+        assert set(after.pop("device_apps")) == {
+            "id", "workspace_id", "device_id", "apps"}
+        assert after == before
+        migrate("c4f8a2e6d139", down=True)
+        assert tables() == before
+    finally:
+        file_engine.dispose()

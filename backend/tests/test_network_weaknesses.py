@@ -121,11 +121,12 @@ def test_its_downloaded_unless_its_turned_off_or_misspelled(folder, monkeypatch)
     assert asked == [weaknesses.LIST_URL]
 
 
-@pytest.mark.parametrize("agreed, downloads", [(True, 1), (False, 0)])
-def test_only_when_someone_here_uses_the_network_page(monkeypatch, agreed, downloads):
+@pytest.mark.parametrize("agreed, apps, downloads", [(True, False, 1), (False, True, 1), (False, False, 0)])
+def test_only_when_someone_here_uses_the_network_page_or_sends_app_versions(monkeypatch, agreed, apps, downloads):
     asked = []
     monkeypatch.setattr(web.weaknesses, "update", lambda: asked.append(1))
     monkeypatch.setattr(web.network, "anyone_agreed", lambda: agreed)
+    monkeypatch.setattr(web.app_watch, "anyone_uses", lambda: apps)
 
     async def one_hour():
         task = asyncio.create_task(web._hourly_tasks(False))
