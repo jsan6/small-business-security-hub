@@ -238,6 +238,17 @@ describe('Network, each device', { concurrency: 4 }, () => {
     assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [4], answer: 'mine' }, { ids: [4], answer: null }, { ids: [4], answer: null }])
   }))
 
+  test('on a busy device the keyboard still gets to the steps', () => onNetwork((network) => {
+    network.answers = { router: 'netgear', extenders: 'yes', asked: true }
+  }, async (page, _site, network) => {
+    await page.shows('Garage camera')
+    network.devices = network.devices.map((item: Network) => (item.name === 'Garage camera' ? { ...item, answer: 'not_mine', ask: false } : item))
+    // A busy device: what should happen "right after" happens before the page has changed.
+    await page.run(`{ const later = window.setTimeout; window.setTimeout = (what, ms, ...more) => (ms === 0 ? (queueMicrotask(what), 0) : later(what, ms, ...more)) }`)
+    await inRow(page, 'Garage camera', 'No')
+    await page.until('focus on the steps', async () => (await focused(page)) === 'not-mine-4')
+  }))
+
   test('No leads to the steps, in order, for this router', () => onNetwork((network) => {
     network.answers = { router: 'netgear', extenders: 'yes', asked: true }
   }, async (page, site, network) => {
