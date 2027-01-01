@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Radar } from 'lucide-react'
 
 import type { NetworkMac, NetworkPage } from '../../services/network'
@@ -7,19 +6,9 @@ import { ago } from '../../utils/dates'
 import { useWorkspace } from '../../workspace'
 import { TurnOnSteps } from './Start'
 import { card, heading, plural, primaryButton, secondaryButton, selectClass } from './ui'
+import { useNow, useWait } from './useWait'
 
 const CHECKS_IN_EVERY_S = 120
-
-/** Counts up each second while it's needed. */
-function useNow(on: boolean) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!on) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [on])
-  return now
-}
 
 function inAbout(seconds: number) {
   if (seconds > 75) return 'in about 2 minutes'
@@ -143,8 +132,7 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
   const mac = page.macs.find((item) => item.device_id === page.device_id) ?? null
   const scan = page.scan
   const scanning = scan?.state === 'waiting' || scan?.state === 'running'
-  const now = useNow(page.ask_again_in > 0)
-  const wait = Math.max(0, page.ask_again_in - Math.max(0, now - receivedAt) / 1000)
+  const wait = useWait(page, receivedAt)
   const problem = scan?.state === 'problem' ? scanProblem(scan.problem, words.yours) : null
   const canScan = mac !== null && mac.on && !scanning
 

@@ -1204,6 +1204,126 @@ describe('Network, with only a keyboard', { concurrency: 4 }, () => {
   }))
 })
 
+describe('Network, which device is this, step by step', { concurrency: 4 }, () => {
+  const START = 'Find out which is which, step by step'
+  const OFF = 'Unplug or turn off one device, then scan again'
+  const scan = (id: number, state = 'done', more = {}) => ({
+    id, state, problem: null, asked_at: new Date().toISOString(), started_at: null, finished_at: state === 'done' ? new Date().toISOString() : null,
+    found: null, new: null, this_is_home: false, by_itself: false, ...more,
+  })
+  /** Asking for a scan answers that it's waiting; `done` is what the page hears next. */
+  const asks = (site: Site, network: Network, id: number) => {
+    site.answers['POST /network/scans'] = { ...network, scan: scan(id, 'waiting'), ask_again_in: 300 }
+  }
+  const ends = (site: Site, network: Network, id: number, away: string[], more = {}) => {
+    site.answers['/network'] = {
+      ...network, scan: scan(id), last_done: scan(id), ask_again_in: 0,
+      devices: network.devices.map((item: Network) => ({ ...item, here: !away.includes(item.called) })), ...more,
+    }
+  }
+  const card = (page: Page) => page.run<string>(`document.getElementById('which-heading')?.closest('section').innerText ?? ''`)
+  const type = (page: Page, name: string) => page.run(`{
+    const field = document.getElementById('which-heading').closest('section').querySelector('input')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(name)})
+    field.dispatchEvent(new Event('input', { bubbles: true })) }`)
+
+  test('one went away: says which, and the name I give it is saved as mine', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.click(START)
+    await page.shows(OFF)
+    await page.until('focus on the step', async () => (await focused(page)) === 'which-heading')
+    assert.match(await card(page), /Not an alarm, a medical device, your router, a Wi-Fi extender or Study Mac/)
+    asks(site, network, 2)
+    await page.click('It’s off. Scan again')
+    await page.shows('Looking for what went away…')
+    assert.deepEqual(sentTo(site, 'POST /network/scans'), [{ this_is_home: false }])
+    ends(site, network, 2, ['Unknown device'])
+    await page.shows('This one went away')
+    await page.until('focus on the answer', async () => (await focused(page)) === 'which-heading')
+    assert.match(await card(page), /Unknown device/)
+    assert.match(await card(page), /probably the one you turned off/)
+    await type(page, '  Hall lamp ')
+    await page.click('It’s mine, save the name')
+    await page.shows('Saved as Hall lamp. You can turn it on again.')
+    assert.deepEqual(sentTo(site, 'PATCH /network/devices/5'), [{ name: 'Hall lamp' }])
+    assert.deepEqual(sentTo(site, 'POST /network/devices/answers'), [{ ids: [5], answer: 'mine' }])
+    assert.equal(await card(page), '')
+  }))
+
+  test('several went away: turn it on again, and the one that comes back is it', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.click(START)
+    asks(site, network, 2)
+    await page.click('It’s off. Scan again')
+    await page.shows('Looking for what went away…')
+    ends(site, network, 2, ['Unknown device', 'Den printer'])
+    await page.shows('2 devices went away')
+    assert.match(await card(page), /Den printer/)
+    await page.click('Next: turn it on again')
+    await page.shows('Now turn it on again')
+    asks(site, network, 3)
+    await page.click('It’s on. Scan again')
+    await page.shows('Looking for what came back…')
+    ends(site, network, 3, ['Unknown device'])
+    await page.shows('This one came back')
+    assert.match(await card(page), /Den printer/)
+    assert.doesNotMatch(await card(page), /Unknown device/)
+  }))
+
+  test('nothing went away, and a phone did: says so, never which phone', () => onNetwork((network) => {
+    Object.assign(device(network, 'Den printer'), { kind: 'phone', name: 'Their phone', called: 'Their phone' })
+  }, async (page, site, network) => {
+    await page.click(START)
+    asks(site, network, 2)
+    await page.click('It’s off. Scan again')
+    await page.shows('Looking for what went away…')
+    ends(site, network, 2, ['Their phone'])
+    await page.shows('Nothing we can point to went away')
+    assert.match(await card(page), /A phone, tablet, watch or computer went quiet too\. We don’t say which/)
+    assert.doesNotMatch(await card(page), /Their phone/)
+  }))
+
+  test('a scan that fails says so, and can be asked for again', () => onNetwork(() => {}, async (page, site, network) => {
+    await page.click(START)
+    asks(site, network, 2)
+    await page.click('It’s off. Scan again')
+    await page.shows('Looking for what went away…')
+    ends(site, network, 2, ['Unknown device'], { scan: scan(2, 'problem', { problem: 'no_answer' }), last_done: network.last_done })
+    await page.shows('That scan didn’t work')
+    assert.doesNotMatch(await card(page), /went away/)
+  }))
+
+  test('waits for the five minutes between scans, and says how long', () => onNetwork((network) => {
+    network.ask_again_in = 170
+  }, async (page, site) => {
+    await page.click(START)
+    await page.shows('You can scan again in 3 minutes. Leave it off until then.')
+    assert.equal(await page.run(`[...document.querySelectorAll('button')].find((item) => item.innerText === 'It’s off. Scan again').disabled`), true)
+    assert.deepEqual(sentTo(site, 'POST /network/scans'), [])
+  }))
+
+  test('a reload goes on where it was, stopping ends it, and no name is kept in the browser', () => onNetwork(() => {}, async (page) => {
+    await page.click(START)
+    await page.shows(OFF)
+    const kept = await page.run<string>(`sessionStorage.getItem('securityHub.network.which')`)
+    assert.deepEqual(Object.keys(JSON.parse(kept)).sort(), ['among', 'network', 'scan', 'stage', 'startedAt'])
+    await page.run('location.reload()')
+    await page.until('the app again', () => page.run(`Boolean(document.querySelector('aside')) && !document.getElementById('which-heading')`))
+    await page.click('Network', 'aside')
+    await page.shows(OFF)
+    await page.click('Stop looking')
+    await page.until('it closed', async () => (await card(page)) === '')
+    assert.equal(await page.run(`sessionStorage.getItem('securityHub.network.which')`), null)
+    await page.shows(START)
+  }))
+
+  test('only “not sure” ones left: it can start there', () => onNetwork((network) => {
+    for (const item of network.devices) if (!item.is_router && !item.computer) Object.assign(item, { answer: 'not_sure', ask: false })
+  }, async (page) => {
+    await page.shows('Not sure yet')
+    await page.click(START)
+    await page.shows(OFF)
+  }))
+})
+
 describe('Network, what an unknown device is', { concurrency: 4 }, () => {
   const how = 'How do I find out what an unknown device is?'
   const open = (page: Page) => page.run(`[...document.querySelectorAll('main summary')].find((item) => item.innerText === ${JSON.stringify(how)}).click()`)
