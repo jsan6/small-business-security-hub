@@ -23,7 +23,7 @@ router = APIRouter(
     dependencies=[Depends(require_owner)],
 )
 
-Category = Literal["auth", "user", "asset", "assessment", "risk", "remediation", "device", "domain", "backup", "audit", "email", "admin", "network"]
+Category = Literal["auth", "user", "asset", "assessment", "risk", "remediation", "device", "domain", "backup", "audit", "email", "admin", "network", "online_account"]
 
 EXPORT_LIMIT = 50_000
 

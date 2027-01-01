@@ -25,8 +25,8 @@ async function open(menu: string, check: (page: Page, site: Site) => Promise<voi
     site.stop()
   }
 }
-const PAGES = ['Overview', 'Asset Inventory', 'Devices', 'Domain check', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Audit Log', 'Account', 'Admin', 'Feedback']
-const FORMS = [['Asset Inventory', 'Add New Asset'], ['Asset Inventory', 'Add from a spreadsheet'], ['Risk Register', 'Add Risk'], ['Remediation', 'New Action'], ['Security Assessments', 'Custom Control']]
+const PAGES = ['Overview', 'Asset Inventory', 'Online accounts', 'Devices', 'Domain check', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Audit Log', 'Account', 'Admin', 'Feedback']
+const FORMS = [['Asset Inventory', 'Add New Asset'], ['Asset Inventory', 'Add from a spreadsheet'], ['Online accounts', 'Add an account'], ['Risk Register', 'Add Risk'], ['Remediation', 'New Action'], ['Security Assessments', 'Custom Control']]
 const focused = (page: Page) => page.run<string>(`(document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || document.activeElement.tagName).trim()`)
 
 describe('Everyone can use it', { concurrency: 4 }, () => {

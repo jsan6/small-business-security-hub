@@ -21,6 +21,7 @@ The full guide to running, using and developing Security Hub. For a short introd
 | Devices | ✅ `/devices`: pairing codes, device tokens, report upload (checked against the checker's format), rename, remove | ✅ Devices page: add a device with a one-time code, latest results and fixes per device, a warning when a device goes quiet. Any Mac or Windows PC can be added with one pasted command, which downloads the read-only checker from your Security Hub, checks it, pairs it and can schedule a daily report. Devices on an older checker are flagged, with a one-command update that keeps their pairing. The checker is in [`agent/`](../agent/README.md) for Macs and [`agent/windows/`](../agent/windows/README.md) for Windows PCs |
 | Phones and tablets (self-checked) | ✅ `/mobile-devices`: add, rename, reassign, remove, save a self-check | ✅ Devices page: a guided check for iPhone, iPad and Android, one setting at a time with the steps for each, labelled "Self-checked". See [Phones and tablets](#phones-and-tablets) |
 | Domain check: email spoofing protection, HTTPS, security headers and exposed files, scored 0–100 | ✅ `/domains`: add, verify with a DNS TXT record, basic and full checks, history (any member can read; owners act), and open doors on a server you proved is yours (owners only) | ✅ Domain check page: results grouped by severity with the fix for each, a verification panel, score over time as a chart and a table, and a certificate expiry warning. See [Domain check](#domain-check) |
+| Online accounts: which ones matter, and one next step for each | ✅ `/online-accounts`: add, change, remove (your own; owners everyone's) | ✅ Online accounts page |
 | Network: what's connected, whether you recognize it, and one next step for each device | ✅ `/network`: turn on and off, scans, devices, people, answers, score, door checks (owners only) | ✅ Network page, right under Overview: a first scan from your Mac, "Do you recognize this device?", steps for what isn't yours, checklists by type, a score and door checks. See [Network](#network) |
 | Reminders | ✅ `GET /reminders`, dismiss, snooze, restore (per person) | ✅ Header bell: count badge and a panel with links, Snooze a week, Dismiss, Undo |
 | Weekly email summary (opt-in, per person) | ✅ `/email`: settings, preview, test send, unsubscribe; sent by the server's hourly job | ✅ Account page: on/off, time zone, preview, send a test. See [Weekly email summary](#weekly-email-summary) |
@@ -580,6 +581,19 @@ Phones and tablets can't run the checker (iOS doesn't let an app read these sett
 - **Score:** self-checked answers count in the Devices part at half the weight of a checker's result, and only while the latest check is under 180 days old (see [How the security score works](#how-the-security-score-works)).
 - **Reminders:** "Phone to fix" when the latest check has items not done (urgent when the screen lock or updates are missing), and "Re-check a phone" when it's never been checked or the last check is over 90 days old. Both go to the phone's owner and to workspace owners.
 - The newest 20 checks are kept per phone. Adding, checking, renaming and removing are recorded in the audit log under Devices.
+
+## Online accounts
+
+A list of the online accounts that matter (email, bank, phone company and so on), with one next step for each. It starts with the three that open the others.
+
+- **What you say about one:** its kind, your name for it, optionally the email address it uses and whose it is, how much it would hurt to lose it, whether two-step sign-in is on and which kind, and whether its recovery details work and its recovery codes are saved.
+- **Never a password, PIN, recovery code or security answer.** There's no box for one, and the server refuses any field it doesn't know. Someone could still type one as an account's name, which is why the form says not to.
+- **What comes first:** accounts without two-step sign-in, then those not checked yet, the most important on top. "Not checked yet" is never shown as "off".
+- **Who sees it:** everyone sees their own. Owners see the whole list, and the page tells everyone so. If someone leaves, their accounts stay on the owners' list as nobody's.
+- **How it's kept:** everything that says something about an account is encrypted. The audit log says that one was added, changed or removed, never which.
+- **What it can't do:** Security Hub never signs in to an account and can't check your answers. After a year it asks you to look again.
+
+Up to 300 accounts for each workspace. The steps are in `frontend/src/data/onlineAccounts.ts`; they link only to Apple's, Google's and Microsoft's own help pages.
 
 ## Domain check
 
