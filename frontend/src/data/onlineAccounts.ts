@@ -129,3 +129,30 @@ const urgency = (account: Shown & { importance: string }) =>
 /** What needs you most first: no two-step sign-in, on what matters most. */
 export const byUrgency = <Item extends Shown & { importance: string; name: string | null; id: number }>(accounts: Item[]): Item[] =>
   [...accounts].sort((a, b) => urgency(a) - urgency(b) || (a.name ?? '').localeCompare(b.name ?? '') || a.id - b.id)
+
+// ----------------------------------------- for "I think I got hacked" (data/badDay.ts)
+
+/** Which of its choices each kind belongs to. */
+export const BAD_DAY_ACCOUNT: Record<string, string> = {
+  email: 'email', passwords: 'other', apple: 'apple', google: 'google', microsoft: 'microsoft', bank: 'bank', carrier: 'phone',
+  social: 'other', shopping: 'other', work: 'other', other: 'other',
+}
+
+interface Listed { kind: string; name: string | null; importance: string; two_step: string; unreadable: boolean }
+const NAMES_SHOWN = 3
+
+/** "On your list: My bank, Our savings", or nothing. */
+export function namesFor(choice: string, accounts: Listed[]): string | undefined {
+  const names = accounts.filter((account) => !account.unreadable && BAD_DAY_ACCOUNT[account.kind] === choice).map((account) => account.name)
+  if (!names.length) return undefined
+  const more = names.length - NAMES_SHOWN
+  return `On your list: ${names.slice(0, NAMES_SHOWN).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+}
+
+const MONEY_FIRST = ['bank', 'shopping']
+/** The accounts to go through after a break-in: money first, then by importance, and those without two-step sign-in before others. */
+export const toLookAt = <Item extends Listed>(accounts: Item[]): Item[] => {
+  const rank = (account: Item) => (MONEY_FIRST.includes(account.kind) ? MONEY_FIRST.indexOf(account.kind) * 10 : 20)
+    + (WEIGHT[account.importance] ?? 1) * 2 + (account.two_step === 'no' ? 0 : 1)
+  return accounts.filter((account) => !account.unreadable).sort((a, b) => rank(a) - rank(b))
+}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import { apiErrorMessage, BAD_DAY_PATH, forgetBadDay, getBadDay, getWhoKnows, saveBadDay, type BadDayProgress, type User, type WhoKnows } from '../../services/api'
 import type { Answers } from '../../data/badDay'
+import { namesFor, toLookAt } from '../../data/onlineAccounts'
+import { getOnlineAccounts, type OnlineAccount } from '../../services/onlineAccounts'
 import { useLoading } from '../../utils/useLoading'
 import { ChangePasswordForm } from '../auth/AuthScreens'
 import LoadError from '../LoadError'
@@ -78,6 +80,23 @@ function WhoWillKnow({ who, tell, onTell }: { who: WhoKnows; tell: boolean | nul
   )
 }
 
+/** From their Online accounts: which ones to go through, the most important first. */
+function FromTheList({ accounts }: { accounts: OnlineAccount[] }) {
+  const list = toLookAt(accounts)
+  if (!list.length) return null
+  return (
+    <div className="rounded-xl border border-slate-700 bg-slate-900/70 p-5">
+      <h2 className="font-semibold text-white">From your Online accounts</h2>
+      <ul className="mt-2 list-disc space-y-1 pl-5 wrap-anywhere">
+        {list.map((account) => (
+          <li key={account.id}>{account.name}{account.two_step === 'no' && <span className="text-amber-200"> (no two-step sign-in)</span>}</li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm text-slate-300">Only what you listed yourself. There may be others.</p>
+    </div>
+  )
+}
+
 const LINK = 'min-h-11 text-left text-cyan-300 underline-offset-2 hover:underline disabled:opacity-60'
 
 function asProgress(saved: BadDayProgress | null): Progress | undefined {
@@ -149,6 +168,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
   const [round, setRound] = useState(0)
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
+  const [accounts, setAccounts] = useState<OnlineAccount[]>([])
   const saving = useSaving(tell, setSaved)
   const loading = useLoading('We couldn’t check whether you started this before.')
   const { attempt, loaded, failed } = loading
@@ -167,6 +187,18 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
       current = false
     }
   }, [attempt, loaded, failed])
+
+  // A help, not a need: without it the questions and steps are the same.
+  useEffect(() => {
+    let current = true
+    getOnlineAccounts().then((page) => {
+      // An owner gets everyone's. This is about their own, and the ones that are nobody's in particular.
+      if (current) setAccounts(page.accounts.filter((account) => account.user_id === user.id || account.user_id === null))
+    }, () => {})
+    return () => {
+      current = false
+    }
+  }, [user.id])
 
   async function forget() {
     setError('')
@@ -194,6 +226,9 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
         return <RecentSignIns />
       case 'hub-two-step':
         return <TwoStepHere user={user} onUserChange={onUserChange} />
+      case 'email-others':
+      case 'code-same':
+        return <FromTheList accounts={accounts} />
       default:
         return null
     }
@@ -250,6 +285,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
       ) : (
         <BadDay key={round} here={{
             action,
+            onList: (account) => namesFor(account, accounts),
             start: <NoticedList />,
             beforeStart: <WhoWillKnow who={who} tell={tell} onTell={setTell} />,
             canStart: who.choice !== 'ask' || tell !== null,
