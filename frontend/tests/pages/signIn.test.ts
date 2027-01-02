@@ -217,8 +217,9 @@ describe('A new account', { concurrency: 4 }, () => {
     await type(page, 'Password', password)
     await type(page, 'Confirm password', password)
   }
-  // The country is a guess from the browser's language, which is US English here.
-  const SENT = { name: 'Sam Example', email: 'sam@example.com', password: PASSWORD, country: 'US' }
+  const SENT = { name: 'Sam Example', email: 'sam@example.com', password: PASSWORD }
+  // A new workspace is asked for its country. It starts as a guess from the browser's language, US English here.
+  const NEW_WORKSPACE = { ...SENT, country: 'US' }
 
   test('the first one: who it’s for has to be chosen, and the password long enough', () => visit((site) => {
     site.answers['/auth/status'] = { ...site.answers['/auth/status'], setup_required: true }
@@ -233,8 +234,9 @@ describe('A new account', { concurrency: 4 }, () => {
     assert.deepEqual(site.sent, [])
     await details(page)
     await page.click('Create account')
+    await page.click('Skip, and look around')
     await inside(page)
-    assert.deepEqual(what(site, 'POST /auth/setup'), [{ ...SENT, profile: 'personal' }])
+    assert.deepEqual(what(site, 'POST /auth/setup'), [{ ...NEW_WORKSPACE, profile: 'personal' }])
   }))
 
   test('a code by email is only promised where email can be sent', async () => {
@@ -261,6 +263,7 @@ describe('A new account', { concurrency: 4 }, () => {
     await page.shows('Kim invited you to join as a member.')
     await details(page)
     await page.click('Create account and join')
+    await page.click('Skip, and look around')
     await inside(page)
     assert.deepEqual(what(site, 'POST /invites/accept'), [{ token: 'made+up/token', ...SENT }])
     await keptNowhere(site, page, 'made')
@@ -295,8 +298,9 @@ describe('A new account', { concurrency: 4 }, () => {
     await details(page)
     await page.run("document.querySelector('input[value=business]').click()")
     await page.click('Create account')
+    await page.click('Skip, and look around')
     await inside(page)
-    assert.deepEqual(what(site, 'POST /auth/signup'), [{ ...SENT, profile: 'business', signup_token: 'made-up-token' }])
+    assert.deepEqual(what(site, 'POST /auth/signup'), [{ ...NEW_WORKSPACE, profile: 'business', signup_token: 'made-up-token' }])
     await keptNowhere(site, page, 'made-up-token')
   }, '#signup=made-up-token'))
 })
