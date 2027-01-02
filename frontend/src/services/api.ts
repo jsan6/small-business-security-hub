@@ -77,6 +77,8 @@ export interface AuthStatus {
   signup_open: boolean
   // closed, invite (only with a sign-up link from the admin) or open.
   signup_mode: SignupMode
+  /** This server shows the demo at /demo. */
+  demo?: boolean
   /** Whether "Forgot your password?" can email a code. */
   reset_by_email: EmailDelivery
   user: User | null
@@ -1745,3 +1747,5 @@ export const HELP_PATH = '/help'
 export const BAD_DAY_PATH = '/hacked'
 export const CHECK_PATH = '/check'
 export const TRUST_PATH = '/trust'
+/** Only there when the server's owner switched it on (AuthStatus.demo). */
+export const DEMO_PATH = '/demo'

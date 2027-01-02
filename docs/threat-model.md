@@ -41,6 +41,7 @@ We don't have passwords, PINs or recovery codes of anyone's other accounts. Ther
 | Acting through your browser from another website | Every change needs a header that other websites can't send, and the session cookie doesn't go along with their hidden requests |
 | Filling the server | Request size limit of 2 MB before anything is read |
 | Putting a script into a page | Text is shown as text everywhere. The content policy only allows our own script files |
+| Getting to real data through the demo (`/demo`, off unless it's switched on) | There's no way from one to the other. The demo's answers come with the page, it asks the server nothing, and it can't read or write what the browser keeps for the real app. Tests watch every request it makes |
 
 ### 2. Someone who reads your email, or has your password
 

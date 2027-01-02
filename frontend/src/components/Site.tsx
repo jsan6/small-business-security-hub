@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
 import type { Carried } from '../data/freeCheck'
-import { BAD_DAY_PATH, CHECK_PATH, HELP_PATH, TRUST_PATH } from '../services/api'
-import { BadDayPage, FreeCheck, HelpPage, TrustPage } from '../utils/parts'
+import { BAD_DAY_PATH, CHECK_PATH, DEMO_PATH, HELP_PATH, TRUST_PATH } from '../services/api'
+import { BadDayPage, DemoPage, FreeCheck, HelpPage, TrustPage } from '../utils/parts'
 import AuthGate, { WholePage } from './auth/AuthGate'
 
 /** What this address shows. All but the last are outside AuthGate, so they work without an account. */
@@ -17,6 +17,8 @@ export default function Site() {
       return <WholePage><HelpPage /></WholePage>
     case TRUST_PATH:
       return <WholePage><TrustPage /></WholePage>
+    case DEMO_PATH:
+      return <WholePage><DemoPage /></WholePage>
     case CHECK_PATH:
       return <WholePage><FreeCheck onCreateAccount={(carried) => {
         window.history.pushState(null, '', '/')

@@ -7,6 +7,7 @@ import {
   apiErrorMessage,
   BAD_DAY_PATH,
   CHECK_PATH,
+  DEMO_PATH,
   changePassword,
   checkInvite,
   checkSignupLink,
@@ -276,11 +277,14 @@ export function SetupScreen({
 
 export function LoginScreen({
   notice,
+  demo = false,
   onDone,
   onSignUp,
   onForgot,
 }: {
   notice?: string
+  /** This server shows the demo. */
+  demo?: boolean
   onDone: (user: User) => void
   onSignUp?: () => void
   /** With what's in the email box so far. */
@@ -432,6 +436,7 @@ export function LoginScreen({
           Just curious how you’re doing?{' '}
           <a href={CHECK_PATH} className="font-medium text-link underline-offset-2 hover:underline">Take the 2-minute check</a>
           <br />
+          {demo && <>Want to look around first?{' '}<a href={DEMO_PATH} className="font-medium text-link underline-offset-2 hover:underline">See the demo</a><br /></>}
           Think you’ve been hacked?{' '}
           <a href={BAD_DAY_PATH} className="font-medium text-link underline-offset-2 hover:underline">
             Start here
