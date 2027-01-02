@@ -12,13 +12,17 @@ after(() => browser?.stop())
 
 const PAGES = ['Overview', 'Things you own', 'Checklist', 'Risks', 'To do', 'Device checks', 'Online accounts'] as const
 /** What would change something, by its words or what a screen reader says. */
-const CHANGES = /^(add|new task|edit|delete|remove|rename|change |answer$|update$|make a task|just bought|check now|check again|start the check-up|done$|ask )/i
+const CHANGES = /^(add|new task|edit|delete|remove|rename|change |answer$|update$|make a task$|just bought|check now|check again|start the check-up|done$|ask )/i
 
-async function as(role: string, check: (page: Page, site: Site) => Promise<void>, { profile = 'personal', phone = 0 } = {}) {
+async function as(role: string, check: (page: Page, site: Site) => Promise<void>, { profile = 'personal', phone = 0, empty = false } = {}) {
   const site = await startSite()
   Object.assign(site.answers['/auth/status'].user, { role, is_admin: false })
   site.answers['/workspace'].profile = profile
   for (const device of site.answers['/mobile-devices']) device.can_manage = role !== 'viewer'
+  // A gap with no plan yet, so the To do page suggests a task for it.
+  const [risk] = site.answers['/risks']
+  site.answers['/risks'].push({ ...risk, id: 2, title: 'Nobody has a spare key' })
+  if (empty) site.answers['/overview'] = { ...site.answers['/overview'], score: null, up: null, history: [] }
   if (role !== 'owner') for (const closed of ['/users', '/invites', '/network', '/backups', '/audit', '/sign-ins']) site.failing.set(closed, { status: 403, detail: 'Only an owner can do this' })
   const page = await browser.newPage()
   try {
@@ -54,12 +58,19 @@ describe('Someone who only looks', { concurrency: 4 }, () => {
     }, { profile }))
 
     test(`${profile}: a member still has them`, () => as('member', async (page) => {
+      await go(page, 'To do')
+      assert.ok((await changing(page)).includes('Make a task'))
       for (const name of PAGES.filter((one) => one !== 'Device checks')) {
         await go(page, name)
         assert.notDeepEqual(await changing(page), [], name)
       }
     }, { profile }))
   }
+
+  test('before there’s a score, they aren’t told to go and get one', () => as('viewer', async (page) => {
+    await page.shows('It starts with the first answer on the checklist.')
+    assert.doesNotMatch(await page.text(), /Answer one question|Start the checklist|Lay your first stone/)
+  }, { empty: true }))
 
   test('they can read a task’s status, and the menu says who they are', () => as('viewer', async (page, site) => {
     await go(page, 'To do')

@@ -73,8 +73,9 @@ def _authenticated_user(
 
 # A viewer looks, and changes nothing. That's decided here, before any route runs, so a new
 # route is closed to them until it's listed. These are only about themselves: their own sign-in,
-# reminders, guides, emails, watched addresses and "I think I got hacked", and telling us something.
-VIEWER_MAY_CHANGE = ("/auth", "/account", "/reminders", "/guides", "/email", "/breach-watch", "/bad-day", "/feedback", "/usage",
+# reminders, guides, emails, watched addresses and "I think I got hacked", helping
+# another home, and telling us something.
+VIEWER_MAY_CHANGE = ("/auth", "/account", "/reminders", "/guides", "/helping", "/email", "/breach-watch", "/bad-day", "/feedback", "/usage",
                      "/admin")  # has a guard of its own, and nothing of this workspace
 ONLY_LOOKS = "You can look at everything here, but not change it. Ask an owner if something should change."
 

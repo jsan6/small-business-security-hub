@@ -108,6 +108,7 @@ def test_a_member_is_refused_what_owners_and_admins_do(server):  # noqa: F811
 # so it's closed to them. Adding one is a decision: does it change anything that others see?
 VIEWERS_TOO = {
     "DELETE /auth/email/change", "DELETE /bad-day", "DELETE /breach-watch/code", "DELETE /breach-watch/{watch_id}", "DELETE /guides/{guide}",
+    "DELETE /helping/{link_id}", "POST /helping",  # another home, never this one
     "PATCH /auth/me", "PATCH /breach-watch/{watch_id}", "POST /account/export", "POST /account/leave", "POST /auth/email/change",
     "POST /auth/email/change/confirm", "POST /auth/email/confirm", "POST /auth/email/send-code", "POST /auth/sign-out-others",
     "POST /auth/two-step/disable", "POST /auth/two-step/enable", "POST /auth/two-step/recovery-codes", "POST /auth/two-step/start",

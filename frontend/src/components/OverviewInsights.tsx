@@ -159,21 +159,22 @@ function ScoreTile({
   history: OverviewData['history']
   onNavigate: (page: Page) => void
 }) {
+  const { canChange } = useWorkspace()
   if (!score) {
     return (
       <section aria-labelledby="score-heading" className={card}>
         <h2 id="score-heading" className="font-semibold text-ink">Security score</h2>
         <p className="mt-4 text-sm leading-6 text-body">
-          No score yet. Answer one question on the checklist and Security Hub will score how well the
-          {' '}basics are covered, and track it over time.
+          {canChange ? <>No score yet. Answer one question on the checklist and Security Hub will score how well the
+          {' '}basics are covered, and track it over time.</> : 'No score yet. It starts with the first answer on the checklist.'}
         </p>
-        <button
+        {canChange && <button
           type="button"
           onClick={() => onNavigate('Security Assessments')}
           className="btn btn-main mt-5"
         >
           Start the checklist <ArrowRight size={16} aria-hidden="true" />
-        </button>
+        </button>}
       </section>
     )
   }
@@ -874,7 +875,7 @@ export default function OverviewInsights({
             {result && (score
               ? <>Security score <strong className="ml-1 text-lg text-ink">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}.{result.overview.up && result.overview.up.things.length > 0
                 && <span className="text-quiet"> {result.overview.up.things.length === 1 ? 'One thing' : `${result.overview.up.things.length} things`} would bring it to {result.overview.up.score}.</span>}</>
-              : `No security score yet. Answer one question on the checklist to get one.`)}
+              : `No security score yet.${canChange ? ' Answer one question on the checklist to get one.' : ''}`)}
             {!result && 'Your security score couldn’t be loaded'}
           </span>
           <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-link group-hover:underline">
