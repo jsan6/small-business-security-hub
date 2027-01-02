@@ -49,7 +49,7 @@ OWNERS = {
     "POST /network/people", "PATCH /network/people/{number}", "DELETE /network/people/{number}",
     "GET /helpers", "POST /helpers", "POST /helpers/{link_id}/confirm", "DELETE /helpers/{link_id}",
     "GET /questionnaire", "GET /leaving", "POST /leaving", "PATCH /leaving/{number}", "DELETE /leaving/{number}",
-    "GET /calendar", "POST /calendar", "PATCH /calendar/{key}", "DELETE /calendar",
+    "GET /calendar", "POST /calendar", "PATCH /calendar/{key}", "DELETE /calendar", "GET /usage/pages",
 }
 ADMINS = {
     "GET /admin/overview", "GET /admin/usage", "GET /admin/signup-links", "POST /admin/signup-links",

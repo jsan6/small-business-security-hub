@@ -40,7 +40,7 @@ def setup_payload(**extra):
 def test_setup_for_personal_use(fresh_client):
     response = fresh_client.post("/auth/setup", json=setup_payload(profile="personal"))
     assert response.status_code == 201, response.text
-    assert fresh_client.get("/workspace").json() == {"profile": "personal", "name": None, "country": None}
+    assert fresh_client.get("/workspace").json() == {"profile": "personal", "name": None, "country": None, "count_pages": True}
 
     event = fresh_client.get("/audit", params={"category": "auth"}).json()["items"][0]
     assert event["action"] == "auth.setup"
@@ -63,14 +63,14 @@ def test_installs_from_before_the_setting_are_business(fresh_client):
         db.query(models.WorkspaceSettings).delete()
     db.commit()
     db.close()
-    assert fresh_client.get("/workspace").json() == {"profile": "business", "name": None, "country": None}
+    assert fresh_client.get("/workspace").json() == {"profile": "business", "name": None, "country": None, "count_pages": True}
 
 
 def test_owner_updates_workspace(client):
     try:
         response = client.patch("/workspace", json={"profile": "personal", "name": "  Rivera household  "})
         assert response.status_code == 200, response.text
-        assert response.json() == {"profile": "personal", "name": "Rivera household", "country": None}
+        assert response.json() == {"profile": "personal", "name": "Rivera household", "country": None, "count_pages": True}
 
         event = client.get("/audit", params={"q": "workspace settings"}).json()["items"][0]
         assert event["action"] == "workspace.update"

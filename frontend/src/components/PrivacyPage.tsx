@@ -180,6 +180,12 @@ function rows(facts: PrivacyFacts): Row[] {
       kept: UNTIL_DELETED,
     },
     {
+      what: 'How often pages are opened',
+      holds: 'The page’s name, the week, and how many times. Not who opened it. “I think I got hacked” and the guides are never counted. Only the owners of your workspace see it.',
+      why: 'So an owner sees what gets used at home or at work.',
+      kept: '13 weeks, or until an owner switches it off',
+    },
+    {
       what: 'Email settings',
       holds: 'Whether you want emails, and how often.',
       why: 'To send only the emails you asked for.',

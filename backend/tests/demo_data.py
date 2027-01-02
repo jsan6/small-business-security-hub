@@ -38,7 +38,7 @@ RECORDED = [
     "/devices", "/mobile-devices", "/mobile-devices/checks", "/domains", "/online-accounts", "/network", "/guides", "/calendar", "/leaving",
     "/helpers", "/helping", "/breach-watch", "/users", "/invites", "/sign-ins", "/audit", "/wrapped?month=2026-12", "/questionnaire", "/bad-day",
     "/bad-day/noticed", "/bad-day/who-knows", "/auth/two-step", "/auth/email", "/auth/sign-ins", "/auth/password-warning", "/email/settings",
-    "/workspace/deletion",
+    "/workspace/deletion", "/usage/pages",
 ]
 
 

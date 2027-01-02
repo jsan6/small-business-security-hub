@@ -14,6 +14,7 @@ export interface Workspace {
   name: string | null
   /** Two letters, or null when nobody said (utils/country.ts). */
   country: string | null
+  count_pages?: boolean
 }
 
 export interface Wording {

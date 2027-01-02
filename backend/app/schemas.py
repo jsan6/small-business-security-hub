@@ -761,6 +761,8 @@ class WorkspaceRead(BaseModel):
     profile: Literal["personal", "business"]
     name: str | None
     country: str | None
+    # Count how often pages are used, for the owners (see usage.py).
+    count_pages: bool
 
 
 class WorkspaceUpdate(BaseModel):
@@ -769,6 +771,7 @@ class WorkspaceUpdate(BaseModel):
     profile: Literal["personal", "business"] | None = None
     name: str | None = Field(default=None, max_length=120)
     country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
+    count_pages: bool | None = None
 
 
 # -----------------------------------------

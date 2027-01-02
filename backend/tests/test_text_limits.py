@@ -32,7 +32,7 @@ STORED_IN = {
     "MobileCheckCreate": models.MobileCheck,
     "EmailSettingsUpdate": models.EmailPreference,
     "FeedbackCreate": models.Feedback, "FeedbackUpdate": models.Feedback,
-    "UsageCreate": models.UsageEvent,
+    "UsageCreate": models.UsageEvent, "PageUsed": models.PageCount,
 }
 
 # Fields kept somewhere other than the table above.

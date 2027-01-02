@@ -10,7 +10,7 @@ Security Hub helps you protect your accounts, phones and computers, one step at 
 4. Press **Check this iPhone**, or **Check this Mac**, and follow the steps.
 5. You see what's fine, and what to fix first.
 
-After that, come back when you have ten minutes, and do the next step. That's all there is to it.
+After that, come back when you have ten minutes, and do the next step.
 
 ## Good to know
 
@@ -20,3 +20,4 @@ After that, come back when you have ten minutes, and do the next step. That's al
 - Think someone got in? Press **I think I got hacked**, in the menu. It works without signing in, too.
 - Not ready for an account? The **2-minute check** on the sign-in page asks eight questions. Your answers never leave your device.
 - Who can read what you write here? **What we can see**, at the bottom of every page, says it in a few minutes.
+- Something confusing? Press **Tell us**, at the bottom of every page.

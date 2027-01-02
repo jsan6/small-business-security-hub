@@ -6,7 +6,7 @@ Queries here only see the current workspace's row (see tenancy.py).
 from typing import Literal
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import models, schemas
@@ -21,7 +21,7 @@ DEFAULT_PROFILE: Profile = "business"
 def current(db: Session) -> models.WorkspaceSettings:
     """The saved settings, or unsaved defaults if there are none yet."""
     return db.scalar(select(models.WorkspaceSettings)) or models.WorkspaceSettings(
-        profile=DEFAULT_PROFILE, name=None
+        profile=DEFAULT_PROFILE, name=None, count_pages=True
     )
 
 
@@ -63,6 +63,10 @@ def update_workspace(
         settings.name = (values["name"] or "").strip() or None
     if "country" in values:
         settings.country = values["country"]
+    if values.get("count_pages") is not None:
+        settings.count_pages = values["count_pages"]
+        if not settings.count_pages:
+            db.execute(delete(models.PageCount))
 
     audit.updated("workspace", settings, before)
     db.commit()

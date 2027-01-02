@@ -31,6 +31,7 @@ The public page is at **`/privacy`** (no sign-in needed), linked from the sign-i
 | Domain scans | Results of each domain check (**encrypted**) | **No limit yet** |
 | Score snapshots | Score and its parts at each change | **No limit yet** |
 | Usage events | Event name, workspace, time (no person) | **No limit yet** |
+| How often pages are used (`page_counts`) | The name of a page or button from a fixed list, the week, and how many times. Not who, and nothing typed. "I think I got hacked" and the guides are never counted. Only the workspace's owners see it, not the admin | **13 weeks**, or at once when an owner switches it off |
 | Invites, pairing codes, sign-up links | Hashes, invited email, who created them | Usable for 14 days (sign-up links), 7 days (invites) or 15 minutes (pairing codes); **the expired rows are kept with no limit yet** |
 | Feedback | Message, page, account type, sender | Until the admin deletes it, or the sender's account is deleted |
 | Network page: devices found | Each one's hardware address, addresses on the network, names, maker, model, and what it announced (**encrypted**). Its type, your answer, which member it belongs to and when it was seen stay readable | Removed after **90 days** without being seen, or when you turn scanning off |
