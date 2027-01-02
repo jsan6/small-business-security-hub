@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from . import email_codes, email_sender, known_browsers, login_events, models, pwned_passwords, schemas, signup_links, two_step
 from .audit import Audit, request_audit, request_details, snapshot
+from .demo import demo_on
 from .database import FIRST_ACCOUNT, WORKSPACE_OWNERS, get_db, one_at_a_time
 from .security import (
     LoginLimiter,
@@ -240,6 +241,7 @@ def auth_status(
         "setup_required": has_users == 0,
         "signup_open": signup_mode == "open",
         "signup_mode": signup_mode,
+        "demo": demo_on(),
         "reset_by_email": email_sender.delivery(),
         "user": user if user is not None and user.is_active else None,
     }

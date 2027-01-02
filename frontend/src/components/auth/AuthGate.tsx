@@ -74,6 +74,7 @@ export default function AuthGate({ joining = false, carried = null }: {
   const [firstDevice, setFirstDevice] = useState<DeviceStart>()
   // A shared server lets anyone create their own workspace.
   const [signupOpen, setSignupOpen] = useState(false)
+  const [demo, setDemo] = useState(false)
   const [resetByEmail, setResetByEmail] = useState<EmailDelivery>('unavailable')
   // Opened from an invite link (…#invite=token).
   const [inviteToken, setInviteToken] = useState(() => inviteTokenFromLocation())
@@ -108,6 +109,7 @@ export default function AuthGate({ joining = false, carried = null }: {
       .then((status) => {
         if (ignore) return
         setSignupOpen(status.signup_open)
+        setDemo(Boolean(status.demo))
         setResetByEmail(status.reset_by_email)
         if (status.setup_required) setState({ phase: 'setup' })
         else if (status.user) setState({ phase: 'signed-in', user: status.user })
@@ -259,6 +261,7 @@ export default function AuthGate({ joining = false, carried = null }: {
         <LoginScreen
           notice={state.notice}
           onDone={signedIn}
+          demo={demo}
           onSignUp={signupOpen ? () => setState({ phase: 'signup' }) : undefined}
           onForgot={(email) => setState({ phase: 'forgot', email })}
         />

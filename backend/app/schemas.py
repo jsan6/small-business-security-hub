@@ -286,6 +286,8 @@ class AuthStatus(BaseModel):
     signup_open: bool = False
     # closed, invite (only with a sign-up link) or open. See signup_links.py.
     signup_mode: Literal["closed", "invite", "open"] = "closed"
+    # This server shows the demo at /demo (SECURITY_HUB_DEMO=1).
+    demo: bool = False
     # Whether "Forgot your password?" can email a code. "caught": kept on the computer that runs this.
     reset_by_email: Literal["sent", "caught", "unavailable"] = "unavailable"
     user: MeRead | None
