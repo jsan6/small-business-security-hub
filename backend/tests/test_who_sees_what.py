@@ -90,6 +90,7 @@ def table(places):  # noqa: F811
     """The table, as the server makes it."""
     home, other = as_home(places("a")), as_home(places("b"), "Helper house")
     clients = {"Owner": home.owner, "Member": home.member()}
+    viewer = home.viewer()
     made = {}
     for name, row in ROWS.items():
         for who, client in clients.items():
@@ -136,6 +137,25 @@ def table(places):  # noqa: F811
             else:
                 change = how_much(changes(client, name, row, who), changes(client, name, row, someone_else))
             result[name][who.lower()] = {"see": see, "change": change}
+        # The viewer: as much as a member sees of other people's things, and changes none of it.
+        if name == "private":
+            assert not sees(viewer, row, "Owner") and not sees(viewer, row, "Member")
+            assert viewer.request(*row.add[:2], json=filled(row.add[2], "Member")).status_code == 200, "their own"
+            assert filled(row.mark, "Member") in viewer.get(row.reads[0]).text
+            result[name]["viewer"] = {"see": "own", "change": "own"}
+        else:
+            look_at = [sees(viewer, row, whose) for whose in clients]
+            assert len(set(look_at)) == 1, name
+            assert row.change is None or not any(changes(viewer, name, row, whose) for whose in clients), name
+            assert row.add is None or viewer.request(*row.add[:2], json=filled(row.add[2], "Member")).status_code == 403, name
+            result[name]["viewer"] = {"see": "all" if look_at[0] else "none", "change": "none"}
+            if name == "accounts":  # one an owner put on the list for them
+                me = viewer.get("/auth/status").json()["user"]["id"]
+                theirs = home.owner.post("/online-accounts", json={"kind": "bank", "name": "Viewer bank", "user_id": me})
+                assert theirs.status_code in (200, 201), theirs.text
+                assert "Viewer bank" in viewer.get("/online-accounts").text
+                assert viewer.patch(f"/online-accounts/{theirs.json()['id']}", json={"name": "Mine"}).status_code == 403
+                result[name]["viewer"]["see"] = "own"
         # The helper: what the look shows, and nothing by any other way.
         helper = other.owner
         for whose in clients:

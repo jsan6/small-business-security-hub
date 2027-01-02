@@ -59,6 +59,7 @@ They can still read everything that you can, and change records, until the sessi
 
 ### 4. Someone in your workspace
 
+- A **viewer** can look at what a member sees and change nothing but their own sign-in and settings. That's decided in one place before any route runs ([backend/app/auth.py](../backend/app/auth.py), `VIEWER_MAY_CHANGE`), so a new route is closed to them until someone lists it. It limits changes, not reading.
 - Members can't reach backups, the audit log, the network, other people's accounts or domain changes. [A test](../backend/tests/test_who_may_call.py) calls every route without signing in and as a member, and a new route fails it until someone decides who may use it.
 - [Another test](../backend/tests/test_who_sees_what.py) holds the "Who can see what" page to what the server really sends.
 - Owners can't see who started "I think I got hacked" at home unless that person chose it, and never the answers. Guides and watched addresses are private too. They aren't in the workspace's download.

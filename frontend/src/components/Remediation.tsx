@@ -208,6 +208,14 @@ function StatusSelect({
   action: RemediationAction
   onChange: (status: RemediationStatus) => void
 }) {
+  const { canChange } = useWorkspace()
+  if (!canChange) {
+    return (
+      <span className={`whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-medium ${STATUS_STYLES[action.status]}`}>
+        {STATUS_OPTIONS.find((option) => option.value === action.status)?.label}
+      </span>
+    )
+  }
   return (
     <select
       value={action.status}
@@ -225,7 +233,8 @@ function StatusSelect({
 }
 
 function EditButton({ onClick }: { onClick: () => void }) {
-  return (
+  const { canChange } = useWorkspace()
+  return canChange && (
     <button
       onClick={onClick}
       title="Edit task"
@@ -598,7 +607,7 @@ export default function Remediation() {
     }
   }, [attempt, loaded, failed])
 
-  const { profile, catalog: workspaceCatalog, say } = useWorkspace()
+  const { profile, catalog: workspaceCatalog, say, canChange } = useWorkspace()
   const latest = useMemo(() => latestForProfile(assessments, profile), [assessments, profile])
 
   const risksById = useMemo(
@@ -811,7 +820,7 @@ export default function Remediation() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <PageHeader title="To do" actions={loading.ready && (
+      <PageHeader title="To do" actions={loading.ready && canChange && (
           <button
             onClick={() => setEditing({ mode: 'new', initial: emptyForm })}
             className="btn btn-main"
@@ -885,7 +894,7 @@ export default function Remediation() {
                   </p>
                 </div>
 
-                <button
+                {canChange && <button
                   onClick={() =>
                     setEditing({ mode: 'new', initial: suggestion.initial })
                   }
@@ -893,7 +902,7 @@ export default function Remediation() {
                 >
                   <Plus size={15} />
                   Make a task
-                </button>
+                </button>}
               </li>
             ))}
           </ul>
@@ -971,7 +980,7 @@ export default function Remediation() {
             <EmptyState
               icon={Wrench}
               title="No tasks yet"
-              action={<button type="button" onClick={() => setEditing({ mode: 'new', initial: emptyForm })} className="btn btn-quiet">Add the first task</button>}
+              action={canChange && <button type="button" onClick={() => setEditing({ mode: 'new', initial: emptyForm })} className="btn btn-quiet">Add the first task</button>}
             >
               A small, clear job with a date gets done. Write your own{suggestions.length > 0 && ', or start from something under “Needs a plan”'}.
             </EmptyState>

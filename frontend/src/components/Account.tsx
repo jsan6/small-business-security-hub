@@ -32,6 +32,7 @@ import TwoStepSettings from './TwoStepSettings'
 import WhoSeesWhat from './WhoSeesWhat'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
+import { A_ROLE, ROLE_NAMES } from '../workspace'
 import PageTimes from './PageTimes'
 import { RecentSignIns } from './SignIns'
 import { CodeField, FormError, TextField } from './auth/fields'
@@ -40,9 +41,10 @@ import LoadError from './LoadError'
 import { focusSoon } from './network/ui'
 import { useLoading } from '../utils/useLoading'
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  owner: 'Owner',
-  member: 'Member',
+const WHAT_THEY_CAN_DO: Record<UserRole, string> = {
+  viewer: 'Sees what a member sees, and changes nothing but their own sign-in and settings.',
+  member: 'Sees and changes what you share, but not your network, other people’s accounts or backups.',
+  owner: 'Also manages people and their access.',
 }
 
 function formatDateTime(value: string | null) {
@@ -95,8 +97,8 @@ function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; on
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium text-ink">Role</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {(['member', 'owner'] as UserRole[]).map((value) => (
+      <div className="grid gap-2 sm:grid-cols-3">
+        {(['viewer', 'member', 'owner'] as UserRole[]).map((value) => (
           <label
             key={value}
             className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
@@ -112,11 +114,9 @@ function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; on
               className="mt-1 accent-accent"
             />
             <span>
-              <span className="block text-sm font-medium text-ink">{ROLE_LABELS[value]}</span>
+              <span className="block text-sm font-medium text-ink">{ROLE_NAMES[value]}</span>
               <span className="block text-sm text-quiet">
-                {value === 'member'
-                  ? 'Sees and changes what you share, but not your network, other people’s accounts or backups.'
-                  : 'Also manages people and their access.'}
+                {WHAT_THEY_CAN_DO[value]}
               </span>
             </span>
           </label>
@@ -134,7 +134,7 @@ function InviteLinkNotice({ invite, onDismiss }: { invite: Invite & { token: str
     <div role="status" className="rounded-lg border border-good-line bg-good-soft p-4 text-sm text-ink">
       <p>
         Send this link to {invite.label || 'the person you’re inviting'}, by text or chat. It works once,
-        for 7 days, and makes them {invite.role === 'owner' ? 'an owner' : 'a member'}. It won't be shown
+        for 7 days, and makes them {A_ROLE[invite.role]}. It won't be shown
         again, so copy it now.
       </p>
       <code className="mt-3 block break-all rounded-md bg-sunken px-3 py-2 font-mono text-sm text-ink">
@@ -505,7 +505,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
   }
 
   function changeRole(user: User, role: UserRole) {
-    void run(async () => replace(await updateUser(user.id, { role })), 'We couldn’t change the role.', `${user.name} is ${role === 'owner' ? 'an owner' : 'a member'} now.`)
+    void run(async () => replace(await updateUser(user.id, { role })), 'We couldn’t change the role.', `${user.name} is ${A_ROLE[role]} now.`)
   }
 
   function toggleActive(user: User) {
@@ -565,7 +565,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             People
           </h2>
           <p className="mt-1 text-sm text-quiet">
-            Everyone here can see and change what you share: things you own, the checklist, risks and to-dos.
+            Everyone here sees what you share: things you own, the checklist, risks and to-dos. Viewers can’t change it.
             Online accounts are different: each person sees their own, and owners see all of them. Only owners can manage people.
           </p>
         </div>
@@ -629,9 +629,9 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
               {invites.map((invite) => (
                 <li key={invite.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-ink">{invite.label || `Invite for ${invite.role === 'owner' ? 'an owner' : 'a member'}`}</p>
+                    <p className="font-medium text-ink">{invite.label || `Invite for ${A_ROLE[invite.role]}`}</p>
                     <p className="mt-1 text-xs text-quiet">
-                      {ROLE_LABELS[invite.role]}
+                      {ROLE_NAMES[invite.role]}
                       {invite.created_by ? ` · from ${invite.created_by}` : ''} · works until{' '}
                       {formatDateTime(invite.expires_at)}
                     </p>
@@ -708,6 +708,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                       onChange={(event) => changeRole(user, event.target.value as UserRole)}
                       className="field px-3 py-2 text-sm text-ink disabled:opacity-60"
                     >
+                      <option value="viewer">Viewer</option>
                       <option value="member">Member</option>
                       <option value="owner">Owner</option>
                     </select>
@@ -839,7 +840,7 @@ export default function Account({
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
         <section aria-labelledby="profile-heading" className="card p-5 sm:p-6">
           <h2 id="profile-heading" className="text-lg font-semibold text-ink">Your account</h2>
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+          <dl className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-3 text-sm">
             <dt className="text-quiet">Name</dt>
             <dd className="text-ink">
               {naming ? (
@@ -864,7 +865,7 @@ export default function Account({
             <dt className="text-quiet">Email</dt>
             <dd className="break-all text-ink">{user.email}</dd>
             <dt className="text-quiet">Role</dt>
-            <dd className="text-ink">{ROLE_LABELS[user.role]}</dd>
+            <dd className="text-ink">{ROLE_NAMES[user.role]}</dd>
             <dt className="text-quiet">Last sign-in</dt>
             <dd className="text-ink">{formatDateTime(user.last_login_at)}</dd>
           </dl>

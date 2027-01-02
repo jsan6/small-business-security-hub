@@ -298,7 +298,8 @@ class User(WorkspaceScoped, Base):
     )
 
     # The role is within the user's workspace (workspace_id).
-    # "owner" can manage users; "member" can use everything else.
+    # "owner" can manage users; "member" can use everything else; "viewer" sees what a
+    # member sees and changes none of it (auth.VIEWER_MAY_CHANGE).
     role: Mapped[str] = mapped_column(
         String(20), default="member", nullable=False
     )
@@ -786,7 +787,7 @@ class Invite(WorkspaceScoped, Base):
 
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
 
-    # The role the person gets when they accept: "member" or "owner".
+    # The role the person gets when they accept: "member", "viewer" or "owner".
     role: Mapped[str] = mapped_column(String(20), default="member", nullable=False)
 
     # Who it's for, as the owner wrote it ("Sam from accounts"). Only a label.

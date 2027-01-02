@@ -22,7 +22,7 @@ The Overview shows one thing to do. This page says how it's picked, so nobody ha
 ## Rules
 
 - **Within a level** the most urgent reminder comes first, then the oldest date. Our own steps follow, in a fixed order, so the same situation always gives the same step.
-- **Only what you may see.** A member never gets a step about the network, about a computer, or about somebody else's account.
+- **Only what you may see.** A member never gets a step about the network, about a computer, or about somebody else's account. A viewer only gets steps about their own sign-in and guides.
 - **The bell and this page agree.** What you put away in the bell stays away here, and "Not now" here puts it away in the bell.
 - **"Not now" lasts a week.** The first two levels don't have it: those you answer, or fix.
 - **Nothing left isn't "safe".** Then the page says that nothing is waiting, and that it only knows what you've told it.

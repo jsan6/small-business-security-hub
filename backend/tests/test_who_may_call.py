@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from app import manage
 from app.database import get_db
 from app.main import app
+from app.web import create_app
 from tests.conftest import CSRF_HEADERS
 from tests.test_two_step import OWNER, PASSWORD, add_member, client, clock, server  # noqa: F401  (fixtures)
 
@@ -101,6 +102,66 @@ def test_a_member_is_refused_what_owners_and_admins_do(server):  # noqa: F811
     # "Not found", so they don't even learn that it's there.
     assert answers(member, ADMINS, 404) == {}
     assert member.get("/auth/me").status_code == 200
+
+
+# What someone who may only look can still change: things about themselves. A new address isn't here,
+# so it's closed to them. Adding one is a decision: does it change anything that others see?
+VIEWERS_TOO = {
+    "DELETE /auth/email/change", "DELETE /bad-day", "DELETE /breach-watch/code", "DELETE /breach-watch/{watch_id}", "DELETE /guides/{guide}",
+    "DELETE /helping/{link_id}", "POST /helping",  # another home, never this one
+    "PATCH /auth/me", "PATCH /breach-watch/{watch_id}", "POST /account/export", "POST /account/leave", "POST /auth/email/change",
+    "POST /auth/email/change/confirm", "POST /auth/email/confirm", "POST /auth/email/send-code", "POST /auth/sign-out-others",
+    "POST /auth/two-step/disable", "POST /auth/two-step/enable", "POST /auth/two-step/recovery-codes", "POST /auth/two-step/start",
+    "POST /breach-watch", "POST /breach-watch/code", "POST /email/preview", "POST /email/test", "POST /feedback",
+    "POST /reminders/dismiss", "POST /reminders/restore", "POST /reminders/restore-all", "POST /reminders/snooze",
+    "POST /usage", "POST /usage/pages", "PUT /bad-day", "PUT /email/settings", "PUT /guides/{guide}",
+}
+
+
+def add_viewer(server):
+    token = server["owner"].post("/invites", json={"role": "viewer"}).json()["token"]
+    viewer = client()
+    accepted = viewer.post("/invites/accept", json={"token": token, "name": "Vera Viewer", "email": "vera@example.com", "password": PASSWORD})
+    assert accepted.status_code == 201 and accepted.json()["role"] == "viewer"
+    return viewer
+
+
+def test_a_viewer_changes_nothing_but_their_own_settings(server):  # noqa: F811
+    viewer, changes = add_viewer(server), {address for address in MEMBERS if not address.startswith("GET ")}
+    assert VIEWERS_TOO <= changes, VIEWERS_TOO - changes
+    assert answers(viewer, changes - VIEWERS_TOO, 403) == {}
+    assert answers(viewer, OWNERS, 403) == {}
+    assert answers(viewer, ADMINS, 404) == {}
+    # And no more than that is closed: they aren't refused what's their own, or looking.
+    mine = {address: call(viewer, address) for address in sorted(VIEWERS_TOO - {"POST /account/leave"})}
+    assert 403 not in mine.values() and 401 not in mine.values(), mine
+
+
+def test_a_viewer_sees_what_a_member_sees(server):  # noqa: F811
+    viewer, member = add_viewer(server), add_member(server)
+    looks = sorted(address for address in MEMBERS if address.startswith("GET "))
+    assert {address: call(viewer, address) for address in looks} == {address: call(member, address) for address in looks}
+
+
+def test_a_viewer_is_refused_through_the_whole_site_too(server, tmp_path):  # noqa: F811
+    """There the addresses start with /api, which mustn't open or close anything else."""
+    (tmp_path / "index.html").write_text("<title>x</title>")
+    site = TestClient(create_app(tmp_path, auto_backup=False), headers=CSRF_HEADERS, cookies=add_viewer(server).cookies)
+    assert site.post("/api/risks", json={"title": "x", "description": "x"}).status_code == 403
+    assert "only" not in site.post("/api/risks", json={}).json()["detail"] and "Ask an owner" in site.post("/api/risks", json={}).json()["detail"]
+    assert site.patch("/api/auth/me", json={"name": "Vera V"}).status_code == 200
+    assert site.get("/api/risks").status_code == 200
+
+
+def test_becoming_a_viewer_takes_effect_at_once(server):  # noqa: F811
+    member = add_member(server)
+    risk = {"title": "x", "description": "x", "likelihood": "low", "impact": "low", "status": "open"}
+    assert member.post("/risks", json=risk).status_code == 201
+    number = member.get("/auth/me").json()["id"]
+    assert server["owner"].patch(f"/users/{number}", json={"role": "viewer"}).status_code == 200
+    assert member.post("/risks", json=risk).status_code == 403
+    me = server["owner"].get("/auth/me").json()["id"]
+    assert server["owner"].patch(f"/users/{me}", json={"role": "viewer"}).status_code == 422, "the last owner stays one"
 
 
 def test_an_owner_isnt_an_admin(server):  # noqa: F811

@@ -9,6 +9,7 @@ import {
   type User,
 } from '../services/api'
 import { formatDate, type Report } from '../utils/report'
+import { useWorkspace } from '../workspace'
 
 const card = 'card p-5'
 const SHOWN = 6
@@ -47,6 +48,7 @@ export default function MyTasks({
   onChanged: () => void
   onOpenRemediation: () => void
 }) {
+  const { canChange } = useWorkspace()
   const [busyId, setBusyId] = useState<number | null>(null)
   // The task just marked as done, as it was before, so it can be put back.
   const [justDone, setJustDone] = useState<RemediationAction | null>(null)
@@ -180,7 +182,7 @@ export default function MyTasks({
                       {!normalise(action.owner) && <span className="text-warn">Nobody yet</span>}
                     </p>
                   </div>
-                  <button
+                  {canChange && <button
                     type="button"
                     onClick={() => markDone(action)}
                     disabled={busyId !== null}
@@ -189,7 +191,7 @@ export default function MyTasks({
                   >
                     <Check size={15} aria-hidden="true" />
                     {busyId === action.id ? 'Saving…' : 'Done'}
-                  </button>
+                  </button>}
                 </li>
               )
             })}

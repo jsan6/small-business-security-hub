@@ -232,7 +232,7 @@ class RemediationRead(RemediationCreate):
 # AUTHENTICATION SCHEMAS
 # -----------------------------------------
 
-UserRole = Literal["owner", "member"]
+UserRole = Literal["owner", "member", "viewer"]
 
 
 class UserRead(BaseModel):

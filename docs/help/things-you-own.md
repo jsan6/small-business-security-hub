@@ -13,4 +13,4 @@ A list of your phones, computers, tablets and other devices. You can only protec
 
 - Computers and phones that you check are shown too, so you don't have to type them twice.
 - **Just bought something?** has five steps for setting up a new device safely.
-- Everyone here can see and change this list.
+- Everyone here can see this list. Everyone but viewers can change it.

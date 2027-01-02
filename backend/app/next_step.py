@@ -83,6 +83,9 @@ def _step(
     return {"level": level, "key": key, "kind": kind, "title": title, "detail": detail, "page": page, "control": control, "first": first}
 
 
+ABOUT_THEMSELVES = {"two_step_off", "two_step_alert", "new_sign_in", "email_unconfirmed", "bad_day", "breach", "guide"}
+
+
 def _reminded(items: list[dict]) -> list[dict]:
     found = []
     for item in items:
@@ -198,6 +201,8 @@ def steps(
             select(models.ReminderState).where(models.ReminderState.user_id == user.id, models.ReminderState.key.startswith("step:")))
         if state.dismissed or (state.snoozed_until and state.snoozed_until > today)
     }
+    if user.role == "viewer":  # only what's about themselves: they can't do the rest
+        return sorted((step for step in _reminded(shown) if step["kind"] in ABOUT_THEMSELVES), key=lambda step: LEVELS.index(step["level"]))
     own = [*_first_device(db, user), *_accounts(db, user), *_network(db, user), *_checklist(db)]
     found = [*_reminded(shown), *(step for step in own if step["key"] not in away)]
     # Keeps the order within a level, except that your email account comes before everything it can reset.

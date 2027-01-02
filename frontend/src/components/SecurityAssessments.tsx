@@ -554,7 +554,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
     }
   }, [attempt, loaded, failed])
 
-  const { profile, catalog } = useWorkspace()
+  const { profile, catalog, canChange } = useWorkspace()
   const rows = useMemo(() => buildRows(assessments, profile), [assessments, profile])
   const categories = useMemo(() => categoryOrder(catalog), [catalog])
 
@@ -712,7 +712,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <PageHeader title="Checklist" actions={loading.ready && (
+      <PageHeader title="Checklist" actions={loading.ready && canChange && (
           <button
             onClick={() => setEditing({ mode: 'custom' })}
             className="btn btn-quiet"
@@ -731,7 +731,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
           onSaved={(saved) => setAssessments((current) => current.map((item) => (item.id === saved.id ? saved : item)))}
           onClose={() => setCheckingUp(false)}
         />
-      ) : due.length > 0 && (
+      ) : canChange && due.length > 0 && (
         <div className="flex flex-col gap-4 rounded-xl border border-accent-line bg-accent-soft p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-semibold text-ink">Time for a 10-minute check-up</h2>
@@ -932,7 +932,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
                           ) : null}
                           <div className="flex flex-wrap items-start gap-x-5 [&>[open]]:w-full">
                             <ShowMeHow controlKey={row.key} title={row.title} />
-                            <AskSomeone title={row.title} me={user} people={people} key={people.length} />
+                            {canChange && <AskSomeone title={row.title} me={user} people={people} key={people.length} />}
                           </div>
                         </div>
 
@@ -952,12 +952,12 @@ export default function SecurityAssessments({ user }: { user: User }) {
                           )}
                         </div>
 
-                        <button
+                        {canChange && <button
                           onClick={() => setEditing({ mode: 'catalog', row })}
                           className="btn btn-quiet btn-small shrink-0 lg:w-24"
                         >
                           {status === 'not_assessed' ? 'Answer' : 'Update'}
-                        </button>
+                        </button>}
                       </li>
                     )
                   })}

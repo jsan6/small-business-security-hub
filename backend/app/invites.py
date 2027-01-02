@@ -49,6 +49,9 @@ _INVITE_KEY = "invite"
 
 _INVALID = "This invite link isn't valid. Links work once, for 7 days. Ask for a new one."
 
+# For a sentence: "Joined as …".
+AS_A = {"owner": "an owner", "member": "a member", "viewer": "a viewer"}
+
 router = APIRouter(prefix="/invites", tags=["invites"])
 
 
@@ -148,7 +151,7 @@ def create_invite(
     db.flush()
     audit.log(
         "user.invite",
-        f"Created an invite link for {'an owner' if payload.role == 'owner' else 'a member'}"
+        f"Created an invite link for {AS_A[payload.role]}"
         + (f' ("{label}")' if label else "")
         + ", valid for 7 days",
         entity_type="invite",
@@ -246,7 +249,7 @@ def accept_invite(
     audit.actor = user
     audit.log(
         "user.invite_accept",
-        f"Joined as {'an owner' if invite.role == 'owner' else 'a member'} with an invite link"
+        f"Joined as {AS_A[invite.role]} with an invite link"
         + (f" from {creator.email}" if creator else ""),
         entity_type="user",
         entity_id=user.id,

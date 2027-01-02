@@ -35,7 +35,7 @@ def _get(db: Session, device_id: int) -> models.MobileDevice:
 
 
 def _may_manage(user: models.User, device: models.MobileDevice) -> bool:
-    return user.role == "owner" or device.owner_user_id == user.id
+    return user.role == "owner" or (user.role == "member" and device.owner_user_id == user.id)
 
 
 def _require_manage(user: models.User, device: models.MobileDevice) -> None:

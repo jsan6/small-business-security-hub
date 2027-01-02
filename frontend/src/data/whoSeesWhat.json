@@ -2,61 +2,73 @@
   "score": {
     "owner": {"see": "all", "change": "none"},
     "member": {"see": "all", "change": "none"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "all", "change": "none"}
   },
   "things": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "all", "change": "all"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "answers": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "all", "change": "all"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "risks": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "all", "change": "all"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "todos": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "all", "change": "all"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "part", "change": "none"}
   },
   "computers": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "all", "change": "none"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "phones": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "all", "change": "own"},
+    "viewer": {"see": "all", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "accounts": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "own", "change": "own"},
+    "viewer": {"see": "own", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "network": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "none", "change": "none"},
+    "viewer": {"see": "none", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "people": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "none", "change": "none"},
+    "viewer": {"see": "none", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "settings": {
     "owner": {"see": "all", "change": "all"},
     "member": {"see": "none", "change": "none"},
+    "viewer": {"see": "none", "change": "none"},
     "helper": {"see": "none", "change": "none"}
   },
   "private": {
     "owner": {"see": "own", "change": "own"},
     "member": {"see": "own", "change": "own"},
+    "viewer": {"see": "own", "change": "own"},
     "helper": {"see": "none", "change": "none"}
   }
 }

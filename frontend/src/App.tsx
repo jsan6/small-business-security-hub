@@ -62,7 +62,7 @@ import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
 import SiteLinks from './components/SiteLinks'
-import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, sayFor, useWorkspace, type Workspace } from './workspace'
+import { CanChange, DEFAULT_WORKSPACE, ROLE_NAMES, WORDING, WorkspaceContext, sayFor, useWorkspace, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
 import PageHeader from './components/PageHeader'
@@ -176,12 +176,12 @@ interface AssetTableProps {
 }
 
 function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
-  const { say } = useWorkspace()
+  const { say, canChange } = useWorkspace()
   if (assets.length === 0) return onAddFirst ? (
     <EmptyState
       icon={Monitor}
       title="Nothing here yet"
-      action={<button type="button" onClick={onAddFirst} className="btn btn-quiet">Add your first device</button>}
+      action={canChange && <button type="button" onClick={onAddFirst} className="btn btn-quiet">Add your first device</button>}
     >
       {say('List the laptops, phones and services your business depends on. Start with the one you’d miss most.', 'List your phones, computers and other devices. Start with the one you’d miss most.')}
     </EmptyState>
@@ -196,7 +196,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
             <th className="px-5 py-4 font-medium">Maker and model</th>
             <th className="px-5 py-4 font-medium">Importance</th>
             <th className="px-5 py-4 font-medium">Status</th>
-            <th className="px-5 py-4 text-right font-medium">Actions</th>
+            {canChange && <th className="px-5 py-4 text-right font-medium">Actions</th>}
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -226,7 +226,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
               <td data-label="Status" className="px-5 py-4">
                 <StatusBadge value={asset.status} />
               </td>
-              <td className="px-5 py-4">
+              {canChange && <td className="px-5 py-4">
                 <div className="flex justify-end gap-2">
                   <button
                     onClick={() => onEdit(asset)}
@@ -245,7 +245,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
                     <Trash2 size={15} />
                   </button>
                 </div>
-              </td>
+              </td>}
             </tr>
           ))}
         </tbody>
@@ -321,6 +321,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
     document.title = `${copy}${pageName(activePage)} · Security Hub`
   }, [activePage, workspace.profile])
   const workspaceName = workspace.name || wording.defaultName
+  const canChange = user.role !== 'viewer'
 
   // How often pages are opened, for the owners. Never who (utils/pageCounts.ts).
   const counting = savedWorkspace?.count_pages ?? false
@@ -623,6 +624,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
 
   return (
     <WorkspaceContext.Provider value={workspace}>
+    <CanChange.Provider value={canChange}>
     <div className="min-h-screen bg-page text-ink print:min-h-0 print:bg-paper">
       <a
         href="#main"
@@ -739,7 +741,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-ink">{user.name}</p>
                 <p className="text-xs text-quiet">
-                  {user.role === 'owner' ? 'Owner' : 'Member'}
+                  {ROLE_NAMES[user.role]}
                 </p>
               </div>
               <button
@@ -843,7 +845,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
                   <LifeBuoy size={18} aria-hidden="true" />
                   {BAD_DAY}
                 </button>
-                <PageHeader title="Overview" actions={loading.ready && (
+                <PageHeader title="Overview" actions={loading.ready && canChange && (
                     <button
                       onClick={() => {
                         setActivePage('Asset Inventory')
@@ -917,7 +919,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
             {/* Asset inventory page */}
             {activePage === 'Asset Inventory' && (
               <>
-                <PageHeader title="Things you own" actions={loading.ready && <>
+                <PageHeader title="Things you own" actions={loading.ready && canChange && <>
                       <button
                         onClick={openNewAsset}
                         className="btn btn-main"
@@ -957,9 +959,9 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
                       <p className="mt-1 text-xs text-quiet">
                         {filteredAssets.length} of {assets.length} shown
                       </p>
-                      <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-link hover:underline">
+                      {canChange && <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-link hover:underline">
                         Just bought something?
-                      </button>
+                      </button>}
                     </div>
                     <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:justify-end">
                       <div className="relative flex-1 lg:max-w-xs">
@@ -1015,7 +1017,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
               <Devices
                 user={user}
                 start={deviceStart}
-                listed={loading.ready && savedWorkspace?.profile === 'business' ? assets.map((asset) => asset.name) : null}
+                listed={loading.ready && canChange && savedWorkspace?.profile === 'business' ? assets.map((asset) => asset.name) : null}
                 onListed={() => void loadData()}
               />
             )}
@@ -1271,6 +1273,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
         </Modal>
       )}
     </div>
+    </CanChange.Provider>
     </WorkspaceContext.Provider>
   )
 }

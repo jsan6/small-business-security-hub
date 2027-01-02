@@ -88,11 +88,11 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
 | GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) its display `name`, `country` (two letters, or nothing) and `count_pages`. Switching that off deletes the counts. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
-| PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only). A new name also goes on the tasks that had the old one, unless someone else has the same name |
+| PATCH / DELETE | `/users/{id}` | Change name, role (`owner`, `member` or `viewer`) or active status, or remove (owners only). A new name also goes on the tasks that had the old one, unless someone else has the same name |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
 | GET | `/auth/sign-ins` | Your own last 20 sign-in attempts, newest first: result, IP address, browser, system, device type, approximate city and country, and whether it was a new device. A new one also makes a `sign_in:` reminder on your other devices; hiding that reminder from the browser that signed in gets 403 |
 | GET | `/sign-ins` | Everyone's sign-ins in the workspace (owners only), newest first. Query: `user_id`, `outcome`, `failed_only`, `limit` (≤200), `before_id`. Returns `{items, next_before_id, repeated_failures}`: accounts with 3 or more failures in the last 24 hours, and whether each is locked now |
-| GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). The token is returned only when it's created. At most 20 open at once |
+| GET / POST | `/invites` | Open invite links, or create one (`{role, label}`; owners only). A `viewer` gets 403 for every change that isn't about themselves. The token is returned only when it's created. At most 20 open at once |
 | DELETE | `/invites/{id}` | Cancel an invite link; it stops working at once (owners only) |
 | POST | `/invites/check` | For whoever holds a link: `{token}` → the workspace's name, the role and who sent it (public; changes nothing). Wrong, used or expired links are rate-limited |
 | POST | `/invites/accept` | `{token, name, email, password}`: create the account in the link's workspace and sign in (public). A link works once, for 7 days, while its owner is still an active owner |
