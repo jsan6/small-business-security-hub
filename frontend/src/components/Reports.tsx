@@ -209,7 +209,7 @@ function Muted({ children }: { children: ReactNode }) {
 export default function Reports() {
   const { profile, wording, displayName, say } = useWorkspace()
   const [data, setData] = useState<ReportData | null>(null)
-  const loading = useLoading('Unable to load report data.')
+  const loading = useLoading('We couldn’t load report data.')
   const { attempt, loaded, failed } = loading
   const [preparedFor, setPreparedFor] = useState(() =>
     readStored(STORAGE_KEYS.preparedFor),
@@ -229,7 +229,7 @@ export default function Reports() {
       })
       .catch((err) => {
         if (ignore) return
-        console.error('Unable to load report data:', err)
+        console.error('We couldn’t load report data:', err)
         failed(err)
       })
 
@@ -242,7 +242,7 @@ export default function Reports() {
 
   const [since, setSince] = useState(() => lastReportDay(today))
   const changes = useMemo(
-    () => (data && since && since <= today ? changesSince(data, since, profile, say) : null),
+    () => (data && since && since <= today ? changesSince(data, since, profile) : null),
     [data, since, today, profile, say],
   )
 
@@ -319,8 +319,7 @@ export default function Reports() {
               <Printer size={17} />
               Print / Save PDF
             </button></>}>
-          A findings summary built from your current records, with the next
-              three actions to take. Print it, save it as a PDF, or download it
+          Where you stand today, and the next three things to do. Print it, save it as a PDF, or download it
               as a text file.
         </PageHeader>
 
@@ -347,7 +346,7 @@ export default function Reports() {
               value={preparedBy}
               maxLength={120}
               onChange={(event) => updatePreparedBy(event.target.value)}
-              placeholder={say('Your name or firm', 'Your name')}
+              placeholder="Your name"
               className={inputClass}
             />
           </div>
@@ -380,7 +379,7 @@ export default function Reports() {
 
           <header className="border-b-2 border-line pb-6">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-paper-quiet">
-              Security Findings Summary
+              Security report
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-paper-ink">
               {preparedFor.trim() || displayName}
@@ -392,38 +391,38 @@ export default function Reports() {
           </header>
 
           <p className="mt-6 rounded-lg bg-paper-sunken p-4 text-xs leading-5 text-paper-quiet ring-1 ring-inset ring-paper-line">
-            {aboutReport(say)}
+            {aboutReport()}
           </p>
 
           {/* Summary */}
           <Section title="Summary">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
               <Stat
-                label={say('Controls assessed', 'Checklist answered')}
+                label="Checklist answered"
                 value={`${report.controls.assessed}/${report.controls.total}`}
                 detail={`${report.controls.inPlace} in place · ${report.controls.attention} need attention`}
               />
               <Stat
-                label={say('Evidence reviewed', 'Checked by someone')}
+                label="Checked by someone"
                 value={`${report.controls.reviewedEvidence}/${report.controls.assessed}`}
-                detail={say('Assessed controls with reviewed evidence', 'Answers that someone looked at')}
+                detail="Answers that someone looked at"
               />
               <Stat
                 label="Open risks"
                 value={report.risks.open.length}
-                detail={`${report.risks.highOpen} high or critical · ${report.risks.unplanned} without an action`}
+                detail={`${report.risks.highOpen} high or critical · ${report.risks.unplanned} without a plan`}
                 alert={report.risks.highOpen > 0}
               />
               <Stat
-                label="Open actions"
+                label="Open tasks"
                 value={report.actions.open.length}
-                detail={`${report.actions.overdue} overdue · ${report.actions.done} completed`}
+                detail={`${report.actions.overdue} overdue · ${report.actions.done} done`}
                 alert={report.actions.overdue > 0}
               />
               <Stat
-                label={say('Assets tracked', 'Things you own')}
+                label="Things you own"
                 value={report.assets.total}
-                detail={`${report.assets.high.length} ${say('high criticality', 'matter most')}`}
+                detail={`${report.assets.high.length} matter most`}
               />
             </div>
           </Section>
@@ -444,8 +443,8 @@ export default function Reports() {
             </Section>
           )}
 
-          {/* Next three actions */}
-          <Section title="Next three actions">
+          {/* The next three things to do */}
+          <Section title="The next three things to do">
             {report.nextActions.length === 0 ? (
               <Muted>{noNextActions(report.controls)}</Muted>
             ) : (
@@ -463,13 +462,13 @@ export default function Reports() {
                       <p className="mt-1 text-sm text-paper-quiet">{item.reason}</p>
                       <p className="mt-1 text-xs text-paper-quiet">
                         {item.owner
-                          ? `Owner: ${item.owner}`
+                          ? `Who: ${item.owner}`
                           : item.planned
-                            ? 'Owner: unassigned'
+                            ? 'Who: nobody yet'
                             : 'Not yet planned'}
                         {item.dueDate && (
                           <>
-                            {' · '}
+                             · 
                             <span className={item.overdue ? 'font-semibold text-paper-bad' : ''}>
                               Due {formatDate(item.dueDate)}
                               {item.overdue && ' (overdue)'}
@@ -485,9 +484,9 @@ export default function Reports() {
           </Section>
 
           {/* Controls */}
-          <Section title={say('Control assessment', 'Your checklist')}>
+          <Section title="Your checklist">
             <Table
-              headers={['Category', 'In place', 'Needs impr.', 'Not in place', 'N/A', say('Not assessed', 'Not answered')]}
+              headers={['Category', 'In place', 'Needs work', 'Not in place', 'N/A', 'Not answered']}
               numericFrom={1}
             >
               {report.controls.categories.map((category) => (
@@ -507,9 +506,9 @@ export default function Reports() {
             <h3 className="mt-8 text-sm font-semibold text-paper-ink">Gaps</h3>
             <div className="mt-3">
               {report.controls.gaps.length === 0 ? (
-                <Muted>{noGaps(report.controls, say)}</Muted>
+                <Muted>{noGaps(report.controls)}</Muted>
               ) : (
-                <Table headers={[say('Control', 'Item'), 'Status', say('Evidence', 'How you know'), 'Notes', 'Planned action']}>
+                <Table headers={['Item', 'Status', 'How you know', 'Notes', 'Planned task']}>
                   {report.controls.gaps.map((gap) => (
                     <tr key={gap.key} className="break-inside-avoid">
                       <td className={td}>
@@ -537,10 +536,10 @@ export default function Reports() {
           {/* Risks */}
           <Section title="Open risks">
             {report.risks.open.length === 0 ? (
-              <Muted>No open risks recorded.</Muted>
+              <Muted>No open risks are written down.</Muted>
             ) : (
               <Table
-                headers={['Risk', 'Level', 'Likelihood', 'Impact', 'Status', 'Open actions']}
+                headers={['Risk', 'Level', 'Likelihood', 'Impact', 'Status', 'Open tasks']}
                 numericFrom={5}
               >
                 {report.risks.open.map((entry) => (
@@ -564,14 +563,14 @@ export default function Reports() {
               </Table>
             )}
             <p className="mt-3 text-xs text-paper-quiet">
-              {report.risks.closed} {report.risks.closed === 1 ? 'risk' : 'risks'} mitigated or accepted.
+              {report.risks.closed} {report.risks.closed === 1 ? 'risk' : 'risks'} dealt with or accepted.
             </p>
           </Section>
 
           {/* Remediation */}
-          <Section title={say('Remediation plan', 'To do')}>
+          <Section title="To do">
             {report.actions.open.length === 0 ? (
-              <Muted>{say('No open remediation actions.', 'Nothing to do right now.')}</Muted>
+              <Muted>Nothing to do right now.</Muted>
             ) : (
               <Table headers={['Action', 'Owner', 'Due', 'Priority', 'Status']}>
                 {report.actions.open.map((action) => {
@@ -581,7 +580,7 @@ export default function Reports() {
                     <tr key={action.id} className="break-inside-avoid">
                       <td className={`${td} font-medium text-paper-ink`}>{action.title}</td>
                       <td className={td}>
-                        {action.owner ?? <span className="text-paper-warn">Unassigned</span>}
+                        {action.owner ?? <span className="text-paper-warn">Nobody yet</span>}
                       </td>
                       <td className={`${td} whitespace-nowrap ${overdue ? 'font-semibold text-paper-bad' : ''}`}>
                         {action.due_date ? formatDate(action.due_date) : '—'}
@@ -595,14 +594,14 @@ export default function Reports() {
               </Table>
             )}
             <p className="mt-3 text-xs text-paper-quiet">
-              {report.actions.done} {say(report.actions.done === 1 ? 'action' : 'actions', report.actions.done === 1 ? 'task' : 'tasks')} completed.
+              {report.actions.done} {report.actions.done === 1 ? 'task' : 'tasks'} done.
             </p>
           </Section>
 
           {/* Assets */}
-          <Section title={say('Assets', 'Things you own')}>
+          <Section title="Things you own">
             <p className="text-sm text-paper-quiet">
-              {report.assets.total} {say(report.assets.total === 1 ? 'asset tracked' : 'assets tracked', 'on your list')}
+              {report.assets.total} on your list
               {report.assets.byType.length > 0 &&
                 `: ${report.assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`}
               .
@@ -615,7 +614,7 @@ export default function Reports() {
 
             {report.assets.high.length > 0 && (
               <div className="mt-4">
-                <Table headers={[say('High-criticality asset', 'Matters most'), 'Type', 'Owner', 'Status']}>
+                <Table headers={['Matters most', 'Type', 'Owner', 'Status']}>
                   {report.assets.high.map((asset) => (
                     <tr key={asset.id}>
                       <td className={`${td} font-medium text-paper-ink`}>{asset.name}</td>
@@ -630,7 +629,7 @@ export default function Reports() {
           </Section>
 
           <footer className="mt-12 border-t border-paper-line pt-4 text-xs text-paper-quiet">
-            Generated by Small Business Security Hub on {formatDate(report.today)}.
+            Made with Security Hub on {formatDate(report.today)}.
           </footer>
         </article>
       )}

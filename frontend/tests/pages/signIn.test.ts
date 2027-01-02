@@ -130,9 +130,9 @@ describe('Signing in', { concurrency: 4 }, () => {
   }, async (site, page) => {
     await inside(page)
     site.refusing.set('GET /risks', { status: 401, detail: 'Not signed in' })
-    await page.click('Risk Register', 'aside')
+    await page.click('Risks', 'aside')
     await page.shows('Your session ended. Sign in again to continue.')
-    assert.ok(!(await page.text()).includes('Risk Register'))
+    assert.ok(!(await page.text()).includes('Risks'))
   }))
 
   test('a temporary password opens nothing until it’s replaced', () => visit((site) => {

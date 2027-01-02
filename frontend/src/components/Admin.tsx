@@ -24,7 +24,7 @@ function Stat({ label, value, detail, Icon }: { label: string; value: number; de
 /** Server-wide totals for whoever runs this Security Hub. Counts only, never anyone's records. */
 export default function Admin() {
   const [overview, setOverview] = useState<AdminOverview | null>(null)
-  const loading = useLoading('Unable to load the admin totals.')
+  const loading = useLoading('We couldn’t load the admin totals.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {

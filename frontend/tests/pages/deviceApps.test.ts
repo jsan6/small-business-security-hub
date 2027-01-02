@@ -20,7 +20,7 @@ async function onPage(apps: object | null | undefined, check: (page: Page, site:
   const page = await browser.newPage()
   try {
     await page.open(site.url)
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows('All 3 checks')
     await check(page, site)
   } finally {

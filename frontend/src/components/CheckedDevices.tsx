@@ -27,7 +27,7 @@ function when(value: string | null) {
  */
 export default function CheckedDevices({ listed, onOpen }: { listed: string[]; onOpen: () => void }) {
   const [devices, setDevices] = useState<Checked[]>([])
-  const loading = useLoading('Unable to load your checked devices.')
+  const loading = useLoading('We couldn’t load your checked devices.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {

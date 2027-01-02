@@ -2,7 +2,6 @@
 // now. Nothing is stored for it, so something deleted since can't be listed.
 
 import type { Asset, Assessment, OverviewData, RemediationAction, Risk, WorkspaceProfile } from '../services/api'
-import type { Say } from '../workspace'
 import { latestForProfile } from './assessments'
 import { localDateISO } from './dates'
 
@@ -27,7 +26,7 @@ export interface Changes {
 export const CHANGES_NOTE = 'From the records as they are now. Anything deleted since then isn’t listed.'
 
 /** Everything that happened on or after that day, in this browser's time zone. */
-export function changesSince(data: ChangesInput, since: string, profile: WorkspaceProfile, say: Say): Changes {
+export function changesSince(data: ChangesInput, since: string, profile: WorkspaceProfile): Changes {
   const recent = (iso: string | null) => iso !== null && localDateISO(new Date(iso)) >= since
   const [year, month, day] = since.split('-').map(Number)
   const start = new Date(year, month - 1, day).getTime()
@@ -38,19 +37,19 @@ export function changesSince(data: ChangesInput, since: string, profile: Workspa
     score: data.overview?.score ? { before: before?.score ?? null, now: data.overview.score.score } : null,
     groups: [
       {
-        title: say('Actions finished', 'Tasks finished'),
+        title: 'Tasks finished',
         items: data.actions.filter((action) => action.status === 'done' && recent(action.completed_at)).map((action) => action.title),
       },
       {
-        title: say('Controls assessed or updated', 'Answers given or changed'),
+        title: 'Answers given or changed',
         items: [...latestForProfile(data.assessments, profile).values()].filter((one) => recent(one.assessed_at)).map((one) => `${one.title}: ${ANSWERS[one.status]}`),
       },
       { title: 'New risks', items: data.risks.filter((risk) => recent(risk.created_at)).map((risk) => risk.title) },
       {
-        title: say('New actions', 'New tasks'),
+        title: 'New tasks',
         items: data.actions.filter((action) => action.status !== 'done' && recent(action.created_at)).map((action) => action.title),
       },
-      { title: say('Assets added', 'Things added'), items: data.assets.filter((asset) => recent(asset.created_at)).map((asset) => asset.name) },
+      { title: 'Things added', items: data.assets.filter((asset) => recent(asset.created_at)).map((asset) => asset.name) },
     ].filter((group) => group.items.length > 0),
   }
 }

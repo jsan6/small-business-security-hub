@@ -59,7 +59,7 @@ describe('Help', { concurrency: 4 }, () => {
   test('the menu opens the help for the page you’re on, in a new tab', () => on('', async (page) => {
     await page.until('the next step', async () => /your next step/i.test(await page.text()))
     assert.equal(await link(page), '/help#overview')
-    for (const [name, slug] of [['Network', 'network'], ['Risk Register', 'risks-and-tasks'], ['Account', 'signing-in']]) {
+    for (const [name, slug] of [['Network', 'network'], ['Risks', 'risks-and-tasks'], ['Account', 'signing-in']]) {
       await page.click(name, 'aside')
       await page.until(`help for ${name}`, async () => await link(page) === `/help#${slug}`)
     }

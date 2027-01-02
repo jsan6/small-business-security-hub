@@ -41,7 +41,7 @@ export default function PasswordBreachBanner({
       <p className="flex items-start gap-2">
         <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
         <span>
-          Your password has appeared in data breaches, so it’s easy for attackers to guess. Please change it.
+          Your password is on a list of leaked passwords, so it’s easy to guess. Change it now.
         </span>
       </p>
       <div className="flex shrink-0 gap-2">

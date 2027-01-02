@@ -5,7 +5,6 @@ import { allowDoors, checkDoors, type NetworkDevice, type OpenDoor } from '../..
 import { CANNOT, DOOR_PROBLEMS, DOORS } from '../../data/networkDoors'
 import { StepList } from './RouterCard'
 import { day, focusSoon, linkButton, plural, primaryButton, secondaryButton, type Actions } from './ui'
-import { useWorkspace } from '../../workspace'
 
 const inProgress = (device: NetworkDevice) => device.doors?.state === 'waiting' || device.doors?.state === 'running'
 
@@ -65,7 +64,6 @@ function Door({ item, onPurpose }: { item: OpenDoor; onPurpose: (yes: boolean) =
 
 /** Which doors are open on one device: asks first, every time. */
 export default function Doors({ device, actions }: { device: NetworkDevice; actions: Actions }) {
-  const { named } = useWorkspace()
   const [asking, setAsking] = useState(false)
   const { doors } = device
   if (!doors) return null
@@ -122,7 +120,7 @@ export default function Doors({ device, actions }: { device: NetworkDevice; acti
           <p className="mt-2 text-quiet">Checked {day(found.at)}{busy ? '. The new results replace these.' : ''}</p>
         </div>
       )}
-      {doors.cannot ? <p className="mt-1 max-w-2xl text-body">{named(CANNOT[doors.cannot])}</p> : busy ? null : asking ? (
+      {doors.cannot ? <p className="mt-1 max-w-2xl text-body">{CANNOT[doors.cannot]}</p> : busy ? null : asking ? (
         <div className="mt-3">
           <p id={`${id}-ask`} tabIndex={-1} className="max-w-2xl text-ink focus:outline-none">
             Some cheap devices can freeze or restart when checked. Check this device?

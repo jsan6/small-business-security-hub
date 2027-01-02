@@ -86,7 +86,7 @@ describe('A calmer start', { concurrency: 4 }, () => {
     site.answers['/domains'] = []
   }, async (_, page) => page.until('the menu', () => inMenu(page))))
 
-  test('adding something starts short, and the rest is one click away', () => on('Asset Inventory', () => {}, async (_, page) => {
+  test('adding something starts short, and the rest is one click away', () => on('Things you own', () => {}, async (_, page) => {
     await page.click('Add New Asset', 'main')
     const open = () => page.run<boolean>(`[...document.querySelectorAll('details')].find((e) => /More details/.test(e.textContent)).open`)
     assert.equal(await open(), false)
@@ -94,14 +94,14 @@ describe('A calmer start', { concurrency: 4 }, () => {
     assert.equal(await open(), true)
   }))
 
-  test('editing something with a maker or system filled in shows them', () => on('Asset Inventory', (site) => {
+  test('editing something with a maker or system filled in shows them', () => on('Things you own', (site) => {
     Object.assign(site.answers['/assets'].items[0], { manufacturer: 'Dell' })
   }, async (site, page) => {
     await page.click(`Edit ${site.answers['/assets'].items[0].name}`, 'main')
     assert.equal(await page.run(`[...document.querySelectorAll('details')].find((e) => /More details/.test(e.textContent)).open`), true)
   }))
 
-  test('before a command is pasted, the page says how to tell it from a scam', () => on('Devices', () => {}, async (site, page) => {
+  test('before a command is pasted, the page says how to tell it from a scam', () => on('Device checks', () => {}, async (site, page) => {
     site.answers['POST /devices/pairing-codes'] ??= { code: 'ABCD-EFGH', expires_at: new Date(Date.now() + 6e5).toISOString() }
     await page.click('Add a device', 'main')
     await page.until('the steps', async () => /also what scammers ask for/.test(await page.text()))

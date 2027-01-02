@@ -41,17 +41,17 @@ async function fits(page: Page) {
 // Page, something it shows once loaded, and the buttons that open something, with what that shows.
 const PAGES: [menu: string, shows: string, opens?: Record<string, string>][] = [
   ['Overview', 'Getting started', { 'Add Asset': 'Register New Asset', 'Your month in security': 'Save this card as an image' }],
-  ['Asset Inventory', 'Front desk laptop', { 'Add New Asset': 'Register New Asset', 'Edit Front desk laptop': 'Edit Asset' }],
+  ['Things you own', 'Front desk laptop', { 'Add New Asset': 'Register New Asset', 'Edit Front desk laptop': 'Edit Asset' }],
   ['Network', 'Do you recognize', { 'Details of Garage camera': 'Why we think so', 'Choose several': 'These are all mine', 'Turn off network scanning': 'Keep it on' }],
   ['Online accounts', 'Made-up Savings', { 'Add an account': 'Never type a password, PIN or code here.', 'Show me how: Made-up Savings': 'Check whether two-step sign-in is on' }],
-  ['Devices', 'MacBook Air', { 'Add a device': 'makes sure the download is complete', 'Add a phone or tablet': 'Whose is it?' }],
+  ['Device checks', 'MacBook Air', { 'Add a device': 'makes sure the download is complete', 'Add a phone or tablet': 'Whose is it?' }],
   ['Domain check', 'example.com'],
-  ['Security Assessments', 'controls assessed', { Assess: 'Is this control in place?', 'Custom Control': 'Add a Custom Control' }],
-  ['Risk Register', 'Old laptop has no updates', { 'Add Risk': 'Document a Security Risk' }],
-  ['Remediation', 'Replace the old laptop', { 'New Action': 'New Remediation Action' }],
+  ['Checklist', 'controls assessed', { Assess: 'Is this control in place?', 'Custom Control': 'Add a Custom Control' }],
+  ['Risks', 'Old laptop has no updates', { 'Add Risk': 'Write down a risk' }],
+  ['To do', 'Replace the old laptop', { 'New Action': 'New Remediation Action' }],
   ['Guides', 'Freeze your credit (US)'],
   ['Reports', 'SECURITY FINDINGS SUMMARY'],
-  ['Audit Log', 'newest first'],
+  ['Audit log', 'newest first'],
   ['Account', 'Recent sign-ins'],
   ['Admin', 'Accounts'],
   ['Feedback', 'Feedback'],
@@ -96,7 +96,7 @@ describe('fits a phone', { concurrency: 4 }, () => {
   }
 
   test('The buttons on a risk and on a device can be reached', () => onAPhone(390, async (page) => {
-    for (const [menu, name] of [['Risk Register', 'Delete risk Old laptop has no updates'], ['Asset Inventory', 'Edit Front desk laptop'], ['Asset Inventory', 'Delete Front desk laptop']]) {
+    for (const [menu, name] of [['Risks', 'Delete risk Old laptop has no updates'], ['Things you own', 'Edit Front desk laptop'], ['Things you own', 'Delete Front desk laptop']]) {
       await page.click(menu, 'aside')
       const box = `document.querySelector('main [aria-label="${name}"]')?.getBoundingClientRect()`
       await page.until(`the “${name}” button`, () => page.run<boolean>(`Boolean(${box})`))
@@ -110,7 +110,7 @@ describe('fits a phone', { concurrency: 4 }, () => {
     const page = await browser.newPage()
     try {
       await page.open(site.url)
-      for (const menu of ['Risk Register', 'Asset Inventory']) {
+      for (const menu of ['Risks', 'Things you own']) {
         await page.click(menu, 'aside')
         await page.until('a table', () => page.run<boolean>(`Boolean(document.querySelector('main td'))`))
         assert.equal(await page.run(`getComputedStyle(document.querySelector('main td')).display`), 'table-cell', menu)

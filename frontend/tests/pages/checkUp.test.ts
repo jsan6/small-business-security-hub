@@ -22,7 +22,7 @@ async function onChecklist(answers: object[], check: (site: Site, page: Page) =>
   for (const one of answers as { id: number }[]) site.answers[`PATCH /assessments/${one.id}`] = { ...one, assessed_at: daysAgo(0) }
   try {
     await page.open(site.url)
-    await page.click('Security Assessments', 'aside')
+    await page.click('Checklist', 'aside')
     await page.shows('Show me how')
     await check(site, page)
   } finally {

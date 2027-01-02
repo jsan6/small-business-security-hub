@@ -8,7 +8,7 @@ let browser: Awaited<ReturnType<typeof startBrowser>>
 before(async () => { browser = await startBrowser() })
 after(() => browser?.stop())
 
-const PAGES = ['Asset Inventory', 'Devices', 'Domain check', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Audit Log', 'Account', 'Admin', 'Feedback', 'Overview']
+const PAGES = ['Things you own', 'Device checks', 'Domain check', 'Checklist', 'Risks', 'To do', 'Reports', 'Audit log', 'Account', 'Admin', 'Feedback', 'Overview']
 
 async function open(check: (page: Page, site: Site) => Promise<void>, prepare: (site: Site) => void = () => {}) {
   const site = await startSite()
@@ -45,7 +45,7 @@ const type = (page: Page, values: Record<string, string>) => page.run(`(() => {
 const PERSON = { 'Your name': 'Sam Example', Email: 'sam@example.com', Password: 'made up words 12', 'Confirm password': 'made up words 12' }
 
 test('every page in the menu opens at the top', () => open(async (page) => {
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   for (const name of PAGES) {
     await scrollDown(page)
     await page.click(name, 'aside')
@@ -68,7 +68,7 @@ test('the Overview opens at the top after creating an account', () => open(async
   await type(page, PERSON)
   await scrollDown(page)
   await page.click('Create account')
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   assert.equal(await page.run('scrollY'), 0)
 }, signUp))
 
@@ -92,7 +92,7 @@ test('the sign-in screens and the app after them open at the top', () => open(as
   await type(page, { Email: 'sam@example.com', Password: 'made up words 12' })
   await scrollDown(page)
   await page.click('Sign in')
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   assert.equal(await page.run('scrollY'), 0)
 }))
 

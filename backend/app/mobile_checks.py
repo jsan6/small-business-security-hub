@@ -120,7 +120,7 @@ ANDROID = (
         core=True,
     ),
     Check(
-        "up_to_date", "It's up to date, with a security update from the last 3 months",
+        "up_to_date", "Its last security update is from the last 3 months",
         "Updates fix security holes that attackers already know about.",
         "Open Settings and search for Software update (or System update), and install anything offered. "
         "Then search for Security update to see its date. If it's more than 3 months old and nothing is "

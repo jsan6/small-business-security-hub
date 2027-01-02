@@ -111,7 +111,7 @@ describe('Online accounts', { concurrency: 4 }, () => {
     await page.run(`{ const box = document.querySelector('main select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(box, 'att'); box.dispatchEvent(new Event('change', { bubbles: true })) }`)
     await page.shows('swipe to lock')
     const phones = () => page.run<number>(`[...document.querySelectorAll('main summary')].filter((item) => item.innerText === ${JSON.stringify(todo)}).length`)
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows(todo)
     assert.equal(await phones(), site.answers['/mobile-devices'].filter((phone: { kind: string; can_manage: boolean }) => phone.kind !== 'ipad' && phone.can_manage).length)
     await page.click('Online accounts', 'aside')
@@ -120,7 +120,7 @@ describe('Online accounts', { concurrency: 4 }, () => {
     await page.shows('Our Verizon plan: saved.')
     assert.deepEqual(site.sent.filter((one) => one.to === 'PATCH /online-accounts/1').map((one) => one.body), [{ number_lock: 'yes' }])
     list(site)[0].number_lock = 'yes'
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows('Phones and tablets can’t run the checker')
     await page.until('the phones', () => page.run<boolean>(`[...document.querySelectorAll('main button')].some((item) => /^Check (now|again)$/.test(item.innerText.trim()))`))
     await page.until('the accounts asked for', async () => site.asked.filter((path) => path === '/online-accounts').length >= 4)

@@ -1,9 +1,9 @@
+import { pageName } from '../utils/menuWords'
 import { useId, useMemo, useState } from 'react'
 import { ArrowRight, Grid3x3, Hourglass } from 'lucide-react'
 
 import type { Risk } from '../services/api'
 import { AgingChart } from '../utils/parts'
-import { pageName, useWorkspace } from '../workspace'
 import ChartProblem from './charts/ChartProblem'
 import Later from './Later'
 import {
@@ -68,14 +68,13 @@ function Legend({ counts }: { counts?: Record<RiskLevel, number> }) {
 }
 
 function OpenRiskLink({ onOpen }: { onOpen: () => void }) {
-  const { profile } = useWorkspace()
   return (
     <button
       type="button"
       onClick={onOpen}
       className="inline-flex items-center gap-1 text-sm text-link hover:underline"
     >
-      {pageName('Risk Register', profile)} <ArrowRight size={14} aria-hidden="true" />
+      {pageName('Risk Register')} <ArrowRight size={14} aria-hidden="true" />
     </button>
   )
 }
@@ -109,7 +108,7 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
         <OpenRiskLink onOpen={onOpenRegister} />
       </div>
       <p id={summaryId} className="mt-1 text-sm text-quiet">
-        {summary} Open and in-progress risks by likelihood and impact.
+        {summary} Your open risks: how likely, and how bad it would be.
       </p>
 
       <div className="mt-4 flex gap-2">
@@ -209,7 +208,7 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
 }
 
 // -----------------------------------------
-// Risk aging
+// How old your risks are
 // -----------------------------------------
 
 const AGE_BUCKETS = [
@@ -267,7 +266,7 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
       <div className="flex items-center justify-between gap-3">
         <h2 id="aging-heading" className="flex items-center gap-2 font-semibold text-ink">
           <Hourglass size={18} className="text-link" aria-hidden="true" />
-          Risk aging
+          How old your risks are
         </h2>
         <OpenRiskLink onOpen={onOpenRegister} />
       </div>
@@ -281,7 +280,7 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
         <>
           <dl className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-line p-3">
-              <dt className="text-xs font-medium text-quiet">Avg. risk score</dt>
+              <dt className="text-xs font-medium text-quiet">Average risk level</dt>
               <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-2xl font-bold text-ink">{formatScore(avgScore)}</span>
                 <span className="text-sm text-quiet">of 9</span>
@@ -292,7 +291,7 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
               </dd>
             </div>
             <div className="rounded-lg border border-line p-3">
-              <dt className="text-xs font-medium text-quiet">Avg. days since updated</dt>
+              <dt className="text-xs font-medium text-quiet">Average days since an update</dt>
               <dd className="mt-1 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-ink">{avgDays}</span>
                 <span className="text-sm text-quiet">{avgDays === 1 ? 'day' : 'days'}</span>

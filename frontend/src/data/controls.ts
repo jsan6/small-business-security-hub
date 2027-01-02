@@ -21,156 +21,156 @@ export type WorkspaceProfile = 'personal' | 'business'
 
 // Business or team: grouped by the categories in docs/PRODUCT-BRIEF.md.
 export const BUSINESS_CATEGORIES: ControlCategory[] = [
-  { prefix: 'AC', name: 'Identity and access' },
+  { prefix: 'AC', name: 'Signing in and access' },
   { prefix: 'DV', name: 'Devices and updates' },
-  { prefix: 'DP', name: 'Data protection and backups' },
-  { prefix: 'EM', name: 'Email and phishing resilience' },
-  { prefix: 'NW', name: 'Network and remote access' },
-  { prefix: 'IR', name: 'Incident preparation' },
-  { prefix: 'VC', name: 'Vendor and cloud services' },
+  { prefix: 'DP', name: 'Files and backups' },
+  { prefix: 'EM', name: 'Email and scams' },
+  { prefix: 'NW', name: 'Wi-Fi and working from elsewhere' },
+  { prefix: 'IR', name: 'If something goes wrong' },
+  { prefix: 'VC', name: 'Suppliers and online services' },
 ]
 
-export const CUSTOM_CATEGORY = 'Custom controls'
+export const CUSTOM_CATEGORY = 'Your own items'
 
 export const BUSINESS_CONTROLS: Control[] = [
-  // Identity and access
+  // Signing in and access
   {
     key: 'AC-01',
-    title: 'Administrative accounts use MFA',
+    title: 'Admin accounts use two-step sign-in',
     guidance:
-      'Admin accounts for email, cloud services, and devices require multi-factor authentication. Evidence: MFA settings screenshot or admin report.',
+      'The accounts that can change everything, for email, online services and devices, ask for a code, an app or a security key as well as the password. Also called MFA or 2FA.',
   },
   {
     key: 'AC-02',
-    title: 'All staff accounts use MFA',
+    title: 'All staff accounts use two-step sign-in',
     guidance:
-      'Every employee login to email and core business apps requires a second factor.',
+      'Everyone’s sign-in to email and the main work apps asks for a second step after the password.',
   },
   {
     key: 'AC-03',
-    title: 'Access is removed when staff leave',
+    title: 'Access is removed when someone leaves',
     guidance:
-      'A documented offboarding step disables accounts and recovers devices on or before the last day.',
+      'There’s a written step for it: accounts are switched off and devices handed back by the last day.',
   },
   {
     key: 'AC-04',
-    title: 'Admin rights are limited to those who need them',
+    title: 'Only people who need admin rights have them',
     guidance:
-      'Staff use standard accounts day to day; a short, reviewed list of people hold admin access.',
+      'Everyone works with a normal account day to day. A short list of people are admins, and someone checks the list now and then.',
   },
 
   // Devices and updates
   {
     key: 'DV-01',
-    title: 'Operating systems update automatically',
+    title: 'Computers and phones update automatically',
     guidance:
-      'Laptops, desktops, and phones install security updates automatically or within 14 days.',
+      'Security updates install by themselves, or within 14 days.',
   },
   {
     key: 'DV-02',
-    title: 'Devices have disk encryption enabled',
+    title: 'Device storage is encrypted',
     guidance:
-      'BitLocker, FileVault, or the mobile equivalent is on for every device that holds business data.',
+      'BitLocker (Windows), FileVault (Mac) or the phone’s own encryption is on for every device with work files. A thief then can’t read them.',
   },
   {
     key: 'DV-03',
-    title: 'Devices run endpoint protection',
+    title: 'Every computer has malware protection',
     guidance:
-      'Built-in or third-party anti-malware is enabled and reporting on every computer.',
+      'The built-in protection, or another product, is switched on and working on every computer.',
   },
   {
     key: 'DV-04',
-    title: 'Unsupported devices are replaced',
+    title: 'Devices that no longer get updates are replaced',
     guidance:
-      'No business device runs an operating system that no longer receives security updates.',
+      'No work device runs a system that has stopped getting security updates.',
   },
 
-  // Data protection and backups
+  // Files and backups
   {
     key: 'DP-01',
-    title: 'Critical data is backed up automatically',
+    title: 'Important files back up automatically',
     guidance:
-      'Key business data and systems are backed up on a schedule without relying on someone to remember.',
+      'The files and systems you can’t work without are copied on a schedule, without anyone having to remember.',
   },
   {
     key: 'DP-02',
-    title: 'A backup copy is kept offline or immutable',
+    title: 'One backup is out of reach of an attack',
     guidance:
-      'At least one backup cannot be altered or deleted by ransomware on the main network.',
+      'At least one copy is kept unplugged, or can’t be changed or deleted, so ransomware on your network can’t lock it too.',
   },
   {
     key: 'DP-03',
-    title: 'Backup restores are tested',
+    title: 'You’ve tried getting files back from a backup',
     guidance:
-      'A restore has been tested in the last 12 months, and the result was recorded.',
+      'Someone tried it in the last 12 months and wrote down how it went.',
   },
 
-  // Email and phishing resilience
+  // Email and scams
   {
     key: 'EM-01',
-    title: 'Email filtering blocks spam and malware',
+    title: 'Email filters catch spam and malware',
     guidance:
-      'The email provider’s spam, phishing, and attachment protections are enabled.',
+      'Your email provider’s protection against spam, scams and bad attachments is switched on.',
   },
   {
     key: 'EM-02',
-    title: 'SPF, DKIM, and DMARC are configured',
+    title: 'Your domain is protected against fake email',
     guidance:
-      'The business domain publishes SPF, DKIM, and a DMARC policy to reduce spoofing.',
+      'SPF, DKIM and DMARC are set up. They help other email services spot messages that only pretend to come from you.',
   },
   {
     key: 'EM-03',
-    title: 'Staff receive phishing awareness training',
+    title: 'Staff learn to spot scam messages',
     guidance:
-      'Employees are trained at least yearly to spot and report suspicious messages.',
+      'Everyone practises it at least once a year, and knows who to tell.',
   },
 
-  // Network and remote access
+  // Wi-Fi and working from elsewhere
   {
     key: 'NW-01',
-    title: 'Router and firewall firmware is current',
+    title: 'The router and firewall get updates',
     guidance:
-      'Network equipment runs supported firmware, and default admin passwords have been changed.',
+      'They install the maker’s updates, and the password they came with has been changed.',
   },
   {
     key: 'NW-02',
-    title: 'Guest Wi-Fi is separated from business systems',
+    title: 'Guests have their own Wi-Fi',
     guidance:
-      'Visitors and personal devices use a separate network from business computers and servers.',
+      'Visitors and personal devices are on a separate network from work computers and servers.',
   },
   {
     key: 'NW-03',
-    title: 'Remote access requires MFA',
+    title: 'Working from elsewhere needs two-step sign-in',
     guidance:
-      'VPN, remote desktop, and remote management tools require multi-factor authentication.',
+      'VPN, remote desktop and similar tools ask for a second step after the password.',
   },
 
-  // Incident preparation
+  // If something goes wrong
   {
     key: 'IR-01',
-    title: 'Incident response contacts are documented',
+    title: 'Staff know who to call',
     guidance:
-      'Staff know who to call (IT provider, insurer, bank) if something goes wrong, and the list is current.',
+      'There’s a list with your IT help, insurer and bank, it’s still right, and people know where it is.',
   },
   {
     key: 'IR-02',
-    title: 'A basic incident response plan exists',
+    title: 'There’s a short plan for a bad day',
     guidance:
-      'A short written plan covers first steps for lost devices, account compromise, and ransomware.',
+      'One page with the first steps for a lost device, a hacked account and ransomware.',
   },
 
-  // Vendor and cloud services
+  // Suppliers and online services
   {
     key: 'VC-01',
-    title: 'Critical vendors and cloud services are listed',
+    title: 'There’s a list of important suppliers and online services',
     guidance:
-      'An up-to-date list shows which vendors and cloud apps hold business data and who owns each one.',
+      'It says which ones hold your business’s information, and who looks after each one.',
   },
   {
     key: 'VC-02',
-    title: 'Vendor access is reviewed periodically',
+    title: 'Someone checks what suppliers can get into',
     guidance:
-      'Accounts and access held by IT providers and other vendors are reviewed at least yearly.',
+      'At least once a year you go through the accounts that IT companies and other suppliers have with you.',
   },
 ]
 
@@ -189,13 +189,13 @@ export const PERSONAL_CONTROLS: Control[] = [
   // Accounts and passwords
   {
     key: 'PA-01',
-    title: 'Your main email account uses two-step verification',
+    title: 'Your main email account uses two-step sign-in',
     guidance:
       'Signing in on a new device needs a code, an app prompt or a security key as well as your password. Do this first: your email can reset the passwords of almost everything else.',
   },
   {
     key: 'PA-02',
-    title: 'Banking, payment and shopping accounts use two-step verification',
+    title: 'Banking, payment and shopping accounts use two-step sign-in',
     guidance:
       'Turn it on for your bank, card, PayPal-style and big shopping accounts, and anywhere your card details are saved.',
   },
@@ -203,13 +203,13 @@ export const PERSONAL_CONTROLS: Control[] = [
     key: 'PA-03',
     title: 'Every important account has its own password, kept in a password manager',
     guidance:
-      "No password is used on more than one account. A password manager (built into your phone or browser, or a separate app) remembers them so you don't have to.",
+      'No password is used on more than one account. A password manager (built into your phone or browser, or a separate app) remembers them so you don’t have to.',
   },
   {
     key: 'PA-04',
-    title: 'Account recovery details are up to date',
+    title: 'The ways back into your accounts still work',
     guidance:
-      "Your main accounts have a current recovery phone number and backup email, and any backup codes are saved somewhere safe that isn't the account itself.",
+      'Your main accounts have your current phone number and a backup email, and any backup codes are saved somewhere safe that isn’t the account itself.',
   },
 
   // Phones and computers
@@ -233,7 +233,7 @@ export const PERSONAL_CONTROLS: Control[] = [
   {
     key: 'PD-04',
     title: 'A lost phone or laptop can be found and erased remotely',
-    guidance: "Find My (Apple) or Find My Device (Google, Microsoft) is turned on, and you know how to use it from someone else's device.",
+    guidance: 'Find My (Apple) or Find My Device (Google, Microsoft) is turned on, and you know how to use it from someone else’s device.',
   },
 
   // Backups
@@ -247,11 +247,11 @@ export const PERSONAL_CONTROLS: Control[] = [
     key: 'PB-02',
     title: 'There is a second copy somewhere separate',
     guidance:
-      "An external drive kept unplugged, or a second service, holds a copy you'd still have if your main account were locked or your files were encrypted by ransomware.",
+      'An external drive kept unplugged, or a second service, holds a copy you’d still have if your main account were locked or your files were encrypted by ransomware.',
   },
   {
     key: 'PB-03',
-    title: "You've tried getting a file back from your backup",
+    title: 'You’ve tried getting a file back from your backup',
     guidance: 'Restoring one photo or document proves the backup works before you need it.',
   },
 
@@ -271,13 +271,13 @@ export const PERSONAL_CONTROLS: Control[] = [
     key: 'PS-03',
     title: 'Social media shares little that could answer security questions',
     guidance:
-      'Profiles are private or limited, and posts avoid details like your birthday, address, pets\' names or when you\'re away from home.',
+      'Profiles are private or limited, and posts avoid details like your birthday, address, pets’ names or when you’re away from home.',
   },
 
   // Home Wi-Fi
   {
     key: 'PH-01',
-    title: "The router's admin password has been changed from the default",
+    title: 'The router’s admin password isn’t the one it came with',
     guidance: 'The password for the router settings (not the Wi-Fi password) is unique, and remote admin is off unless you need it.',
   },
   {
@@ -287,7 +287,7 @@ export const PERSONAL_CONTROLS: Control[] = [
   },
   {
     key: 'PH-03',
-    title: "The router's software is up to date",
+    title: 'The router gets its updates',
     guidance: 'Automatic updates are on, or you check for them every few months. Very old routers that no longer get updates are replaced.',
   },
 
@@ -296,7 +296,7 @@ export const PERSONAL_CONTROLS: Control[] = [
     key: 'PR-01',
     title: 'You know what to do if an account is taken over',
     guidance:
-      "You know where each important service's recovery page is, have backup codes to hand, and have your bank's fraud number saved.",
+      'You know where each important service’s recovery page is, have backup codes to hand, and have your bank’s fraud number saved.',
   },
   {
     key: 'PR-02',

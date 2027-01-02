@@ -60,7 +60,7 @@ function useBackupStatus(reload: number) {
         if (ignore) return
         // On a shared server, backups are run by whoever runs it, not in the app.
         const unavailable = axios.isAxiosError(err) && err.response?.status === 404
-        setResult({ reload, status: null, error: apiErrorMessage(err, 'Unable to load backups.'), unavailable })
+        setResult({ reload, status: null, error: apiErrorMessage(err, 'We couldn’t load backups.'), unavailable })
       })
     return () => {
       ignore = true
@@ -189,7 +189,7 @@ function RestoreForm({ twoStep }: { twoStep: boolean }) {
           `Sign in with an account from that backup. The data it replaced was saved as ${result.previous_data_backup}.`,
       )
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to restore this backup.'))
+      setError(apiErrorMessage(err, 'We couldn’t restore this backup.'))
       // Used, or older than 10 minutes: the password is asked for again.
       if (axios.isAxiosError(err) && err.response?.status === 409) setPermission('')
       setCode('')
@@ -309,7 +309,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
       setDownloading(made.name)
       setMessage(`Backup made: ${made.name}. Enter your password below to download it, and keep a copy somewhere other than this computer.`)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to make a backup.'))
+      setError(apiErrorMessage(err, 'We couldn’t make a backup.'))
     } finally {
       setBusy(false)
     }
@@ -439,7 +439,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
                           name={item.name}
                           hint="A backup holds everything in Security Hub, so your password is needed to download one."
                           button="Download this backup"
-                          failed="Unable to download this backup."
+                          failed="We couldn’t download this backup."
                           twoStep={twoStep}
                           download={(password, code) => downloadBackup(item.name, password, code)}
                           onCancel={() => setDownloading('')}

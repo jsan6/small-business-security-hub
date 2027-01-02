@@ -46,7 +46,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
   const [notice, setNotice] = useState('')
-  const loading = useLoading('Unable to load two-step sign-in.')
+  const loading = useLoading('We couldn’t load two-step sign-in.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -108,7 +108,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
       const setup = await startTwoStep(password)
       setPassword('')
       setStage({ name: 'scan', setup })
-    }, 'Unable to start two-step sign-in.')
+    }, 'We couldn’t start two-step sign-in.')
   }
 
   function submitFirstCode(event: FormEvent<HTMLFormElement>) {
@@ -117,7 +117,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
       const codes = await enableTwoStep(code.trim())
       setCode('')
       setStage({ name: 'codes', codes, fresh: true })
-    }, 'Unable to turn on two-step sign-in.')
+    }, 'We couldn’t turn on two-step sign-in.')
   }
 
   function submitTurnOff(event: FormEvent<HTMLFormElement>) {
@@ -127,7 +127,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
       reset()
       setNotice('Two-step sign-in is off. You can turn it on again at any time.')
       await refresh()
-    }, 'Unable to turn off two-step sign-in.')
+    }, 'We couldn’t turn off two-step sign-in.')
   }
 
   function submitNewCodes(event: FormEvent<HTMLFormElement>) {
@@ -137,7 +137,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
       setPassword('')
       setCode('')
       setStage({ name: 'codes', codes, fresh: false })
-    }, 'Unable to make new recovery codes.')
+    }, 'We couldn’t make new recovery codes.')
   }
 
   async function finishCodes() {

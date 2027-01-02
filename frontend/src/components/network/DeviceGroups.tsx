@@ -79,8 +79,8 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others, 
     const left = page.devices.filter((device) => ids.includes(device.id) && !linked(device)).length
     actions.say(
       left === 0
-        ? `${plural(ids.length, 'device')} marked as yours and in Asset Inventory.`
-        : `All ${ids.length} are marked as yours. ${left} ${left === 1 ? 'isn’t' : 'aren’t'} in Asset Inventory yet, because we know too little or something with the same name is there. Add ${left === 1 ? 'it' : 'them'} one by one below.`,
+        ? `${plural(ids.length, 'device')} marked as yours and in Things you own.`
+        : `All ${ids.length} are marked as yours. ${left} ${left === 1 ? 'isn’t' : 'aren’t'} in Things you own yet, because we know too little or something with the same name is there. Add ${left === 1 ? 'it' : 'them'} one by one below.`,
     )
     stop()
   }

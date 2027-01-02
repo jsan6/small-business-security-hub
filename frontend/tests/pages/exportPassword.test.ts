@@ -11,7 +11,7 @@ before(async () => {
 after(() => browser?.stop())
 
 const ONE = {
-  audit: { menu: 'Audit Log', open: 'Export all events (CSV)', send: 'Export', to: 'POST /audit/export.csv', form: 'Download the audit log' },
+  audit: { menu: 'Audit log', open: 'Export all events (CSV)', send: 'Export', to: 'POST /audit/export.csv', form: 'Download the audit log' },
   account: { menu: 'Account', open: 'Download my data (JSON)', send: 'Download', to: 'POST /account/export', form: 'Download your data' },
   workspace: { menu: 'Account', open: 'Download my data (JSON)', send: 'Download', to: 'POST /workspace/export', form: 'Download your data' },
 }

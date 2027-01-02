@@ -343,7 +343,7 @@ PATHS = (
     PathRule("/wp-admin", "WordPress admin (/wp-admin)", "high", "page", None,
              "Make sure the admin area requires a sign-in, and limit it to your own network or a VPN where you can."),
     PathRule("/wp-login.php", "WordPress sign-in page", "low", "page", None,
-             "Limit who can reach the sign-in page (by IP address or a VPN), turn on MFA, and use a login rate-limit plugin."),
+             "Limit who can reach the sign-in page (by IP address or a VPN), turn on two-step sign-in, and use a plugin that limits sign-in tries."),
     PathRule("/server-status", "Apache server status", "medium", "file",
              lambda b: b"server status" in b.lower() or b"server uptime" in b.lower(),
              "Turn off mod_status or allow it only from localhost (\"Require local\")."),
@@ -380,7 +380,7 @@ def path_check(rule: PathRule, response: FetchResult | Exception, catch_all: boo
         return _failed(
             key, rule.title, "low",
             f"{rule.path} shows a sign-in page to anyone. That's normal, but it lets people try passwords.",
-            "Limit who can reach it (by IP address or a VPN), turn on MFA, and rate-limit sign-in attempts.",
+            "Limit who can reach it (by IP address or a VPN), turn on two-step sign-in, and limit sign-in tries.",
         )
     if catch_all and not (rule.signature and rule.signature(body)):
         return _passed(key, rule.title, rule.severity, "The site answers every address; this isn't an admin page.")

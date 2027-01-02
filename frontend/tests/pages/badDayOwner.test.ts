@@ -61,7 +61,7 @@ const openBell = (page: Page) => page.run(`[...document.querySelectorAll('header
 test('a sign-in that wasn’t you leads here, already filled in', () => withApp({ names: [], choice: 'nobody' }, async (site, page) => {
   site.answers['/reminders'] = reminder('new_sign_in', 'New sign-in: Chrome on Windows')
   await page.open(site.url)
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   await openBell(page)
   await page.click('No, show me what to do')
   await page.click('Start')
@@ -75,7 +75,7 @@ test('a sign-in that wasn’t you leads here, already filled in', () => withApp(
 test('an owner sees that someone started, with nothing to open', () => withApp({ names: [], choice: 'nobody' }, async (site, page) => {
   site.answers['/reminders'] = reminder('bad_day', 'Sam started “I think I got hacked”')
   await page.open(site.url)
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   await openBell(page)
   await page.shows('Sam started “I think I got hacked”')
   assert.ok(!(await page.text()).includes('Open Overview'))

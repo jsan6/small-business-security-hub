@@ -46,13 +46,13 @@ describe('One list of devices', { concurrency: 4 }, () => {
   test('if they can’t be loaded, it says so and offers to try again', () => on('Things you own', (site) => {
     site.failing.set('/mobile-devices', 'error')
   }, async (site, page) => {
-    await page.shows('Unable to load your checked devices.')
+    await page.shows('We couldn’t load your checked devices.')
     site.failing.clear()
     await page.click('Try again')
     await page.shows('Sam’s iPhone')
   }))
 
-  test('a business keeps two separate lists', () => on('Asset Inventory', (site) => {
+  test('a business keeps two separate lists', () => on('Things you own', (site) => {
     site.answers['/workspace'].profile = 'business'
   }, async (site, page) => {
     await page.shows('All Assets')

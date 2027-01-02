@@ -49,8 +49,8 @@ const emptyForm: RiskPayload = {
 }
 
 function formatStatus(status: Risk['status']) {
-  if (status === 'in_progress') return 'In Progress'
-  if (status === 'mitigated') return 'Mitigated'
+  if (status === 'in_progress') return 'In progress'
+  if (status === 'mitigated') return 'Dealt with'
   if (status === 'accepted') return 'Accepted'
   return 'Open'
 }
@@ -85,7 +85,7 @@ function StatusBadge({ status }: { status: Risk['status'] }) {
 export default function RiskRegister() {
   const { wording, say } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
-  const loading = useLoading('Unable to load risks.')
+  const loading = useLoading('We couldn’t load risks.')
   const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
@@ -111,7 +111,7 @@ export default function RiskRegister() {
       })
       .catch((err) => {
         if (ignore) return
-        console.error('Unable to load risks:', err)
+        console.error('We couldn’t load risks:', err)
         failed(err)
       })
 
@@ -208,8 +208,8 @@ export default function RiskRegister() {
       setEditing(null)
       setShowForm(false)
     } catch (err) {
-      console.error('Unable to save risk:', err)
-      setFormError(requestErrorMessage(err, 'Unable to save the risk. Check the information and try again.'))
+      console.error('We couldn’t save risk:', err)
+      setFormError(requestErrorMessage(err, 'We couldn’t save the risk. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -230,15 +230,15 @@ export default function RiskRegister() {
         ),
       )
     } catch (err) {
-      console.error('Unable to update risk:', err)
-      setError(requestErrorMessage(err, 'Unable to update the risk status.'))
+      console.error('We couldn’t update risk:', err)
+      setError(requestErrorMessage(err, 'We couldn’t update the risk status.'))
     }
   }
 
   async function handleDelete(risk: Risk) {
     const confirmed = window.confirm(
       `Delete the risk "${risk.title}"? This can't be undone. ` +
-        say('Any remediation actions linked to it stay, without the link.', 'Any tasks linked to it stay, without the link.'),
+        'Tasks that belong to it stay.',
     )
     if (!confirmed) return
 
@@ -250,8 +250,8 @@ export default function RiskRegister() {
 
       setRisks((current) => current.filter((item) => item.id !== risk.id))
     } catch (err) {
-      console.error('Unable to delete risk:', err)
-      setError(requestErrorMessage(err, 'Unable to delete the risk.'))
+      console.error('We couldn’t delete risk:', err)
+      setError(requestErrorMessage(err, 'We couldn’t delete the risk.'))
     } finally {
       setDeletingId(null)
     }
@@ -261,13 +261,13 @@ export default function RiskRegister() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <PageHeader title={say('Risk Register', 'Risks')} actions={loading.ready && (
+      <PageHeader title="Risks" actions={loading.ready && (
           <button
             onClick={openNew}
             className="btn btn-main"
           >
             <Plus size={17} />
-            Add Risk
+            Add a risk
           </button>
         )}>
         {wording.risksIntro}
@@ -284,17 +284,17 @@ export default function RiskRegister() {
       <LoadError loading={loading} />
 
       {!loading.ready && !loading.error && (
-        <LoadingState>{say('Loading risk register…', 'Loading your risks…')}</LoadingState>
+        <LoadingState>Loading your risks…</LoadingState>
       )}
 
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
       {loading.ready && (
       <>
       <Stats items={[
-  { label: 'Open Risks', value: summary.open, detail: 'Require attention' },
-  { label: 'High or Critical', value: summary.high, detail: 'Unresolved high and critical risks' },
-  { label: 'In Progress', value: summary.inProgress, detail: 'Currently being addressed' },
-  { label: 'Resolved', value: summary.resolved, detail: 'Mitigated or accepted' },
+  { label: 'Open risks', value: summary.open, detail: 'Not dealt with yet' },
+  { label: 'High or critical', value: summary.high, detail: 'Start with these' },
+  { label: 'In progress', value: summary.inProgress, detail: 'Someone’s on it' },
+  { label: 'Resolved', value: summary.resolved, detail: 'Dealt with or accepted' },
 ]} />
 
       {/* Risk table */}
@@ -302,9 +302,9 @@ export default function RiskRegister() {
 
         <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-semibold text-ink">Identified Risks</h2>
+            <h2 className="font-semibold text-ink">Your risks</h2>
             <p className="mt-1 text-sm text-quiet">
-              {filteredRisks.length} of {risks.length} risks displayed
+              {filteredRisks.length} of {risks.length} risks shown
             </p>
           </div>
 
@@ -318,7 +318,7 @@ export default function RiskRegister() {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search risks..."
+                placeholder="Search risks…"
                 aria-label="Search risks"
                 className="w-full rounded-lg border border-line bg-sunken py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line sm:w-64"
               />
@@ -334,8 +334,8 @@ export default function RiskRegister() {
             >
               <option value="all">All statuses</option>
               <option value="open">Open</option>
-              <option value="in_progress">In Progress</option>
-              <option value="mitigated">Mitigated</option>
+              <option value="in_progress">In progress</option>
+              <option value="mitigated">Dealt with</option>
               <option value="accepted">Accepted</option>
             </select>
 
@@ -357,7 +357,7 @@ export default function RiskRegister() {
           risks.length === 0 ? (
             <EmptyState
               icon={ShieldAlert}
-              title={say('No risks written down yet', 'Nothing written down yet')}
+              title="Nothing written down yet"
               action={<button type="button" onClick={openNew} className="btn btn-quiet">Add the first one</button>}
             >
               {say('A risk is something that could go wrong, such as “Our only backup is in the office”. Writing it down is the first step to fixing it.',
@@ -372,9 +372,9 @@ export default function RiskRegister() {
                   <th className="px-5 py-4 font-medium">Risk</th>
                   <th className="px-5 py-4 font-medium">Likelihood</th>
                   <th className="px-5 py-4 font-medium">Impact</th>
-                  <th className="px-5 py-4 font-medium">Risk Level</th>
+                  <th className="px-5 py-4 font-medium">Risk level</th>
                   <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 font-medium">Update Status</th>
+                  <th className="px-5 py-4 font-medium">Status</th>
                   <th className="px-5 py-4 font-medium">
                     <span className="sr-only">Edit or delete</span>
                   </th>
@@ -401,7 +401,7 @@ export default function RiskRegister() {
 
                         {risk.action && (
                           <p className="mt-2 text-xs text-quiet">
-                            Action: {risk.action}
+                            To do: {risk.action}
                           </p>
                         )}
                       </td>
@@ -435,8 +435,8 @@ export default function RiskRegister() {
                           className="rounded-lg border border-line bg-sunken px-3 py-2 text-xs text-ink outline-none focus:border-accent-line"
                         >
                           <option value="open">Open</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="mitigated">Mitigated</option>
+                          <option value="in_progress">In progress</option>
+                          <option value="mitigated">Dealt with</option>
                           <option value="accepted">Accepted</option>
                         </select>
                       </td>
@@ -477,7 +477,7 @@ export default function RiskRegister() {
 
           <span className="inline-flex items-center gap-1 text-xs text-quiet">
             <ArrowUpRight size={13} />
-            {say('Based on recorded assessments', 'Based on what you entered')}
+            Based on what you entered
           </span>
         </div>
       </section>
@@ -490,13 +490,13 @@ export default function RiskRegister() {
             <div className="flex items-center justify-between border-b border-line p-6">
               <div>
                 <h2 className="text-xl font-semibold text-ink">
-                  {editing ? 'Edit this risk' : 'Document a Security Risk'}
+                  {editing ? 'Edit this risk' : 'Write down a risk'}
                 </h2>
 
                 <p className="mt-1 text-sm text-quiet">
                   {editing
                     ? 'Correct anything that’s wrong or has changed.'
-                    : 'Record the issue and what to do about it.'}
+                    : 'What could go wrong, and what you could do about it.'}
                 </p>
               </div>
 
@@ -543,7 +543,7 @@ export default function RiskRegister() {
                   onChange={(event) =>
                     updateForm('description', event.target.value)
                   }
-                  placeholder="Describe the security issue, affected systems, and potential consequences..."
+                  placeholder="What is it about, and what would happen?"
                   className="w-full resize-y rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
               </div>
@@ -596,7 +596,7 @@ export default function RiskRegister() {
 
               <div>
                 <label htmlFor="risk-proposed-remediation" className="mb-2 block text-sm font-medium text-body">
-                  {say('Proposed remediation', 'What could you do about it?')}
+                  What could you do about it?
                 </label>
 
                 <textarea
@@ -606,7 +606,7 @@ export default function RiskRegister() {
                   onChange={(event) =>
                     updateForm('action', event.target.value)
                   }
-                  placeholder="Describe the recommended action to reduce or resolve this risk..."
+                  placeholder="Example: Buy a second drive and keep it at home"
                   className="w-full resize-y rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
               </div>
@@ -628,8 +628,8 @@ export default function RiskRegister() {
                   className="w-full rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none focus:border-accent-line"
                 >
                   <option value="open">Open</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="mitigated">Mitigated</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="mitigated">Dealt with</option>
                   <option value="accepted">Accepted</option>
                 </select>
               </div>
@@ -648,7 +648,7 @@ export default function RiskRegister() {
                   disabled={saving}
                   className="btn btn-main"
                 >
-                  {saving ? 'Saving...' : editing ? 'Save changes' : 'Save Risk'}
+                  {saving ? 'Saving...' : editing ? 'Save changes' : 'Save risk'}
                 </button>
               </div>
             </form>

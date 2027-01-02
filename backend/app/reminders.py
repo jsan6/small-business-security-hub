@@ -335,7 +335,7 @@ def _failing_devices(db: Session, user: models.User, reports: dict | None = None
             hidden(f"device:{device.id}:failing:{which}"), "device_failing",
             "urgent" if core else "warning",
             f"{device.name}: {_plural(len(failing), 'thing')} to fix ({names})",
-            "Open Devices to see how to fix each one.",
+            "Open Device checks to see how to fix each one.",
             "Devices", collected.date() if collected else None,
         ))
     return found
@@ -374,7 +374,7 @@ def _outdated_checkers(db: Session, user: models.User, reports: dict) -> list[di
         found.append(_reminder(
             f"device:{device.id}:checker:{newer}", "device_outdated", "info",
             f"{device.name}: a newer checker is available ({report.checker_version} to {newer})",
-            "Open Devices and click Update the checker on it. It keeps the device's pairing.",
+            "Open Device checks and click Update the checker on it. It keeps the device's pairing.",
             "Devices",
         ))
     return found
@@ -505,7 +505,7 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
             found.append(_reminder(
                 f"phone:{device.id}:unchecked", "phone_recheck", "info",
                 f"Check {device.name}",
-                "Go through its self-check on the Devices page: about 5 minutes, with the device in hand.",
+                "Go through its self-check on the Device checks page: about 5 minutes, with the device in hand.",
                 "Devices", None,
             ))
             continue
@@ -537,7 +537,7 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
             hidden(f"phone:{device.id}:fix:{which}"), "phone_to_fix",
             "urgent" if any(item.core for item in missing) else "warning",
             f"{device.name}: {_plural(len(missing), 'thing')} to fix ({names})",
-            "Open Devices to see how to fix each one, then check it again.",
+            "Open Device checks to see how to fix each one, then check it again.",
             "Devices", checked.date(),
         ))
     return found

@@ -130,7 +130,7 @@ export function SetupScreen({
       const details = { name: name.trim(), email: email.trim(), password, profile }
       onDone(await (mode === 'signup' ? signUp({ ...details, signup_token: signupToken }) : setupOwner(details)))
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to create the account.'))
+      setError(apiErrorMessage(err, 'We couldn’t create the account.'))
     } finally {
       setBusy(false)
     }
@@ -298,7 +298,7 @@ export function LoginScreen({
       }
     } catch (err) {
       setPassword('')
-      setError(apiErrorMessage(err, 'Unable to sign in.'))
+      setError(apiErrorMessage(err, 'We couldn’t sign in.'))
     } finally {
       setBusy(false)
     }
@@ -318,7 +318,7 @@ export function LoginScreen({
       onDone(await finishTwoStep(code.trim()))
     } catch (err) {
       setCode('')
-      const message = apiErrorMessage(err, 'Unable to sign in.')
+      const message = apiErrorMessage(err, 'We couldn’t sign in.')
       // Timed out or too many wrong codes: back to the password.
       if (axios.isAxiosError(err) && err.response?.status === 401) {
         setCodeStep(false)
@@ -467,7 +467,7 @@ export function ChangePasswordForm({
       setCode('')
       onDone(updated)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to change the password.'))
+      setError(apiErrorMessage(err, 'We couldn’t change the password.'))
     } finally {
       setBusy(false)
     }
@@ -653,7 +653,7 @@ export function InviteScreen({
   onLeave: () => void
   onSignOut: () => void
 }) {
-  const { found: preview, refused, loading } = useLinkCheck(checkInvite, token, !!signedInAs, 'Unable to check this invite link.')
+  const { found: preview, refused, loading } = useLinkCheck(checkInvite, token, !!signedInAs, 'We couldn’t check this invite link.')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -683,7 +683,7 @@ export function InviteScreen({
       setError('')
       onDone(await acceptInvite({ token, name: name.trim(), email: email.trim(), password }))
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to accept the invite.'))
+      setError(apiErrorMessage(err, 'We couldn’t accept the invite.'))
     } finally {
       setBusy(false)
     }
@@ -811,7 +811,7 @@ export function UnsubscribeScreen({ token, onLeave }: { token: string; onLeave: 
       await unsubscribeEmail(token)
       setStatus('done')
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to turn off the weekly email.'))
+      setError(apiErrorMessage(err, 'We couldn’t turn off the weekly email.'))
       setStatus('ready')
     }
   }
@@ -889,7 +889,7 @@ export function SignupLinkScreen({
   onLeave: () => void
   onSignOut: () => void
 }) {
-  const { found, refused, loading } = useLinkCheck(checkSignupLink, token, !!signedInAs, 'Unable to check this sign-up link.')
+  const { found, refused, loading } = useLinkCheck(checkSignupLink, token, !!signedInAs, 'We couldn’t check this sign-up link.')
 
   async function handleSignOut() {
     try {

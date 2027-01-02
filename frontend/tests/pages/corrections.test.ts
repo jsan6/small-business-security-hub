@@ -42,7 +42,7 @@ const SAM = { role: 'member', is_active: true, must_change_password: false, crea
   last_login_at: null, two_step_enabled_at: '2026-12-02T00:00:00Z' }
 
 describe('Correcting a mistake', { concurrency: 4 }, () => {
-  test('a risk opens with what it says now, and is saved, not added again', () => on('Risk Register', (site) => {
+  test('a risk opens with what it says now, and is saved, not added again', () => on('Risks', (site) => {
     site.answers['PATCH /risks/1'] = { ...site.answers['/risks'][0], title: 'Old laptop, no updates', likelihood: 'low' }
   }, async (site, page) => {
     await page.click('Edit risk Old laptop has no updates')
@@ -60,16 +60,16 @@ describe('Correcting a mistake', { concurrency: 4 }, () => {
     assert.deepEqual(what(site, 'POST /risks'), [])
   }))
 
-  test('a new risk starts empty after looking at an old one', () => on('Risk Register', () => {}, async (_site, page) => {
+  test('a new risk starts empty after looking at an old one', () => on('Risks', () => {}, async (_site, page) => {
     await page.click('Edit risk Old laptop has no updates')
     await page.shows('Edit this risk')
     await page.click('Cancel')
     await page.click('Add Risk')
-    await page.shows('Document a Security Risk')
+    await page.shows('Write down a risk')
     assert.equal(await valueOf(page, 'Risk title'), '')
   }))
 
-  test('a risk that can’t be saved says so in the form, and keeps what you typed', () => on('Risk Register', () => {}, async (_site, page) => {
+  test('a risk that can’t be saved says so in the form, and keeps what you typed', () => on('Risks', () => {}, async (_site, page) => {
     await page.click('Edit risk Old laptop has no updates')
     await page.shows('Edit this risk')
     await type(page, 'Risk title', 'Typed')

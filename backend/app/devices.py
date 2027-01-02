@@ -299,7 +299,7 @@ def device_from_token(
     if device is None:
         raise HTTPException(
             401,
-            "This device isn't paired, or it was removed. Pair it again from the Devices page.",
+            "This device isn't paired, or it was removed. Pair it again from the Device checks page.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     # A device only ever reports into its own workspace: nothing in the

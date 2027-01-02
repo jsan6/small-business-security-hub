@@ -18,7 +18,7 @@ test('the question is answered with “Yes, I copied it”, and others are still
   site.answers['POST /reminders/dismiss'] = null
   try {
     await page.open(site.url)
-    await page.shows('Security Overview')
+    await page.shows('Overview')
     await page.run(`document.querySelector('header button[aria-label*="eminder"]').click()`)
     await page.shows(title)
     assert.equal(await page.run(`[...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'Yes, I copied it').length`), 1)

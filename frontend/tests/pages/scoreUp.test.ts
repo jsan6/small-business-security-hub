@@ -40,7 +40,7 @@ describe('What would raise the score', { concurrency: 4 }, () => {
   test('each one opens its page', () => overview({}, async (page) => {
     await page.shows('These things would bring it')
     await page.run(`[...document.querySelectorAll('[aria-labelledby="score-up"] button')].at(-1).click()`)
-    await page.until('the page', () => page.run<boolean>(`document.querySelector('h1').innerText === 'Devices'`))
+    await page.until('the page', () => page.run<boolean>(`document.querySelector('h1').innerText === 'Device checks'`))
   }))
 
   test('the other kinds', () => overview({ prepare: (site) => {

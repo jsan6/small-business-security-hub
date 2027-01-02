@@ -52,7 +52,7 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Your workspace',
       holds:
-        'Its name and type, and what you enter: assets, security assessments, risks, tasks, domains and settings, plus score history and reminder settings.',
+        'Its name and type, and what you enter: things you own, checklist answers, risks, tasks, domains and settings, plus score history and reminder settings.',
       why: 'This is the product: it’s how Security Hub tracks your security.',
       kept: UNTIL_DELETED,
     },
@@ -386,7 +386,7 @@ export default function PrivacyPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-ink">Privacy</h1>
         </div>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-body">
-          What Security Hub keeps about you, why, for how long, and how to delete it. In plain English.
+          What Security Hub keeps about you, why, for how long, and how to delete it. In plain words.
         </p>
 
         <div className="mt-8 space-y-8">

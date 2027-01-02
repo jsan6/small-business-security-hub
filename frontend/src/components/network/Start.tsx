@@ -99,7 +99,6 @@ export function TurnOnSteps({ mac }: { mac: NetworkMac | null }) {
 
 /** No Mac can scan yet. */
 function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windows: number; onAddByHand: () => void }) {
-  const { named } = useWorkspace()
   const [chosen, setChosen] = useState<number | null>(macs[0]?.device_id ?? null)
   const [adding, setAdding] = useState(false)
   const mac = macs.find((item) => item.device_id === chosen) ?? null
@@ -134,7 +133,7 @@ function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windo
             <button type="button" onClick={onAddByHand} className={secondaryButton}>Add devices by hand</button>
           </div>
           <p className="mt-3 text-sm text-quiet">
-            {named('No Mac? You can still list your devices by hand, and check phones on the Devices page.')}
+            No Mac? You can still list your devices by hand, and check phones on the Device checks page.
           </p>
         </>
       )}

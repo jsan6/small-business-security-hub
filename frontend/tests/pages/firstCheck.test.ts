@@ -119,7 +119,7 @@ describe('The first check', { concurrency: 4 }, () => {
     // Going there any other way starts nothing.
     await page.click('Overview', 'aside')
     await page.shows('Check your first device')
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows('No phones or tablets yet.')
     assert.equal(codes(site), 1)
   }))

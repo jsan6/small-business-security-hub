@@ -1,6 +1,6 @@
 # Things you own
 
-A list of your phones, computers, tablets and other devices. A business sees it as **Asset Inventory**. You can only protect what you know you have.
+A list of your phones, computers, tablets and other devices. You can only protect what you know you have.
 
 ## How to use it
 

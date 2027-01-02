@@ -52,8 +52,8 @@ MAX_REPLY_BYTES = 256 * 1024
 WARNING_WAIT_SECONDS = 3.0
 
 BREACHED_MESSAGE = (
-    "This password has appeared in data breaches, so it's easy for attackers "
-    "to guess. Please choose a different one."
+    "This password is on a list of leaked passwords, so it's easy to guess. "
+    "Choose a different one."
 )
 UNAVAILABLE_MESSAGE = (
     "Couldn't reach the leaked-password check, so this password wasn't "

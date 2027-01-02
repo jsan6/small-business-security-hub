@@ -9,8 +9,8 @@ export default function ScoreUp({ now, up, onOpen }: {
   up: NonNullable<OverviewData['up']>
   onOpen: (page: ScoreThing['page']) => void
 }) {
-  const { catalog, say } = useWorkspace()
-  const list = say('assessment', 'checklist')
+  const { catalog } = useWorkspace()
+  const list = 'checklist'
 
   function words({ kind, name, count, control }: ScoreThing) {
     const title = name ?? catalog.controls.find((item) => item.key === control)?.title ?? control

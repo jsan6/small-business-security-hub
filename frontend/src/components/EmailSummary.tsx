@@ -44,7 +44,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
   const zoneId = useId()
   const switchLabelId = useId()
   const switchHintId = useId()
-  const loading = useLoading('Unable to load your email settings.')
+  const loading = useLoading('We couldn’t load your email settings.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
         setNotice(`Time zone saved: ${timeZone}.`)
       }
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to save your email settings.'))
+      setError(apiErrorMessage(err, 'We couldn’t save your email settings.'))
     } finally {
       setBusy('')
     }
@@ -101,7 +101,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
       setPreview(await previewEmail())
       setFrameKey((key) => key + 1)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to build the preview.'))
+      setError(apiErrorMessage(err, 'We couldn’t build the preview.'))
     } finally {
       setBusy('')
     }
@@ -115,7 +115,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
       await sendTestEmail()
       setNotice(`Test email sent to ${user.email}. It can take a minute to arrive; check spam if it doesn’t.`)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to send a test email.'))
+      setError(apiErrorMessage(err, 'We couldn’t send a test email.'))
     } finally {
       setBusy('')
     }

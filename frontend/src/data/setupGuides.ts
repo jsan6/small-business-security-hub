@@ -86,7 +86,7 @@ export const SETUP_GUIDES: Record<string, SetupGuide> = {
       { title: 'Turn on disk encryption', how: 'FileVault on a Mac, “Device encryption” or BitLocker on Windows. Then a thief can’t read your files. Save the recovery key somewhere else than on this computer.' },
       { title: 'Set up a backup', how: 'To an external drive or the cloud. Do it today: nobody does it later.' },
       { title: 'Remove what you didn’t ask for', how: 'Trial antivirus and extra toolbars. The protection that comes with Windows and macOS is a good start.' },
-      { title: 'Add it to your Devices page', how: 'The checker then looks at these settings every day, and tells you if one changes.' },
+      { title: 'Add it to your Device checks page', how: 'The checker then looks at these settings every day, and tells you if one changes.' },
     ],
   },
   printer: {

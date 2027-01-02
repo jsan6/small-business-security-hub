@@ -7,7 +7,6 @@ import { DOORS } from '../../data/networkDoors'
 import { stepWords } from '../../data/networkSteps'
 import { nextStep } from '../../data/passport'
 import { day, linkButton, primaryButton, secondaryButton } from './ui'
-import { useWorkspace } from '../../workspace'
 
 const ANSWERS = { mine: 'Yours', not_mine: 'Not yours', not_sure: 'You weren’t sure' }
 
@@ -42,7 +41,6 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
   /** Go to its row, where things can be changed. */
   onShow: () => void
 }) {
-  const { named } = useWorkspace()
   // Off at first: a sheet on the fridge is read by everyone who visits.
   const [addresses, setAddresses] = useState(false)
   const owner = people.find((person) => person.kind === device.whose?.kind && person.id === device.whose.id)
@@ -88,8 +86,8 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
           <Facts facts={[
             ['You said', device.answer ? ANSWERS[device.answer] : 'Nothing yet'],
             ['Belongs to', owner ? owner.name ?? 'A name that can’t be read' : 'Nobody in particular'],
-            [named('In Asset Inventory as'), device.asset?.name],
-            [named('On your Devices page as'), device.computer?.name ?? device.phone?.name],
+            ['In Things you own as', device.asset?.name],
+            ['On your Device checks page as', device.computer?.name ?? device.phone?.name],
           ]} />
         </Part>
 
@@ -144,7 +142,7 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
         </Part>
 
         <p className="mt-8 border-t border-paper-line pt-3 text-xs leading-5 text-paper-quiet">
-          From what the scans saw and what you said. It isn’t a guarantee that this device is safe.
+          From what the scans saw and what you said. It doesn’t promise that this device is safe.
         </p>
       </article>
       <button type="button" onClick={onBack} className={`print:hidden ${secondaryButton}`}>Back to Network</button>

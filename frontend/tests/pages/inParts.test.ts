@@ -11,7 +11,7 @@ const PAGES = [
 ]
 /** A name in the menu, its file, and something only that page says. */
 const OPENS = [
-  ['Devices', 'Devices-', 'Phones and tablets can’t run the checker'], ['Risk Register', 'RiskRegister-', 'Add Risk'], ['Remediation', 'Remediation-', 'New Action'],
+  ['Device checks', 'Devices-', 'Phones and tablets can’t run the checker'], ['Risks', 'RiskRegister-', 'Add Risk'], ['To do', 'Remediation-', 'New Action'],
   ['Reports', 'Reports-', 'Print / Save PDF'], ['Account', 'Account-', 'Change password'],
 ]
 
@@ -93,7 +93,7 @@ describe('The app comes in parts', { concurrency: 4 }, () => {
   test('a page whose file is gone says what to do, and the others still work', () => visit((site) => site.files.set('Reports-', 'missing'), async (site, page) => {
     await page.click('Reports', 'aside')
     await page.shows('This page couldn’t be opened.')
-    await page.click('Remediation', 'aside')
+    await page.click('To do', 'aside')
     await page.shows('New Action')
     await page.click('Reports', 'aside')
     await page.shows('This page couldn’t be opened.')

@@ -13,7 +13,6 @@ import {
 } from '../services/api'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
-import { useWorkspace } from '../workspace'
 import PasswordToDownload from './PasswordToDownload'
 import { whoDid } from '../utils/whoDid'
 
@@ -24,11 +23,11 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   user: 'People',
   online_account: 'Online accounts',
   leaving: 'Leaving checklists',
-  asset: 'Assets',
-  assessment: 'Assessments',
+  asset: 'Things you own',
+  assessment: 'Checklist',
   risk: 'Risks',
-  remediation: 'Remediation',
-  device: 'Devices',
+  remediation: 'To do',
+  device: 'Device checks',
   network: 'Network scans',
   domain: 'Domain checks',
   backup: 'Backups and restores',
@@ -43,22 +42,19 @@ const SHORT_CATEGORY: Record<string, string> = {
   user: 'People',
   online_account: 'Account list',
   leaving: 'Leaving',
-  asset: 'Asset',
-  assessment: 'Assessment',
+  asset: 'Things you own',
+  assessment: 'Checklist',
   risk: 'Risk',
-  remediation: 'Remediation',
+  remediation: 'To do',
   device: 'Device',
   network: 'Network',
   domain: 'Domain',
   backup: 'Backup',
-  audit: 'Audit',
+  audit: 'Audit log',
   email: 'Email',
   admin: 'Admin',
   workspace: 'Calendar',
 }
-
-// What a household reads instead.
-const HOME_LABELS: Record<string, string> = { asset: 'Things you own', assessment: 'Checklist', remediation: 'To do' }
 
 const inputClass =
   'w-full field px-3 py-2.5 text-sm text-ink placeholder:text-quiet'
@@ -136,7 +132,6 @@ function ChangesTable({ event }: { event: AuditEvent }) {
 }
 
 function EventRow({ event }: { event: AuditEvent }) {
-  const { say } = useWorkspace()
   const [open, setOpen] = useState(false)
   const detailsId = useId()
   const category = event.action.split('.')[0]
@@ -151,7 +146,7 @@ function EventRow({ event }: { event: AuditEvent }) {
             <span
               className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-medium text-body"
             >
-              {say(SHORT_CATEGORY[category] ?? category, HOME_LABELS[category] ?? SHORT_CATEGORY[category] ?? category)}
+              {SHORT_CATEGORY[category] ?? category}
             </span>
             <time dateTime={event.occurred_at} className="text-xs text-quiet">
               {formatDateTime(event.occurred_at)}
@@ -203,7 +198,6 @@ interface Loaded {
 }
 
 export default function AuditLog({ twoStep }: { twoStep: boolean }) {
-  const { say } = useWorkspace()
   const [category, setCategory] = useState('')
   const [person, setPerson] = useState('')
   const [from, setFrom] = useState('')
@@ -256,7 +250,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
             key: requestKey,
             items: [],
             nextBeforeId: null,
-            error: apiErrorMessage(err, 'Unable to load the audit log.'),
+            error: apiErrorMessage(err, 'We couldn’t load the audit log.'),
           })
         }
       })
@@ -278,7 +272,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
           : current,
       )
     } catch (err) {
-      setMoreError(apiErrorMessage(err, 'Unable to load more events.'))
+      setMoreError(apiErrorMessage(err, 'We couldn’t load more events.'))
     } finally {
       setLoadingMore(false)
     }
@@ -337,7 +331,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
             name="the audit log"
             hint="The log holds everyone’s emails and addresses, so your password is needed to export it."
             button="Export"
-            failed="Unable to export the audit log."
+            failed="We couldn’t export the audit log."
             twoStep={twoStep}
             download={(password, code) => downloadAuditCsv(filters, password, code)}
             onDone={() => {
@@ -365,7 +359,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
             >
               <option value="">All activity</option>
               {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>{say(label, HOME_LABELS[value] ?? label)}</option>
+                <option key={value} value={value}>{label}</option>
               ))}
             </select>
           </div>

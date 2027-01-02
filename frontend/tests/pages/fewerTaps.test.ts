@@ -27,7 +27,7 @@ const ADD = 'Add MacBook Air to the inventory'
 const offered = (page: Page) => page.run<boolean>(`Boolean(document.querySelector('[aria-label="${ADD}"]'))`)
 
 for (const zone of ['Etc/GMT+12', 'Etc/GMT-14']) {
-  test(`a due date is offered, never filled in, and counts from the person’s own day (${zone})`, () => visit('Remediation', async (page) => {
+  test(`a due date is offered, never filled in, and counts from the person’s own day (${zone})`, () => visit('To do', async (page) => {
     await page.click('New Action', 'main')
     const date = () => page.run<string>(`document.getElementById('action-due-date').value`)
     assert.equal(await date(), '')
@@ -41,7 +41,7 @@ for (const zone of ['Etc/GMT+12', 'Etc/GMT-14']) {
   }, undefined, zone))
 }
 
-test('a checked computer goes into the inventory in one tap, and isn’t offered again', () => visit('Devices', async (page, site) => {
+test('a checked computer goes into the inventory in one tap, and isn’t offered again', () => visit('Device checks', async (page, site) => {
   site.answers['POST /assets'] = {}
   await page.until('the button', () => offered(page))
   const { items } = site.answers['/assets']
@@ -52,12 +52,12 @@ test('a checked computer goes into the inventory in one tap, and isn’t offered
   assert.deepEqual(added(site).map((body) => [body.name, body.asset_type, body.model]), [['MacBook Air', 'Laptop', 'MacBook Air']])
 }))
 
-test('if it can’t be added, it says so and can be tried again', () => visit('Devices', async (page, site) => {
+test('if it can’t be added, it says so and can be tried again', () => visit('Device checks', async (page, site) => {
   site.answers['POST /assets'] = {}
   await page.until('the button', () => offered(page))
   site.failing.set('/assets', 'error')
   await page.click(ADD, 'main')
-  await page.shows('Unable to add this device to the inventory.')
+  await page.shows('We couldn’t add this device to the inventory.')
   assert.ok(await offered(page))
 }))
 

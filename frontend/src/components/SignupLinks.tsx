@@ -72,7 +72,7 @@ export default function SignupLinks() {
   const [created, setCreated] = useState<(SignupLink & { token: string }) | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const loading = useLoading('Unable to load sign-up links.')
+  const loading = useLoading('We couldn’t load sign-up links.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -103,7 +103,7 @@ export default function SignupLinks() {
       setLabel('')
       setPage((current) => (current ? { ...current, links: [link, ...current.links] } : current))
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to create a sign-up link.'))
+      setError(apiErrorMessage(err, 'We couldn’t create a sign-up link.'))
     } finally {
       setBusy(false)
     }
@@ -118,7 +118,7 @@ export default function SignupLinks() {
       loading.reload()
       if (created?.id === link.id) setCreated(null)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to cancel the link.'))
+      setError(apiErrorMessage(err, 'We couldn’t cancel the link.'))
     }
   }
 

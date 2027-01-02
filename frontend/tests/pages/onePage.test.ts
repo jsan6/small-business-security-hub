@@ -51,7 +51,7 @@ describe('One product, not fifteen pages', { concurrency: 4 }, () => {
         await go(page, name)
         await loaded(page)
         const heading = await page.run<{ words: string; at: string }>(`(() => { const all = [...document.querySelectorAll('main h1')]; const box = all[0].getBoundingClientRect(), look = getComputedStyle(all[0]); return { words: all.map((one) => one.textContent).join(' | '), at: [Math.round(box.left), look.fontSize, look.fontWeight].join() } })()`)
-        assert.equal(heading.words, name === 'Overview' ? 'Security Overview' : name)
+        assert.equal(heading.words, name === 'Overview' ? 'Overview' : name)
         tops.add(heading.at)
         const main = await page.run<string[]>(`[...document.querySelectorAll('main .btn-main')].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim())`)
         // A phone without a check has its own, on its card.
@@ -74,7 +74,7 @@ describe('One product, not fifteen pages', { concurrency: 4 }, () => {
     // From here on nothing is answered.
     for (const path of Object.keys(site.answers)) if (path.startsWith('/')) site.failing.set(path, 'silent')
     // The first two were loaded already. What they say is below.
-    for (const name of names.filter((one) => one !== 'Overview' && one !== 'Asset Inventory')) {
+    for (const name of names.filter((one) => one !== 'Overview' && one !== 'Things you own')) {
       await go(page, name)
       await page.until(`${name} to say that it’s loading`, () => page.run<boolean>(`[...document.querySelectorAll('main [role=status]')].some((one) => one.checkVisibility() && !one.closest('.sr-only') && /Loading|Looking for|Putting your report together/.test(one.textContent))`))
       assert.deepEqual(await page.run(`[...document.querySelectorAll('main h1')].length`), 1, name)
@@ -82,8 +82,8 @@ describe('One product, not fifteen pages', { concurrency: 4 }, () => {
   }))
 
   test('so do the two that share their numbers', () => inApp('business', async (page) => {
-    await page.shows('Loading security dashboard…')
-    await go(page, 'Asset Inventory')
+    await page.shows('Loading your overview…')
+    await go(page, 'Things you own')
     await page.shows('Loading assets…')
   }, {}, undefined, ['/dashboard', '/assets']))
 })
@@ -94,10 +94,10 @@ describe('Nothing here yet', { concurrency: 4 }, () => {
     '/overview': { ...{ assets: [], assessments: [], risks: [], actions: [] }, score: null, history: [], tasks: [] },
   }
   for (const [name, title, first] of [
-    ['Asset Inventory', 'Nothing here yet', 'Add your first device'],
-    ['Risk Register', 'No risks written down yet', 'Add the first one'],
-    ['Remediation', 'No remediation actions yet', 'Add the first action'],
-    ['Devices', 'No computers here yet', 'Add the first one'],
+    ['Things you own', 'Nothing here yet', 'Add your first device'],
+    ['Risks', 'No risks written down yet', 'Add the first one'],
+    ['To do', 'No your tasks yet', 'Add the first action'],
+    ['Device checks', 'No computers here yet', 'Add the first one'],
     ['Domain check', 'No domain here yet', 'Add domain'],
   ]) for (const width of [undefined, 390]) {
     test(`${name}${width ? ' on a phone' : ''}: says what comes here, with the first step`, () => inApp('business', async (page) => {

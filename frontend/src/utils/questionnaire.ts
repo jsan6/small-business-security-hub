@@ -12,7 +12,7 @@ export interface Answer {
 export interface Questionnaire { made_on: string; answers: Answer[] }
 
 export const BASIS: Record<Answer['basis'], string> = {
-  checked: 'Checked by software', told: 'Our own assessment', unknown: 'Not known yet',
+  checked: 'Checked by software', told: 'Our own answer', unknown: 'Not known yet',
 }
 export const FOOTER = 'These answers say what we know on this date. They aren’t a certificate or an outside audit.'
 

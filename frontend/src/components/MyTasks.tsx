@@ -1,3 +1,4 @@
+import { pageName } from '../utils/menuWords'
 import { useRef, useState } from 'react'
 import { AlertTriangle, ArrowRight, Check, CheckCircle2, ClipboardList } from 'lucide-react'
 
@@ -8,7 +9,6 @@ import {
   type User,
 } from '../services/api'
 import { formatDate, type Report } from '../utils/report'
-import { pageName, useWorkspace } from '../workspace'
 
 const card = 'card p-5'
 const SHOWN = 6
@@ -47,7 +47,6 @@ export default function MyTasks({
   onChanged: () => void
   onOpenRemediation: () => void
 }) {
-  const { profile } = useWorkspace()
   const [busyId, setBusyId] = useState<number | null>(null)
   // The task just marked as done, as it was before, so it can be put back.
   const [justDone, setJustDone] = useState<RemediationAction | null>(null)
@@ -72,7 +71,7 @@ export default function MyTasks({
       headingRef.current?.focus()
       onChanged()
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to update that task.'))
+      setError(apiErrorMessage(err, 'We couldn’t update that task.'))
     } finally {
       setBusyId(null)
     }
@@ -88,7 +87,7 @@ export default function MyTasks({
       headingRef.current?.focus()
       onChanged()
     } catch (err) {
-      setError(apiErrorMessage(err, `Unable to put that task back. You can reopen it on the ${pageName('Remediation', profile)} page.`))
+      setError(apiErrorMessage(err, `We couldn’t put that task back. You can reopen it on the ${pageName('Remediation')} page.`))
     } finally {
       setBusyId(null)
     }
@@ -116,12 +115,12 @@ export default function MyTasks({
           onClick={onOpenRemediation}
           className="inline-flex items-center gap-1 text-sm text-link hover:underline"
         >
-          {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
+          {pageName('Remediation')} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
       <p className="mt-1 text-sm text-quiet">
-        Open actions with you as the owner ({user.name}), then any without an owner.
+        Open tasks that are yours ({user.name}), then any that are nobody’s yet.
       </p>
 
       <p role="status" className="sr-only">{message}</p>
@@ -149,7 +148,7 @@ export default function MyTasks({
         <p className="mt-4 flex items-center gap-2 text-sm text-body">
           <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
           {report.actions.open.length
-            ? 'Nothing assigned to you. Other open actions have their own owners.'
+            ? 'Nothing for you. The other open tasks belong to someone else.'
             : 'No open tasks.'}
         </p>
       ) : (
@@ -178,7 +177,7 @@ export default function MyTasks({
                       ) : (
                         <span>No due date</span>
                       )}
-                      {!normalise(action.owner) && <span className="text-warn">No owner</span>}
+                      {!normalise(action.owner) && <span className="text-warn">Nobody yet</span>}
                     </p>
                   </div>
                   <button
@@ -197,7 +196,7 @@ export default function MyTasks({
           </ul>
           {tasks.length > SHOWN && (
             <p className="mt-3 text-xs text-quiet">
-              And {tasks.length - SHOWN} more on the {pageName('Remediation', profile)} page.
+              And {tasks.length - SHOWN} more on the {pageName('Remediation')} page.
             </p>
           )}
         </>

@@ -34,7 +34,7 @@ describe('The next step', { concurrency: 4 }, () => {
     assert.match(await card(page), /This comes first because one stolen password would be enough to get in/)
     await page.until('the score in one line', async () => /Security score\s+\d+ of 100/.test(await page.text()))
     const text = await page.text()
-    for (const folded of ['Getting started', 'What to do next', 'My tasks', 'Assets Tracked', 'Overdue actions', 'MacBook Air: 1 thing to fix']) {
+    for (const folded of ['Getting started', 'What to do next', 'My tasks', 'Assets Tracked', 'Overdue tasks', 'MacBook Air: 1 thing to fix']) {
       assert.ok(!text.includes(folded), folded)
     }
     // One thing to press looks like the main one: the step.
@@ -71,7 +71,7 @@ describe('The next step', { concurrency: 4 }, () => {
     await page.shows('Go on with the checklist')
     await page.shows('And 3 more after those.')
     await page.click('Open Devices: MacBook Air: 1 thing to fix (Firewall)')
-    await page.until('the page', () => page.run<boolean>(`document.title.startsWith('Devices')`))
+    await page.until('the page', () => page.run<boolean>(`document.title.startsWith('Device checks')`))
   }))
 
   test('“Not now” puts it away for a week, shows the next, and can be undone', () => onOverview(only({ key: 'step:control:AC-01' }), async (site, page) => {

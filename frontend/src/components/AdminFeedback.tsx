@@ -52,7 +52,7 @@ export default function AdminFeedback() {
   const [found, setFound] = useState<{ filter: FeedbackStatus | undefined; page: FeedbackPage } | null>(null)
   const page = found && found.filter === filter ? found.page : null
   const [error, setError] = useState('')
-  const loading = useLoading('Unable to load feedback.')
+  const loading = useLoading('We couldn’t load feedback.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function AdminFeedback() {
       await markFeedback(item.id, status)
       loading.reload()
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to update this feedback.'))
+      setError(apiErrorMessage(err, 'We couldn’t update this feedback.'))
     }
   }
 
@@ -90,7 +90,7 @@ export default function AdminFeedback() {
       await deleteFeedback(item.id)
       loading.reload()
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to delete this feedback.'))
+      setError(apiErrorMessage(err, 'We couldn’t delete this feedback.'))
     }
   }
 

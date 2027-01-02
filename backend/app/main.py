@@ -83,9 +83,7 @@ app = FastAPI(
     version="0.3.0",
     lifespan=lifespan,
     description=(
-        "Security documentation and remediation management platform. "
-        "This MVP does not perform automated security scanning "
-        "or provide compliance certification."
+        "The server behind Security Hub: what you have, what to do next, and who does it."
     ),
 )
 app.add_exception_handler(RequestValidationError, say_what_was_wrong)
@@ -260,7 +258,7 @@ def get_asset(
     item = db.get(models.Asset, asset_id)
 
     if item is None:
-        raise HTTPException(404, "Asset not found")
+        raise HTTPException(404, "That isn't on your list any more.")
 
     return item
 
@@ -275,7 +273,7 @@ def update_asset(
     item = db.get(models.Asset, asset_id)
 
     if item is None:
-        raise HTTPException(404, "Asset not found")
+        raise HTTPException(404, "That isn't on your list any more.")
 
     changes = payload.model_dump(exclude_unset=True)
     before = snapshot("asset", item)
@@ -299,7 +297,7 @@ def delete_asset(
     item = db.get(models.Asset, asset_id)
 
     if item is None:
-        raise HTTPException(404, "Asset not found")
+        raise HTTPException(404, "That isn't on your list any more.")
 
     audit.deleted("asset", item)
     db.delete(item)
@@ -356,7 +354,7 @@ def update_assessment(
     item = db.get(models.ControlAssessment, assessment_id)
 
     if item is None:
-        raise HTTPException(404, "Assessment not found")
+        raise HTTPException(404, "That answer isn't there any more.")
 
     changes = payload.model_dump(exclude_unset=True)
     before = snapshot("assessment", item)
@@ -386,7 +384,7 @@ def delete_assessment(
     item = db.get(models.ControlAssessment, assessment_id)
 
     if item is None:
-        raise HTTPException(404, "Assessment not found")
+        raise HTTPException(404, "That answer isn't there any more.")
 
     audit.deleted("assessment", item)
     db.delete(item)
@@ -573,7 +571,7 @@ def update_remediation(
     item = db.get(models.RemediationAction, action_id)
 
     if item is None:
-        raise HTTPException(404, "Remediation action not found")
+        raise HTTPException(404, "That task isn't there any more.")
 
     changes = payload.model_dump(exclude_unset=True)
 
@@ -607,7 +605,7 @@ def delete_remediation(
     item = db.get(models.RemediationAction, action_id)
 
     if item is None:
-        raise HTTPException(404, "Remediation action not found")
+        raise HTTPException(404, "That task isn't there any more.")
 
     audit.deleted("remediation", item)
     db.delete(item)

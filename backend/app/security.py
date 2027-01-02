@@ -91,9 +91,9 @@ def password_problem(password: str, email: str | None = None) -> str | None:
     if len(password) > PASSWORD_MAX_LENGTH:
         return f"Use at most {PASSWORD_MAX_LENGTH} characters."
     if not password.strip():
-        return "The password cannot be only spaces."
+        return "The password can't be only spaces."
     if email and password.strip().lower() == normalize_email(email):
-        return "The password cannot be your email address."
+        return "The password can't be your email address."
     return None
 
 

@@ -32,10 +32,10 @@ ENTITY_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 ENTITY_NAMES = {
-    "asset": "asset",
-    "assessment": "assessment",
+    "asset": "item",
+    "assessment": "checklist answer",
     "risk": "risk",
-    "remediation": "remediation action",
+    "remediation": "task",
     "user": "user",
     "workspace": "workspace settings",
     "device": "device",

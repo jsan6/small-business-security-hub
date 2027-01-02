@@ -13,7 +13,7 @@ test('the code can be copied alone, and the command keeps its own button', async
   const page = await browser.newPage()
   try {
     await page.open(site.url)
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.click('Add a device')
     await page.shows('Copy only the code')
     await page.run(`{ window.copies = []; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copies.push(text) } } }) }`)

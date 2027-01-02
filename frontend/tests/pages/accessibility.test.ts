@@ -25,8 +25,8 @@ async function open(menu: string, check: (page: Page, site: Site) => Promise<voi
     site.stop()
   }
 }
-const PAGES = ['Overview', 'Network', 'Asset Inventory', 'Online accounts', 'Devices', 'Domain check', 'Security Assessments', 'Risk Register', 'Remediation', 'Guides', 'Reports', 'Audit Log', 'Account', 'Admin', 'Feedback']
-const FORMS = [['Asset Inventory', 'Add New Asset'], ['Asset Inventory', 'Add from a spreadsheet'], ['Online accounts', 'Add an account'], ['Risk Register', 'Add Risk'], ['Remediation', 'New Action'], ['Security Assessments', 'Custom Control']]
+const PAGES = ['Overview', 'Network', 'Things you own', 'Online accounts', 'Device checks', 'Domain check', 'Checklist', 'Risks', 'To do', 'Guides', 'Reports', 'Audit log', 'Account', 'Admin', 'Feedback']
+const FORMS = [['Things you own', 'Add New Asset'], ['Things you own', 'Add from a spreadsheet'], ['Online accounts', 'Add an account'], ['Risks', 'Add Risk'], ['To do', 'New Action'], ['Checklist', 'Custom Control']]
 const focused = (page: Page) => page.run<string>(`(document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || document.activeElement.tagName).trim()`)
 
 describe('Everyone can use it', { concurrency: 4 }, () => {
@@ -125,7 +125,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
     }))
   }
 
-  for (const [name, button] of [...FORMS, ['Devices', 'Add a phone or tablet'], ['Devices', 'Add a device'], ['Account', 'Invite with a link'], ['Online accounts', 'Show me how: Made-up Savings']]) {
+  for (const [name, button] of [...FORMS, ['Device checks', 'Add a phone or tablet'], ['Device checks', 'Add a device'], ['Account', 'Invite with a link'], ['Online accounts', 'Show me how: Made-up Savings']]) {
     test(`${button}, opened on a phone: names, contrast and sizes`, () => open(name, async (page) => {
       await page.click(button, 'main')
       await page.until('it to open', () => page.run<boolean>(`Boolean(document.querySelector('dialog[open], main form, #pair-heading')) || document.body.innerText.includes('Check whether two-step sign-in is on')`))
@@ -164,13 +164,13 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
     }
   }
 
-  test('a problem with saving is told inside the form', () => open('Asset Inventory', async (page) => {
+  test('a problem with saving is told inside the form', () => open('Things you own', async (page) => {
     await page.click('Add New Asset', 'main')
     await page.run(`(() => { const e = document.querySelector('dialog input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'Laptop'); e.dispatchEvent(new Event('input', { bubbles: true })); e.form.requestSubmit() })()`)
-    await page.until('the problem', () => page.run(`/Not recorded|Unable to save/.test(document.querySelector('dialog [role=alert]')?.innerText ?? '')`))
+    await page.until('the problem', () => page.run(`/Not recorded|We couldn’t save/.test(document.querySelector('dialog [role=alert]')?.innerText ?? '')`))
   }))
 
-  test('the first Tab offers to skip the menu', () => open('Devices', async (page) => {
+  test('the first Tab offers to skip the menu', () => open('Device checks', async (page) => {
     await page.run('document.activeElement.blur(); window.getSelection().removeAllRanges(); document.body.prepend(Object.assign(document.createElement("i"), { tabIndex: -1, id: "top" })); document.getElementById("top").focus()')
     await page.key('Tab')
     assert.equal(await focused(page), 'Skip to the page')

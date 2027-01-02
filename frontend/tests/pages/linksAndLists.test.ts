@@ -73,7 +73,7 @@ test('With 120 assets, all of them are counted, listed and found', () => withApp
   await page.shows('Laptop number 120')
   assert.equal(await page.run('document.querySelectorAll("main [title=\'Edit asset\']").length'), 5)
   assert.ok(!(await page.text()).includes('Laptop number 115'))
-  await page.click('Asset Inventory', 'aside')
+  await page.click('Things you own', 'aside')
   await page.shows('Total Assets\n\n120')
   await page.shows('120 of 120 assets displayed')
   assert.ok((await page.text()).includes('Laptop number 119'))

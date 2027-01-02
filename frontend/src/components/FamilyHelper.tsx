@@ -26,7 +26,7 @@ function useChanges<T>(load: () => Promise<T>) {
 
   useEffect(() => {
     let current = true
-    loading.current().then((answer) => current && setData(answer), (problem) => current && setError(apiErrorMessage(problem, 'Unable to load who helps whom.')))
+    loading.current().then((answer) => current && setData(answer), (problem) => current && setError(apiErrorMessage(problem, 'We couldn’t load who helps whom.')))
     return () => {
       current = false
     }
@@ -72,7 +72,7 @@ function NewCode({ twoStep, onMade, onCancel }: { twoStep: boolean; onMade: (cod
     try {
       onMade(await makeHelperCode(password, twoStep ? code.trim() : undefined))
     } catch (problem) {
-      setError(apiErrorMessage(problem, 'Unable to make a code. Try again.'))
+      setError(apiErrorMessage(problem, 'We couldn’t make a code. Try again.'))
       setCode('')
       setBusy(false)
     }

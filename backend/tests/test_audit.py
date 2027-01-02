@@ -33,7 +33,7 @@ def test_record_changes_are_logged_with_diffs(client):
     assert created["entity_type"] == "asset"
     assert created["entity_id"] == str(asset["id"])
     assert created["actor_email"] == TEST_OWNER["email"]
-    assert created["summary"] == 'Created asset "Front desk PC"'
+    assert created["summary"] == 'Created item "Front desk PC"'
     assert created["changes"]["name"] == [None, "Front desk PC"]
     assert created["occurred_at"].endswith("Z")
 

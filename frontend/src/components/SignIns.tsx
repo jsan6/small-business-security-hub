@@ -1,3 +1,4 @@
+import { pageName } from '../utils/menuWords'
 import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   AlertTriangle,
@@ -24,7 +25,6 @@ import AuditLog from './AuditLog'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
 import PageHeader from './PageHeader'
-import { pageName, useWorkspace } from '../workspace'
 import { useLoading } from '../utils/useLoading'
 
 /** Shown wherever sign-ins are listed. Kept in step with login_events.RETENTION. */
@@ -72,7 +72,7 @@ function SignInRow({ event, who }: { event: LoginEvent; who?: ReactNode }) {
           {deviceText(event)}
           {place && <span className="text-body">, {place}</span>}
           <span className="text-quiet">
-            {' · '}
+             · 
             <time dateTime={event.occurred_at} title={exactTime(event.occurred_at)}>
               {ago(event.occurred_at)}
             </time>
@@ -102,7 +102,7 @@ function SignInRow({ event, who }: { event: LoginEvent; who?: ReactNode }) {
 
 export function RecentSignIns() {
   const [events, setEvents] = useState<LoginEvent[] | null>(null)
-  const loading = useLoading('Unable to load your sign-ins.')
+  const loading = useLoading('We couldn’t load your sign-ins.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -139,7 +139,7 @@ export function RecentSignIns() {
       <div className="mt-4 space-y-4">
         <LoadError loading={loading} />
         {events === null && !loading.error && <p role="status" className="text-sm text-quiet">Loading sign-ins…</p>}
-        {events !== null && events.length === 0 && <p className="text-sm text-quiet">No sign-ins recorded yet.</p>}
+        {events !== null && events.length === 0 && <p className="text-sm text-quiet">No sign-ins yet.</p>}
         {events !== null && events.length > 0 && (
           <ul className="divide-y divide-line rounded-lg border border-line">
             {events.map((event) => <SignInRow key={event.id} event={event} />)}
@@ -172,7 +172,7 @@ function WorkspaceSignIns() {
   const [found, setFound] = useState<{ outcome: string; data: WorkspaceLoginEvents } | null>(null)
   const data = found?.outcome === outcome ? found.data : null
   const [moreError, setMoreError] = useState('')
-  const loading = useLoading('Unable to load sign-ins.')
+  const loading = useLoading('We couldn’t load sign-ins.')
   const { attempt, loaded, failed } = loading
   const [loadingMore, setLoadingMore] = useState(false)
   const filterId = useId()
@@ -204,7 +204,7 @@ function WorkspaceSignIns() {
       const more = await getWorkspaceSignIns({ ...filterParams(outcome), before_id: data.next_before_id })
       setFound({ outcome, data: { ...more, items: [...data.items, ...more.items] } })
     } catch (err) {
-      setMoreError(apiErrorMessage(err, 'Unable to load more sign-ins.'))
+      setMoreError(apiErrorMessage(err, 'We couldn’t load more sign-ins.'))
     } finally {
       setLoadingMore(false)
     }
@@ -265,7 +265,7 @@ function WorkspaceSignIns() {
           >
             <option value="">All sign-ins</option>
             <option value="failed">Failed attempts</option>
-            <option value="success">Successful sign-ins</option>
+            <option value="success">Sign-ins that worked</option>
             <option value="wrong_password">Wrong password</option>
             <option value="wrong_code">Right password, wrong two-step code</option>
             <option value="code_locked">Stopped: too many wrong two-step codes</option>
@@ -310,7 +310,6 @@ function WorkspaceSignIns() {
 
 /** The Audit Log page: the existing log of changes, and sign-ins. Owners only. */
 export function ActivityPage({ twoStep }: { twoStep: boolean }) {
-  const { profile } = useWorkspace()
   const [tab, setTab] = useState<'changes' | 'sign-ins'>('changes')
   const id = useId()
   const tabs = [
@@ -328,7 +327,7 @@ export function ActivityPage({ twoStep }: { twoStep: boolean }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={pageName('Audit Log', profile)}>
+      <PageHeader title={pageName('Audit Log')}>
         Who signed in, and who added, changed or removed what. Entries can’t be edited or deleted here. Only owners see this page.
       </PageHeader>
       <div role="tablist" aria-label="Audit log views" onKeyDown={onKeyDown} className="inline-flex rounded-lg border border-line bg-card p-1">

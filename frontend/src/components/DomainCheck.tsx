@@ -412,7 +412,7 @@ function DomainDetail({
         setNotice(result.score === null ? 'Check finished. Nothing could be scored.' : `Check finished: ${result.score} / 100.`)
       }
     } catch (caught) {
-      setError(apiErrorMessage(caught, 'The check could not be run. Try again in a minute.'))
+      setError(apiErrorMessage(caught, 'The check couldn’t be run. Try again in a minute.'))
     } finally {
       await onChanged()
       setBusy(null)
@@ -427,7 +427,7 @@ function DomainDetail({
       await removeDomain(domain.id)
       onRemoved()
     } catch (caught) {
-      setError(apiErrorMessage(caught, 'The domain could not be removed.'))
+      setError(apiErrorMessage(caught, 'The domain couldn’t be removed.'))
       setBusy(null)
     }
   }
@@ -572,7 +572,7 @@ export default function DomainCheck({ user }: { user: User }) {
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
   const inputId = useId()
-  const loading = useLoading('Domains could not be loaded.')
+  const loading = useLoading('Your domains couldn’t be loaded.')
   const { attempt, loaded, failed } = loading
 
   const show = useCallback((found: Domain[]) => {
@@ -606,7 +606,7 @@ export default function DomainCheck({ user }: { user: User }) {
       await load()
       setSelectedId(created.id)
     } catch (caught) {
-      setError(apiErrorMessage(caught, 'The domain could not be added.'))
+      setError(apiErrorMessage(caught, 'The domain couldn’t be added.'))
     } finally {
       setAdding(false)
     }
@@ -616,7 +616,7 @@ export default function DomainCheck({ user }: { user: User }) {
     <div className="space-y-5">
       <PageHeader title="Domain check">
         See whether your domain protects its email from spoofing, serves its website securely, and keeps sensitive
-          files private, with a plain-English fix for anything that needs work.
+          files private, and how to fix what doesn’t.
       </PageHeader>
       <section aria-labelledby="domains-heading" className={card}>
         <h2 id="domains-heading" className="text-lg font-semibold text-ink">{domains?.length ? 'Your domains' : 'Check your domain'}</h2>

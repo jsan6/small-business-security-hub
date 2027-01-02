@@ -37,7 +37,6 @@ import Phones from './Phones'
 import { ago } from '../utils/dates'
 import LoadError from './LoadError'
 import { EmptyState, LoadingState } from './States'
-import { useWorkspace } from '../workspace'
 import { useLoading } from '../utils/useLoading'
 import { hasWords } from '../utils/find'
 import type { DeviceStart } from '../utils/thisDevice'
@@ -172,7 +171,7 @@ export function PairingPanel({
     const key = `${platform}:${daily}`
     getInstallCommand(platform, pairing.code, server, daily)
       .then((made) => current && setAnswer({ key, install: made }))
-      .catch((err) => current && setAnswer({ key, error: apiErrorMessage(err, 'Unable to make the install command.') }))
+      .catch((err) => current && setAnswer({ key, error: apiErrorMessage(err, 'We couldn’t make the install command.') }))
     return () => {
       current = false
     }
@@ -331,7 +330,7 @@ function CheckerUpdate({ device, canManage }: { device: Device; canManage: boole
     const key = String(daily)
     getUpdateCommand(device.id, window.location.origin, daily)
       .then((made) => current && setAnswer({ key, command: made }))
-      .catch((err) => current && setAnswer({ key, error: apiErrorMessage(err, 'Unable to make the update command.') }))
+      .catch((err) => current && setAnswer({ key, error: apiErrorMessage(err, 'We couldn’t make the update command.') }))
     return () => {
       current = false
     }
@@ -448,7 +447,7 @@ function DeviceCard({
       setEditing(false)
       onChanged(`Renamed to ${name.trim()}.`)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to rename this device.'))
+      setError(apiErrorMessage(err, 'We couldn’t rename this device.'))
     } finally {
       setBusy(false)
     }
@@ -461,7 +460,7 @@ function DeviceCard({
       await removeDevice(device.id)
       onChanged(`Removed ${device.name}.`)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to remove this device.'))
+      setError(apiErrorMessage(err, 'We couldn’t remove this device.'))
       setBusy(false)
     }
   }
@@ -477,7 +476,7 @@ function DeviceCard({
       onListed()
       onChanged(`Added ${device.name} to the inventory.`)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to add this device to the inventory.'))
+      setError(apiErrorMessage(err, 'We couldn’t add this device to the inventory.'))
     } finally {
       setBusy(false)
     }
@@ -690,12 +689,11 @@ export default function Devices({ user, start = null, listed, onListed }: {
   listed: string[] | null
   onListed: () => void
 }) {
-  const { say } = useWorkspace()
   const names = listed && new Set(listed.map((name) => name.trim().toLowerCase()))
   const canManage = user.role === 'owner'
   const [devices, setDevices] = useState<Device[] | null>(null)
   const [error, setError] = useState('')
-  const loading = useLoading('Unable to load devices.')
+  const loading = useLoading('We couldn’t load devices.')
   const { attempt, loaded, failed } = loading
   const [message, setMessage] = useState('')
   const [pairing, setPairing] = useState<PairingCode | null>(null)
@@ -755,7 +753,7 @@ export default function Devices({ user, start = null, listed, onListed }: {
       setTyped('')  // the new one may not be among the found ones
       setPairing(await createPairingCode())
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to create a pairing code.'))
+      setError(apiErrorMessage(err, 'We couldn’t create a pairing code.'))
     } finally {
       setCreating(false)
     }
@@ -785,7 +783,7 @@ export default function Devices({ user, start = null, listed, onListed }: {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={say('Devices', 'Device checks')} actions={canManage && devices !== null && !pairing && (
+      <PageHeader title="Device checks" actions={canManage && devices !== null && !pairing && (
           <button
             ref={addButtonRef}
             type="button"

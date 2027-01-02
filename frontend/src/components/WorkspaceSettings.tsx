@@ -44,7 +44,7 @@ export default function WorkspaceSettings({
           : 'Saved.',
       )
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to save these settings.'))
+      setError(apiErrorMessage(err, 'We couldn’t save these settings.'))
     } finally {
       setBusy(false)
     }
@@ -114,7 +114,7 @@ export default function WorkspaceSettings({
             <p className="rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-ink">
               Switching shows the {profile === 'personal' ? 'personal' : 'business'} checklist instead, and
               your score will be worked out from it. Answers you've already given are kept: switch back
-              and they return. Assets, risks and remediation actions don't change.
+              and they return. Your devices, risks and tasks don’t change.
             </p>
           )}
 

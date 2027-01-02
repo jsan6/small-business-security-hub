@@ -34,7 +34,7 @@ const PAGES: [menu: string, ...clicks: string[]][] = [
   ['Risks'], ['Risks', 'Add Risk'],
   ['To do'], ['To do', 'New task'],
   ['Network'], ['Online accounts'], ['Online accounts', 'Add an account'], ['Guides'],
-  ['Reports'], ['Audit Log'], ['Account'],
+  ['Reports'], ['Audit log'], ['Account'],
 ]
 
 describe('Household words', { concurrency: 4 }, () => {
@@ -114,7 +114,7 @@ test('a business keeps its own words', async () => {
     await page.open(site.url)
     await page.shows('Assets Tracked')
     const menu = await page.run<string[]>("[...document.querySelectorAll('aside nav button')].map((b) => b.innerText.trim())")
-    for (const name of ['Asset Inventory', 'Devices', 'Security Assessments', 'Risk Register', 'Remediation']) assert.ok(menu.includes(name), name)
+    for (const name of ['Things you own', 'Device checks', 'Checklist', 'Risks', 'To do']) assert.ok(menu.includes(name), name)
   } finally {
     await page.close()
     site.stop()

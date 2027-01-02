@@ -18,7 +18,7 @@ async function menu(prepare: (site: Site) => void, check: (groups: [string, stri
     if (width) await page.phone(width)
     await page.open(site.url)
     await page.until('the menu', () => page.run<boolean>(`document.querySelectorAll('aside nav button').length > 5`))
-    await page.until('its name', () => page.run<boolean>(`/Business Security Platform|Personal security/.test(document.querySelector('aside').textContent)`))
+    await page.until('its name', () => page.run<boolean>(`/Security for your business|Personal security/.test(document.querySelector('aside').textContent)`))
     // Each group by the name a screen reader gives it; "" is what comes before the first.
     await check(await page.run(`[...document.querySelector('aside nav').children].map((group) => [
       group.getAttribute('role') === 'group' ? document.getElementById(group.getAttribute('aria-labelledby')).textContent : '',
@@ -30,16 +30,16 @@ async function menu(prepare: (site: Site) => void, check: (groups: [string, stri
   }
 }
 
-const TO_DO = ['Security Assessments', 'Risk Register', 'Remediation', 'Guides']
+const TO_DO = ['Checklist', 'Risks', 'To do', 'Guides']
 
 describe('The menu', { concurrency: 4 }, () => {
   test('a business owner has every page, in three groups', () => menu((site) => {
     Object.assign(site.answers['/auth/status'].user, { is_admin: false })
   }, (groups) => assert.deepEqual(groups, [
     ['', ['Overview']],
-    ['What you have', ['Network', 'Asset Inventory', 'Online accounts', 'Devices', 'Domain check']],
+    ['What you have', ['Network', 'Things you own', 'Online accounts', 'Device checks', 'Domain check']],
     ['What to do', TO_DO],
-    ['Your workspace', ['Reports', 'Audit Log', 'Account']],
+    ['Your workspace', ['Reports', 'Audit log', 'Account']],
   ])))
 
   test('a household has the same groups, with its own names', () => menu((site) => {
@@ -50,14 +50,14 @@ describe('The menu', { concurrency: 4 }, () => {
     ['', ['Overview']],
     ['What you have', ['Network', 'Things you own', 'Online accounts', 'Device checks']],
     ['What to do', ['Checklist', 'Risks', 'To do', 'Guides']],
-    ['Your workspace', ['Reports', 'Audit Log', 'Account']],
+    ['Your workspace', ['Reports', 'Audit log', 'Account']],
   ])))
 
   test('a member doesn’t get the owner’s pages', () => menu((site) => {
     Object.assign(site.answers['/auth/status'].user, { is_admin: false, role: 'member' })
   }, (groups) => assert.deepEqual(groups, [
     ['', ['Overview']],
-    ['What you have', ['Asset Inventory', 'Online accounts', 'Devices', 'Domain check']],
+    ['What you have', ['Things you own', 'Online accounts', 'Device checks', 'Domain check']],
     ['What to do', TO_DO],
     ['Your workspace', ['Reports', 'Account']],
   ])))

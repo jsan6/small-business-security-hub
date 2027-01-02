@@ -12,7 +12,6 @@ import { CheckWalkthrough } from '../Phones'
 import { StepList } from './RouterCard'
 import Steps from './Steps'
 import { focusSoon, linkButton, primaryButton, secondaryButton, selectClass, type Actions } from './ui'
-import { useWorkspace } from '../../workspace'
 
 const LOOK_AGAIN_MS = 4000
 
@@ -22,7 +21,7 @@ interface PanelProps {
   actions: Actions
 }
 
-/** Something on the Devices page that's this same device. */
+/** Something on the Device checks page that's this same device. */
 function AlreadyThere({ label, items, onChoose }: { label: string; items: { id: number; name: string }[]; onChoose: (id: number) => void }) {
   const id = useId()
   if (!items.length) return null
@@ -66,7 +65,7 @@ function ComputerPanel({ device, devices, actions }: PanelProps) {
   async function link(computer: { id: number; name: string }) {
     const page = await actions.change(() => changeDevice(device.id, { computer_id: computer.id }), 'That couldn’t be saved. Try again.')
     if (page) {
-      actions.say(`Linked to ${computer.name} on your Devices page.`)
+      actions.say(`Linked to ${computer.name} on your Device checks page.`)
       focusSoon(`device-${device.id}`)
     }
   }
@@ -116,7 +115,6 @@ function guessPhone(device: NetworkDevice): MobileKind | '' {
 }
 
 function PhonePanel({ device, devices, actions }: PanelProps) {
-  const { named } = useWorkspace()
   const [kind, setKind] = useState<MobileKind | ''>(() => guessPhone(device))
   const [phones, setPhones] = useState<MobileDevice[]>([])
   const [added, setAdded] = useState<MobileDevice | null>(null)
@@ -137,7 +135,7 @@ function PhonePanel({ device, devices, actions }: PanelProps) {
   async function link(phone: { id: number; name: string }) {
     const page = await actions.change(() => changeDevice(device.id, { phone_id: phone.id }), 'That couldn’t be saved. Try again.')
     if (page) {
-      actions.say(`Linked to ${phone.name} on your Devices page.`)
+      actions.say(`Linked to ${phone.name} on your Device checks page.`)
       focusSoon(`device-${device.id}`)
     }
   }
@@ -182,7 +180,7 @@ function PhonePanel({ device, devices, actions }: PanelProps) {
         <button type="button" onClick={() => void start()} disabled={busy} className={primaryButton}>{busy ? 'Starting…' : 'Start the check'}</button>
       </div>
       <FormError message={error} />
-      <AlreadyThere label={named('Is it on your Devices page already?')} items={free} onChoose={(chosen) => void link(free.find((item) => item.id === chosen)!)} />
+      <AlreadyThere label="Is it on your Device checks page already?" items={free} onChoose={(chosen) => void link(free.find((item) => item.id === chosen)!)} />
       {checking && (
         <CheckWalkthrough
           device={checking.phone}
@@ -194,7 +192,7 @@ function PhonePanel({ device, devices, actions }: PanelProps) {
           onSaved={(saved) => {
             setChecking(null)
             void link(saved).then(() => actions.say(
-              `Check saved for ${saved.name}: ${saved.latest_check?.done ?? 0} of ${checking.checks.length} done. The rest is on your Devices page.`))
+              `Check saved for ${saved.name}: ${saved.latest_check?.done ?? 0} of ${checking.checks.length} done. The rest is on your Device checks page.`))
           }}
         />
       )}

@@ -21,7 +21,7 @@ export function RouterHelp({ brand }: { brand: string | undefined }) {
       {hasOwnSteps(brand) ? 'Names in the menus can differ a little by model.' : 'These steps fit most routers. Names in the menus differ by brand.'}
       {help && (
         <>
-          {' '}
+           
           <a href={help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-link underline">
             {help.label} <ExternalLink size={12} aria-hidden="true" /><span className="sr-only">(opens a new tab)</span>
           </a>
@@ -34,7 +34,7 @@ export function RouterHelp({ brand }: { brand: string | undefined }) {
 /** `answer`: which answer says it's done (backend/app/network_score.py). */
 const TASKS = [
   { key: 'admin', answer: 'admin_password', title: 'Change its admin password', ask: 'Have you changed it?', why: 'Whoever knows it can change everything on your network. The factory one is often printed in the manual, for anyone to read.' },
-  { key: 'update', answer: 'updates', title: 'Update it', ask: 'Is it up to date, and does it update by itself?', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
+  { key: 'update', answer: 'updates', title: 'Update it', ask: 'Does it get updates, and does it install them by itself?', why: 'Your router faces the internet all day. Updates close holes that people know about.' },
   { key: 'security', answer: 'wifi_security', title: 'Check your Wi-Fi’s security', ask: 'Is it WPA2 or WPA3?', why: 'It keeps people nearby from listening in or joining. Older kinds (WEP and the first WPA) have known holes.' },
   { key: 'guest', answer: 'guest', title: 'Turn on a guest network', ask: 'Do you have one?', why: 'Visitors and smart devices stay away from your computers and phones.' },
   { key: 'upnp', answer: 'upnp', title: 'Turn off UPnP', ask: 'Is it off?', why: 'It lets any device on your network open a way in from the internet, without asking you. Some games and video calls use it. If something stops working, you can turn it on again and answer “Not yet”.' },
