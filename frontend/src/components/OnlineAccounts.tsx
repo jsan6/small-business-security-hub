@@ -13,6 +13,7 @@ import LoadError from './LoadError'
 import { LoadingState } from './States'
 import Modal from './Modal'
 import PhoneLock from './PhoneLock'
+import { useWorkspace } from '../workspace'
 
 const field = 'mt-1 block w-full field px-3 py-2.5 text-sm text-ink'
 const primary = 'btn btn-main'
@@ -141,6 +142,7 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
   onChange: (change: Parameters<typeof changeOnlineAccount>[1], said: string) => Promise<void>
   onRemove: () => Promise<void>
 }) {
+  const { canChange } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [sure, setSure] = useState(false)
   const panel = useId()
@@ -166,8 +168,8 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
           {!account.unreadable && steps.length > 0 && (
             <button type="button" aria-expanded={open} aria-controls={panel} aria-label={`Show me how: ${name}`} onClick={() => setOpen(!open)} className={secondary}>{open ? 'Hide steps' : 'Show me how'}</button>
           )}
-          {!account.unreadable && <button type="button" aria-label={`Change ${name}`} onClick={onEdit} className={link}>Change</button>}
-          <button type="button" aria-label={`Remove ${name}`} onClick={() => setSure(true)} className={link}>Remove</button>
+          {canChange && !account.unreadable && <button type="button" aria-label={`Change ${name}`} onClick={onEdit} className={link}>Change</button>}
+          {canChange && <button type="button" aria-label={`Remove ${name}`} onClick={() => setSure(true)} className={link}>Remove</button>}
         </div>
       </div>
       {sure && (
@@ -214,6 +216,7 @@ function useGoTo() {
 /** Which online accounts matter, and what would protect each one better. */
 export default function OnlineAccounts({ user }: { user: User }) {
   const owner = user.role === 'owner'
+  const { canChange } = useWorkspace()
   const loading = useLoading('Your accounts couldn’t be loaded. Try again.')
   const { attempt, loaded, failed } = loading
   const [page, setPage] = useState<AccountsPage | null>(null)
@@ -256,7 +259,7 @@ export default function OnlineAccounts({ user }: { user: User }) {
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <PageHeader title="Online accounts" id="online-accounts-heading" actions={page && <button type="button" onClick={() => start('email')} className={`shrink-0 ${primary}`}><Plus size={17} aria-hidden="true" /> Add an account</button>}>
+      <PageHeader title="Online accounts" id="online-accounts-heading" actions={page && canChange && <button type="button" onClick={() => start('email')} className={`shrink-0 ${primary}`}><Plus size={17} aria-hidden="true" /> Add an account</button>}>
         A break-in often starts with an account, not a device. List the ones that matter, and protect them one at a time.
             {' '}{owner ? 'You see everyone’s, because you’re an owner. Others see only their own.' : 'You see only your own. Owners here see them too.'}
       </PageHeader>
@@ -266,7 +269,7 @@ export default function OnlineAccounts({ user }: { user: User }) {
       <p role="status" className={said ? 'rounded-lg border border-good-line bg-good-soft p-3 text-sm text-good' : 'sr-only'}>{said}</p>
       {!page && !loading.error && <LoadingState>Loading your accounts…</LoadingState>}
 
-      {page && missing.length > 0 && (
+      {page && canChange && missing.length > 0 && (
         <section aria-labelledby="accounts-start" className="card p-5">
           <h2 id="accounts-start" className="flex items-center gap-2 font-semibold text-ink"><KeyRound size={18} className="text-link" aria-hidden="true" /> {accounts.length ? 'Not on your list yet' : 'Start with the ones that open all the others'}</h2>
           <ul className="mt-3 space-y-3">

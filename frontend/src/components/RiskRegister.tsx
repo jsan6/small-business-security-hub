@@ -83,7 +83,7 @@ function StatusBadge({ status }: { status: Risk['status'] }) {
 }
 
 export default function RiskRegister() {
-  const { wording, say } = useWorkspace()
+  const { wording, say, canChange } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
   const loading = useLoading('We couldn’t load risks.')
   const { attempt, loaded, failed } = loading
@@ -261,7 +261,7 @@ export default function RiskRegister() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <PageHeader title="Risks" actions={loading.ready && (
+      <PageHeader title="Risks" actions={loading.ready && canChange && (
           <button
             onClick={openNew}
             className="btn btn-main"
@@ -358,7 +358,7 @@ export default function RiskRegister() {
             <EmptyState
               icon={ShieldAlert}
               title="Nothing written down yet"
-              action={<button type="button" onClick={openNew} className="btn btn-quiet">Add the first one</button>}
+              action={canChange && <button type="button" onClick={openNew} className="btn btn-quiet">Add the first one</button>}
             >
               {say('A risk is something that could go wrong, such as “Our only backup is in the office”. Writing it down is the first step to fixing it.',
                 'Write down what could go wrong, such as “All our photos are on one phone”. That’s the first step to fixing it.')}
@@ -374,10 +374,10 @@ export default function RiskRegister() {
                   <th className="px-5 py-4 font-medium">Impact</th>
                   <th className="px-5 py-4 font-medium">Risk level</th>
                   <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 font-medium">
+                  {canChange && <th className="px-5 py-4 font-medium">Change status</th>}
+                  {canChange && <th className="px-5 py-4 font-medium">
                     <span className="sr-only">Edit or delete</span>
-                  </th>
+                  </th>}
                 </tr>
               </thead>
 
@@ -422,7 +422,7 @@ export default function RiskRegister() {
                         <StatusBadge status={risk.status} />
                       </td>
 
-                      <td data-label="Update status" className="px-5 py-5">
+                      {canChange && <td data-label="Update status" className="px-5 py-5">
                         <select
                           aria-label={`Status for ${risk.title}`}
                           value={risk.status}
@@ -439,9 +439,9 @@ export default function RiskRegister() {
                           <option value="mitigated">Dealt with</option>
                           <option value="accepted">Accepted</option>
                         </select>
-                      </td>
+                      </td>}
 
-                      <td className="px-5 py-5">
+                      {canChange && <td className="px-5 py-5">
                         <button
                           type="button"
                           onClick={() => openEdit(risk)}
@@ -461,7 +461,7 @@ export default function RiskRegister() {
                           <Trash2 size={15} aria-hidden="true" />
                           Delete risk
                         </button>
-                      </td>
+                      </td>}
                     </tr>
                   )
                 })}

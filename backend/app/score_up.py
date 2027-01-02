@@ -107,7 +107,10 @@ def _controls(db: Session, known: Facts) -> list[Thing]:
 
 
 def best(db: Session, user: models.User, known: Facts) -> dict | None:
-    """Up to three things, each on top of the ones before it, and the score after all of them. None: there's no score yet."""
+    """Up to three things, each on top of the ones before it, and the score after all of them. None: there's no score yet,
+    or they can only look."""
+    if user.role == "viewer":
+        return None
     now = score.work_out(known)
     if now is None:
         return None

@@ -42,7 +42,7 @@ Also:
 - **Guides:** freezing your credit, making yourself harder to find, an emergency kit to print, a yearly calendar, someone leaving a business, and answers for a client who asks about your security
 - **Phones and tablets** by guided self-check, and **email and website checks** for a domain (SPF, DMARC, HTTPS, and a warning before the certificate runs out)
 - **Risks and to-dos** with owners and dates, **reports** to print, **reminders,** and an optional weekly email that contains only counts
-- **Other people:** owners, members and invites, a page that says who sees what, and a helper from outside who can look but not touch
+- **Other people:** owners, members, viewers who can only look, and invites, a page that says who sees what, and a helper from outside who can look but not touch
 - **Help** for every page, in the app and in [docs/help](docs/help/start.md)
 - An optional shared server, where each sign-up is separate
 

@@ -71,10 +71,24 @@ def _authenticated_user(
     return user
 
 
+# A viewer looks, and changes nothing. That's decided here, before any route runs, so a new
+# route is closed to them until it's listed. These are only about themselves: their own sign-in,
+# reminders, guides, emails, watched addresses and "I think I got hacked", and telling us something.
+VIEWER_MAY_CHANGE = ("/auth", "/account", "/reminders", "/guides", "/email", "/breach-watch", "/bad-day", "/feedback", "/usage",
+                     "/admin")  # has a guard of its own, and nothing of this workspace
+ONLY_LOOKS = "You can look at everything here, but not change it. Ask an owner if something should change."
+
+
+def _only_about_themselves(request: Request) -> bool:
+    path = request.scope["path"].removeprefix(request.scope.get("root_path", ""))
+    return any(path == allowed or path.startswith(f"{allowed}/") for allowed in VIEWER_MAY_CHANGE)
+
+
 def current_user(
+    request: Request,
     user: models.User = Depends(_authenticated_user),
 ) -> models.User:
-    """A signed-in user who does not owe a password change."""
+    """A signed-in user who does not owe a password change, and may do this."""
     if user.must_change_password:
         raise HTTPException(
             403,
@@ -83,6 +97,9 @@ def current_user(
                 "message": "Choose a new password before continuing.",
             },
         )
+
+    if user.role == "viewer" and request.method not in ("GET", "HEAD") and not _only_about_themselves(request):
+        raise HTTPException(403, ONLY_LOOKS)
 
     return user
 

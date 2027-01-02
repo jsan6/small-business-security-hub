@@ -50,7 +50,7 @@ export function requestErrorMessage(error: unknown, message: string): string {
 // Authentication
 // -----------------------------------------
 
-export type UserRole = 'owner' | 'member'
+export type UserRole = 'owner' | 'member' | 'viewer'
 
 export interface User {
   id: number

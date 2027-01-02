@@ -85,6 +85,13 @@ export const DEFAULT_WORKSPACE: Workspace = { profile: 'business', name: null, c
 
 export const WorkspaceContext = createContext<Workspace>(DEFAULT_WORKSPACE)
 
+/** False for someone who can only look: the buttons that change something aren't shown. The server refuses them anyway. */
+export const CanChange = createContext(true)
+
+/** In a sentence: "You're a member." */
+export const A_ROLE = { owner: 'an owner', member: 'a member', viewer: 'a viewer' } as const
+export const ROLE_NAMES = { owner: 'Owner', member: 'Member', viewer: 'Viewer' } as const
+
 /** An office's word or a household's: 'device'. */
 export type Say = (office: string, home: string) => string
 
@@ -95,8 +102,10 @@ export function useWorkspace(): Workspace & {
   catalog: Catalog
   displayName: string
   say: Say
+  canChange: boolean
 } {
   const workspace = useContext(WorkspaceContext)
+  const canChange = useContext(CanChange)
   const wording = WORDING[workspace.profile]
   return {
     ...workspace,
@@ -104,6 +113,7 @@ export function useWorkspace(): Workspace & {
     catalog: CATALOGS[workspace.profile],
     displayName: workspace.name || wording.defaultName,
     say: sayFor(workspace.profile),
+    canChange,
   }
 }
 

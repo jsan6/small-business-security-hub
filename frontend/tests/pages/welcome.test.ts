@@ -82,6 +82,13 @@ describe('The welcome', { concurrency: 4 }, () => {
     assert.ok(!(await page.text()).includes('Check this Mac'), 'only an owner adds a computer')
   }, { role: 'member' }))
 
+  test('someone invited to only look gets one screen, and nothing to check', () => justJoined(async (page) => {
+    await page.shows('You’re a viewer here')
+    assert.ok(!(await page.text()).includes('You answer simple questions'))
+    await page.click('Look around')
+    await page.shows('Security score')
+  }, { role: 'viewer' }))
+
   test('an answer that couldn’t be saved says so, and can be skipped', () => justJoined(async (page) => {
     await page.click('Next')
     await page.click('No, only my password')

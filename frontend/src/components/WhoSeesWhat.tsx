@@ -1,9 +1,9 @@
 import type { User } from '../services/api'
 import whoSeesWhat from '../data/whoSeesWhat.json'
-import { sayFor, useWorkspace, type WorkspaceProfile } from '../workspace'
+import { A_ROLE, sayFor, useWorkspace, type WorkspaceProfile } from '../workspace'
 
 type Row = keyof typeof whoSeesWhat
-type Role = 'owner' | 'member' | 'helper'
+type Role = 'owner' | 'member' | 'viewer' | 'helper'
 type Access = { see: string; change: string }
 
 const ROWS = Object.keys(whoSeesWhat) as Row[]
@@ -12,7 +12,7 @@ const ROWS = Object.keys(whoSeesWhat) as Row[]
 function inWords({ see, change }: Access, row: Row): string {
   if (see === 'none') return 'Nothing'
   if (see === 'part') return 'Titles, dates and priorities'
-  if (see === 'own') return 'Only their own'
+  if (see === 'own') return change === 'none' ? 'See their own' : 'Only their own'
   if (row === 'score') return 'See it'
   return change === 'all' ? 'See and change' : change === 'own' ? 'See all, change their own' : 'See'
 }
@@ -20,7 +20,7 @@ function inWords({ see, change }: Access, row: Row): string {
 /** The same table on the Account page and on the public "What we can see" page. */
 export function WhoSeesTable({ profile, helpers }: { profile: WorkspaceProfile; helpers: boolean }) {
   const say = sayFor(profile)
-  const roles: [Role, string][] = [['owner', 'Owner'], ['member', 'Member'], ...(helpers ? [['helper', 'Family helper'] as [Role, string]] : [])]
+  const roles: [Role, string][] = [['owner', 'Owner'], ['member', 'Member'], ['viewer', 'Viewer'], ...(helpers ? [['helper', 'Family helper'] as [Role, string]] : [])]
   const names: Record<Row, string> = {
     score: 'The security score',
     things: 'Things you own',
@@ -71,7 +71,7 @@ export default function WhoSeesWhat({ user }: { user: Pick<User, 'role' | 'serve
     <section aria-labelledby="who-sees-heading" className="card p-5 sm:p-6">
       <h2 id="who-sees-heading" className="text-lg font-semibold text-ink">Who can see what</h2>
       <p className="mt-1 max-w-2xl text-sm leading-6 text-quiet">
-        You’re {user.role === 'owner' ? 'an owner' : 'a member'}. Nobody outside {say('this workspace', 'your home')} sees any of this{helpers && ', except a family helper you said yes to'}.
+        You’re {A_ROLE[user.role]}. Nobody outside {say('this workspace', 'your home')} sees any of this{helpers && ', except a family helper you said yes to'}.
       </p>
       <WhoSeesTable profile={profile} helpers={Boolean(helpers)} />
     </section>

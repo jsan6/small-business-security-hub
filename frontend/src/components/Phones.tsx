@@ -41,6 +41,7 @@ import { BackToOneLine, PassingDevice } from './PassingDevice'
 import { hasWords } from '../utils/find'
 import { isHandheld, thisDevice, type DeviceStart } from '../utils/thisDevice'
 import Find from './network/Find'
+import { useWorkspace } from '../workspace'
 
 const card = 'card p-5'
 const inputClass =
@@ -590,6 +591,7 @@ function draftOf(user: Pick<User, 'name'>, kind: MobileKind) {
 
 export default function Phones({ user, start = null }: { user: Pick<User, 'id' | 'role' | 'name'>; start?: DeviceStart | null }) {
   const isOwner = user.role === 'owner'
+  const { canChange } = useWorkspace()
   const [devices, setDevices] = useState<MobileDevice[] | null>(null)
   const [checks, setChecks] = useState<Definitions | null>(null)
   const [people, setPeople] = useState<User[] | null>(null)
@@ -663,7 +665,7 @@ export default function Phones({ user, start = null }: { user: Pick<User, 'id' |
             count half as much as checked results in the score, and stop counting after 180 days.
           </p>
         </div>
-        {loading.ready && !adding && (
+        {loading.ready && !adding && canChange && (
           <button
             ref={(button) => {
               addButtonRef.current = button
@@ -710,7 +712,7 @@ export default function Phones({ user, start = null }: { user: Pick<User, 'id' |
       ) : devices.length === 0 ? (
         !adding && (
           <p className={`${card} text-sm text-quiet`}>
-            No phones or tablets yet. Add {isOwner ? 'one' : 'yours'} to check its screen lock, updates, Find My and more.
+            No phones or tablets yet. {canChange && <>Add {isOwner ? 'one' : 'yours'} to check its screen lock, updates, Find My and more.</>}
           </p>
         )
       ) : (

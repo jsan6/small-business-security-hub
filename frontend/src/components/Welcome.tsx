@@ -28,6 +28,7 @@ const QUESTION: Record<WorkspaceProfile, { key: string; ask: string; why: string
 export default function Welcome({ user, carried = null, onDone }: { user: User; carried?: Carried | null; onDone: (start?: DeviceStart) => void }) {
   // Someone who was invited joins a workspace that's already going: the question is for whoever starts one.
   const owner = user.role === 'owner'
+  const viewer = user.role === 'viewer'
   const [screen, setScreen] = useState<'hello' | 'question' | 'step'>('hello')
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
   const [score, setScore] = useState<number | null>(null)
@@ -84,15 +85,17 @@ export default function Welcome({ user, carried = null, onDone }: { user: User; 
       <AuthLayout title={`Welcome, ${user.name}`} intro="Security Hub helps you look after your accounts and devices, one step at a time.">
         <div ref={content}>
           <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-body">
-            <li>You answer simple questions, or let it check a device.</li>
-            <li>You get a score, and always one next step.</li>
+            {viewer ? <li>You’re a viewer here: you can look at everything that’s shared, and can’t change it by accident.</li> : <>
+              <li>You answer simple questions, or let it check a device.</li>
+              <li>You get a score, and always one next step.</li>
+            </>}
             <li>It never asks for your passwords to other sites, and never changes anything on your devices.</li>
           </ul>
           {along.length > 0 && <p className="mt-4 text-sm leading-6 text-ink">Next puts {along.length === 1 ? 'your answer' : `your ${along.length} answers`} from the check on your checklist.</p>}
           <FormError message={error} />
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <button type="button" disabled={busy} onClick={() => (along.length ? void save(along) : setScreen(owner ? 'question' : 'step'))} className="btn btn-main">{busy ? 'Saving…' : 'Next'} <ArrowRight size={16} aria-hidden="true" /></button>
-            {skip}
+            {viewer ? <button type="button" onClick={() => onDone()} className="btn btn-main">Look around <ArrowRight size={16} aria-hidden="true" /></button> : <><button type="button" disabled={busy} onClick={() => (along.length ? void save(along) : setScreen(owner ? 'question' : 'step'))} className="btn btn-main">{busy ? 'Saving…' : 'Next'} <ArrowRight size={16} aria-hidden="true" /></button>
+            {skip}</>}
           </div>
         </div>
       </AuthLayout>

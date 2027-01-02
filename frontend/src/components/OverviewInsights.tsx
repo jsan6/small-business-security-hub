@@ -832,7 +832,7 @@ export default function OverviewInsights({
   const { result, loading, refreshing } = useOverviewData(refreshKey)
   const [open, setOpen] = useState(readOpen)
   const restId = useId()
-  const { profile } = useWorkspace()
+  const { profile, canChange } = useWorkspace()
   const report = useMemo(
     () => (result ? buildReport({ ...result.data, today: todayISO(), profile }) : null),
     [result, profile],
@@ -890,7 +890,7 @@ export default function OverviewInsights({
       <div id={restId} hidden={!open} className="space-y-5">
         {open && report && result && (
           <div className={`space-y-5 transition-opacity ${refreshing ? 'opacity-60' : ''}`} aria-busy={refreshing}>
-            <GettingStarted report={report} onNavigate={onNavigate} />
+            {canChange && <GettingStarted report={report} onNavigate={onNavigate} />}
 
             {onOpenWrapped && (
               <div className="flex justify-end">

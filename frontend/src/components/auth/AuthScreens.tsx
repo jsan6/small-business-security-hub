@@ -21,7 +21,7 @@ import {
   unsubscribeEmail,
   type User,
 } from '../../services/api'
-import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
+import { A_ROLE, PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
 import type { Carried } from '../../data/freeCheck'
 import { guessCountry } from '../../utils/country'
 import CountryField from '../CountryField'
@@ -754,7 +754,7 @@ export function InviteScreen({
       title={`Join ${workspace}`}
       intro={
         <>
-          {preview.invited_by ?? 'An owner'} invited you to join as {preview.role === 'owner' ? 'an owner' : 'a member'}.
+          {preview.invited_by ?? 'An owner'} invited you to join as {A_ROLE[preview.role]}.
           Create your account to accept. The link works once, until {expires}.
         </>
       }

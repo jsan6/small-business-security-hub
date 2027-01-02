@@ -44,12 +44,15 @@ class Place:
         paired = TestClient(app, headers=CSRF_HEADERS).post("/devices/pair", json={"code": code, "report": report}).json()
         return paired["device_id"], paired["token"]
 
-    def member(self):
-        self.owner.post("/users", json={"name": "M", "email": "m@example.com", "temporary_password": "temporary pass 123"})
+    def member(self, role="member", email="m@example.com"):
+        self.owner.post("/users", json={"name": role[0].upper(), "email": email, "temporary_password": "temporary pass 123", "role": role})
         client = TestClient(app, headers=CSRF_HEADERS)
-        assert client.post("/auth/login", json={"email": "m@example.com", "password": "temporary pass 123"}).status_code == 200
+        assert client.post("/auth/login", json={"email": email, "password": "temporary pass 123"}).status_code == 200
         client.post("/auth/change-password", json={"current_password": "temporary pass 123", "new_password": PASSWORD})
         return client
+
+    def viewer(self):
+        return self.member("viewer", "v@example.com")
 
     def db(self):
         db = self.Session()
