@@ -96,7 +96,7 @@ export function SetupScreen({
 }: {
   /** This server can send email. */
   emails: boolean
-  onDone: (user: User) => void
+  onDone: (user: User, profile: WorkspaceProfile) => void
   mode?: 'setup' | 'signup'
   onSignIn?: () => void
   /** From the admin's sign-up link, when sign-up is invite-only. */
@@ -131,7 +131,7 @@ export function SetupScreen({
       setBusy(true)
       setError('')
       const details = { name: name.trim(), email: email.trim(), password, profile, country }
-      onDone(await (mode === 'signup' ? signUp({ ...details, signup_token: signupToken }) : setupOwner(details)))
+      onDone(await (mode === 'signup' ? signUp({ ...details, signup_token: signupToken }) : setupOwner(details)), profile)
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t create the account.'))
     } finally {
@@ -909,7 +909,7 @@ export function SignupLinkScreen({
   token: string
   emails: boolean
   signedInAs?: User
-  onDone: (user: User) => void
+  onDone: (user: User, profile: WorkspaceProfile) => void
   onLeave: () => void
   onSignOut: () => void
 }) {
