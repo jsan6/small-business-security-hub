@@ -33,6 +33,7 @@ import {
 } from '../services/api'
 import { shortDate, todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
+import { whyScoreChanged } from '../utils/scoreStory'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
 import { useWorkspace } from '../workspace'
 import Fortress from './Fortress'
@@ -136,7 +137,7 @@ function useOverviewData(refreshKey: number) {
 
 function Meter({ value, max }: { value: number; max: number }) {
   return (
-    <div className="h-2 w-full rounded-full bg-accent" aria-hidden="true">
+    <div data-meter className="h-2 w-full rounded-full bg-line" aria-hidden="true">
       <div
         className="h-2 rounded-full bg-accent"
         style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }}
@@ -417,6 +418,44 @@ function ScoreViews({
   )
 }
 
+/** What changed the score, newest first. It takes the place of the chart for who can't see it. */
+function ScoreChanges({ changes }: { changes: ReturnType<typeof scoreChanges> }) {
+  const [all, setAll] = useState(false)
+  const newest = [...changes].reverse()
+  const shown = all ? newest : newest.slice(0, 4)
+
+  return (
+    <div className="mt-5">
+      <h3 id="score-changes" className="text-sm font-semibold text-ink">What changed it</h3>
+      <ol aria-labelledby="score-changes" className="mt-2 divide-y divide-line">
+        {shown.map((point) => (
+          <li key={point.recorded_at} className="flex gap-4 py-3 text-sm">
+            <p className="w-20 shrink-0 tabular-nums">
+              <span className="font-semibold text-ink">{point.score}</span>{' '}
+              {point.change !== null && point.change !== 0 && (
+                <span className={point.change > 0 ? 'text-good' : 'text-quiet'}>({point.change > 0 ? '+' : '−'}{Math.abs(point.change)})</span>
+              )}
+            </p>
+            <div className="min-w-0 break-words">
+              {point.change === null
+                ? <p className="text-body">Your first score.</p>
+                : point.why.length === 0
+                  ? <p className="text-body">We don’t know what changed it.</p>
+                  : point.why.map((reason) => <p key={reason.part} className="text-body">{whyScoreChanged(reason)}</p>)}
+              <p className="mt-0.5 text-xs text-quiet">{dateTime(point.recorded_at)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {newest.length > 4 && (
+        <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="btn btn-quiet btn-small mt-2">
+          {all ? 'Show fewer' : `Show all ${newest.length} changes`}
+        </button>
+      )}
+    </div>
+  )
+}
+
 // -----------------------------------------
 // Score over time
 // -----------------------------------------
@@ -472,42 +511,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
         </figure>
       )}
 
-      {changes.length > 0 && (
-        <details className="mt-4 text-sm">
-          <summary className="cursor-pointer font-medium text-link hover:underline">
-            Show score changes as a table
-          </summary>
-          <div
-            // Scrolls when long, so keyboard users need to be able to focus it.
-            tabIndex={0}
-            role="region"
-            aria-label="Score changes"
-            className="mt-3 max-h-64 overflow-auto rounded-lg border border-line"
-          >
-            <table className="w-full text-left">
-              <caption className="sr-only">Security score changes, last {range.label}</caption>
-              <thead className="sticky top-0 bg-card text-xs uppercase tracking-wide text-quiet">
-                <tr>
-                  <th scope="col" className="px-3 py-2 font-semibold">When</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">Score</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">Change</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line tabular-nums">
-                {[...changes].reverse().map((point) => (
-                  <tr key={point.recorded_at}>
-                    <td className="px-3 py-2 text-body">{dateTime(point.recorded_at)}</td>
-                    <td className="px-3 py-2 text-right text-ink">{point.score}</td>
-                    <td className="px-3 py-2 text-right text-body">
-                      {point.change === null ? '—' : point.change > 0 ? `+${point.change}` : point.change}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
+      {changes.length > 0 && <ScoreChanges key={days} changes={changes} />}
     </section>
   )
 }
