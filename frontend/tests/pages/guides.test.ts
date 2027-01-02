@@ -25,11 +25,15 @@ async function onPage(saved: object[], check: (site: Site, page: Page) => Promis
     site.stop()
   }
 }
+const open = (page: Page, title: string) => page.click(`Open the guide: ${title}`)
+const FREEZE = 'Freeze your credit (US)'
+const SITES = 'Make yourself harder to find (US)'
 const sent = (site: Site, to: string) => site.sent.filter((one) => one.to === to).map((one) => one.body)
 
 describe('Guides', { concurrency: 4 }, () => {
   test('a tick is saved at once', () => onPage([progress({ equifax: '2026-12-01' })], async (site, page) => {
     await page.shows('1 of 3 frozen')
+    await open(page, FREEZE)
     await page.shows('ticked Dec 1')
     site.answers['PUT /guides/credit_freeze'] = progress({ equifax: '2026-12-01', experian: '2026-12-31', transunion: '2026-12-31' })
     await page.run(`document.querySelectorAll('main input[type=checkbox]')[1].click()`)
@@ -39,14 +43,16 @@ describe('Guides', { concurrency: 4 }, () => {
 
   test('a tick that isn’t saved isn’t shown', () => onPage([], async (_site, page) => {
     await page.shows('0 of 3 frozen')
+    await open(page, FREEZE)
     await page.run(`document.querySelectorAll('main input[type=checkbox]')[0].click()`)
     await page.until('the problem said', () => page.run<boolean>(`Boolean(document.querySelector('main [role=alert]'))`))
     await page.shows('0 of 3 frozen')
     assert.equal(await page.run(`document.querySelectorAll('main input:checked').length`), 0)
   }, (site) => { site.failing.set('PUT /guides/credit_freeze', 'error') }))
 
-  test('a reminder is only there when asked for, and can be taken away', () => onPage([progress({}, { remind_on: '2027-02-03' })], async (site, page) => {
-    await page.shows('remind you in the bell on Feb 3, 2027')
+  test('a reminder is only there when asked for, and can be taken away', () => onPage([progress({}, { remind_on: '2099-02-03' })], async (site, page) => {
+    await open(page, FREEZE)
+    await page.shows('remind you in the bell on Feb 3, 2099')
     site.answers['PUT /guides/credit_freeze'] = progress()
     await page.click('Don’t remind me')
     await page.shows('Remind me to lift it on')
@@ -55,6 +61,7 @@ describe('Guides', { concurrency: 4 }, () => {
 
   test('people-search sites: ticks and a reminder of their own', () => onPage([progress({ equifax: '2026-12-01' }), { ...progress({ google: '2026-12-01' }), guide: 'footprint' }], async (site, page) => {
     await page.shows('0 of 9 sites done')
+    await open(page, SITES)
     await page.shows('can list you again')
     site.answers['PUT /guides/footprint'] = { ...progress({ google: '2026-12-01', spokeo: '2026-12-31' }, { remind_on: '2027-07-02' }), guide: 'footprint' }
     await page.click('Remind me in six months')
@@ -68,6 +75,8 @@ describe('Guides', { concurrency: 4 }, () => {
   }))
 
   test('no place to type anything secret, and links say they open a new tab', () => onPage([], async (_site, page) => {
+    await open(page, FREEZE)
+    await open(page, SITES)
     await page.shows('never here')
     assert.deepEqual(await page.run(`[...document.querySelectorAll('main input, main textarea')].map((one) => one.type)`), ['checkbox', 'checkbox', 'checkbox', 'date', ...Array(12).fill('checkbox')])
     assert.equal(await page.run(`[...document.querySelectorAll('main a[target=_blank]')].every((one) => one.textContent.includes('opens a new tab') && one.rel.includes('noreferrer'))`), true)
@@ -77,4 +86,24 @@ describe('Guides', { concurrency: 4 }, () => {
     await page.shows('We couldn’t load how far you got.')
     assert.ok(!(await page.text()).includes('0 of 3 frozen'))
   }, (site) => { site.failing.set('/guides', 'error') }))
+
+  test('new phone: open it, tick a step, and the count follows', () => onPage([], async (site, page) => {
+    await page.shows('New phone')
+    await page.shows('We moved')
+    assert.ok(!(await page.text()).includes('Back up the old phone'), 'folded until it’s opened')
+    await open(page, 'New phone')
+    await page.shows('Back up the old phone')
+    site.answers['PUT /guides/new_phone'] = { ...progress({ backup: '2027-01-02' }), guide: 'new_phone' }
+    await page.run(`document.querySelectorAll('main input[type=checkbox]')[0].click()`)
+    await page.shows('1 of 10 done')
+    await page.shows('0 of 10 done') // the other guide keeps its own count
+    assert.deepEqual(sent(site, 'PUT /guides/new_phone'), [{ done: ['backup'], remind_on: null }])
+    await page.click('Close the guide: New phone')
+    assert.ok(!(await page.text()).includes('Back up the old phone'))
+  }))
+
+  test('a guide whose reminder is due is already open', () => onPage([progress({}, { remind_on: '2026-12-31' })], async (_site, page) => {
+    await page.shows('Equifax is frozen')
+    assert.equal(await page.run(`document.querySelectorAll('main [aria-expanded=true]').length`), 1)
+  }))
 })

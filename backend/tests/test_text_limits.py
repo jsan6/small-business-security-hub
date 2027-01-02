@@ -32,13 +32,15 @@ STORED_IN = {
     "MobileCheckCreate": models.MobileCheck,
     "EmailSettingsUpdate": models.EmailPreference,
     "FeedbackCreate": models.Feedback, "FeedbackUpdate": models.Feedback,
-    "UsageCreate": models.UsageEvent,
+    "UsageCreate": models.UsageEvent, "PageUsed": models.PageCount,
 }
 
 # Fields kept somewhere other than the table above.
 STORED_ELSEWHERE = {
     ("SetupRequest", "profile"): models.WorkspaceSettings.profile,
     ("SignupRequest", "profile"): models.WorkspaceSettings.profile,
+    ("SetupRequest", "country"): models.WorkspaceSettings.country,
+    ("SignupRequest", "country"): models.WorkspaceSettings.country,
     ("DeviceReportUpload", "platform"): models.Device.platform,
     ("ChangeEmail", "new_email"): models.EmailCode.new_address,
     ("NetworkCheckIn", "checker_version"): models.NetworkMac.checker_version,

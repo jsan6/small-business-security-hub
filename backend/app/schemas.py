@@ -286,6 +286,8 @@ class AuthStatus(BaseModel):
     signup_open: bool = False
     # closed, invite (only with a sign-up link) or open. See signup_links.py.
     signup_mode: Literal["closed", "invite", "open"] = "closed"
+    # This server shows the demo at /demo (SECURITY_HUB_DEMO=1).
+    demo: bool = False
     # Whether "Forgot your password?" can email a code. "caught": kept on the computer that runs this.
     reset_by_email: Literal["sent", "caught", "unavailable"] = "unavailable"
     user: MeRead | None
@@ -299,6 +301,8 @@ class SetupRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
     # Who this copy is for: one person or household, or a business or team.
     profile: Literal["personal", "business"] = "business"
+    # Two letters, such as "US". Only hides advice that works in one country.
+    country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
 
 
 class SignupRequest(SetupRequest):
@@ -756,6 +760,9 @@ class WorkspaceRead(BaseModel):
 
     profile: Literal["personal", "business"]
     name: str | None
+    country: str | None
+    # Count how often pages are used, for the owners (see usage.py).
+    count_pages: bool
 
 
 class WorkspaceUpdate(BaseModel):
@@ -763,6 +770,8 @@ class WorkspaceUpdate(BaseModel):
 
     profile: Literal["personal", "business"] | None = None
     name: str | None = Field(default=None, max_length=120)
+    country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
+    count_pages: bool | None = None
 
 
 # -----------------------------------------

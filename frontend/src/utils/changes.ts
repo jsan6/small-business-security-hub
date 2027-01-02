@@ -63,6 +63,12 @@ export function scoreLine({ score }: Changes) {
   return `Security score: ${score.before} then, ${score.now} now${by === 0 ? ' (the same)' : ` (${by > 0 ? 'up' : 'down'} ${Math.abs(by)})`}.`
 }
 
+/** One sentence for the first page: the score, then how many of each. The lists come with the details. */
+export function changesInShort(changes: Changes) {
+  const counts = changes.groups.map((group) => `${group.title.toLowerCase()}: ${group.items.length}`).join(', ')
+  return [scoreLine(changes), counts ? `${counts[0].toUpperCase()}${counts.slice(1)}.` : 'Nothing was added, answered or finished.'].filter(Boolean).join(' ')
+}
+
 // ----------------------------------------- the day of the last report
 
 const KEY = 'securityHub.report.made'

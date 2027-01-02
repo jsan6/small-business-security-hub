@@ -24,7 +24,7 @@ from . import models, sealing
 from .auth import current_user
 from .database import get_db
 
-Guide = Literal["credit_freeze", "footprint"]
+Guide = Literal["credit_freeze", "footprint", "new_phone", "we_moved"]
 # The same steps are in the frontend; tests/guides.test.ts compares them.
 STEPS: dict[str, tuple[str, ...]] = {
     "credit_freeze": ("equifax", "experian", "transunion"),
@@ -32,8 +32,10 @@ STEPS: dict[str, tuple[str, ...]] = {
         "google", "california", "donotcall",
         "spokeo", "whitepages", "beenverified", "intelius", "truepeoplesearch", "fastpeoplesearch", "radaris", "mylife", "nuwber",
     ),
+    "new_phone": ("backup", "copy", "codes", "lock", "update", "find", "number", "accounts", "erase", "list"),
+    "we_moved": ("locks", "router", "left_here", "left_there", "bank", "mail", "missing", "scams", "scan", "kit"),
 }
-# What the bell says on the day they picked.
+# What the bell says on the day they picked. A guide without a line here has no reminder.
 REMINDERS = {
     "credit_freeze": ("Lift your credit freeze, if you still need to",
                       "You asked for this reminder. Pick an end date when you lift it, so that you’re protected again afterwards."),
@@ -79,6 +81,8 @@ def read_guides(db: Session = Depends(get_db), user: models.User = Depends(curre
 def save_guide(guide: Guide, payload: GuideSave, db: Session = Depends(get_db), user: models.User = Depends(current_user)):
     if unknown := set(payload.done) - set(STEPS[guide]):
         raise HTTPException(422, f"That guide has no step {sorted(unknown)[0]!r}.")
+    if payload.remind_on is not None and guide not in REMINDERS:
+        raise HTTPException(422, "That guide has no reminder.")
     today = models.utc_now().date()
     row = next((one for one in mine(db, user) if one.guide == guide), None)
     if payload.remind_on is not None and (row is None or row.remind_on != payload.remind_on):

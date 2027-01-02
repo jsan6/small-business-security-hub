@@ -16,6 +16,8 @@ import {
   type CanSignIn,
   type Happened,
 } from '../../data/badDay'
+import { usAdvice } from '../../utils/country'
+import { useWorkspace } from '../../workspace'
 
 type Screen = 'start' | 'happened' | 'accounts' | 'can-sign-in' | 'steps' | 'end'
 export type Mark = 'done' | 'skipped'
@@ -108,7 +110,8 @@ export default function BadDay({ here }: Props) {
   const [answers, setAnswers] = useState<Answers>(saved?.answers ?? here?.startWith ?? NOTHING)
   const [marks, setMarks] = useState<Record<string, Mark>>(saved?.marks ?? {})
   const [at, setAt] = useState(() => (saved ? firstLeft(saved) : 0))
-  const [inUS, setInUS] = useState(saved?.inUS ?? true)
+  const { country } = useWorkspace()
+  const [inUS, setInUS] = useState(saved?.inUS ?? usAdvice(country))
 
   const steps = stepsFor(answers, Boolean(here))
   const step = steps[at]

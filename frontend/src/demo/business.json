@@ -1,0 +1,3143 @@
+{
+ "/workspace": {
+  "profile": "business",
+  "name": "Corner Bakery",
+  "country": "US",
+  "count_pages": true
+ },
+ "/dashboard": {
+  "assets_tracked": 3,
+  "high_criticality_assets": 2,
+  "controls_assessed": 7,
+  "controls_needing_attention": 3,
+  "open_risks": 0,
+  "note": "These are counts of entered records, not a verified security rating."
+ },
+ "/overview": {
+  "score": {
+   "score": 69,
+   "controls_points": 8,
+   "risks_points": 20,
+   "actions_points": 15,
+   "controls_max": 35,
+   "risks_max": 20,
+   "actions_max": 15,
+   "controls_counted": 21,
+   "controls_in_place": 4,
+   "controls_needs_improvement": 1,
+   "controls_not_in_place": 2,
+   "controls_not_assessed": 14,
+   "controls_not_applicable": 0,
+   "open_risks": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+   },
+   "overdue_actions": 0,
+   "devices_points": 18,
+   "devices_max": 20,
+   "devices_reporting": 1,
+   "device_checks_passed": 7,
+   "device_checks_failed": 0,
+   "self_checked_devices": 2,
+   "self_checks_done": 13,
+   "self_checks_not_done": 3,
+   "self_checks_stale": 0,
+   "network_points": null,
+   "network_max": 0,
+   "network_score": null,
+   "accounts_points": 8,
+   "accounts_max": 10
+  },
+  "history": [
+   {
+    "recorded_at": "2026-11-27T18:00:00Z",
+    "score": 52,
+    "why": []
+   },
+   {
+    "recorded_at": "2026-12-02T18:00:00Z",
+    "score": 58,
+    "why": [
+     {
+      "part": "accounts",
+      "gain": 0,
+      "did": "joined",
+      "name": null,
+      "control": null,
+      "status": null
+     }
+    ]
+   },
+   {
+    "recorded_at": "2026-12-06T18:00:00Z",
+    "score": 48,
+    "why": [
+     {
+      "part": "risks",
+      "gain": -10,
+      "did": "create",
+      "name": "The recipes are only on one computer",
+      "control": null,
+      "status": "open"
+     }
+    ]
+   },
+   {
+    "recorded_at": "2026-12-11T18:00:00Z",
+    "score": 51,
+    "why": [
+     {
+      "part": "accounts",
+      "gain": 2,
+      "did": null,
+      "name": null,
+      "control": null,
+      "status": null
+     },
+     {
+      "part": "controls",
+      "gain": 1,
+      "did": "update",
+      "name": "All staff accounts use two-step sign-in",
+      "control": "AC-02",
+      "status": "in_place"
+     }
+    ]
+   },
+   {
+    "recorded_at": "2026-12-16T18:00:00Z",
+    "score": 53,
+    "why": [
+     {
+      "part": "devices",
+      "gain": 2,
+      "did": null,
+      "name": null,
+      "control": null,
+      "status": null
+     }
+    ]
+   },
+   {
+    "recorded_at": "2026-12-19T18:00:00Z",
+    "score": 48,
+    "why": [
+     {
+      "part": "actions",
+      "gain": -5,
+      "did": "late",
+      "name": null,
+      "control": null,
+      "status": null
+     }
+    ]
+   },
+   {
+    "recorded_at": "2026-12-23T18:00:00Z",
+    "score": 53,
+    "why": [
+     {
+      "part": "controls",
+      "gain": 5,
+      "did": "create",
+      "name": "Staff know who to call",
+      "control": "IR-01",
+      "status": "not_in_place"
+     }
+    ]
+   },
+   {
+    "recorded_at": "2026-12-28T18:00:00Z",
+    "score": 69,
+    "why": [
+     {
+      "part": "risks",
+      "gain": 10,
+      "did": "update",
+      "name": "The recipes are only on one computer",
+      "control": null,
+      "status": "mitigated"
+     },
+     {
+      "part": "actions",
+      "gain": 5,
+      "did": "update",
+      "name": "Set up a backup disk",
+      "control": null,
+      "status": "done"
+     },
+     {
+      "part": "devices",
+      "gain": 1,
+      "did": null,
+      "name": null,
+      "control": null,
+      "status": null
+     }
+    ]
+   }
+  ],
+  "up": {
+   "score": 72,
+   "things": [
+    {
+     "kind": "phone",
+     "page": "Devices",
+     "name": "Till tablet",
+     "count": 1,
+     "control": null,
+     "gain": 1
+    },
+    {
+     "kind": "phone",
+     "page": "Devices",
+     "name": "Delivery phone",
+     "count": 2,
+     "control": null,
+     "gain": 1
+    },
+    {
+     "kind": "control",
+     "page": "Security Assessments",
+     "name": null,
+     "count": null,
+     "control": "DP-01",
+     "gain": 1
+    }
+   ]
+  }
+ },
+ "/assets": {
+  "items": [
+   {
+    "name": "Office Mac",
+    "asset_type": "Laptop",
+    "model": null,
+    "os_version": null,
+    "criticality": "high",
+    "notes": null,
+    "updated_at": "2026-11-29T18:00:00+00:00",
+    "id": 1,
+    "manufacturer": null,
+    "operating_system": null,
+    "owner": null,
+    "status": "active",
+    "created_at": "2026-11-29T18:00:00+00:00",
+    "workspace_id": 1
+   },
+   {
+    "name": "Till tablet",
+    "asset_type": "Tablet",
+    "model": null,
+    "os_version": null,
+    "criticality": "high",
+    "notes": null,
+    "updated_at": "2026-11-29T18:00:00+00:00",
+    "id": 2,
+    "manufacturer": null,
+    "operating_system": null,
+    "owner": null,
+    "status": "active",
+    "created_at": "2026-11-29T18:00:00+00:00",
+    "workspace_id": 1
+   },
+   {
+    "name": "Receipt printer",
+    "asset_type": "Printer",
+    "model": null,
+    "os_version": null,
+    "criticality": "low",
+    "notes": null,
+    "updated_at": "2026-11-29T18:00:00+00:00",
+    "id": 3,
+    "manufacturer": null,
+    "operating_system": null,
+    "owner": null,
+    "status": "active",
+    "created_at": "2026-11-29T18:00:00+00:00",
+    "workspace_id": 1
+   }
+  ],
+  "total": 3,
+  "skip": 0,
+  "limit": 100
+ },
+ "/risks": [
+  {
+   "title": "The recipes are only on one computer",
+   "description": "If it breaks, they’re gone.",
+   "likelihood": "medium",
+   "impact": "high",
+   "status": "mitigated",
+   "action": null,
+   "id": 1,
+   "created_at": "2026-12-06T18:00:00Z",
+   "updated_at": "2026-12-28T18:00:00Z"
+  }
+ ],
+ "/assessments": [
+  {
+   "control_key": "AC-02",
+   "title": "All staff accounts use two-step sign-in",
+   "status": "in_place",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 1,
+   "assessed_at": "2026-12-11T18:00:00Z"
+  },
+  {
+   "control_key": "DV-01",
+   "title": "Computers and phones update automatically",
+   "status": "in_place",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 2,
+   "assessed_at": "2026-11-27T18:00:00Z"
+  },
+  {
+   "control_key": "DP-01",
+   "title": "Important files back up automatically",
+   "status": "not_in_place",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 3,
+   "assessed_at": "2026-11-27T18:00:00Z"
+  },
+  {
+   "control_key": "AC-01",
+   "title": "Admin accounts use two-step sign-in",
+   "status": "in_place",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 4,
+   "assessed_at": "2026-12-23T18:00:00Z"
+  },
+  {
+   "control_key": "AC-03",
+   "title": "Access is removed when someone leaves",
+   "status": "needs_improvement",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 5,
+   "assessed_at": "2026-12-23T18:00:00Z"
+  },
+  {
+   "control_key": "EM-01",
+   "title": "Email filters catch spam and malware",
+   "status": "in_place",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 6,
+   "assessed_at": "2026-12-23T18:00:00Z"
+  },
+  {
+   "control_key": "IR-01",
+   "title": "Staff know who to call",
+   "status": "not_in_place",
+   "evidence_status": "customer_reported",
+   "notes": null,
+   "id": 7,
+   "assessed_at": "2026-12-23T18:00:00Z"
+  }
+ ],
+ "/remediation": [
+  {
+   "title": "Set up a backup disk",
+   "description": null,
+   "owner": "Jamie",
+   "due_date": "2026-12-18",
+   "priority": "high",
+   "status": "done",
+   "risk_id": 1,
+   "control_key": null,
+   "id": 1,
+   "completed_at": "2026-12-28T18:00:00Z",
+   "created_at": "2026-12-06T18:00:00Z",
+   "updated_at": "2026-12-28T18:00:00Z"
+  },
+  {
+   "title": "Change the router’s admin password",
+   "description": null,
+   "owner": "Lee",
+   "due_date": "2027-01-09",
+   "priority": "medium",
+   "status": "todo",
+   "risk_id": null,
+   "control_key": null,
+   "id": 2,
+   "completed_at": null,
+   "created_at": "2026-12-26T18:00:00Z",
+   "updated_at": "2026-12-26T18:00:00Z"
+  }
+ ],
+ "/next-step": {
+  "step": {
+   "key": "phone:2:fix:bad03514bc8fe445",
+   "kind": "phone_to_fix",
+   "level": "open",
+   "title": "Delivery phone: 2 things to fix (latest update, backup)",
+   "detail": "Open Device checks to see how to fix each one, then check it again.",
+   "page": "Devices",
+   "control": null
+  },
+  "more": [
+   {
+    "key": "two_step:off",
+    "kind": "two_step_off",
+    "level": "accounts",
+    "title": "Turn on two-step sign-in",
+    "detail": "Then someone who learns your password still can't sign in as you. It takes about 2 minutes, with an authenticator app on your phone.",
+    "page": "Two-step sign-in",
+    "control": null
+   },
+   {
+    "key": "phone:1:fix:ab852d434f0fa443",
+    "kind": "phone_to_fix",
+    "level": "repair",
+    "title": "Till tablet: 1 thing to fix (backup)",
+    "detail": "Open Device checks to see how to fix each one, then check it again.",
+    "page": "Devices",
+    "control": null
+   },
+   {
+    "key": "network:device:7:new",
+    "kind": "network_new",
+    "level": "repair",
+    "title": "New device on the office network: do you recognize it?",
+    "detail": "Unknown device, first seen Dec 31, 2026. Open Network to say whether it's yours.",
+    "page": "Network",
+    "control": null
+   },
+   {
+    "key": "step:control:DP-01",
+    "kind": "gap",
+    "level": "gaps",
+    "title": "Important files back up automatically",
+    "detail": "You answered that this isn’t done yet.",
+    "page": "Security Assessments",
+    "control": "DP-01"
+   },
+   {
+    "key": "step:control:IR-01",
+    "kind": "gap",
+    "level": "gaps",
+    "title": "Staff know who to call",
+    "detail": "You answered that this isn’t done yet.",
+    "page": "Security Assessments",
+    "control": "IR-01"
+   }
+  ],
+  "left": 3
+ },
+ "/reminders": {
+  "items": [
+   {
+    "key": "phone:2:fix:bad03514bc8fe445",
+    "kind": "phone_to_fix",
+    "severity": "urgent",
+    "title": "Delivery phone: 2 things to fix (latest update, backup)",
+    "detail": "Open Device checks to see how to fix each one, then check it again.",
+    "page": "Devices",
+    "on": "2026-12-02"
+   },
+   {
+    "key": "phone:1:fix:ab852d434f0fa443",
+    "kind": "phone_to_fix",
+    "severity": "warning",
+    "title": "Till tablet: 1 thing to fix (backup)",
+    "detail": "Open Device checks to see how to fix each one, then check it again.",
+    "page": "Devices",
+    "on": "2026-12-02"
+   },
+   {
+    "key": "network:device:7:new",
+    "kind": "network_new",
+    "severity": "warning",
+    "title": "New device on the office network: do you recognize it?",
+    "detail": "Unknown device, first seen Dec 31, 2026. Open Network to say whether it's yours.",
+    "page": "Network",
+    "on": "2026-12-31"
+   },
+   {
+    "key": "two_step:off",
+    "kind": "two_step_off",
+    "severity": "warning",
+    "title": "Turn on two-step sign-in",
+    "detail": "Then someone who learns your password still can't sign in as you. It takes about 2 minutes, with an authenticator app on your phone.",
+    "page": "Two-step sign-in",
+    "on": null
+   },
+   {
+    "key": "wrapped:2026-12",
+    "kind": "wrapped",
+    "severity": "info",
+    "title": "Your December in security is ready",
+    "detail": "A look back at what you fixed, your score and your fortress.",
+    "page": "Wrapped",
+    "on": "2026-12-01"
+   },
+   {
+    "key": "calendar:backup:2026-12-30",
+    "kind": "calendar",
+    "severity": "info",
+    "title": "Check that your backup works",
+    "detail": "Once a month: open your backup, and look whether a recent file is in it.",
+    "page": "Guides",
+    "on": "2026-12-30"
+   }
+  ],
+  "hidden": 0
+ },
+ "/devices": [
+  {
+   "id": 1,
+   "name": "Office Mac",
+   "platform": "macos",
+   "model": "MacBook Air",
+   "os_name": "macOS",
+   "os_version": "27.2",
+   "paired_at": "2026-11-27T18:00:00Z",
+   "last_report_at": "2027-01-01T15:00:00Z",
+   "latest_report": {
+    "received_at": "2027-01-01T15:00:00Z",
+    "collected_at": "2027-01-01T13:00:00Z",
+    "checker_version": "0.6.0",
+    "passed": 7,
+    "failed": 0,
+    "unknown": 0,
+    "checks": [
+     {
+      "id": "disk_encryption",
+      "title": "Disk encryption (FileVault)",
+      "status": "pass",
+      "evidence": "FileVault is on.",
+      "fix": null
+     },
+     {
+      "id": "firewall",
+      "title": "Firewall",
+      "status": "pass",
+      "evidence": "The firewall is on.",
+      "fix": null
+     },
+     {
+      "id": "automatic_updates",
+      "title": "Automatic updates",
+      "status": "pass",
+      "evidence": "All four settings are on.",
+      "fix": null
+     },
+     {
+      "id": "xprotect",
+      "title": "Malware protection (XProtect)",
+      "status": "pass",
+      "evidence": "XProtect is there and recent.",
+      "fix": null
+     },
+     {
+      "id": "screen_lock",
+      "title": "Screen lock",
+      "status": "pass",
+      "evidence": "It asks for a password at once.",
+      "fix": null
+     },
+     {
+      "id": "os_supported",
+      "title": "Still gets security updates",
+      "status": "pass",
+      "evidence": "macOS 27 still gets them.",
+      "fix": null
+     },
+     {
+      "id": "time_machine",
+      "title": "Backups (Time Machine)",
+      "status": "pass",
+      "evidence": "The last backup was yesterday.",
+      "fix": null
+     }
+    ],
+    "unreadable": false
+   },
+   "checker_update": null,
+   "apps": {
+    "list_date": null,
+    "apps": [
+     {
+      "key": "chrome",
+      "name": "Google Chrome",
+      "version": "151.0",
+      "since": "2026-12-28",
+      "may": null
+     },
+     {
+      "key": "word",
+      "name": "Microsoft Word",
+      "version": "16.99",
+      "since": "2026-11-27",
+      "may": null
+     }
+    ]
+   }
+  }
+ ],
+ "/mobile-devices": [
+  {
+   "id": 2,
+   "name": "Delivery phone",
+   "kind": "iphone",
+   "owner_user_id": 1,
+   "owner_name": "Jamie Park",
+   "created_at": "2026-12-02T18:00:00Z",
+   "latest_check": {
+    "id": 2,
+    "checked_at": "2026-12-02T18:00:00Z",
+    "checked_by": "Jamie Park",
+    "os_version": null,
+    "done": 6,
+    "not_done": 2,
+    "answers": {
+     "passcode": "done",
+     "up_to_date": "not_yet",
+     "auto_updates": "done",
+     "find_my": "done",
+     "backup": "not_yet",
+     "auto_lock": "done",
+     "previews": "done",
+     "stolen_device": "done"
+    },
+    "unreadable": false
+   },
+   "recheck_due": false,
+   "stale": false,
+   "can_manage": true
+  },
+  {
+   "id": 1,
+   "name": "Till tablet",
+   "kind": "android",
+   "owner_user_id": 1,
+   "owner_name": "Jamie Park",
+   "created_at": "2026-12-02T18:00:00Z",
+   "latest_check": {
+    "id": 1,
+    "checked_at": "2026-12-02T18:00:00Z",
+    "checked_by": "Jamie Park",
+    "os_version": null,
+    "done": 7,
+    "not_done": 1,
+    "answers": {
+     "screen_lock": "done",
+     "up_to_date": "done",
+     "play_protect": "done",
+     "find_hub": "done",
+     "backup": "not_yet",
+     "unknown_apps": "done",
+     "lock_notifications": "done",
+     "theft_lock": "done"
+    },
+    "unreadable": false
+   },
+   "recheck_due": false,
+   "stale": false,
+   "can_manage": true
+  }
+ ],
+ "/mobile-devices/checks": {
+  "iphone": [
+   {
+    "id": "passcode",
+    "title": "A passcode is on (6 digits or more, or letters)",
+    "why": "Without a passcode, anyone holding the phone can read your email, messages and saved passwords.",
+    "how": "Open Settings › Face ID & Passcode (or Touch ID & Passcode). If it says Turn Passcode On, tap it. Under Passcode Options, choose 6-Digit Numeric Code or Custom Alphanumeric Code, not 4 digits.",
+    "core": true
+   },
+   {
+    "id": "up_to_date",
+    "title": "Software Update says it's up to date",
+    "why": "Updates fix security holes that attackers already know about.",
+    "how": "Open Settings › General › Software Update. If an update is offered, tap Update Now (or Download and Install). If the device can't get the current version any more, plan to replace it.",
+    "core": true
+   },
+   {
+    "id": "auto_updates",
+    "title": "Automatic updates are on",
+    "why": "Security fixes arrive without anyone having to remember.",
+    "how": "Open Settings › General › Software Update › Automatic Updates. Turn on downloading and installing updates, and Security Responses & System Files.",
+    "core": false
+   },
+   {
+    "id": "find_my",
+    "title": "Find My is on",
+    "why": "If the iPhone is lost or stolen, you can find it, lock it and erase it from another device.",
+    "how": "Open Settings, tap your name, then Find My › Find My iPhone. Turn on Find My iPhone, Find My network and Send Last Location.",
+    "core": false
+   },
+   {
+    "id": "backup",
+    "title": "iCloud Backup (or a computer backup) is on",
+    "why": "If the iPhone is lost or broken, a backup brings back your photos, messages and settings.",
+    "how": "Open Settings, tap your name, then iCloud › iCloud Backup and turn on Back Up This iPhone. If you back up to a computer instead, check that it has happened in the last week.",
+    "core": false
+   },
+   {
+    "id": "auto_lock",
+    "title": "Auto-Lock is 5 minutes or less",
+    "why": "A phone left unlocked on a table can be read by anyone who picks it up.",
+    "how": "Open Settings › Display & Brightness › Auto-Lock and choose 5 minutes or less (1 or 2 is better).",
+    "core": false
+   },
+   {
+    "id": "previews",
+    "title": "Notification previews show only when unlocked",
+    "why": "Sign-in codes and private messages can otherwise be read from the lock screen.",
+    "how": "Open Settings › Notifications › Show Previews and choose When Unlocked.",
+    "core": false
+   },
+   {
+    "id": "stolen_device",
+    "title": "Stolen Device Protection is on",
+    "why": "If a thief watches you type your passcode and takes the phone, they still can't change your Apple Account password or turn off Find My without your face or fingerprint.",
+    "how": "Open Settings › Face ID & Passcode and turn on Stolen Device Protection. It needs a recent iOS, Find My, and Face ID or Touch ID.",
+    "core": false
+   }
+  ],
+  "ipad": [
+   {
+    "id": "passcode",
+    "title": "A passcode is on (6 digits or more, or letters)",
+    "why": "Without a passcode, anyone holding the phone can read your email, messages and saved passwords.",
+    "how": "Open Settings › Face ID & Passcode (or Touch ID & Passcode). If it says Turn Passcode On, tap it. Under Passcode Options, choose 6-Digit Numeric Code or Custom Alphanumeric Code, not 4 digits.",
+    "core": true
+   },
+   {
+    "id": "up_to_date",
+    "title": "Software Update says it's up to date",
+    "why": "Updates fix security holes that attackers already know about.",
+    "how": "Open Settings › General › Software Update. If an update is offered, tap Update Now (or Download and Install). If the device can't get the current version any more, plan to replace it.",
+    "core": true
+   },
+   {
+    "id": "auto_updates",
+    "title": "Automatic updates are on",
+    "why": "Security fixes arrive without anyone having to remember.",
+    "how": "Open Settings › General › Software Update › Automatic Updates. Turn on downloading and installing updates, and Security Responses & System Files.",
+    "core": false
+   },
+   {
+    "id": "find_my",
+    "title": "Find My is on",
+    "why": "If the iPad is lost or stolen, you can find it, lock it and erase it from another device.",
+    "how": "Open Settings, tap your name, then Find My › Find My iPad. Turn on Find My iPad, Find My network and Send Last Location.",
+    "core": false
+   },
+   {
+    "id": "backup",
+    "title": "iCloud Backup (or a computer backup) is on",
+    "why": "If the iPad is lost or broken, a backup brings back your photos, messages and settings.",
+    "how": "Open Settings, tap your name, then iCloud › iCloud Backup and turn on Back Up This iPad. If you back up to a computer instead, check that it has happened in the last week.",
+    "core": false
+   },
+   {
+    "id": "auto_lock",
+    "title": "Auto-Lock is 5 minutes or less",
+    "why": "A phone left unlocked on a table can be read by anyone who picks it up.",
+    "how": "Open Settings › Display & Brightness › Auto-Lock and choose 5 minutes or less (1 or 2 is better).",
+    "core": false
+   },
+   {
+    "id": "previews",
+    "title": "Notification previews show only when unlocked",
+    "why": "Sign-in codes and private messages can otherwise be read from the lock screen.",
+    "how": "Open Settings › Notifications › Show Previews and choose When Unlocked.",
+    "core": false
+   }
+  ],
+  "android": [
+   {
+    "id": "screen_lock",
+    "title": "A screen lock is on (a PIN or password, not swipe)",
+    "why": "Without a screen lock, anyone holding the phone can read your email, messages and saved passwords.",
+    "how": "Open Settings and search for Screen lock (often under Security & privacy › Device unlock). Choose a PIN of 6 digits or more, or a password. Swipe and None don't protect anything, and a pattern is easy to see over your shoulder.",
+    "core": true
+   },
+   {
+    "id": "up_to_date",
+    "title": "Its last security update is from the last 3 months",
+    "why": "Updates fix security holes that attackers already know about.",
+    "how": "Open Settings and search for Software update (or System update), and install anything offered. Then search for Security update to see its date. If it's more than 3 months old and nothing is offered, the maker has stopped updating this phone: plan to replace it.",
+    "core": true
+   },
+   {
+    "id": "play_protect",
+    "title": "Google Play Protect is on",
+    "why": "It checks your apps for known harmful ones, including apps installed from outside the Play Store.",
+    "how": "Open the Play Store app, tap your profile picture, then Play Protect › Settings (the gear). Turn on Scan apps with Play Protect.",
+    "core": false
+   },
+   {
+    "id": "find_hub",
+    "title": "Find Hub (formerly Find My Device) is on",
+    "why": "If the phone is lost or stolen, you can find it, lock it and erase it from another device.",
+    "how": "Open Settings and search for Find Hub (on older phones, Find My Device). Turn it on, and keep Location on.",
+    "core": false
+   },
+   {
+    "id": "backup",
+    "title": "Backup by Google is on",
+    "why": "If the phone is lost or broken, a backup brings back your photos, messages and settings.",
+    "how": "Open Settings and search for Backup (often Settings › Google › Backup). Turn on Backup by Google One (on Samsung phones, Samsung Cloud backup works too) and check the last backup is recent.",
+    "core": false
+   },
+   {
+    "id": "unknown_apps",
+    "title": "No app is allowed to install unknown apps",
+    "why": "Most Android malware arrives as an app installed from a link or a message, outside the Play Store.",
+    "how": "Open Settings and search for Install unknown apps (under Apps › Special app access). Every app in the list should say Not allowed. Turn off any you don't recognise a reason for.",
+    "core": false
+   },
+   {
+    "id": "lock_notifications",
+    "title": "Lock-screen notifications hide sensitive content",
+    "why": "Sign-in codes and private messages can otherwise be read from the lock screen.",
+    "how": "Open Settings and search for Notifications on lock screen (or Lock screen). Choose to hide sensitive content, and turn off Sensitive notifications if your phone has that switch.",
+    "core": false
+   },
+   {
+    "id": "theft_lock",
+    "title": "Theft Detection Lock is on",
+    "why": "If someone snatches the phone while it's unlocked and runs, it locks itself.",
+    "how": "Open Settings and search for Theft protection (often Settings › Google › All services › Theft protection). Turn on Theft Detection Lock, and Offline Device Lock if it's offered.",
+    "core": false
+   }
+  ]
+ },
+ "/domains": [],
+ "/online-accounts": {
+  "accounts": [
+   {
+    "id": 1,
+    "user_id": null,
+    "reviewed_at": "2026-12-11T18:00:00+00:00",
+    "created_at": "2026-12-02T18:00:00+00:00",
+    "unreadable": false,
+    "kind": "email",
+    "name": "Bakery email",
+    "sign_in": "hello@cornerbakery.example",
+    "importance": "high",
+    "two_step": "app",
+    "recovery": "yes",
+    "codes_saved": "no",
+    "number_lock": "unknown"
+   },
+   {
+    "id": 2,
+    "user_id": null,
+    "reviewed_at": "2026-12-02T18:00:00+00:00",
+    "created_at": "2026-12-02T18:00:00+00:00",
+    "unreadable": false,
+    "kind": "bank",
+    "name": "Example Bank",
+    "sign_in": null,
+    "importance": "high",
+    "two_step": "text",
+    "recovery": "yes",
+    "codes_saved": "unknown",
+    "number_lock": "unknown"
+   },
+   {
+    "id": 3,
+    "user_id": null,
+    "reviewed_at": "2026-12-02T18:00:00+00:00",
+    "created_at": "2026-12-02T18:00:00+00:00",
+    "unreadable": false,
+    "kind": "carrier",
+    "name": "Example Mobile",
+    "sign_in": null,
+    "importance": "high",
+    "two_step": "app",
+    "recovery": "unknown",
+    "codes_saved": "unknown",
+    "number_lock": "no"
+   }
+  ],
+  "people": [
+   {
+    "id": 1,
+    "name": "Jamie Park"
+   },
+   {
+    "id": 2,
+    "name": "Lee Ortiz"
+   }
+  ]
+ },
+ "/network": {
+  "agreed_at": "2026-12-19T18:00:00+00:00",
+  "device_id": 1,
+  "macs": [
+   {
+    "device_id": 1,
+    "name": "Office Mac",
+    "on": true,
+    "listening": false,
+    "checked_in_at": "2026-12-31T18:00:00+00:00",
+    "state": "home"
+   }
+  ],
+  "windows_computers": 0,
+  "scan": {
+   "id": 2,
+   "state": "done",
+   "problem": null,
+   "asked_at": "2026-12-31T18:00:00+00:00",
+   "started_at": "2026-12-31T18:00:00+00:00",
+   "finished_at": "2026-12-31T18:00:00+00:00",
+   "found": 7,
+   "new": 1,
+   "this_is_home": false,
+   "by_itself": false
+  },
+  "last_done": {
+   "id": 2,
+   "state": "done",
+   "problem": null,
+   "asked_at": "2026-12-31T18:00:00+00:00",
+   "started_at": "2026-12-31T18:00:00+00:00",
+   "finished_at": "2026-12-31T18:00:00+00:00",
+   "found": 7,
+   "new": 1,
+   "this_is_home": false,
+   "by_itself": false
+  },
+  "ask_again_in": 0,
+  "answers": {},
+  "answered_at": null,
+  "looking_again": false,
+  "devices": [
+   {
+    "id": 1,
+    "name": "Bakery router",
+    "called": "Bakery router",
+    "named_by_you": false,
+    "announced_names": [
+     "Bakery router"
+    ],
+    "kind": "router",
+    "guessed_kind": "router",
+    "reason": "Your network connects to the internet through it",
+    "sure": true,
+    "maker": "Example Networks",
+    "model": null,
+    "hardware": "00:00:5e:00:53:01",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.1"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": true,
+    "unreadable": false,
+    "add_as": {
+     "name": "Bakery router",
+     "asset_type": "Network Equipment",
+     "manufacturer": "Example Networks",
+     "model": null
+    },
+    "answer": "mine",
+    "answered_at": "2026-12-19T18:00:00+00:00",
+    "ask": false,
+    "first_seen_at": "2026-12-19T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": true,
+    "steps": [],
+    "checklist": [],
+    "doors": {
+     "cannot": null,
+     "state": null,
+     "problem": null,
+     "again_in": 0,
+     "found": null
+    },
+    "whose": null,
+    "asset": null,
+    "computer": null,
+    "phone": null,
+    "maybe": null,
+    "maybe_same": null
+   },
+   {
+    "id": 2,
+    "name": "Office Mac",
+    "called": "Office Mac",
+    "named_by_you": false,
+    "announced_names": [
+     "Office Mac"
+    ],
+    "kind": "computer",
+    "guessed_kind": "computer",
+    "reason": "It has the checker",
+    "sure": true,
+    "maker": null,
+    "model": "Mac14,2",
+    "hardware": "00:00:5e:00:53:14",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.20"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": false,
+    "unreadable": false,
+    "add_as": {
+     "name": "Office Mac",
+     "asset_type": "Desktop",
+     "manufacturer": null,
+     "model": "Mac14,2"
+    },
+    "answer": "mine",
+    "answered_at": "2026-12-19T18:00:00+00:00",
+    "ask": false,
+    "first_seen_at": "2026-12-19T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": true,
+    "steps": [],
+    "checklist": [],
+    "doors": {
+     "cannot": "this_mac",
+     "state": null,
+     "problem": null,
+     "again_in": 0,
+     "found": null
+    },
+    "whose": null,
+    "asset": null,
+    "computer": {
+     "id": 1,
+     "name": "Office Mac"
+    },
+    "phone": null,
+    "maybe": null,
+    "maybe_same": null
+   },
+   {
+    "id": 3,
+    "name": "Till tablet",
+    "called": "Till tablet",
+    "named_by_you": false,
+    "announced_names": [
+     "Till tablet"
+    ],
+    "kind": "tablet",
+    "guessed_kind": "tablet",
+    "reason": "Its name sounds like a tablet",
+    "sure": false,
+    "maker": null,
+    "model": null,
+    "hardware": "00:00:5e:00:53:15",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.21"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": false,
+    "unreadable": false,
+    "add_as": {
+     "name": "Till tablet",
+     "asset_type": "Tablet",
+     "manufacturer": null,
+     "model": null
+    },
+    "answer": "mine",
+    "answered_at": "2026-12-19T18:00:00+00:00",
+    "ask": false,
+    "first_seen_at": "2026-12-19T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": true,
+    "steps": [],
+    "checklist": [],
+    "doors": {
+     "cannot": null,
+     "state": null,
+     "problem": null,
+     "again_in": 0,
+     "found": null
+    },
+    "whose": null,
+    "asset": null,
+    "computer": null,
+    "phone": null,
+    "maybe": {
+     "place": "asset",
+     "id": 2,
+     "name": "Till tablet"
+    },
+    "maybe_same": null
+   },
+   {
+    "id": 4,
+    "name": "Receipt printer",
+    "called": "Receipt printer",
+    "named_by_you": false,
+    "announced_names": [
+     "Receipt printer"
+    ],
+    "kind": "printer",
+    "guessed_kind": "printer",
+    "reason": "Announces itself as a printer",
+    "sure": true,
+    "maker": "Example",
+    "model": null,
+    "hardware": "00:00:5e:00:53:16",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.22"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": false,
+    "unreadable": false,
+    "add_as": {
+     "name": "Receipt printer",
+     "asset_type": "Printer",
+     "manufacturer": "Example",
+     "model": null
+    },
+    "answer": "mine",
+    "answered_at": "2026-12-19T18:00:00+00:00",
+    "ask": false,
+    "first_seen_at": "2026-12-19T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": true,
+    "steps": [],
+    "checklist": [
+     "update",
+     "password"
+    ],
+    "doors": {
+     "cannot": null,
+     "state": null,
+     "problem": null,
+     "again_in": 0,
+     "found": null
+    },
+    "whose": null,
+    "asset": null,
+    "computer": null,
+    "phone": null,
+    "maybe": {
+     "place": "asset",
+     "id": 3,
+     "name": "Receipt printer"
+    },
+    "maybe_same": null
+   },
+   {
+    "id": 5,
+    "name": "Shop speaker",
+    "called": "Shop speaker",
+    "named_by_you": false,
+    "announced_names": [
+     "Shop speaker"
+    ],
+    "kind": "speaker",
+    "guessed_kind": "speaker",
+    "reason": "Announces itself as a speaker",
+    "sure": true,
+    "maker": null,
+    "model": null,
+    "hardware": "00:00:5e:00:53:17",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.23"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": false,
+    "unreadable": false,
+    "add_as": {
+     "name": "Shop speaker",
+     "asset_type": "Other",
+     "manufacturer": null,
+     "model": null
+    },
+    "answer": "mine",
+    "answered_at": "2026-12-19T18:00:00+00:00",
+    "ask": false,
+    "first_seen_at": "2026-12-19T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": true,
+    "steps": [],
+    "checklist": [
+     "update",
+     "password",
+     "guest"
+    ],
+    "doors": {
+     "cannot": null,
+     "state": null,
+     "problem": null,
+     "again_in": 0,
+     "found": null
+    },
+    "whose": null,
+    "asset": null,
+    "computer": null,
+    "phone": null,
+    "maybe": null,
+    "maybe_same": null
+   },
+   {
+    "id": 6,
+    "name": "Back door camera",
+    "called": "Back door camera",
+    "named_by_you": false,
+    "announced_names": [
+     "Back door camera"
+    ],
+    "kind": "camera",
+    "guessed_kind": "camera",
+    "reason": "Its name sounds like a camera",
+    "sure": false,
+    "maker": "Sample Home",
+    "model": null,
+    "hardware": "00:00:5e:00:53:18",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.24"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": false,
+    "unreadable": false,
+    "add_as": {
+     "name": "Back door camera",
+     "asset_type": "Other",
+     "manufacturer": "Sample Home",
+     "model": null
+    },
+    "answer": "mine",
+    "answered_at": "2026-12-19T18:00:00+00:00",
+    "ask": false,
+    "first_seen_at": "2026-12-19T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": true,
+    "steps": [],
+    "checklist": [
+     "update",
+     "password",
+     "two_step",
+     "guest"
+    ],
+    "doors": {
+     "cannot": null,
+     "state": null,
+     "problem": null,
+     "again_in": 0,
+     "found": null
+    },
+    "whose": null,
+    "asset": null,
+    "computer": null,
+    "phone": null,
+    "maybe": null,
+    "maybe_same": null
+   },
+   {
+    "id": 7,
+    "name": null,
+    "called": "Unknown device",
+    "named_by_you": false,
+    "announced_names": [],
+    "kind": "unknown",
+    "guessed_kind": "unknown",
+    "reason": "It doesn't say what it is",
+    "sure": false,
+    "maker": null,
+    "model": null,
+    "hardware": "00:00:5e:00:53:1f",
+    "private_address": false,
+    "addresses": [
+     "192.168.7.31"
+    ],
+    "weaknesses": null,
+    "through": null,
+    "stands_for": 0,
+    "is_router": false,
+    "unreadable": false,
+    "add_as": {
+     "name": "Unknown device",
+     "asset_type": "Other",
+     "manufacturer": null,
+     "model": null
+    },
+    "answer": null,
+    "answered_at": null,
+    "ask": true,
+    "first_seen_at": "2026-12-31T18:00:00+00:00",
+    "last_seen_at": "2026-12-31T18:00:00+00:00",
+    "here": true,
+    "starting": false,
+    "steps": [],
+    "checklist": [],
+    "doors": null,
+    "whose": null,
+    "asset": null,
+    "computer": null,
+    "phone": null,
+    "maybe": null,
+    "maybe_same": null
+   }
+  ],
+  "changes": {
+   "before": "2026-12-19T18:00:00+00:00",
+   "new": [
+    7
+   ],
+   "quiet": [],
+   "quiet_carried": 0,
+   "recognized": [
+    3,
+    4,
+    5,
+    6
+   ]
+  },
+  "score": {
+   "score": null,
+   "checked": 2,
+   "of": 11,
+   "needed": 1,
+   "parts": [
+    {
+     "key": "setup",
+     "most": 30,
+     "points": null,
+     "of": 0,
+     "checks": [
+      {
+       "key": "admin_password",
+       "worth": 8,
+       "points": null,
+       "done": null,
+       "of": null
+      },
+      {
+       "key": "updates",
+       "worth": 7,
+       "points": null,
+       "done": null,
+       "of": null
+      },
+      {
+       "key": "wifi_security",
+       "worth": 5,
+       "points": null,
+       "done": null,
+       "of": null
+      },
+      {
+       "key": "guest",
+       "worth": 3,
+       "points": null,
+       "done": null,
+       "of": null
+      },
+      {
+       "key": "wps",
+       "worth": 2,
+       "points": null,
+       "done": null,
+       "of": null
+      },
+      {
+       "key": "upnp",
+       "worth": 3,
+       "points": null,
+       "done": null,
+       "of": null
+      },
+      {
+       "key": "file_sharing",
+       "worth": 2,
+       "points": null,
+       "done": null,
+       "of": null
+      }
+     ]
+    },
+    {
+     "key": "checks",
+     "most": 30,
+     "points": null,
+     "of": 0,
+     "checks": [
+      {
+       "key": "ports",
+       "worth": 30,
+       "points": null,
+       "done": null,
+       "of": null
+      }
+     ]
+    },
+    {
+     "key": "actions",
+     "most": 20,
+     "points": 7,
+     "of": 15,
+     "checks": [
+      {
+       "key": "looked",
+       "worth": 8,
+       "points": 6.9,
+       "done": 6,
+       "of": 7
+      },
+      {
+       "key": "checklists",
+       "worth": 7,
+       "points": 0.0,
+       "done": 0,
+       "of": 9
+      }
+     ]
+    },
+    {
+     "key": "weaknesses",
+     "most": 20,
+     "points": null,
+     "of": 0,
+     "checks": [
+      {
+       "key": "known",
+       "worth": 20,
+       "points": null,
+       "done": null,
+       "of": null
+      }
+     ]
+    }
+   ],
+   "fixes": [],
+   "after": null,
+   "weakness_list": null,
+   "trend": null
+  },
+  "people": [
+   {
+    "kind": "member",
+    "id": 1,
+    "name": "Jamie Park"
+   },
+   {
+    "kind": "member",
+    "id": 2,
+    "name": "Lee Ortiz"
+   }
+  ]
+ },
+ "/guides": [
+  {
+   "guide": "new_phone",
+   "done": {
+    "backup": "2026-12-23",
+    "copy": "2026-12-23",
+    "codes": "2026-12-23",
+    "lock": "2026-12-23"
+   },
+   "unreadable": false,
+   "remind_on": null
+  }
+ ],
+ "/calendar": {
+  "on": true,
+  "items": [
+   {
+    "key": "backup",
+    "every_days": 30,
+    "next_on": "2026-12-30",
+    "done_on": null
+   },
+   {
+    "key": "router",
+    "every_days": 91,
+    "next_on": "2027-01-06",
+    "done_on": null
+   },
+   {
+    "key": "devices",
+    "every_days": 91,
+    "next_on": "2027-01-13",
+    "done_on": null
+   },
+   {
+    "key": "access",
+    "every_days": 365,
+    "next_on": "2027-01-20",
+    "done_on": null
+   }
+  ]
+ },
+ "/leaving": {
+  "items": [],
+  "people": [
+   {
+    "id": 2,
+    "name": "Lee Ortiz"
+   }
+  ]
+ },
+ "/helpers": {
+  "available": false,
+  "most": 5,
+  "helpers": []
+ },
+ "/helping": {
+  "available": true,
+  "homes": []
+ },
+ "/breach-watch": {
+  "on": false,
+  "most": 5,
+  "watches": [],
+  "proven": null,
+  "can_send": false,
+  "waiting": null
+ },
+ "/users": [
+  {
+   "id": 1,
+   "email": "jamie@cornerbakery.example",
+   "name": "Jamie Park",
+   "role": "owner",
+   "is_active": true,
+   "must_change_password": false,
+   "created_at": "2026-11-27T18:00:00Z",
+   "last_login_at": "2027-01-01T15:00:00Z",
+   "two_step_enabled_at": null,
+   "email_unconfirmed": false
+  },
+  {
+   "id": 2,
+   "email": "lee@cornerbakery.example",
+   "name": "Lee Ortiz",
+   "role": "member",
+   "is_active": true,
+   "must_change_password": false,
+   "created_at": "2026-11-29T18:00:00Z",
+   "last_login_at": "2026-11-29T18:00:00Z",
+   "two_step_enabled_at": null,
+   "email_unconfirmed": false
+  }
+ ],
+ "/invites": [],
+ "/sign-ins": {
+  "items": [
+   {
+    "id": 13,
+    "occurred_at": "2027-01-01T15:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 12,
+    "occurred_at": "2026-12-31T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 11,
+    "occurred_at": "2026-12-28T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 10,
+    "occurred_at": "2026-12-26T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 9,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 8,
+    "occurred_at": "2026-12-19T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 7,
+    "occurred_at": "2026-12-16T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 6,
+    "occurred_at": "2026-12-11T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 5,
+    "occurred_at": "2026-12-06T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 4,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 3,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.8",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 2,
+    "user_name": "Lee Ortiz",
+    "user_email": "lee@cornerbakery.example"
+   },
+   {
+    "id": 2,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   },
+   {
+    "id": 1,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "outcome": "success",
+    "ip_address": "203.0.113.7",
+    "browser": "Chrome",
+    "os": "macOS",
+    "device_type": "computer",
+    "city": null,
+    "country": null,
+    "new_device": false,
+    "user_id": 1,
+    "user_name": "Jamie Park",
+    "user_email": "jamie@cornerbakery.example"
+   }
+  ],
+  "next_before_id": null,
+  "repeated_failures": []
+ },
+ "/audit": {
+  "items": [
+   {
+    "id": 46,
+    "occurred_at": "2027-01-01T15:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 45,
+    "occurred_at": "2026-12-31T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "network.scan",
+    "entity_type": "network",
+    "entity_id": null,
+    "summary": "Asked for a network scan",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 44,
+    "occurred_at": "2026-12-31T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 43,
+    "occurred_at": "2026-12-28T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "risk.update",
+    "entity_type": "risk",
+    "entity_id": "1",
+    "summary": "Updated risk \"The recipes are only on one computer\": status",
+    "changes": {
+     "status": [
+      "open",
+      "mitigated"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 42,
+    "occurred_at": "2026-12-28T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "remediation.update",
+    "entity_type": "remediation",
+    "entity_id": "1",
+    "summary": "Updated task \"Set up a backup disk\": status",
+    "changes": {
+     "status": [
+      "todo",
+      "done"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 41,
+    "occurred_at": "2026-12-28T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 40,
+    "occurred_at": "2026-12-26T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "remediation.create",
+    "entity_type": "remediation",
+    "entity_id": "2",
+    "summary": "Created task \"Change the router’s admin password\"",
+    "changes": {
+     "title": [
+      null,
+      "Change the router’s admin password"
+     ],
+     "owner": [
+      null,
+      "Lee"
+     ],
+     "due_date": [
+      null,
+      "2027-01-09"
+     ],
+     "priority": [
+      null,
+      "medium"
+     ],
+     "status": [
+      null,
+      "todo"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 39,
+    "occurred_at": "2026-12-26T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 38,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "workspace.calendar_on",
+    "entity_type": "workspace",
+    "entity_id": null,
+    "summary": "Turned the security calendar on",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 37,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "7",
+    "summary": "Created checklist answer \"IR-01: Staff know who to call\"",
+    "changes": {
+     "control_key": [
+      null,
+      "IR-01"
+     ],
+     "title": [
+      null,
+      "Staff know who to call"
+     ],
+     "status": [
+      null,
+      "not_in_place"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 36,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "6",
+    "summary": "Created checklist answer \"EM-01: Email filters catch spam and malware\"",
+    "changes": {
+     "control_key": [
+      null,
+      "EM-01"
+     ],
+     "title": [
+      null,
+      "Email filters catch spam and malware"
+     ],
+     "status": [
+      null,
+      "in_place"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 35,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "5",
+    "summary": "Created checklist answer \"AC-03: Access is removed when someone leaves\"",
+    "changes": {
+     "control_key": [
+      null,
+      "AC-03"
+     ],
+     "title": [
+      null,
+      "Access is removed when someone leaves"
+     ],
+     "status": [
+      null,
+      "needs_improvement"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 34,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "4",
+    "summary": "Created checklist answer \"AC-01: Admin accounts use two-step sign-in\"",
+    "changes": {
+     "control_key": [
+      null,
+      "AC-01"
+     ],
+     "title": [
+      null,
+      "Admin accounts use two-step sign-in"
+     ],
+     "status": [
+      null,
+      "in_place"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 33,
+    "occurred_at": "2026-12-23T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 32,
+    "occurred_at": "2026-12-19T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "network.answer",
+    "entity_type": "network_device",
+    "entity_id": null,
+    "summary": "Marked 6 network devices as recognized",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 31,
+    "occurred_at": "2026-12-19T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "network.agree",
+    "entity_type": "network",
+    "entity_id": null,
+    "summary": "Said this is their own network, and agreed to scan it with \"Office Mac\"",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 30,
+    "occurred_at": "2026-12-19T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 29,
+    "occurred_at": "2026-12-16T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 28,
+    "occurred_at": "2026-12-11T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.update",
+    "entity_type": "assessment",
+    "entity_id": "1",
+    "summary": "Updated checklist answer \"AC-02: All staff accounts use two-step sign-in\": status",
+    "changes": {
+     "status": [
+      "needs_improvement",
+      "in_place"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 27,
+    "occurred_at": "2026-12-11T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "online_account.update",
+    "entity_type": "online_account",
+    "entity_id": "1",
+    "summary": "Changed an account on the Accounts page",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 26,
+    "occurred_at": "2026-12-11T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 25,
+    "occurred_at": "2026-12-06T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "remediation.create",
+    "entity_type": "remediation",
+    "entity_id": "1",
+    "summary": "Created task \"Set up a backup disk\"",
+    "changes": {
+     "title": [
+      null,
+      "Set up a backup disk"
+     ],
+     "owner": [
+      null,
+      "Jamie"
+     ],
+     "due_date": [
+      null,
+      "2026-12-18"
+     ],
+     "priority": [
+      null,
+      "high"
+     ],
+     "status": [
+      null,
+      "todo"
+     ],
+     "risk_id": [
+      null,
+      1
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 24,
+    "occurred_at": "2026-12-06T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "risk.create",
+    "entity_type": "risk",
+    "entity_id": "1",
+    "summary": "Created risk \"The recipes are only on one computer\"",
+    "changes": {
+     "title": [
+      null,
+      "The recipes are only on one computer"
+     ],
+     "description": [
+      null,
+      "If it breaks, they’re gone."
+     ],
+     "likelihood": [
+      null,
+      "medium"
+     ],
+     "impact": [
+      null,
+      "high"
+     ],
+     "status": [
+      null,
+      "open"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 23,
+    "occurred_at": "2026-12-06T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 22,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "online_account.create",
+    "entity_type": "online_account",
+    "entity_id": "3",
+    "summary": "Added an account to the Accounts page",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 21,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "online_account.create",
+    "entity_type": "online_account",
+    "entity_id": "2",
+    "summary": "Added an account to the Accounts page",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 20,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "online_account.create",
+    "entity_type": "online_account",
+    "entity_id": "1",
+    "summary": "Added an account to the Accounts page",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 19,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "device.phone_check",
+    "entity_type": "phone",
+    "entity_id": "2",
+    "summary": "Self-checked \"Delivery phone\": 6 of 8 done",
+    "changes": {
+     "answers": [
+      null,
+      {
+       "passcode": "done",
+       "up_to_date": "not_yet",
+       "auto_updates": "done",
+       "find_my": "done",
+       "backup": "not_yet",
+       "auto_lock": "done",
+       "previews": "done",
+       "stolen_device": "done"
+      }
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 18,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "device.phone_add",
+    "entity_type": "phone",
+    "entity_id": "2",
+    "summary": "Added iPhone \"Delivery phone\"",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 17,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "device.phone_check",
+    "entity_type": "phone",
+    "entity_id": "1",
+    "summary": "Self-checked \"Till tablet\": 7 of 8 done",
+    "changes": {
+     "answers": [
+      null,
+      {
+       "screen_lock": "done",
+       "up_to_date": "done",
+       "play_protect": "done",
+       "find_hub": "done",
+       "backup": "not_yet",
+       "unknown_apps": "done",
+       "lock_notifications": "done",
+       "theft_lock": "done"
+      }
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 16,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "device.phone_add",
+    "entity_type": "phone",
+    "entity_id": "1",
+    "summary": "Added Android \"Till tablet\"",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 15,
+    "occurred_at": "2026-12-02T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 14,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "asset.create",
+    "entity_type": "asset",
+    "entity_id": "3",
+    "summary": "Created item \"Receipt printer\"",
+    "changes": {
+     "name": [
+      null,
+      "Receipt printer"
+     ],
+     "asset_type": [
+      null,
+      "Printer"
+     ],
+     "criticality": [
+      null,
+      "low"
+     ],
+     "status": [
+      null,
+      "active"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 13,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "asset.create",
+    "entity_type": "asset",
+    "entity_id": "2",
+    "summary": "Created item \"Till tablet\"",
+    "changes": {
+     "name": [
+      null,
+      "Till tablet"
+     ],
+     "asset_type": [
+      null,
+      "Tablet"
+     ],
+     "criticality": [
+      null,
+      "high"
+     ],
+     "status": [
+      null,
+      "active"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 12,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "asset.create",
+    "entity_type": "asset",
+    "entity_id": "1",
+    "summary": "Created item \"Office Mac\"",
+    "changes": {
+     "name": [
+      null,
+      "Office Mac"
+     ],
+     "asset_type": [
+      null,
+      "Laptop"
+     ],
+     "criticality": [
+      null,
+      "high"
+     ],
+     "status": [
+      null,
+      "active"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 11,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "actor_user_id": 2,
+    "actor_email": "lee@cornerbakery.example",
+    "action": "user.invite_accept",
+    "entity_type": "user",
+    "entity_id": "2",
+    "summary": "Joined as a member with an invite link from jamie@cornerbakery.example",
+    "changes": null,
+    "ip_address": "203.0.113.8",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 10,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "user.invite",
+    "entity_type": "invite",
+    "entity_id": "1",
+    "summary": "Created an invite link for a member, valid for 7 days",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 9,
+    "occurred_at": "2026-11-29T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.login",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed in",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 8,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "device.update",
+    "entity_type": "device",
+    "entity_id": "1",
+    "summary": "Updated device \"Office Mac\": name",
+    "changes": {
+     "name": [
+      "MacBook Air",
+      "Office Mac"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 7,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": null,
+    "actor_email": null,
+    "action": "device.pair",
+    "entity_type": "device",
+    "entity_id": "1",
+    "summary": "Paired device \"MacBook Air\" (macOS 27.2) with a code from jamie@cornerbakery.example",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 6,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "device.pairing_code",
+    "entity_type": "device",
+    "entity_id": null,
+    "summary": "Created a device pairing code (valid for 15 minutes)",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 5,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "3",
+    "summary": "Created checklist answer \"DP-01: Important files back up automatically\"",
+    "changes": {
+     "control_key": [
+      null,
+      "DP-01"
+     ],
+     "title": [
+      null,
+      "Important files back up automatically"
+     ],
+     "status": [
+      null,
+      "not_in_place"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 4,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "2",
+    "summary": "Created checklist answer \"DV-01: Computers and phones update automatically\"",
+    "changes": {
+     "control_key": [
+      null,
+      "DV-01"
+     ],
+     "title": [
+      null,
+      "Computers and phones update automatically"
+     ],
+     "status": [
+      null,
+      "in_place"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 3,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "assessment.create",
+    "entity_type": "assessment",
+    "entity_id": "1",
+    "summary": "Created checklist answer \"AC-02: All staff accounts use two-step sign-in\"",
+    "changes": {
+     "control_key": [
+      null,
+      "AC-02"
+     ],
+     "title": [
+      null,
+      "All staff accounts use two-step sign-in"
+     ],
+     "status": [
+      null,
+      "needs_improvement"
+     ],
+     "evidence_status": [
+      null,
+      "customer_reported"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 2,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "workspace.update",
+    "entity_type": "workspace",
+    "entity_id": "1",
+    "summary": "Updated workspace settings \"Corner Bakery\": name",
+    "changes": {
+     "name": [
+      null,
+      "Corner Bakery"
+     ]
+    },
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   },
+   {
+    "id": 1,
+    "occurred_at": "2026-11-27T18:00:00Z",
+    "actor_user_id": 1,
+    "actor_email": "jamie@cornerbakery.example",
+    "action": "auth.signup",
+    "entity_type": "user",
+    "entity_id": "1",
+    "summary": "Signed up (jamie@cornerbakery.example) as owner of a new workspace, for a business or team",
+    "changes": null,
+    "ip_address": "203.0.113.7",
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+   }
+  ],
+  "next_before_id": null
+ },
+ "/wrapped": {
+  "month": "2026-12",
+  "first_month": "2026-11",
+  "complete": true,
+  "through": "2026-12-31",
+  "profile": "business",
+  "quiet": false,
+  "score_start": 52,
+  "score_end": 69,
+  "end_parts": {
+   "score": 69,
+   "controls_points": 8,
+   "risks_points": 20,
+   "actions_points": 15,
+   "devices_points": 18,
+   "network_points": null,
+   "accounts_points": 8,
+   "controls_max": 35,
+   "risks_max": 20,
+   "actions_max": 15,
+   "devices_max": 20,
+   "network_max": 0,
+   "accounts_max": 10
+  },
+  "devices_joined_on": null,
+  "network_joined_on": null,
+  "accounts_joined_on": "2026-12-02",
+  "actions_completed": 1,
+  "risks_mitigated": 1,
+  "controls_in_place": 3,
+  "biggest_win": {
+   "kind": "score_rise",
+   "rise": 16,
+   "part": "risks",
+   "on": "2026-12-28",
+   "title": null,
+   "level": null
+  },
+  "clear_days": 22,
+  "scored_days": 31,
+  "devices": {
+   "steady": 0,
+   "tracked": 1,
+   "not_enough_history": 0
+  },
+  "top_closers": [
+   {
+    "name": "Jamie Park",
+    "closed": 1
+   }
+  ]
+ },
+ "/questionnaire": {
+  "made_on": "2027-01-01",
+  "answers": [
+   {
+    "key": "mfa_admin",
+    "question": "Do administrator accounts use two-step sign-in?",
+    "basis": "told",
+    "gap": false,
+    "answer": "Yes: administrator accounts use two-step sign-in. This is our own answer from December 23, 2026, not an outside audit."
+   },
+   {
+    "key": "mfa_staff",
+    "question": "Do all staff accounts use two-step sign-in?",
+    "basis": "told",
+    "gap": false,
+    "answer": "Yes: all staff accounts use two-step sign-in. This is our own answer from December 11, 2026, not an outside audit."
+   },
+   {
+    "key": "mfa_remote",
+    "question": "Does remote access need two-step sign-in?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "leavers",
+    "question": "Is access removed when someone leaves?",
+    "basis": "told",
+    "gap": true,
+    "answer": "Partly: “access is removed when someone leaves” is true in part, and needs work. This is our own answer from December 23, 2026, not an outside audit."
+   },
+   {
+    "key": "admin_rights",
+    "question": "Are administrator rights limited?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "encryption",
+    "question": "Are your computers’ disks encrypted?",
+    "basis": "checked",
+    "gap": false,
+    "answer": "1 of 1 computer checked has disk encryption on. Checked by software on each computer. Computers without it aren’t counted."
+   },
+   {
+    "key": "firewall",
+    "question": "Do your computers have a firewall turned on?",
+    "basis": "checked",
+    "gap": false,
+    "answer": "1 of 1 computer checked has the system’s firewall on. Checked by software on each computer. Computers without it aren’t counted."
+   },
+   {
+    "key": "supported",
+    "question": "Do your computers still get security updates from the maker?",
+    "basis": "checked",
+    "gap": false,
+    "answer": "1 of 1 computer checked has a system version that still gets security updates. Checked by software on each computer. Computers without it aren’t counted."
+   },
+   {
+    "key": "updates",
+    "question": "Are updates installed automatically?",
+    "basis": "checked",
+    "gap": false,
+    "answer": "1 of 1 computer checked has automatic updates on. Checked by software on each computer. Computers without it aren’t counted."
+   },
+   {
+    "key": "malware",
+    "question": "Are your computers protected against malware?",
+    "basis": "checked",
+    "gap": false,
+    "answer": "1 of 1 computer checked has working malware protection. Checked by software on each computer. Computers without it aren’t counted."
+   },
+   {
+    "key": "lock",
+    "question": "Do your computers lock by themselves?",
+    "basis": "checked",
+    "gap": false,
+    "answer": "1 of 1 computer checked has a screen lock that asks for a password. Checked by software on each computer. Computers without it aren’t counted."
+   },
+   {
+    "key": "phones",
+    "question": "Do phones and tablets lock with a passcode?",
+    "basis": "told",
+    "gap": false,
+    "answer": "2 of 2 phones and tablets have a passcode or screen lock. Checked by hand by our own people. Phones that aren’t on our list aren’t counted."
+   },
+   {
+    "key": "backups",
+    "question": "Is important data backed up automatically?",
+    "basis": "told",
+    "gap": true,
+    "answer": "Not yet: we can’t say that important data is backed up automatically. This is our own answer from November 27, 2026, not an outside audit."
+   },
+   {
+    "key": "backup_copy",
+    "question": "Is a backup copy kept offline, or where it can’t be changed?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "backup_tested",
+    "question": "Do you test restoring a backup?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "email",
+    "question": "Is your email protected against someone faking your address?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "website",
+    "question": "Does your website use HTTPS?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t checked this yet."
+   },
+   {
+    "key": "training",
+    "question": "Do staff learn to recognize phishing?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "guest_wifi",
+    "question": "Is guest Wi-Fi separate from business systems?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "incident_plan",
+    "question": "Do you have a plan for a security incident?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   },
+   {
+    "key": "vendors",
+    "question": "Do you keep a list of critical suppliers and cloud services?",
+    "basis": "unknown",
+    "gap": true,
+    "answer": "We haven’t looked at this yet."
+   }
+  ]
+ },
+ "/bad-day": null,
+ "/bad-day/noticed": {
+  "days": 30,
+  "new_devices": [],
+  "wrong_passwords": 0,
+  "wrong_codes": 0,
+  "changes": [],
+  "devices": [
+   {
+    "name": "Office Mac",
+    "kind": "computer",
+    "to_fix": 0,
+    "checked_at": "2027-01-01T15:00:00Z"
+   },
+   {
+    "name": "Delivery phone",
+    "kind": "phone",
+    "to_fix": 2,
+    "checked_at": "2026-12-02T18:00:00Z"
+   },
+   {
+    "name": "Till tablet",
+    "kind": "phone",
+    "to_fix": 1,
+    "checked_at": "2026-12-02T18:00:00Z"
+   }
+  ]
+ },
+ "/bad-day/who-knows": {
+  "names": [],
+  "choice": "nobody"
+ },
+ "/auth/two-step": {
+  "enabled": false,
+  "enabled_at": null,
+  "recovery_codes_left": 0,
+  "setup_pending": false
+ },
+ "/auth/email": {
+  "email": "jamie@cornerbakery.example",
+  "confirmed": false,
+  "delivery": "unavailable",
+  "waiting": null,
+  "changing": null
+ },
+ "/auth/sign-ins": [
+  {
+   "id": 13,
+   "occurred_at": "2027-01-01T15:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 12,
+   "occurred_at": "2026-12-31T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 11,
+   "occurred_at": "2026-12-28T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 10,
+   "occurred_at": "2026-12-26T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 9,
+   "occurred_at": "2026-12-23T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 8,
+   "occurred_at": "2026-12-19T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 7,
+   "occurred_at": "2026-12-16T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 6,
+   "occurred_at": "2026-12-11T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 5,
+   "occurred_at": "2026-12-06T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 4,
+   "occurred_at": "2026-12-02T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 2,
+   "occurred_at": "2026-11-29T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  },
+  {
+   "id": 1,
+   "occurred_at": "2026-11-27T18:00:00Z",
+   "outcome": "success",
+   "ip_address": "203.0.113.7",
+   "browser": "Chrome",
+   "os": "macOS",
+   "device_type": "computer",
+   "city": null,
+   "country": null,
+   "new_device": false
+  }
+ ],
+ "/auth/password-warning": {
+  "found": null
+ },
+ "/email/settings": {
+  "available": false,
+  "problem": "Email is off on this Security Hub (EMAIL_MODE is off or isn't set).",
+  "confirmed": false,
+  "weekly_summary": false,
+  "time_zone": "UTC",
+  "last_sent_at": null,
+  "last_error": null
+ },
+ "/workspace/deletion": {
+  "confirm_name": "Corner Bakery",
+  "you_are_admin": false,
+  "members": [
+   {
+    "name": "Jamie Park",
+    "email": "jamie@cornerbakery.example",
+    "role": "owner"
+   },
+   {
+    "name": "Lee Ortiz",
+    "email": "lee@cornerbakery.example",
+    "role": "member"
+   }
+  ],
+  "counts": [
+   {
+    "key": "assets",
+    "label": "Things you own",
+    "count": 3
+   },
+   {
+    "key": "computers",
+    "label": "Computers with the checker",
+    "count": 1
+   },
+   {
+    "key": "phones",
+    "label": "Phones and tablets",
+    "count": 2
+   },
+   {
+    "key": "domains",
+    "label": "Domains",
+    "count": 0
+   },
+   {
+    "key": "online_accounts",
+    "label": "Accounts on the Online accounts page",
+    "count": 3
+   },
+   {
+    "key": "network_devices",
+    "label": "Devices on the Network page",
+    "count": 7
+   },
+   {
+    "key": "assessments",
+    "label": "Checklist answers",
+    "count": 7
+   },
+   {
+    "key": "risks",
+    "label": "Risks",
+    "count": 1
+   },
+   {
+    "key": "tasks",
+    "label": "Tasks",
+    "count": 2
+   },
+   {
+    "key": "audit_events",
+    "label": "Audit log entries",
+    "count": 46
+   },
+   {
+    "key": "sign_ins",
+    "label": "Sign-in records",
+    "count": 13
+   }
+  ]
+ },
+ "/usage/pages": {
+  "counting": true,
+  "pages": []
+ },
+ "/auth/status": {
+  "user": {
+   "id": 1,
+   "email": "jamie@cornerbakery.example",
+   "name": "Jamie Park",
+   "role": "owner",
+   "is_active": true,
+   "must_change_password": false,
+   "created_at": "2026-11-27T18:00:00Z",
+   "last_login_at": "2027-01-01T15:00:00Z",
+   "two_step_enabled_at": null,
+   "is_admin": false,
+   "email_unconfirmed": false,
+   "server_hosted": true
+  }
+ }
+}

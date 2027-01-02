@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from . import email_codes, email_sender, known_browsers, login_events, models, pwned_passwords, schemas, signup_links, two_step
 from .audit import Audit, request_audit, request_details, snapshot
+from .demo import demo_on
 from .database import FIRST_ACCOUNT, WORKSPACE_OWNERS, get_db, one_at_a_time
 from .security import (
     LoginLimiter,
@@ -184,13 +185,13 @@ def add_account(db: Session, user: models.User, taken: str = EMAIL_TAKEN) -> Non
         raise  # something else is wrong, so don't hide it
 
 
-def _new_workspace(db: Session, profile: str) -> models.Workspace:
+def _new_workspace(db: Session, profile: str, country: str | None = None) -> models.Workspace:
     """A workspace with its settings, which this session then belongs to."""
     workspace = models.Workspace()
     db.add(workspace)
     db.flush()
     use_workspace(db, workspace.id)
-    db.add(models.WorkspaceSettings(profile=profile))
+    db.add(models.WorkspaceSettings(profile=profile, country=country))
     return workspace
 
 
@@ -240,6 +241,7 @@ def auth_status(
         "setup_required": has_users == 0,
         "signup_open": signup_mode == "open",
         "signup_mode": signup_mode,
+        "demo": demo_on(),
         "reset_by_email": email_sender.delivery(),
         "user": user if user is not None and user.is_active else None,
     }
@@ -282,8 +284,9 @@ def setup(
             settings = models.WorkspaceSettings()
             db.add(settings)
         settings.profile = payload.profile
+        settings.country = payload.country
     else:
-        _new_workspace(db, payload.profile)
+        _new_workspace(db, payload.profile, payload.country)
 
     user = _create_owner(db, payload, email)
 
@@ -343,7 +346,7 @@ def signup(
 
     if link is not None:
         signup_links.claim(db, link)
-    _new_workspace(db, payload.profile)
+    _new_workspace(db, payload.profile, payload.country)
     user = _create_owner(db, payload, email)
     if link is not None:
         db.execute(

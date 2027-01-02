@@ -16,6 +16,7 @@ Security Hub is better together. An owner can add family members or colleagues.
 
 ## Good to know
 
+- **What gets used**, on the Account page, counts how often pages are opened, so an owner sees what's worth having. It never says who, and an owner can switch it off.
 - **Not confirmed yet** means nobody has shown that the email address is really theirs.
 - Someone left? **Deactivate** signs them out at once. What they added stays.
 - On a shared server, a home can let someone from outside help. They see only the score and the titles of your to-dos, and only after your yes.

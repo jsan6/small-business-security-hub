@@ -30,13 +30,15 @@ import {
   buildReport,
   capitalize,
   formatDate,
+  nextHeading,
   noGaps,
   noNextActions,
   reportToMarkdown,
 } from '../utils/report'
-import { CHANGES_NOTE, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
+import { CHANGES_NOTE, changesInShort, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
 import LoadError from './LoadError'
 import { LoadingState } from './States'
+import { countUse } from '../utils/pageCounts'
 import PageHeader from './PageHeader'
 import { useLoading } from '../utils/useLoading'
 
@@ -110,11 +112,11 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="mt-10 break-inside-avoid-page">
+    <section className="mt-10 break-inside-avoid-page print:mt-6">
       <h2 className="border-b border-paper-line pb-2 text-lg font-semibold text-paper-ink">
         {title}
       </h2>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 print:mt-3">{children}</div>
     </section>
   )
 }
@@ -131,8 +133,8 @@ function Stat({
   alert?: boolean
 }) {
   return (
-    <div className="rounded-lg border border-paper-line p-4 break-inside-avoid">
-      <p className="text-xs font-medium uppercase tracking-wide text-paper-quiet">
+    <div className="rounded-lg border border-paper-line p-4 break-inside-avoid print:px-2.5 print:py-2">
+      <p className="text-xs font-medium uppercase tracking-wide text-paper-quiet print:normal-case print:tracking-normal">
         {label}
       </p>
       <p
@@ -239,6 +241,7 @@ export default function Reports() {
   }, [attempt, loaded, failed])
 
   const today = todayISO()
+  const [details, setDetails] = useState(true)
 
   const [since, setSince] = useState(() => lastReportDay(today))
   const changes = useMemo(
@@ -267,7 +270,7 @@ export default function Reports() {
     const markdown = reportToMarkdown(report, {
       preparedFor: preparedFor.trim(),
       preparedBy: preparedBy.trim(),
-    }, changes)
+    }, changes, details)
     rememberReport(today)
     const name = slugify(preparedFor) || 'security'
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
@@ -282,7 +285,7 @@ export default function Reports() {
   }
 
   const inputClass =
-    'w-full field px-3 py-2.5 text-sm text-ink outline-none placeholder:text-paper-quiet focus:border-accent-line'
+    'w-full field px-3 py-2.5 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line'
 
   return (
     <div className="space-y-6 text-ink">
@@ -311,6 +314,7 @@ export default function Reports() {
             <button
               onClick={() => {
                 rememberReport(today)
+                countUse('button:print_report')
                 window.print()
               }}
               disabled={!report}
@@ -319,8 +323,7 @@ export default function Reports() {
               <Printer size={17} />
               Print / Save PDF
             </button></>}>
-          Where you stand today, and the next three things to do. Print it, save it as a PDF, or download it
-              as a text file.
+          One page with where you stand and the next three things to do. The details come after it, if you want them.
         </PageHeader>
 
         <div className="grid gap-4 card p-5 sm:grid-cols-2">
@@ -360,12 +363,16 @@ export default function Reports() {
               value={since}
               max={today}
               onChange={(event) => setSince(event.target.value)}
-              className={`${inputClass} [color-scheme:dark]`}
+              className={inputClass}
             />
             <p className="mt-2 text-xs leading-5 text-quiet">
               Filled in with the day of your last report in this browser. Clear it to leave this out.
             </p>
           </div>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 self-start text-sm text-ink sm:mt-7">
+            <input type="checkbox" checked={details} onChange={(event) => setDetails(event.target.checked)} className="h-5 w-5 shrink-0" />
+            <span>Add the details after the first page</span>
+          </label>
         </div>
 
         <LoadError loading={loading} />
@@ -377,7 +384,7 @@ export default function Reports() {
       {report && (
         <article className="mx-auto max-w-4xl rounded-xl bg-paper px-6 py-10 text-paper-ink shadow-2xl sm:px-12 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
 
-          <header className="border-b-2 border-paper-line pb-6">
+          <header className="border-b-2 border-paper-line pb-6 print:pb-3">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-paper-quiet">
               Security report
             </p>
@@ -386,17 +393,17 @@ export default function Reports() {
             </h2>
             <p className="mt-2 text-sm text-paper-quiet">
               Prepared {formatDate(report.today)}
-              {preparedBy.trim() && <> by {preparedBy.trim()}</>}
+              {preparedBy.trim() && <> by {preparedBy.trim()}</>} with Security Hub
             </p>
           </header>
 
-          <p className="mt-6 rounded-lg bg-paper-sunken p-4 text-xs leading-5 text-paper-quiet ring-1 ring-inset ring-paper-line">
+          <p className="mt-6 rounded-lg bg-paper-sunken p-4 print:mt-3 print:p-3 text-xs leading-5 text-paper-quiet ring-1 ring-inset ring-paper-line">
             {aboutReport()}
           </p>
 
           {/* Summary */}
           <Section title="Summary">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-5 print:gap-2">
               <Stat
                 label="Checklist answered"
                 value={`${report.controls.assessed}/${report.controls.total}`}
@@ -422,10 +429,59 @@ export default function Reports() {
               <Stat
                 label="Things you own"
                 value={report.assets.total}
-                detail={`${report.assets.high.length} matter most`}
+                detail={`${report.assets.high.length} ${report.assets.high.length === 1 ? 'matters' : 'matter'} most`}
               />
             </div>
           </Section>
+
+          {changes && (
+            <p className="mt-4 text-sm text-paper-ink">
+              <span className="font-semibold">Since {formatDate(changes.since)}:</span> {changesInShort(changes)}
+            </p>
+          )}
+
+          <Section title={nextHeading(report)}>
+            {report.nextActions.length === 0 ? (
+              <Muted>{noNextActions(report.controls)}</Muted>
+            ) : (
+              <ol className="space-y-3 print:space-y-2">
+                {report.nextActions.map((item, index) => (
+                  <li
+                    key={`${item.title}-${index}`}
+                    className="flex gap-4 rounded-lg border border-paper-line p-4 break-inside-avoid print:px-3 print:py-2"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-ink text-sm font-semibold text-paper print:border print:border-paper-ink print:bg-paper print:text-paper-ink">
+                      {index + 1}
+                    </span>
+                    <div>
+                      <p className="font-semibold text-paper-ink print:line-clamp-2">{item.title}</p>
+                      <p className="mt-1 text-sm text-paper-quiet print:line-clamp-1">{item.reason}</p>
+                      <p className="mt-1 text-xs text-paper-quiet">
+                        {item.owner
+                          ? `Who: ${item.owner}`
+                          : item.planned
+                            ? 'Who: nobody yet'
+                            : 'Not yet planned'}
+                        {item.dueDate && (
+                          <>
+                            {' · '}
+                            <span className={item.overdue ? 'font-semibold text-paper-bad' : ''}>
+                              Due {formatDate(item.dueDate)}
+                              {item.overdue && ' (overdue)'}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Section>
+
+          {details && (
+            <div className="mt-12 border-t-2 border-paper-line print:mt-0 print:break-before-page print:border-0">
+              <p className="pt-8 text-xs font-semibold uppercase tracking-[0.2em] text-paper-quiet print:pt-0">The details</p>
 
           {changes && (
             <Section title={`What changed since ${formatDate(changes.since)}`}>
@@ -442,46 +498,6 @@ export default function Reports() {
               <p className="mt-4 text-xs text-paper-quiet">{CHANGES_NOTE}</p>
             </Section>
           )}
-
-          {/* The next three things to do */}
-          <Section title="The next three things to do">
-            {report.nextActions.length === 0 ? (
-              <Muted>{noNextActions(report.controls)}</Muted>
-            ) : (
-              <ol className="space-y-3">
-                {report.nextActions.map((item, index) => (
-                  <li
-                    key={`${item.title}-${index}`}
-                    className="flex gap-4 rounded-lg border border-paper-line p-4 break-inside-avoid"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-ink text-sm font-semibold text-paper print:border print:border-paper-ink print:bg-paper print:text-paper-ink">
-                      {index + 1}
-                    </span>
-                    <div>
-                      <p className="font-semibold text-paper-ink">{item.title}</p>
-                      <p className="mt-1 text-sm text-paper-quiet">{item.reason}</p>
-                      <p className="mt-1 text-xs text-paper-quiet">
-                        {item.owner
-                          ? `Who: ${item.owner}`
-                          : item.planned
-                            ? 'Who: nobody yet'
-                            : 'Not yet planned'}
-                        {item.dueDate && (
-                          <>
-                             · 
-                            <span className={item.overdue ? 'font-semibold text-paper-bad' : ''}>
-                              Due {formatDate(item.dueDate)}
-                              {item.overdue && ' (overdue)'}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Section>
 
           {/* Controls */}
           <Section title="Your checklist">
@@ -572,7 +588,7 @@ export default function Reports() {
             {report.actions.open.length === 0 ? (
               <Muted>Nothing to do right now.</Muted>
             ) : (
-              <Table headers={['Action', 'Owner', 'Due', 'Priority', 'Status']}>
+              <Table headers={['Task', 'Who', 'Due', 'Priority', 'Status']}>
                 {report.actions.open.map((action) => {
                   const overdue = !!action.due_date && action.due_date < report.today
 
@@ -614,7 +630,7 @@ export default function Reports() {
 
             {report.assets.high.length > 0 && (
               <div className="mt-4">
-                <Table headers={['Matters most', 'Type', 'Owner', 'Status']}>
+                <Table headers={['Matters most', 'Type', 'Whose', 'Status']}>
                   {report.assets.high.map((asset) => (
                     <tr key={asset.id}>
                       <td className={`${td} font-medium text-paper-ink`}>{asset.name}</td>
@@ -627,10 +643,8 @@ export default function Reports() {
               </div>
             )}
           </Section>
-
-          <footer className="mt-12 border-t border-paper-line pt-4 text-xs text-paper-quiet">
-            Made with Security Hub on {formatDate(report.today)}.
-          </footer>
+            </div>
+          )}
         </article>
       )}
     </div>

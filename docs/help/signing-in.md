@@ -17,5 +17,6 @@ Press **Forgot your password?** on the sign-in page. It works if your email addr
 
 ## Good to know
 
+- No account yet? If the sign-in page says **See the demo**, it opens the whole app with made-up people. Nothing you do there is saved.
 - Check **Recent sign-ins** now and then. Not you? Press **Sign out everywhere else**, and change your password.
 - The code from your app or email is for you only. Nobody from Security Hub will ever ask for it.

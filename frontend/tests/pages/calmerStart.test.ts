@@ -50,7 +50,7 @@ describe('A calmer start', { concurrency: 4 }, () => {
 
   test('the footer says what this is, and nothing about an MVP', () => on('Overview', () => {}, async (_, page) => {
     const footer = await page.run<string>(`document.querySelector('footer').innerText`)
-    assert.equal(footer.trim(), 'Security Hub · Privacy')
+    assert.deepEqual(footer.trim().split(/\n+/), ['Security Hub · Privacy · What we can see · Help', 'Something confusing or missing here? Tell us'])
   }))
 
   test('a household without a domain isn’t shown the Domain check, but can open it', () => on('Account', (site) => {
