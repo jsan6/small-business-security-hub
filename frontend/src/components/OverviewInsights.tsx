@@ -137,7 +137,7 @@ function useOverviewData(refreshKey: number) {
 
 function Meter({ value, max }: { value: number; max: number }) {
   return (
-    <div className="h-2 w-full rounded-full bg-accent" aria-hidden="true">
+    <div data-meter className="h-2 w-full rounded-full bg-line" aria-hidden="true">
       <div
         className="h-2 rounded-full bg-accent"
         style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }}
