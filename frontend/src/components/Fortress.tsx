@@ -970,7 +970,7 @@ export default function Fortress({
   viewer: string
   headerAction?: ReactNode
 }) {
-  const { name } = useWorkspace()
+  const { name, canChange } = useWorkspace()
   const headingId = useId()
   const summaryId = useId()
   const emptyId = useId().replace(/:/g, '')
@@ -1051,13 +1051,13 @@ export default function Fortress({
             An empty hill, for now. Each question you answer becomes a section of wall, and the
             fortress grows as your score does.
           </p>
-          <button
+          {canChange && <button
             type="button"
             onClick={() => onNavigate('Security Assessments')}
             className="btn btn-main mt-4"
           >
             Lay your first stone <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          </button>}
         </div>
       )}
     </section>

@@ -894,7 +894,7 @@ export default function Remediation() {
                   </p>
                 </div>
 
-                <button
+                {canChange && <button
                   onClick={() =>
                     setEditing({ mode: 'new', initial: suggestion.initial })
                   }
@@ -902,7 +902,7 @@ export default function Remediation() {
                 >
                   <Plus size={15} />
                   Make a task
-                </button>
+                </button>}
               </li>
             ))}
           </ul>
