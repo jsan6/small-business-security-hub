@@ -23,7 +23,7 @@ Three rules follow from that:
 
 1. **Honest over impressive.** "Couldn't check" is never shown as a pass. A phone that someone checked by hand counts half as much as a computer the checker looked at.
 2. **Look, don't touch.** The checker reads settings. It never changes one. The server can't send it commands: if you turned on network scanning on a Mac, it can ask that Mac for two things, a scan of your own network and a check of which doors (ports) are open on one device of yours. The Mac decides itself where, how and how often.
-3. **Plain words.** A household sees "Things you own" and "To do", not "assets" and "remediation".
+3. **Plain words.** "Things you own" and "To do", not "assets" and "remediation", at home and at work. [How it talks](docs/voice.md).
 
 ## What it does
 

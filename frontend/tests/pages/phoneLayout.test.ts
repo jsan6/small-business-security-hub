@@ -40,17 +40,17 @@ async function fits(page: Page) {
 
 // Page, something it shows once loaded, and the buttons that open something, with what that shows.
 const PAGES: [menu: string, shows: string, opens?: Record<string, string>][] = [
-  ['Overview', 'Getting started', { 'Add it': 'Add something you own', 'Your month in security': 'Save this card as an image' }],
-  ['Things you own', 'Front desk laptop', { 'Add something': 'Add something you own', 'Edit Front desk laptop': 'Edit Asset' }],
+  ['Overview', 'Getting started', { 'Add something': 'Add something you own', 'Your month in security': 'Save this card as an image' }],
+  ['Things you own', 'Front desk laptop', { 'Add something': 'Add something you own', 'Edit Front desk laptop': 'Edit Front desk laptop' }],
   ['Network', 'Do you recognize', { 'Details of Garage camera': 'Why we think so', 'Choose several': 'These are all mine', 'Turn off network scanning': 'Keep it on' }],
   ['Online accounts', 'Made-up Savings', { 'Add an account': 'Never type a password, PIN or code here.', 'Show me how: Made-up Savings': 'Check whether two-step sign-in is on' }],
   ['Device checks', 'MacBook Air', { 'Add a device': 'makes sure the download is complete', 'Add a phone or tablet': 'Whose is it?' }],
   ['Domain check', 'example.com'],
-  ['Checklist', 'controls assessed', { Assess: 'Is this control in place?', 'Add your own item': 'Add a Custom Control' }],
+  ['Checklist', ' answered', { Answer: 'Is this done?', 'Add your own item': 'What should be true?' }],
   ['Risks', 'Old laptop has no updates', { 'Add a risk': 'Write down a risk' }],
-  ['To do', 'Replace the old laptop', { 'New task': 'New Remediation Action' }],
+  ['To do', 'Replace the old laptop', { 'New task': 'One clear step' }],
   ['Guides', 'Freeze your credit (US)'],
-  ['Reports', 'SECURITY FINDINGS SUMMARY'],
+  ['Reports', 'SECURITY REPORT'],
   ['Audit log', 'newest first'],
   ['Account', 'Recent sign-ins'],
   ['Admin', 'Accounts'],

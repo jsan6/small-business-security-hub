@@ -59,7 +59,7 @@ describe('What would raise the score', { concurrency: 4 }, () => {
     site.answers['/overview'].up = { score: 40, things: [thing({ kind: 'question', page: 'Security Assessments', control: 'AC-02', gain: 3 })] }
   } }, async (page) => {
     await page.shows('This would bring it from 37 to 40')
-    assert.match(await list(page), /Answer on the assessment, if it’s done: /)
+    assert.match(await list(page), /Answer on the checklist, if it’s done: /)
   }))
 
   test('nothing left: says what the score doesn’t know, and promises nothing', () => overview({ prepare: (site) => {

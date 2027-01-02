@@ -38,9 +38,9 @@ describe('Small things', { concurrency: 4 }, () => {
 
   for (const home of [true, false]) {
     test(`“Needs a plan” is a sentence, for ${home ? 'a household' : 'a business'}`, () => visit(async (page) => {
-      await page.click(home ? 'To do' : 'To do', 'aside')
+      await page.click('To do', 'aside')
       await page.shows('Needs a plan')
-      assert.match(await page.text(), home ? /(item has|items have) no plan yet\./ : /(item has|items have) no the task yet\./)
+      assert.match(await page.text(), /(item has|items have) no plan yet\./)
     }, { home, prepare: (site) => { site.answers['/remediation'] = [] } }))
   }
 
@@ -56,10 +56,10 @@ describe('Small things', { concurrency: 4 }, () => {
   }, { phone: true, prepare: (site) => { site.answers['/remediation'] = [] } }))
 
   test('the Overview says each number once, with what needs attention next to it', () => visit(async (page) => {
-    await page.until('the numbers', async () => /Controls Assessed\s+\d/i.test(await page.text()))
+    await page.until('the numbers', async () => /Checklist answers\s+\d/i.test(await page.text()))
     const text = await page.text()
-    assert.match(text, /Controls Assessed\s+1\d?\s+5 need attention/i)
-    assert.equal(text.match(/controls assessed/gi)?.length, 1)
+    assert.match(text, /Checklist answers\s+1\d?\s+5 need attention/i)
+    assert.equal(text.match(/checklist answers/gi)?.length, 1)
     assert.ok(!/Risk Monitoring|Assessment Status/.test(text))
   }, { prepare: (site) => { site.answers['/dashboard'] = { ...site.answers['/dashboard'], controls_assessed: 12, controls_needing_attention: 5 } } }))
 

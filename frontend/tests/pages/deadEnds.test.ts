@@ -65,8 +65,8 @@ describe('No dead ends', { concurrency: 4 }, () => {
   }))
 
   test('a search that finds nothing says so, and doesn’t say the list is empty', () => on('Things you own', () => {}, async (_site, page) => {
-    await page.until('the search box', () => page.run('Boolean(document.querySelector("[placeholder=\\"Search assets...\\"]"))'))
-    await page.run(`{ const box = document.querySelector('[placeholder="Search assets..."]')
+    await page.until('the search box', () => page.run('Boolean(document.querySelector("[placeholder=\\"Search your list…\\"]"))'))
+    await page.run(`{ const box = document.querySelector('[placeholder="Search your list…"]')
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'zzzz')
       box.dispatchEvent(new Event('input', { bubbles: true })) }`)
     await page.shows('Nothing matches your search or filters.')
@@ -95,7 +95,7 @@ describe('No dead ends', { concurrency: 4 }, () => {
     await page.run('window.confirm = (question) => { window.question = question; return false }')
     await page.click('Update')
     await page.click('Clear answer')
-    assert.match(await page.run('window.question'), /removes your answer, evidence status and notes, and can't be undone/)
+    assert.match(await page.run('window.question'), /Your notes go too\. This can’t be undone/)
     assert.equal(site.asked.includes('/assessments/1'), false)
   }))
 

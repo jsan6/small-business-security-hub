@@ -7,7 +7,7 @@ import axios, { AxiosError, CanceledError } from 'axios'
 import { errorText, messageUnlessUnreachable, wasRefused } from '../src/utils/apiError.ts'
 
 const FRIENDLY = 'Couldn’t reach Security Hub. Check your connection and try again.'
-const DEVELOPER = 'Unable to reach the API. Check that the backend is running.'
+const DEVELOPER = 'We couldn’t reach the API. Check that the backend is running.'
 
 function answered(status: number, data: unknown) {
   return new AxiosError('failed', 'ERR_BAD_RESPONSE', undefined, {}, {

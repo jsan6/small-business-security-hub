@@ -216,7 +216,7 @@ export function buildFortress(score: SecurityScore): Fortress {
   const overdue = score.overdue_actions
   const vines = Math.min(overdue, MAX_VINES)
   if (overdue > 0) {
-    const label = `Vines on the wall: ${plural(overdue, 'action')} overdue`
+    const label = `Vines on the wall: ${plural(overdue, 'task')} overdue`
     parts.push({ id: 'overdue', label, page: 'Remediation' })
     sentences.push(`${plural(overdue, 'vine')} growing over the wall, one per overdue task.`)
   }
@@ -304,7 +304,7 @@ export function fortressFromParts(parts: WrappedParts): Fortress {
     { id: 'not_assessed', label: `Wall still to build: ${PARTS_WALL - built} sections`, page: 'Security Assessments' },
     ...(devices ? [{ id: 'devices' as const, label: `Lanterns: ${devices.lit} of ${PARTS_LANTERNS} lit`, page: 'Devices' as const }] : []),
     ...(allCamps.length ? [{ id: 'risks' as const, label: `Camps: open risks cost ${plural(lost, 'point')}`, page: 'Risk Register' as const }] : []),
-    ...(overdue ? [{ id: 'overdue' as const, label: `Vines: ${plural(overdue, 'action')} overdue`, page: 'Remediation' as const }] : []),
+    ...(overdue ? [{ id: 'overdue' as const, label: `Vines: ${plural(overdue, 'task')} overdue`, page: 'Remediation' as const }] : []),
   ]
 
   return {

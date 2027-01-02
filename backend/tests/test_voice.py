@@ -22,7 +22,7 @@ NEEDED = {
 # Run by hand once, long ago, on a database: table names, not words for people.
 NOT_FOR_PEOPLE = {"migrate_assets.py"}
 # A page's name inside the code. People read the one in frontend/src/utils/menuWords.ts.
-INSIDE = {"Security Assessments", "Asset Inventory", "Remediation"}
+INSIDE = {"Security Assessments", "Risk Register", "Asset Inventory", "Remediation"}
 
 
 def texts(source: str) -> list[tuple[int, str]]:
@@ -56,6 +56,13 @@ def test_the_servers_texts_and_emails():
                 found.append(f"{path.name}:{line}: “{hit[0]}” in: {text}")
     assert seen > 1000, "the texts are found"
     assert found == []
+
+
+def test_a_page_is_called_what_its_called_in_the_menu():
+    old = re.compile(r"Devices page|\b([Oo]pen|[Oo]n|[Uu]nder) Devices\b|Asset Inventory|Risk Register|Security Assessments|Remediation page|Audit Log\b")
+    said = [(path.name, line, text) for path in sorted((ROOT / "backend/app").glob("*.py")) for line, text in texts(path.read_text())]
+    said += [(page.name, 0, page.read_text()) for page in sorted((ROOT / "docs/help").glob("*.md"))]
+    assert [one for one in said if old.search(one[2])] == []
 
 
 def test_every_exception_is_still_needed():

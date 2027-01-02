@@ -34,7 +34,7 @@ describe('The next step', { concurrency: 4 }, () => {
     assert.match(await card(page), /This comes first because one stolen password would be enough to get in/)
     await page.until('the score in one line', async () => /Security score\s+\d+ of 100/.test(await page.text()))
     const text = await page.text()
-    for (const folded of ['Getting started', 'What to do next', 'My tasks', 'Assets Tracked', 'Overdue tasks', 'MacBook Air: 1 thing to fix']) {
+    for (const folded of ['Getting started', 'What to do next', 'My tasks', 'Look after these first', 'Overdue tasks', 'MacBook Air: 1 thing to fix']) {
       assert.ok(!text.includes(folded), folded)
     }
     // One thing to press looks like the main one: the step.
@@ -46,7 +46,7 @@ describe('The next step', { concurrency: 4 }, () => {
     await page.until('the button', () => page.run<boolean>(`Boolean(${button})`))
     assert.equal(await page.run(`${button}.getAttribute('aria-expanded')`), 'false')
     await page.run(`${button}.click()`)
-    for (const there of ['Getting started', 'What to do next', 'My tasks', 'Assets Tracked']) await page.shows(there)
+    for (const there of ['Getting started', 'What to do next', 'My tasks', 'Look after these first']) await page.shows(there)
     await page.open(site.url)
     await page.shows('My tasks')
     await page.run(`${button}.click()`)
@@ -58,7 +58,7 @@ describe('The next step', { concurrency: 4 }, () => {
     await page.until('two-step, in view', () => page.run<boolean>(`document.activeElement.id === 'two-step-heading'`))
   }))
 
-  test('a household reads the names in its own menu', () => onOverview(only({ page: 'Devices', detail: 'Open Devices to see how.' }), async (_site, page) => {
+  test('its button has the name that’s in the menu', () => onOverview(only({ page: 'Devices', detail: 'Open Device checks to see how.' }), async (_site, page) => {
     await page.shows('Open Device checks to see how.')
     await page.click('Open Device checks')
     await page.until('the page', () => page.run<boolean>(`document.title.startsWith('Device checks')`))
@@ -70,7 +70,7 @@ describe('The next step', { concurrency: 4 }, () => {
     await page.run(`document.querySelector('[aria-labelledby="next-step"] summary').click()`)
     await page.shows('Go on with the checklist')
     await page.shows('And 3 more after those.')
-    await page.click('Open Devices: MacBook Air: 1 thing to fix (Firewall)')
+    await page.click('Open Device checks: MacBook Air: 1 thing to fix (Firewall)')
     await page.until('the page', () => page.run<boolean>(`document.title.startsWith('Device checks')`))
   }))
 
@@ -121,7 +121,7 @@ describe('The next step', { concurrency: 4 }, () => {
     test(`without a score yet, it says what gives ${personal ? 'a household' : 'a business'} one`, () => onOverview((site) => {
       const overview = site.answers['/overview'] as { score: unknown }
       site.answers['/overview'] = { ...overview, score: null }
-    }, (_site, page) => page.shows(`No security score yet. ${personal ? 'Answer one question on the checklist' : 'Assess one control'} to get one.`), personal))
+    }, (_site, page) => page.shows(`No security score yet. Answer one question on the checklist to get one.`), personal))
   }
 
   test('if it can’t be loaded it says so, and the score still shows', () => onOverview((site) => site.failing.set('/next-step', 'error'), async (site, page) => {

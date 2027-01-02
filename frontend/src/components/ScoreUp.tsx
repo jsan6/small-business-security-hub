@@ -10,7 +10,6 @@ export default function ScoreUp({ now, up, onOpen }: {
   onOpen: (page: ScoreThing['page']) => void
 }) {
   const { catalog } = useWorkspace()
-  const list = 'checklist'
 
   function words({ kind, name, count, control }: ScoreThing) {
     const title = name ?? catalog.controls.find((item) => item.key === control)?.title ?? control
@@ -19,7 +18,7 @@ export default function ScoreUp({ now, up, onOpen }: {
     if (kind === 'phone') return `Do ${count === 1 ? 'the last setting' : `the ${count} settings left`} on ${name}`
     if (kind === 'late') return `Finish what’s overdue: ${title}`
     if (kind === 'risk') return `Deal with the risk: ${title}`
-    return kind === 'control' ? `Get this done: ${title}` : `Answer on the ${list}, if it’s done: ${title}`
+    return kind === 'control' ? `Get this done: ${title}` : `Answer on the checklist, if it’s done: ${title}`
   }
 
   return (

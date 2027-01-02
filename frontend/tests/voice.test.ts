@@ -47,6 +47,12 @@ test('nothing on the pages uses a word from that table', () => {
   assert.deepEqual(found.map(({ place, words: said }) => `${place}: “${pattern.exec(said)?.[0]}” in: ${said}`), [])
 })
 
+test('a page is called what it’s called in the menu', () => {
+  const old = /\b(Devices page|(open|on|under) Devices\b(?! (that|you|and)))|Asset Inventory|Risk Register|Security Assessments|Remediation page|Audit Log\b/
+  const found = everything.filter(({ words: said }) => old.test(said))
+  assert.deepEqual(found.map(({ place, words: said }) => `${place}: ${said}`), [])
+})
+
 test('every exception is still needed', () => {
   for (const [file, allowed] of NEEDED) assert.ok(everything.some(({ place, words: said }) => place.startsWith(`src/${file}:`) && said.includes(allowed)), `${file}: ${allowed}`)
 })

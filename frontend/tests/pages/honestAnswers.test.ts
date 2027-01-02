@@ -42,7 +42,7 @@ describe('An answer is never chosen for you', { concurrency: 4 }, () => {
     test(button, () => withAnswers(0, async (site, page) => {
       await page.click('Checklist', 'aside')
       await page.click(button)
-      await page.shows('Is this control in place?')
+      await page.shows('Is this done?')
       assert.equal(await page.run(chosen), 0)
       if (button === 'Add your own item') {
         await page.run(`for (const [id, text] of [['assessment-control-id', 'HR-01'], ['assessment-control-title', 'Leavers']]) {
@@ -69,7 +69,7 @@ describe('An answer is never chosen for you', { concurrency: 4 }, () => {
   test('An answer you gave before is still there', () => withAnswers(1, async (_site, page) => {
     await page.click('Checklist', 'aside')
     await page.click('Update')
-    await page.shows('Is this control in place?')
+    await page.shows('Is this done?')
     assert.equal(await page.run('document.querySelector("input[name=status]:checked")?.value'), 'in_place')
   }))
 })
@@ -81,7 +81,7 @@ describe('No good news while questions are unanswered', { concurrency: 4 }, () =
     await page.shows('No tasks planned yet.')
     await page.click('Reports', 'aside')
     await page.shows('Start with the checklist: 21 of 21 items have no answer yet')
-    await page.shows('No gaps are written down, but 21 of 21 controls haven\'t been assessed.')
+    await page.shows('No gaps are written down, but 21 of 21 questions haven’t been answered.')
     const seen = (await page.seen()).join('\n')
     for (const words of GOOD_NEWS) assert.ok(!seen.includes(words), words)
   }))

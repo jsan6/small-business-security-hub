@@ -590,11 +590,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       detail: 'Look after these first',
     },
     {
-      label: 'Checklist',
+      label: 'Checklist answers',
       value: dashboard?.controls_assessed ?? '—',
       detail: dashboard?.controls_needing_attention
         ? `${dashboard.controls_needing_attention} ${dashboard.controls_needing_attention === 1 ? 'needs' : 'need'} attention`
-        : 'Questions answered',
+        : 'Of the questions on your checklist',
     },
     {
       label: 'Open risks',
@@ -1087,7 +1087,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <div className="flex items-center justify-between border-b border-line p-5">
               <div>
                 <h2 className="text-lg font-semibold text-ink">
-                  {editingAsset ? 'Edit' : 'Add something you own'}
+                  {editingAsset ? `Edit ${editingAsset.name}` : 'Add something you own'}
                 </h2>
                 <p className="mt-1 text-xs text-quiet">
                   Only the name is needed. Fill in the rest if you like.
@@ -1246,7 +1246,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   disabled={saving}
                   className="btn btn-main"
                 >
-                  {saving ? 'Saving...' : editingAsset ? 'Save changes' : 'Add'}
+                  {saving ? 'Saving…' : editingAsset ? 'Save changes' : 'Add'}
                 </button>
               </div>
             </form>

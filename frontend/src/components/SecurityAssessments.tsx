@@ -58,55 +58,21 @@ import { useLoading } from '../utils/useLoading'
 const STATUS_OPTIONS: {
   value: AssessmentStatus
   label: string
-  description: string
 }[] = [
-  {
-    value: 'in_place',
-    label: 'In place',
-    description: 'Fully implemented across the business',
-  },
-  {
-    value: 'needs_improvement',
-    label: 'Needs improvement',
-    description: 'Partly in place or applied inconsistently',
-  },
-  {
-    value: 'not_in_place',
-    label: 'Not in place',
-    description: 'Not implemented yet',
-  },
-  {
-    value: 'not_applicable',
-    label: 'Not applicable',
-    description: 'Does not apply to this business',
-  },
-  {
-    value: 'not_assessed',
-    label: 'Not answered',
-    description: 'Not reviewed yet',
-  },
+  { value: 'in_place', label: 'In place' },
+  { value: 'needs_improvement', label: 'Needs improvement' },
+  { value: 'not_in_place', label: 'Not in place' },
+  { value: 'not_applicable', label: 'Doesn’t apply' },
+  { value: 'not_assessed', label: 'Not answered' },
 ]
 
 const EVIDENCE_OPTIONS: {
   value: EvidenceStatus
   label: string
-  description: string
 }[] = [
-  {
-    value: 'not_provided',
-    label: 'Not provided',
-    description: 'No evidence collected yet',
-  },
-  {
-    value: 'customer_reported',
-    label: 'Self-reported',
-    description: 'Stated by the business, not verified',
-  },
-  {
-    value: 'reviewed',
-    label: 'Reviewed',
-    description: 'Someone has looked at supporting evidence',
-  },
+  { value: 'not_provided', label: 'Not checked' },
+  { value: 'customer_reported', label: 'Own answer' },
+  { value: 'reviewed', label: 'Reviewed' },
 ]
 
 const STATUS_STYLES: Record<AssessmentStatus, string> = {
@@ -198,18 +164,18 @@ function categoryOrder(catalog: Catalog) {
   return [...catalog.categories.map((category) => category.name), CUSTOM_CATEGORY]
 }
 
-/** The heading for items people added themselves. */
-/** Option descriptions that depend on who the workspace is for. */
-function describe(value: string, fallback: string, wording: Wording) {
-  if (value === 'in_place') return wording.inPlace
-  if (value === 'needs_improvement') return wording.partly
-  if (value === 'not_in_place') return wording.notInPlace
-  if (value === 'not_assessed') return wording.notAssessed
-  if (value === 'not_applicable') return wording.notApplicable
-  if (value === 'customer_reported') return wording.selfReported
-  if (value === 'not_provided') return wording.notChecked
-  if (value === 'reviewed') return wording.reviewed
-  return fallback
+/** What an option means, in the words for this workspace. */
+function describe(value: AssessmentStatus | EvidenceStatus, wording: Wording) {
+  return {
+    in_place: wording.inPlace,
+    needs_improvement: wording.partly,
+    not_in_place: wording.notInPlace,
+    not_assessed: wording.notAssessed,
+    not_applicable: wording.notApplicable,
+    customer_reported: wording.selfReported,
+    not_provided: wording.notChecked,
+    reviewed: wording.reviewed,
+  }[value]
 }
 
 type StatusFilter = 'all' | 'attention' | AssessmentStatus
@@ -457,7 +423,7 @@ function AssessmentModal({
                         {statusLabel(option.value)}
                       </span>
                       <span className="block text-xs text-quiet">
-                        {describe(option.value, option.description, wording)}
+                        {describe(option.value, wording)}
                       </span>
                     </span>
                   </label>
@@ -481,7 +447,7 @@ function AssessmentModal({
             >
               {EVIDENCE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}: {describe(option.value, option.description, wording)}
+                  {option.label}: {describe(option.value, wording)}
                 </option>
               ))}
             </select>
@@ -531,7 +497,7 @@ function AssessmentModal({
                 disabled={saving}
                 className="btn btn-main"
               >
-                {saving ? 'Saving...' : 'Save answer'}
+                {saving ? 'Saving…' : 'Save answer'}
               </button>
             </div>
           </div>

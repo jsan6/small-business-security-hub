@@ -113,13 +113,13 @@ export const ASSESSMENT_LABELS: Record<AssessmentStatus, string> = {
   in_place: 'In place',
   needs_improvement: 'Needs improvement',
   not_in_place: 'Not in place',
-  not_applicable: 'Not applicable',
+  not_applicable: 'Doesn’t apply',
   not_assessed: 'Not answered',
 }
 
 export const EVIDENCE_LABELS: Record<EvidenceStatus, string> = {
-  not_provided: 'Not provided',
-  customer_reported: 'Self-reported',
+  not_provided: 'Not checked',
+  customer_reported: 'Own answer',
   reviewed: 'Reviewed',
 }
 

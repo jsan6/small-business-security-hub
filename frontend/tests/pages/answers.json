@@ -294,7 +294,7 @@
     "action": "assessment.create",
     "entity_type": "assessment",
     "entity_id": "1",
-    "summary": "Created assessment \"AC-01: x\"",
+    "summary": "Created checklist answer \"AC-01: x\"",
     "changes": {
      "control_key": [
       null,
@@ -324,7 +324,7 @@
     "action": "remediation.create",
     "entity_type": "remediation",
     "entity_id": "1",
-    "summary": "Created remediation action \"Replace the old laptop\"",
+    "summary": "Created task \"Replace the old laptop\"",
     "changes": {
      "title": [
       null,
@@ -540,7 +540,7 @@
     "key": "device:1:failing:a3863c5d7ce546d2",
     "kind": "device_failing",
     "title": "MacBook Air: 1 thing to fix (Firewall)",
-    "detail": "Open Devices to see how to fix each one.",
+    "detail": "Open Device checks to see how to fix each one.",
     "page": "Devices",
     "control": null
    },
@@ -563,7 +563,7 @@
     "kind": "device_failing",
     "severity": "warning",
     "title": "MacBook Air: 1 thing to fix (Firewall)",
-    "detail": "Open Devices to see how to fix each one.",
+    "detail": "Open Device checks to see how to fix each one.",
     "page": "Devices",
     "on": "2026-12-19"
    },
@@ -581,7 +581,7 @@
     "kind": "device_outdated",
     "severity": "info",
     "title": "MacBook Air: a newer checker is available (0.1.0 to 0.2.0)",
-    "detail": "Open Devices and click Update the checker on it. It keeps the device's pairing.",
+    "detail": "Open Device checks and click Update the checker on it. It keeps the device's pairing.",
     "page": "Devices",
     "on": null
    },
@@ -590,7 +590,7 @@
     "kind": "phone_recheck",
     "severity": "info",
     "title": "Check Sam’s iPhone",
-    "detail": "Go through its self-check on the Devices page: about 5 minutes, with the device in hand.",
+    "detail": "Go through its self-check on the Device checks page: about 5 minutes, with the device in hand.",
     "page": "Devices",
     "on": null
    }
@@ -827,7 +827,7 @@
    },
    {
     "id": "up_to_date",
-    "title": "It's up to date, with a security update from the last 3 months",
+    "title": "Its last security update is from the last 3 months",
     "why": "Updates fix security holes that attackers already know about.",
     "how": "Open Settings and search for Software update (or System update), and install anything offered. Then search for Security update to see its date. If it's more than 3 months old and nothing is offered, the maker has stopped updating this phone: plan to replace it.",
     "core": true

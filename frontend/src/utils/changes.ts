@@ -5,7 +5,7 @@ import type { Asset, Assessment, OverviewData, RemediationAction, Risk, Workspac
 import { latestForProfile } from './assessments'
 import { localDateISO } from './dates'
 
-const ANSWERS = { in_place: 'In place', needs_improvement: 'Needs improvement', not_in_place: 'Not in place', not_applicable: 'Not applicable', not_assessed: 'Not answered' }
+const ANSWERS = { in_place: 'In place', needs_improvement: 'Needs improvement', not_in_place: 'Not in place', not_applicable: 'Doesn’t apply', not_assessed: 'Not answered' }
 
 export interface ChangesInput {
   assets: Asset[]

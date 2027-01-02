@@ -535,7 +535,7 @@ function ActionModal({
                 disabled={saving}
                 className="btn btn-main"
               >
-                {saving ? 'Saving...' : 'Save task'}
+                {saving ? 'Saving…' : 'Save task'}
               </button>
             </div>
           </div>

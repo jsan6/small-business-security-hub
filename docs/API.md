@@ -56,7 +56,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/network/scans` | Scan now: `{this_is_home?}`. At most once every 5 minutes (429 with `Retry-After`). 409 if nobody has agreed |
 | PATCH / DELETE | `/network` | Change the answers about the network (`answers`: `router`, `extenders`, `guest`, `count`, `types`, all optional, plus `asked` once someone has been through the questions or skipped them) or the Mac that scans (`device_id`); or turn scanning off and delete everything it found |
 | POST | `/network/devices/answers` | "Do you recognize this device?": `{ids, answer: "mine" \| "not_mine" \| "not_sure" \| null}` |
-| POST | `/network/devices/assets` | `{ids}`: mark several as yours and add them to Asset Inventory. Leaves out any with the same name as something on another page, and any we know nothing about |
+| POST | `/network/devices/assets` | `{ids}`: mark several as yours and add them to Things you own. Leaves out any with the same name as something on another page, and any we know nothing about |
 | PATCH | `/network/devices/{id}` | `{name?, kind?, asset_id?, computer_id?, phone_id?, steps?}`. `steps` is `{step: true \| false}`; which steps a type of device gets is its `checklist` on the page |
 | POST | `/network/devices/{id}/doors` | Check which doors are open on one device of yours: `{check_this_device: true}`, noted in the audit log. At most once an hour for each device (429 with `Retry-After`), one at a time, and 409 with the reason if it can't be checked. Each device's `doors` on the page has the progress and the last results |
 | PATCH | `/network/devices/{id}/doors` | `{on_purpose: [kinds]}`: which kinds of door are open on purpose there; the others aren't |

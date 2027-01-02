@@ -250,7 +250,7 @@ function ScoreTile({
       name: 'Follow-through',
       value: score.actions_points,
       max: score.actions_max,
-      detail: score.overdue_actions ? `${plural(score.overdue_actions, 'action')} overdue` : 'Nothing overdue',
+      detail: score.overdue_actions ? `${plural(score.overdue_actions, 'task')} overdue` : 'Nothing overdue',
     },
   ]
 
@@ -713,7 +713,7 @@ function GettingStarted({
     {
       title: personal ? 'List your phones, computers and tablets' : 'List your devices and systems',
       detail: report.assets.total
-        ? `${plural(report.assets.total, personal ? 'device' : 'asset')} listed`
+        ? `${plural(report.assets.total, 'device')} listed`
         : personal
           ? 'So you know what needs updates, a screen lock and a backup.'
           : 'So you know what needs protecting and who looks after it.',

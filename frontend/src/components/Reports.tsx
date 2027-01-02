@@ -207,7 +207,7 @@ function Muted({ children }: { children: ReactNode }) {
 // -----------------------------------------
 
 export default function Reports() {
-  const { profile, wording, displayName, say } = useWorkspace()
+  const { profile, wording, displayName } = useWorkspace()
   const [data, setData] = useState<ReportData | null>(null)
   const loading = useLoading('We couldn’t load report data.')
   const { attempt, loaded, failed } = loading
@@ -243,7 +243,7 @@ export default function Reports() {
   const [since, setSince] = useState(() => lastReportDay(today))
   const changes = useMemo(
     () => (data && since && since <= today ? changesSince(data, since, profile) : null),
-    [data, since, today, profile, say],
+    [data, since, today, profile],
   )
 
   const report = useMemo(

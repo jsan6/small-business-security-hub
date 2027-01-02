@@ -237,7 +237,7 @@ function buildCards({ data, quest }: CardContext): Card[] {
 
   // 2. What you fixed
   const fixed = [
-    { count: data.actions_completed, word: 'action', many: 'actions', verb: 'completed' },
+    { count: data.actions_completed, word: 'task', many: 'tasks', verb: 'done' },
     { count: data.risks_mitigated, word: 'risk', many: 'risks', verb: 'dealt with' },
     { count: data.controls_in_place, word: 'checklist item', many: 'checklist items', verb: 'put in place' },
   ]

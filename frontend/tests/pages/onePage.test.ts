@@ -84,7 +84,7 @@ describe('One product, not fifteen pages', { concurrency: 4 }, () => {
   test('so do the two that share their numbers', () => inApp('business', async (page) => {
     await page.shows('Loading your overview…')
     await go(page, 'Things you own')
-    await page.shows('Loading assets…')
+    await page.shows('Loading your list…')
   }, {}, undefined, ['/dashboard', '/assets']))
 })
 
@@ -95,8 +95,8 @@ describe('Nothing here yet', { concurrency: 4 }, () => {
   }
   for (const [name, title, first] of [
     ['Things you own', 'Nothing here yet', 'Add your first device'],
-    ['Risks', 'No risks written down yet', 'Add the first one'],
-    ['To do', 'No your tasks yet', 'Add the first action'],
+    ['Risks', 'Nothing written down yet', 'Add the first one'],
+    ['To do', 'No tasks yet', 'Add the first task'],
     ['Device checks', 'No computers here yet', 'Add the first one'],
     ['Domain check', 'No domain here yet', 'Add domain'],
   ]) for (const width of [undefined, 390]) {

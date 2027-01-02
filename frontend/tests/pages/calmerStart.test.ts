@@ -41,11 +41,11 @@ describe('A calmer start', { concurrency: 4 }, () => {
   test('with nothing added yet, Overview has no rows of zeros or empty charts', () => on('Overview', nothingYet, async (_, page) => {
     await page.shows('Security Hub ·')
     const text = await page.text()
-    for (const gone of ['Assets Tracked', 'Recently registered assets', 'Risk matrix']) assert.ok(!text.includes(gone), gone)
+    for (const gone of ['Look after these first', 'Added most recently', 'Risk matrix']) assert.ok(!text.includes(gone), gone)
   }))
 
   test('with something added, they’re all there', () => on('Overview', () => {}, async (_, page) => {
-    for (const there of ['Assets Tracked', 'Recently registered assets', 'Risk matrix']) await page.shows(there)
+    for (const there of ['Look after these first', 'Added most recently', 'Risk matrix']) await page.shows(there)
   }))
 
   test('the footer says what this is, and nothing about an MVP', () => on('Overview', () => {}, async (_, page) => {

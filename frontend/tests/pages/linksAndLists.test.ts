@@ -71,10 +71,10 @@ test('With 120 assets, all of them are counted, listed and found', () => withApp
   await page.open(site.url)
   // The Overview only shows the newest few.
   await page.shows('Laptop number 120')
-  assert.equal(await page.run('document.querySelectorAll("main [title=\'Edit asset\']").length'), 5)
+  assert.equal(await page.run('document.querySelectorAll("main [aria-label^=\'Edit Laptop\']").length'), 5)
   assert.ok(!(await page.text()).includes('Laptop number 115'))
   await page.click('Things you own', 'aside')
   await page.shows('All\n\n120')
-  await page.shows('120 of 120 assets displayed')
+  await page.shows('120 of 120 shown')
   assert.ok((await page.text()).includes('Laptop number 119'))
 }))

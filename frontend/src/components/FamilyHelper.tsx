@@ -158,7 +158,7 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
           <ul className="list-disc pl-5"><li>“I think I got hacked”</li><li>Which online accounts and devices you have</li><li>Passwords, settings, or who else is here</li></ul>
         </div>
       </div>
-      <p>Each time they look, it’s written in your Audit Log. You can stop it here at any time, and it stops at once.</p>
+      <p>Each time they look, it’s written in your audit log. You can stop it here at any time, and it stops at once.</p>
       <Outcome error={error} said={said} />
       {shown && (
         <div ref={notice} tabIndex={-1} className="space-y-2 rounded-lg border border-good-line bg-good-soft p-4 text-ink">

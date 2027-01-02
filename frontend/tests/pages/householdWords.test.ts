@@ -1,6 +1,6 @@
-// A household never meets an office's words: no "asset", "criticality",
-// "remediation", "control", "assessment" or "risk register" on any page, form,
-// tooltip or screen-reader label. Nor a page by a name that isn't in their menu. In a real browser, on the built app:
+// Nobody meets an office's words: no "asset", "criticality", "remediation",
+// "control", "assessment" or "risk register" on any page, form, tooltip or
+// screen-reader label, at home or at work. In a real browser, on the built app:
 // npm run build && npm run test:pages
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
@@ -37,12 +37,12 @@ const PAGES: [menu: string, ...clicks: string[]][] = [
   ['Reports'], ['Audit log'], ['Account'],
 ]
 
-describe('Household words', { concurrency: 4 }, () => {
-  for (const [menu, ...clicks] of PAGES) {
-    test([menu, ...clicks].join(', then '), async () => {
+describe('Plain words', { concurrency: 4 }, () => {
+  for (const profile of ['personal', 'business'] as const) for (const [menu, ...clicks] of PAGES) {
+    test(`${profile}: ${[menu, ...clicks].join(', then ')}`, async () => {
       const site = await startSite()
-      site.answers['/workspace'].profile = 'personal'
-      const { controls } = CATALOGS.personal
+      site.answers['/workspace'].profile = profile
+      const { controls } = CATALOGS[profile]
       site.answers['/assessments'] = controls.slice(0, 3).map((control, index) => ({
         id: index + 1, control_key: control.key, title: control.title, evidence_status: 'customer_reported',
         status: ['in_place', 'needs_improvement', 'not_in_place'][index], notes: null, assessed_at: '2026-12-29T12:00:00Z',
@@ -107,18 +107,24 @@ test('the downloaded report uses the same words', async () => {
   }
 })
 
-test('a business keeps its own words', async () => {
-  const site = await startSite()
-  const page = await browser.newPage()
-  try {
-    await page.open(site.url)
-    await page.shows('Assets Tracked')
-    const menu = await page.run<string[]>("[...document.querySelectorAll('aside nav button')].map((b) => b.innerText.trim())")
-    for (const name of ['Things you own', 'Device checks', 'Checklist', 'Risks', 'To do']) assert.ok(menu.includes(name), name)
-  } finally {
-    await page.close()
-    site.stop()
+test('a home and a business have the same menu', async () => {
+  const menus: string[][] = []
+  for (const profile of ['personal', 'business'] as const) {
+    const site = await startSite()
+    site.answers['/workspace'].profile = profile
+    const page = await browser.newPage()
+    try {
+      await page.open(site.url)
+      await page.shows('Look after these first')
+      await page.until('the Domain check', () => page.run<boolean>(`document.querySelector('aside nav').innerText.includes('Domain check')`))
+      menus.push(await page.run<string[]>("[...document.querySelectorAll('aside nav button')].map((b) => b.innerText.trim())"))
+    } finally {
+      await page.close()
+      site.stop()
+    }
   }
+  assert.deepEqual(menus[0], menus[1])
+  for (const name of ['Things you own', 'Device checks', 'Checklist', 'Risks', 'To do']) assert.ok(menus[0].includes(name), name)
 })
 
 test('Account says who sees what: not everyone sees everything', async () => {

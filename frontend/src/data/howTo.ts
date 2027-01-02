@@ -335,7 +335,7 @@ export const HOW_TO: Record<string, HowTo> = {
   },
   'DV-04': {
     steps: [
-      { text: 'List each computer and phone with its system version. The Devices page here shows it for paired computers.' },
+      { text: 'List each computer and phone with its system version. The Device checks page here shows it for the computers you added.' },
       { on: 'Windows', text: 'Support for Windows 10 ended in October 2025. Move to Windows 11, or replace the computer.' },
       { on: 'Mac, iPhone and iPad', text: 'If Software Update no longer offers the current version, check whether Apple still releases updates for the version it has.' },
       { text: 'Until it’s replaced, keep an old device off email, banking and customer data.' },

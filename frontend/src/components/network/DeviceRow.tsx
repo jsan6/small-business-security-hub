@@ -13,7 +13,7 @@ import { day, focusSoon, linkButton, linked, secondaryButton, selectClass, type 
 import Protect, { ProtectButton } from './Protect'
 import Whose from './Whose'
 
-const PAGES: Record<Place, string> = { asset: 'on your Things you own page', computer: 'on your Device checks page', phone: 'on your Device checks page' }
+const PAGES: Record<Place, string> = { asset: 'in Things you own', computer: 'on your Device checks page', phone: 'on your Device checks page' }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -205,7 +205,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
               : <p className="break-words text-sm text-quiet">{detail}</p>}
             {link && (
               <p className="mt-1 flex items-center gap-1.5 text-xs text-quiet">
-                <Link2 size={13} className="shrink-0" aria-hidden="true" /> {link.name === device.called ? page.replace(/^on/, 'On') : `“${link.name}” ${page}`}
+                <Link2 size={13} className="shrink-0" aria-hidden="true" /> {link.name === device.called ? page.replace(/^[io]n/, (word) => (word === 'in' ? 'In' : 'On')) : `“${link.name}” ${page}`}
               </p>
             )}
           </div>

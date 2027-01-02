@@ -648,7 +648,7 @@ export default function RiskRegister() {
                   disabled={saving}
                   className="btn btn-main"
                 >
-                  {saving ? 'Saving...' : editing ? 'Save changes' : 'Save risk'}
+                  {saving ? 'Saving…' : editing ? 'Save changes' : 'Save risk'}
                 </button>
               </div>
             </form>
