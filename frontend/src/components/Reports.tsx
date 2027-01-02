@@ -390,7 +390,7 @@ export default function Reports() {
             </h2>
             <p className="mt-2 text-sm text-paper-quiet">
               Prepared {formatDate(report.today)}
-              {preparedBy.trim() && <> by {preparedBy.trim()}</>}
+              {preparedBy.trim() && <> by {preparedBy.trim()}</>} with Security Hub
             </p>
           </header>
 
@@ -476,10 +476,6 @@ export default function Reports() {
               </ol>
             )}
           </Section>
-
-          <p className="mt-8 border-t border-paper-line pt-4 text-xs text-paper-quiet print:mt-4 print:pt-2">
-            Made with Security Hub on {formatDate(report.today)}.
-          </p>
 
           {details && (
             <div className="mt-12 border-t-2 border-paper-line print:mt-0 print:break-before-page print:border-0">
