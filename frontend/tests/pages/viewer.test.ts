@@ -81,6 +81,7 @@ describe('Someone who only looks', { concurrency: 4 }, () => {
 
   test('an owner can invite one, and reads what it means', () => as('owner', async (page) => {
     await go(page, 'Account')
+    await page.shows('Viewers can’t change it.')
     await page.click('Invite with a link')
     await page.shows('Sees what a member sees, and changes nothing but their own sign-in and settings.')
     assert.deepEqual(await page.run(`[...document.querySelectorAll('input[name=invite-role]')].map((e) => [e.value, e.checked])`), [['viewer', false], ['member', true], ['owner', false]])
