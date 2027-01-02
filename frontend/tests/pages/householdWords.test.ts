@@ -31,7 +31,7 @@ const PAGES: [menu: string, ...clicks: string[]][] = [
   ['Things you own'], ['Things you own', 'Add something'], ['Things you own', 'Add from a spreadsheet'], ['Things you own', 'Edit Front desk laptop'],
   ['Device checks'], ['Domain check'],
   ['Checklist'], ['Checklist', 'Answer'], ['Checklist', 'Add your own item'],
-  ['Risks'], ['Risks', 'Add Risk'],
+  ['Risks'], ['Risks', 'Add a risk'],
   ['To do'], ['To do', 'New task'],
   ['Network'], ['Online accounts'], ['Online accounts', 'Add an account'], ['Guides'],
   ['Reports'], ['Audit log'], ['Account'],
@@ -71,7 +71,7 @@ test('nor while a page is still loading', async () => {
   try {
     await page.open(site.url)
     await page.click('Risks', 'aside')
-    await page.shows('Add Risk')
+    await page.shows('Add a risk')
     await page.click('Overview', 'aside')
     for (const path of ['/assets', '/dashboard', '/assessments', '/risks', '/remediation', '/overview', '/devices', '/mobile-devices', '/domains', '/audit', '/users']) site.failing.set(path, 'silent')
     for (const menu of new Set(PAGES.map(([name]) => name))) {

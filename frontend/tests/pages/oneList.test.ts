@@ -55,7 +55,7 @@ describe('One list of devices', { concurrency: 4 }, () => {
   test('a business keeps two separate lists', () => on('Things you own', (site) => {
     site.answers['/workspace'].profile = 'business'
   }, async (site, page) => {
-    await page.shows('All Assets')
+    await page.shows('Your list')
     assert.equal(site.asked.includes('/devices'), false)
     assert.doesNotMatch(await page.text(), /Also checked/)
   }))

@@ -26,7 +26,7 @@ async function open(menu: string, check: (page: Page, site: Site) => Promise<voi
   }
 }
 const PAGES = ['Overview', 'Network', 'Things you own', 'Online accounts', 'Device checks', 'Domain check', 'Checklist', 'Risks', 'To do', 'Guides', 'Reports', 'Audit log', 'Account', 'Admin', 'Feedback']
-const FORMS = [['Things you own', 'Add New Asset'], ['Things you own', 'Add from a spreadsheet'], ['Online accounts', 'Add an account'], ['Risks', 'Add Risk'], ['To do', 'New Action'], ['Checklist', 'Custom Control']]
+const FORMS = [['Things you own', 'Add something'], ['Things you own', 'Add from a spreadsheet'], ['Online accounts', 'Add an account'], ['Risks', 'Add a risk'], ['To do', 'New task'], ['Checklist', 'Add your own item']]
 const focused = (page: Page) => page.run<string>(`(document.activeElement.getAttribute('aria-label') || document.activeElement.innerText || document.activeElement.tagName).trim()`)
 
 describe('Everyone can use it', { concurrency: 4 }, () => {
@@ -165,7 +165,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
   }
 
   test('a problem with saving is told inside the form', () => open('Things you own', async (page) => {
-    await page.click('Add New Asset', 'main')
+    await page.click('Add something', 'main')
     await page.run(`(() => { const e = document.querySelector('dialog input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, 'Laptop'); e.dispatchEvent(new Event('input', { bubbles: true })); e.form.requestSubmit() })()`)
     await page.until('the problem', () => page.run(`/Not recorded|We couldn’t save/.test(document.querySelector('dialog [role=alert]')?.innerText ?? '')`))
   }))

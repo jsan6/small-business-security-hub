@@ -59,9 +59,9 @@ describe('No dead ends', { concurrency: 4 }, () => {
   test('an empty inventory offers to add the first device', () => on('Things you own', (site) => {
     site.answers['/assets'] = { ...site.answers['/assets'], items: [], total: 0 }
   }, async (_site, page) => {
-    await page.shows('Nothing here yet.')
+    await page.shows('Nothing here yet')
     await page.click('Add your first device')
-    await page.shows('Register New Asset')
+    await page.shows('Add something you own')
   }))
 
   test('a search that finds nothing says so, and doesn’t say the list is empty', () => on('Things you own', () => {}, async (_site, page) => {
@@ -94,7 +94,7 @@ describe('No dead ends', { concurrency: 4 }, () => {
     await page.shows('In place')
     await page.run('window.confirm = (question) => { window.question = question; return false }')
     await page.click('Update')
-    await page.click('Clear assessment')
+    await page.click('Clear answer')
     assert.match(await page.run('window.question'), /removes your answer, evidence status and notes, and can't be undone/)
     assert.equal(site.asked.includes('/assessments/1'), false)
   }))

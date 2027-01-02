@@ -87,7 +87,7 @@ describe('A calmer start', { concurrency: 4 }, () => {
   }, async (_, page) => page.until('the menu', () => inMenu(page))))
 
   test('adding something starts short, and the rest is one click away', () => on('Things you own', () => {}, async (_, page) => {
-    await page.click('Add New Asset', 'main')
+    await page.click('Add something', 'main')
     const open = () => page.run<boolean>(`[...document.querySelectorAll('details')].find((e) => /More details/.test(e.textContent)).open`)
     assert.equal(await open(), false)
     await page.run(`[...document.querySelectorAll('summary')].find((e) => /More details/.test(e.textContent)).click()`)

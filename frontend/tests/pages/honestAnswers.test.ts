@@ -38,13 +38,13 @@ const chosen = 'document.querySelectorAll("input[name=status]:checked").length'
 const requests = (site: Site) => site.asked.filter((path) => path.startsWith('/assessments')).length
 
 describe('An answer is never chosen for you', { concurrency: 4 }, () => {
-  for (const button of ['Assess', 'Custom Control']) {
+  for (const button of ['Answer', 'Add your own item']) {
     test(button, () => withAnswers(0, async (site, page) => {
       await page.click('Checklist', 'aside')
       await page.click(button)
       await page.shows('Is this control in place?')
       assert.equal(await page.run(chosen), 0)
-      if (button === 'Custom Control') {
+      if (button === 'Add your own item') {
         await page.run(`for (const [id, text] of [['assessment-control-id', 'HR-01'], ['assessment-control-title', 'Leavers']]) {
           const box = document.getElementById(id)
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, text)
@@ -54,14 +54,14 @@ describe('An answer is never chosen for you', { concurrency: 4 }, () => {
 
       // Save without choosing: nothing is sent, and the form stays open.
       const before = requests(site)
-      await page.click('Save Assessment')
+      await page.click('Save answer')
       await new Promise((resolve) => setTimeout(resolve, 300))
       assert.equal(requests(site), before)
       assert.equal(await page.run('document.activeElement?.name'), 'status') // the browser points at the choices
       assert.equal(await page.run(chosen), 0)
 
       await page.run('document.querySelector("input[name=status][value=not_in_place]").click()')
-      await page.click('Save Assessment')
+      await page.click('Save answer')
       await page.until('the answer to be sent', async () => requests(site) > before)
     }))
   }

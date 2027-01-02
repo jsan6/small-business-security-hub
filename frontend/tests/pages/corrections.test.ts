@@ -64,7 +64,7 @@ describe('Correcting a mistake', { concurrency: 4 }, () => {
     await page.click('Edit risk Old laptop has no updates')
     await page.shows('Edit this risk')
     await page.click('Cancel')
-    await page.click('Add Risk')
+    await page.click('Add a risk')
     await page.shows('Write down a risk')
     assert.equal(await valueOf(page, 'Risk title'), '')
   }))

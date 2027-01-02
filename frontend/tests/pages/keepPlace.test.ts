@@ -53,17 +53,17 @@ describe('Keeping your place', { concurrency: 4 }, () => {
   }
 
   test('a click beside a button isn’t undone', () => open('Risks', async (page) => {
-    await page.until('the button', () => page.run<boolean>(`Boolean(${at('Add Risk')})`))
-    await page.run(`${at('Add Risk')}.focus(); document.activeElement.blur(); document.body.append(document.createElement('i'))`)
+    await page.until('the button', () => page.run<boolean>(`Boolean(${at('Add a risk')})`))
+    await page.run(`${at('Add a risk')}.focus(); document.activeElement.blur(); document.body.append(document.createElement('i'))`)
     await new Promise((done) => setTimeout(done, 300)) // longer than it ever waits
     assert.equal(await here(page), 'NOWHERE')
   }))
 
   test('what the page chose itself stays', () => open('Risks', async (page) => {
-    await enter(page, 'Add Risk')
+    await enter(page, 'Add a risk')
     await page.until('the form', () => page.run<boolean>(`Boolean(document.querySelector('dialog[open]'))`))
     await page.key('Escape')
-    await moves(page, 'Add Risk')
+    await moves(page, 'Add a risk')
   }))
 
   test('a button that was off while it saved has the focus again', () => open('Account', async (page) => {

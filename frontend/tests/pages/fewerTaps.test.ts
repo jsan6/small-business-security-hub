@@ -28,7 +28,7 @@ const offered = (page: Page) => page.run<boolean>(`Boolean(document.querySelecto
 
 for (const zone of ['Etc/GMT+12', 'Etc/GMT-14']) {
   test(`a due date is offered, never filled in, and counts from the person’s own day (${zone})`, () => visit('To do', async (page) => {
-    await page.click('New Action', 'main')
+    await page.click('New task', 'main')
     const date = () => page.run<string>(`document.getElementById('action-due-date').value`)
     assert.equal(await date(), '')
     // Worked out here in another way than the page does it.
