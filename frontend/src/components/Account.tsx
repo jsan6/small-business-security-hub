@@ -565,7 +565,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             People
           </h2>
           <p className="mt-1 text-sm text-quiet">
-            Everyone here can see and change what you share: things you own, the checklist, risks and to-dos.
+            Everyone here sees what you share: things you own, the checklist, risks and to-dos. Viewers can’t change it.
             Online accounts are different: each person sees their own, and owners see all of them. Only owners can manage people.
           </p>
         </div>
@@ -840,7 +840,7 @@ export default function Account({
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
         <section aria-labelledby="profile-heading" className="card p-5 sm:p-6">
           <h2 id="profile-heading" className="text-lg font-semibold text-ink">Your account</h2>
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+          <dl className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-6 gap-y-3 text-sm">
             <dt className="text-quiet">Name</dt>
             <dd className="text-ink">
               {naming ? (
