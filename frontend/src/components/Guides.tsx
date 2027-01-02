@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { ChevronDown, ExternalLink } from 'lucide-react'
 
 import { BUREAUS, GOOD_TO_KNOW, LIFTING, MORE } from '../data/creditFreeze'
+import { MOMENTS, type MomentGuide } from '../data/momentGuides'
 import { ABOUT, FIRST, HONEST, HOW, SITES } from '../data/footprint'
 import { apiErrorMessage } from '../services/api'
 import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } from '../services/guides'
@@ -58,20 +59,65 @@ function useProgress(guide: GuideKey, { progress, onChange }: GuideProps) {
   }
 }
 
+/** One guide: its name, how far you are, and the rest once it's opened. The page stays short however many there are. */
+function GuideCard({ id, title, about, status, remindOn, children }: { id: string; title: string; about: string; status: string; remindOn?: string | null; children: ReactNode }) {
+  // The bell sends them here on the day they picked, so that guide is already open.
+  const [open, setOpen] = useState(Boolean(remindOn && remindOn <= todayISO()))
+  const rest = useId()
+  return (
+    <section aria-labelledby={id} className={card}>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 max-w-3xl">
+          <h2 id={id} className="text-lg font-semibold text-ink">{title}</h2>
+          <p className="mt-1">{about}</p>
+          <p role="status" className="mt-2 font-medium text-ink">{status}</p>
+        </div>
+        <button type="button" aria-label={`${open ? 'Close' : 'Open'} the guide: ${title}`} aria-expanded={open} aria-controls={rest} onClick={() => setOpen(!open)} className={quiet}>
+          {open ? 'Close' : 'Open'} <ChevronDown size={16} className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+      <div id={rest} hidden={!open} className="space-y-5">{open && children}</div>
+    </section>
+  )
+}
+
+const UNREADABLE = 'What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.'
+
+/** A moment in life, step by step: a new phone, a new home. */
+function Moment({ moment, ...props }: GuideProps & { moment: MomentGuide }) {
+  const { done, error, busy, tick, forget } = useProgress(moment.key, props)
+  const count = moment.steps.filter((step) => done[step.key]).length
+  return (
+    <GuideCard id={`guide-${moment.key}`} title={moment.title} about={moment.about} status={count === moment.steps.length ? moment.finished : `${count} of ${moment.steps.length} done`}>
+      {props.progress?.unreadable && <p role="alert" className="text-ink">{UNREADABLE}</p>}
+      {error && <p role="alert" className="text-bad">{error}</p>}
+      <ol className="divide-y divide-line rounded-lg border border-line">
+        {moment.steps.map((step) => (
+          <li key={step.key}>
+            <label className="flex cursor-pointer items-start gap-3 p-4">
+              <input type="checkbox" disabled={busy} checked={Boolean(done[step.key])} onChange={(event) => tick(step.key, event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+              <span className="min-w-0">
+                <span className="block font-medium text-ink">{step.title}{done[step.key] && <span className="font-normal text-quiet"> · {shortDate(done[step.key])}</span>}</span>
+                <span>{step.how}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ol>
+      {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-quiet hover:underline">Clear these ticks</button>}
+    </GuideCard>
+  )
+}
+
 function CreditFreeze(props: GuideProps) {
   const { done, remindOn, error, busy, tick, remind, forget } = useProgress('credit_freeze', props)
   const [day, setDay] = useState('')
   const count = BUREAUS.filter((bureau) => done[bureau.key]).length
 
   return (
-    <section aria-labelledby="freeze-heading" className={card}>
-      <div>
-        <h2 id="freeze-heading" className="text-lg font-semibold text-ink">Freeze your credit (US)</h2>
-        <p className="mt-1 max-w-3xl">Three companies keep credit reports about you. Freeze all three, so nobody can easily borrow money in your name. It’s free, and about 10 minutes each.</p>
-      </div>
-      {props.progress?.unreadable && <p role="alert" className="text-ink">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
+    <GuideCard remindOn={remindOn} id="freeze-heading" title="Freeze your credit (US)" about="Three companies keep credit reports about you. Freeze all three, so nobody can easily borrow money in your name. It’s free, and about 10 minutes each." status={count === 3 ? 'All three frozen.' : `${count} of 3 frozen`}>
+      {props.progress?.unreadable && <p role="alert" className="text-ink">{UNREADABLE}</p>}
       {error && <p role="alert" className="text-bad">{error}</p>}
-      <p role="status" className="font-medium text-ink">{count === 3 ? 'All three frozen. Well done.' : `${count} of 3 frozen`}</p>
       <ul className="divide-y divide-line rounded-lg border border-line">
         {BUREAUS.map((bureau) => (
           <li key={bureau.key} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4">
@@ -108,7 +154,7 @@ function CreditFreeze(props: GuideProps) {
       </div>
       <p className="flex flex-wrap gap-x-6">{MORE.map((page) => <Official key={page.url} url={page.url}>{page.name}</Official>)}</p>
       {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-quiet hover:underline">Clear my ticks and reminder</button>}
-    </section>
+    </GuideCard>
   )
 }
 
@@ -123,12 +169,8 @@ function Footprint(props: GuideProps) {
   )
 
   return (
-    <section aria-labelledby="footprint-heading" className={card}>
-      <div>
-        <h2 id="footprint-heading" className="text-lg font-semibold text-ink">Make yourself harder to find (US)</h2>
-        <p className="mt-1 max-w-3xl">People-search sites sell your address, phone number and relatives’ names. Scammers use them to sound like they know you. You can ask each site to stop, for free.</p>
-      </div>
-      {props.progress?.unreadable && <p role="alert" className="text-ink">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
+    <GuideCard remindOn={remindOn} id="footprint-heading" title="Make yourself harder to find (US)" about="People-search sites sell your address, phone number and relatives’ names. Scammers use them to sound like they know you. You can ask each site to stop, for free." status={`${count} of ${SITES.length} sites done`}>
+      {props.progress?.unreadable && <p role="alert" className="text-ink">{UNREADABLE}</p>}
       {error && <p role="alert" className="text-bad">{error}</p>}
       <div>
         <h3 className="font-semibold text-ink">Start here</h3>
@@ -145,7 +187,6 @@ function Footprint(props: GuideProps) {
       <div>
         <h3 className="font-semibold text-ink">Then the sites themselves</h3>
         <ol className="mt-1 list-decimal space-y-1 pl-5">{HOW.map((line) => <li key={line}>{line}</li>)}</ol>
-        <p role="status" className="mt-3 font-medium text-ink">{count} of {SITES.length} sites done</p>
         <ul className="mt-2 grid gap-x-6 rounded-lg border border-line p-4 sm:grid-cols-2 xl:grid-cols-3">{SITES.map((one) => <li key={one.key}>{box(one.key, one.name)}</li>)}</ul>
       </div>
       <p>{HONEST}</p>
@@ -159,7 +200,7 @@ function Footprint(props: GuideProps) {
         <Official url={ABOUT.url}>{ABOUT.name}</Official>
       </p>
       {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-quiet hover:underline">Clear these ticks and the reminder</button>}
-    </section>
+    </GuideCard>
   )
 }
 
@@ -216,6 +257,7 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
       {!ready && !loading.error && <LoadingState>Loading your guides…</LoadingState>}
       {ready && (
         <>
+          {MOMENTS.map((moment) => <Moment key={moment.key} moment={moment} {...guide(moment.key)} />)}
           <CreditFreeze {...guide('credit_freeze')} />
           <Footprint {...guide('footprint')} />
         </>

@@ -1,7 +1,7 @@
 // How far you got with a guide (backend/app/guides.py). Only you see it.
 import { api } from './api'
 
-export type GuideKey = 'credit_freeze' | 'footprint'
+export type GuideKey = 'credit_freeze' | 'footprint' | 'new_phone' | 'we_moved'
 export interface GuideProgress {
   guide: GuideKey
   /** Each step you did, and the day: YYYY-MM-DD. */
