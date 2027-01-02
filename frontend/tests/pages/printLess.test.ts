@@ -24,7 +24,7 @@ async function onFullReport(check: (page: Page) => Promise<void>) {
     await page.click('Reports', 'aside')
     await page.shows('The next three things to do')
     await page.run(`(() => { const e = document.querySelector('#report-since'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2026-12-01'); e.dispatchEvent(new Event('input', { bubbles: true })) })()`)
-    await page.shows('New risks: 30')
+    await page.shows('new risks: 30')
     await check(page)
   } finally {
     await page.close()
