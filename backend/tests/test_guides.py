@@ -90,3 +90,13 @@ def test_each_guide_has_steps_and_a_reminder_of_its_own(home):
     assert save(home.owner, ["equifax"], guide="footprint").status_code == 422
     home.owner.delete("/guides/footprint")
     assert [one["guide"] for one in home.owner.get("/guides").json()] == ["credit_freeze"]
+
+
+def test_new_phone_and_we_moved_have_ticks_but_no_reminder(home):
+    for guide in ("new_phone", "we_moved"):
+        assert save(home.owner, guides.STEPS[guide], guide=guide).status_code == 200
+        assert save(home.owner, [guides.STEPS[guide][0]], TODAY, guide=guide).status_code == 422
+        assert save(home.owner, ["equifax"], guide=guide).status_code == 422
+    assert len(home.owner.get("/guides").json()) == 2
+    # Nothing to say in the bell: one without words would have broken the whole bell.
+    assert bell(home.owner) == []
