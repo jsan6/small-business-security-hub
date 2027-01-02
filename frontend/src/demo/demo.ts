@@ -32,7 +32,7 @@ export function movedTo(text: string, today: string): string {
 
 export const REFUSED = 'This is the demo, so nothing is saved. In your own account, this works.'
 /** Changes that only the page itself asks for. Refusing them would show a problem nobody caused. */
-const QUIET = ['POST /usage', 'POST /auth/logout']
+const QUIET = ['POST /usage', 'POST /usage/pages', 'POST /auth/logout']
 
 /** Answers like the server would, from the recording. It has no way to reach a server. */
 export function answerFrom(recording: string): AxiosAdapter {

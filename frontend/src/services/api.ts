@@ -1025,6 +1025,8 @@ export interface WorkspaceSettings {
   profile: WorkspaceProfile
   name: string | null
   country: string | null
+  /** Count how often pages are used, for the owners. */
+  count_pages: boolean
 }
 
 export async function getWorkspace(): Promise<WorkspaceSettings> {
@@ -1643,6 +1645,21 @@ export type BrowserUsageEvent = 'guide_started' | 'guide_finished' | 'phone_chec
 /** Fire and forget: a count that fails to send never gets in anyone's way. */
 export function recordUsage(event: BrowserUsageEvent): void {
   api.post('/usage', { event }).catch(() => undefined)
+}
+
+/** One more for a page or button, by its name in utils/pageCounts.ts. Fire and forget, too. */
+export function sendPageUse(name: string): void {
+  api.post('/usage/pages', { name }).catch(() => undefined)
+}
+
+export interface PageTimes {
+  counting: boolean
+  pages: { name: string; this_week: number; last_4_weeks: number }[]
+}
+
+/** Owners only. */
+export async function getPageTimes(): Promise<PageTimes> {
+  return (await api.get<PageTimes>('/usage/pages')).data
 }
 
 export interface UsageEventTotals {

@@ -2,7 +2,8 @@
  "/workspace": {
   "profile": "business",
   "name": "Corner Bakery",
-  "country": "US"
+  "country": "US",
+  "count_pages": true
  },
  "/dashboard": {
   "assets_tracked": 3,
@@ -211,52 +212,52 @@
  "/assets": {
   "items": [
    {
-    "manufacturer": null,
-    "id": 1,
-    "operating_system": null,
-    "owner": null,
-    "status": "active",
-    "created_at": "2026-11-29T18:00:00+00:00",
-    "workspace_id": 1,
     "name": "Office Mac",
     "asset_type": "Laptop",
     "model": null,
     "os_version": null,
     "criticality": "high",
     "notes": null,
-    "updated_at": "2026-11-29T18:00:00+00:00"
-   },
-   {
+    "updated_at": "2026-11-29T18:00:00+00:00",
+    "id": 1,
     "manufacturer": null,
-    "id": 2,
     "operating_system": null,
     "owner": null,
     "status": "active",
     "created_at": "2026-11-29T18:00:00+00:00",
-    "workspace_id": 1,
+    "workspace_id": 1
+   },
+   {
     "name": "Till tablet",
     "asset_type": "Tablet",
     "model": null,
     "os_version": null,
     "criticality": "high",
     "notes": null,
-    "updated_at": "2026-11-29T18:00:00+00:00"
-   },
-   {
+    "updated_at": "2026-11-29T18:00:00+00:00",
+    "id": 2,
     "manufacturer": null,
-    "id": 3,
     "operating_system": null,
     "owner": null,
     "status": "active",
     "created_at": "2026-11-29T18:00:00+00:00",
-    "workspace_id": 1,
+    "workspace_id": 1
+   },
+   {
     "name": "Receipt printer",
     "asset_type": "Printer",
     "model": null,
     "os_version": null,
     "criticality": "low",
     "notes": null,
-    "updated_at": "2026-11-29T18:00:00+00:00"
+    "updated_at": "2026-11-29T18:00:00+00:00",
+    "id": 3,
+    "manufacturer": null,
+    "operating_system": null,
+    "owner": null,
+    "status": "active",
+    "created_at": "2026-11-29T18:00:00+00:00",
+    "workspace_id": 1
    }
   ],
   "total": 3,
@@ -373,7 +374,7 @@
  ],
  "/next-step": {
   "step": {
-   "key": "phone:2:fix:5db99558ed3d4c0a",
+   "key": "phone:2:fix:6f952ba23b9967d5",
    "kind": "phone_to_fix",
    "level": "open",
    "title": "Delivery phone: 2 things to fix (Software Update says it's up to date, iCloud Backup (or a computer backup) is on)",
@@ -392,7 +393,7 @@
     "control": null
    },
    {
-    "key": "phone:1:fix:b7bbda1603c58571",
+    "key": "phone:1:fix:936cb5acfb8a9bef",
     "kind": "phone_to_fix",
     "level": "repair",
     "title": "Till tablet: 1 thing to fix (Backup by Google is on)",
@@ -433,7 +434,7 @@
  "/reminders": {
   "items": [
    {
-    "key": "phone:2:fix:5db99558ed3d4c0a",
+    "key": "phone:2:fix:6f952ba23b9967d5",
     "kind": "phone_to_fix",
     "severity": "urgent",
     "title": "Delivery phone: 2 things to fix (Software Update says it's up to date, iCloud Backup (or a computer backup) is on)",
@@ -442,7 +443,7 @@
     "on": "2026-12-02"
    },
    {
-    "key": "phone:1:fix:b7bbda1603c58571",
+    "key": "phone:1:fix:936cb5acfb8a9bef",
     "kind": "phone_to_fix",
     "severity": "warning",
     "title": "Till tablet: 1 thing to fix (Backup by Google is on)",
@@ -3118,6 +3119,10 @@
     "count": 13
    }
   ]
+ },
+ "/usage/pages": {
+  "counting": true,
+  "pages": []
  },
  "/auth/status": {
   "user": {

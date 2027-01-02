@@ -53,6 +53,7 @@ import {
 } from './services/api'
 import type { Answers } from './data/badDay'
 import SendFeedback from './components/SendFeedback'
+import { countPage, countUse, setCounting } from './utils/pageCounts'
 import Modal from './components/Modal'
 import { useSideMenu } from './utils/useSideMenu'
 import { BackupReminder } from './components/Backups'
@@ -321,6 +322,14 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
   }, [activePage, workspace.profile])
   const workspaceName = workspace.name || wording.defaultName
 
+  // How often pages are opened, for the owners. Never who (utils/pageCounts.ts).
+  const counting = savedWorkspace?.count_pages ?? false
+  useEffect(() => {
+    setCounting(counting)
+    countPage(activePage)
+    return () => setCounting(false)
+  }, [counting, activePage])
+
   // Who this copy is for: picks the checklist and wording everywhere.
   useEffect(() => {
     let ignore = false
@@ -360,6 +369,10 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
+  function openWrapped() {
+    countUse('button:month_in_review')
+    setWrappedOpen(true)
+  }
   const [spreadsheetOpen, setSpreadsheetOpen] = useState(false)
 
   // "Just bought something": what was added a moment ago, and the steps when they're open.
@@ -398,7 +411,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
     else if (page === 'Family helper') openAccountSection('helpers-heading')
     else if (page === 'Your email address') openAccountSection('email-address-heading')
     else if (page === 'Change password') openPasswordForm()
-    else if (page === 'Wrapped') setWrappedOpen(true)
+    else if (page === 'Wrapped') openWrapped()
     else setActivePage(page)
   }
   const loading = useLoading(LOAD_FAILED)
@@ -468,7 +481,10 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
     setModalOpen(true)
   }
 
-  const openNewAsset = () => openAssetForm()
+  const openNewAsset = () => {
+    countUse('button:add')
+    openAssetForm()
+  }
 
   function openEditAsset(asset: Asset) {
     setEditingAsset(asset)
@@ -707,6 +723,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
               href={`${HELP_PATH}#${HELP_FOR[activePage] ?? 'start'}`}
               target="_blank"
               rel="noopener"
+              onClick={() => countUse('button:help')}
               className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-quiet hover:bg-raised hover:text-ink"
             >
               <CircleHelp size={18} aria-hidden="true" />
@@ -851,7 +868,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
                   onNavigate={setActivePage}
                   user={user}
                   onChanged={loadData}
-                  onOpenWrapped={() => setWrappedOpen(true)}
+                  onOpenWrapped={openWrapped}
                   onOpenStep={openFromReminder}
                   onCheck={(start) => {
                     setActivePage('Devices')
@@ -1060,6 +1077,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
                 Security Hub ·{' '}
                 <SiteLinks />
               </p>
+              <p>Something confusing or missing here? <SendFeedback page={activePage} words="Tell us" /></p>
             </footer>
           </div>
         </main>

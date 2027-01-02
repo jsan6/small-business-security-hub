@@ -52,7 +52,7 @@ ROWS = {
     "network": Row(("/network",), None, ("PATCH", "/network", {"answers": {"guest": "yes"}})),
     "people": Row(("/users", "/sign-ins", "/audit", "/invites"), None, ("POST", "/invites", {"role": "member"})),
     "settings": Row(("/calendar", "/helpers"), None, ("PATCH", "/workspace", {"name": "New home name"}),
-                    also=("/backups", "/questionnaire", "/leaving")),
+                    also=("/backups", "/questionnaire", "/leaving", "/usage/pages")),
     # Each one's own: nobody else, not even an owner.
     "private": Row(("/guides",), "{day}", ("PUT", "/guides/credit_freeze", {"done": [], "remind_on": None}),
                    ("PUT", "/guides/credit_freeze", {"done": [], "remind_on": "{day}"}),

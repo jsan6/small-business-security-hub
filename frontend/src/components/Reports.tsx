@@ -37,6 +37,7 @@ import {
 import { CHANGES_NOTE, changesInShort, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
 import LoadError from './LoadError'
 import { LoadingState } from './States'
+import { countUse } from '../utils/pageCounts'
 import PageHeader from './PageHeader'
 import { useLoading } from '../utils/useLoading'
 
@@ -312,6 +313,7 @@ export default function Reports() {
             <button
               onClick={() => {
                 rememberReport(today)
+                countUse('button:print_report')
                 window.print()
               }}
               disabled={!report}

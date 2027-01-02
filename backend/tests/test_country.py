@@ -38,5 +38,5 @@ def test_asked_when_signing_up(places):  # noqa: F811
         "name": "Kim", "email": "kim@abroad.example", "password": PASSWORD, "profile": "personal", "country": "NZ",
     })
     assert answer.status_code in (200, 201), answer.text
-    assert browser.get("/workspace").json() == {"profile": "personal", "name": None, "country": "NZ"}
+    assert browser.get("/workspace").json() == {"profile": "personal", "name": None, "country": "NZ", "count_pages": True}
     assert place.owner.get("/workspace").json()["country"] is None
