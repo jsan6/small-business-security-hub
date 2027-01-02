@@ -3,6 +3,8 @@ import { Home } from 'lucide-react'
 
 import { apiErrorMessage, updateWorkspace, type User, type WorkspaceSettings as Settings } from '../services/api'
 import { PROFILE_CHOICES, WORDING, useWorkspace, type WorkspaceProfile } from '../workspace'
+import { countryName } from '../utils/country'
+import CountryField from './CountryField'
 import { FormError } from './auth/fields'
 
 /** Account page section: who this copy of Security Hub is for. */
@@ -18,6 +20,7 @@ export default function WorkspaceSettings({
   const workspace = useWorkspace()
   const [profile, setProfile] = useState<WorkspaceProfile>(workspace.profile)
   const [name, setName] = useState(workspace.name ?? '')
+  const [country, setCountry] = useState(workspace.country)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -25,7 +28,7 @@ export default function WorkspaceSettings({
   const isOwner = user.role === 'owner'
 
   const switching = profile !== workspace.profile
-  const changed = switching || name.trim() !== (workspace.name ?? '')
+  const changed = switching || name.trim() !== (workspace.name ?? '') || country !== workspace.country
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -35,7 +38,7 @@ export default function WorkspaceSettings({
       setBusy(true)
       setError('')
       setMessage('')
-      const saved = await updateWorkspace({ profile, name: name.trim() || null })
+      const saved = await updateWorkspace({ profile, name: name.trim() || null, country })
       onChange(saved)
       setName(saved.name ?? '')
       setMessage(
@@ -66,6 +69,8 @@ export default function WorkspaceSettings({
           <dd className="text-ink">{workspace.wording.profileLabel}</dd>
           <dt className="text-quiet">Name</dt>
           <dd className="text-ink">{workspace.displayName}</dd>
+          <dt className="text-quiet">Country</dt>
+          <dd className="text-ink">{workspace.country ? countryName(workspace.country) : 'Not filled in'}</dd>
           <dd className="col-span-2 text-quiet">Only an owner can change these.</dd>
         </dl>
       ) : (
@@ -136,6 +141,8 @@ export default function WorkspaceSettings({
               Shown at the top of every page. Leave it empty to show "{WORDING[profile].defaultName}".
             </p>
           </div>
+
+          <CountryField value={country} onChange={setCountry} disabled={busy} />
 
           <button
             type="submit"

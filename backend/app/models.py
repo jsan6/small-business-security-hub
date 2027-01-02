@@ -1,7 +1,7 @@
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false, inspect
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, false, inspect, true
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, object_session
@@ -636,6 +636,13 @@ class WorkspaceSettings(WorkspaceScoped, Base):
 
     # Shown in the header and on reports, e.g. "Rivera household" or "Acme Ltd".
     name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    # Two letters, such as "US". Empty: nobody said. Only used to hide advice that
+    # works in one country (frontend/src/utils/country.ts).
+    country: Mapped[str | None] = mapped_column(String(2), nullable=True)
+
+    # Count how often each page is used, for the owner (see PageCount).
+    count_pages: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
 
     updated_at: Mapped[datetime] = mapped_column(
         UTCDateTime(), default=utc_now, onupdate=utc_now, nullable=False
@@ -1403,6 +1410,22 @@ class UsageEvent(WorkspaceScoped, Base):
     id: Mapped[int] = mapped_column(Id, primary_key=True)
     event: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, index=True, nullable=False)
+
+
+class PageCount(WorkspaceScoped, Base):
+    """How often a page or a main button was used in one week, for the workspace's owner.
+
+    Not who, and nothing that was typed. Unlike UsageEvent, no admin ever sees these.
+    """
+
+    __tablename__ = "page_counts"
+    __table_args__ = (UniqueConstraint("workspace_id", "week", "name", name="uq_page_counts_week_name"),)
+
+    id: Mapped[int] = mapped_column(Id, primary_key=True)
+    # The Monday it starts on.
+    week: Mapped[date] = mapped_column(Date, nullable=False)
+    name: Mapped[str] = mapped_column(String(40), nullable=False)
+    times: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
 
 class DeletedWorkspace(Base):

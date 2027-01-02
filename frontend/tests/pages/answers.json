@@ -522,7 +522,8 @@
  },
  "/workspace": {
   "profile": "business",
-  "name": null
+  "name": null,
+  "country": null
  },
  "/next-step": {
   "step": {
