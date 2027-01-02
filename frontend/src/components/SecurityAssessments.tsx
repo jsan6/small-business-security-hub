@@ -248,6 +248,13 @@ function initialForm(editing: Editing): FormState {
 
 const CONTROL_KEY_PATTERN = /^[A-Z]{2,10}-\d{1,4}$/
 
+/** The next free code for something a household added itself. */
+function ownKey(taken: Set<string>): string {
+  let number = 1
+  while (taken.has(`OWN-${number}`)) number += 1
+  return `OWN-${number}`
+}
+
 function AssessmentModal({
   editing,
   existingKeys,
@@ -267,7 +274,9 @@ function AssessmentModal({
 }) {
   const [form, setForm] = useState<FormState>(() => initialForm(editing))
   const [formError, setFormError] = useState('')
-  const { wording } = useWorkspace()
+  const { wording, profile } = useWorkspace()
+  // At home nobody needs codes: the app makes its own, and doesn't show them.
+  const codes = profile === 'business'
 
   const row = editing.mode === 'catalog' ? editing.row : null
   const isCustomNew = editing.mode === 'custom'
@@ -283,7 +292,7 @@ function AssessmentModal({
     if (!status) return // the browser asks for one first, because the choices are required
 
     if (isCustomNew) {
-      const key = form.control_key.trim().toUpperCase()
+      const key = codes ? form.control_key.trim().toUpperCase() : ownKey(existingKeys)
 
       if (!CONTROL_KEY_PATTERN.test(key)) {
         setFormError('Use a code like "HOME-01": letters, a dash, then numbers.')
@@ -313,8 +322,8 @@ function AssessmentModal({
           <div>
             {row ? (
               <>
-                <p className="font-mono text-xs text-quiet">
-                  {row.key} · {row.category}
+                <p className={`text-xs text-quiet ${codes ? 'font-mono' : ''}`}>
+                  {codes && `${row.key} · `}{row.category}
                 </p>
                 <h2 className="mt-1 text-xl font-semibold text-ink">
                   {row.title}
@@ -356,8 +365,8 @@ function AssessmentModal({
           )}
 
           {isCustomNew && (
-            <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
-              <div>
+            <div className={codes ? 'grid gap-5 sm:grid-cols-[10rem_1fr]' : ''}>
+              {codes && <div>
                 <label htmlFor="assessment-control-id" className="mb-2 block text-sm font-medium text-body">
                   A short code for it
                 </label>
@@ -372,7 +381,7 @@ function AssessmentModal({
                   placeholder="HR-01"
                   className="w-full rounded-lg border border-line bg-sunken px-4 py-3 font-mono text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
-              </div>
+              </div>}
 
               <div>
                 <label htmlFor="assessment-control-title" className="mb-2 block text-sm font-medium text-body">
@@ -678,8 +687,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
   async function handleClear(row: ControlRow) {
     const message = row.custom
-      ? `Delete your own item ${row.key}? Its answer and notes go too. This can’t be undone.`
-      : `Clear the answer for ${row.key}? Your notes go too. This can’t be undone. It will show as not answered.`
+      ? `Delete your own item “${row.title}”? Its answer and notes go too. This can’t be undone.`
+      : `Clear the answer for “${row.title}”? Your notes go too. This can’t be undone. It will show as not answered.`
 
     if (!window.confirm(message)) return
 

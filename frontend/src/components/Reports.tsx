@@ -270,7 +270,7 @@ export default function Reports() {
     const markdown = reportToMarkdown(report, {
       preparedFor: preparedFor.trim(),
       preparedBy: preparedBy.trim(),
-    }, changes, details)
+    }, changes, details, profile === 'business')
     rememberReport(today)
     const name = slugify(preparedFor) || 'security'
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
@@ -528,8 +528,7 @@ export default function Reports() {
                   {report.controls.gaps.map((gap) => (
                     <tr key={gap.key} className="break-inside-avoid">
                       <td className={td}>
-                        <span className="font-mono text-xs text-paper-quiet">{gap.key}</span>
-                        <br />
+                        {profile === 'business' && <><span className="font-mono text-xs text-paper-quiet">{gap.key}</span><br /></>}
                         {gap.title}
                       </td>
                       <td className={`${td} whitespace-nowrap ${gap.status === 'not_in_place' ? 'font-semibold text-paper-bad' : 'text-paper-warn'}`}>
