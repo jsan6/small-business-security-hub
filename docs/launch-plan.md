@@ -47,7 +47,7 @@ Go in four steps, and only take the next one when the list for it is done:
 - [ ] Private security reports are on at GitHub (Settings, Security)
 - [ ] You know what to do when data gets out: who to tell, how fast, and what the law says. Ask the same lawyer
 - [ ] Someone else can get in and turn it off, if you can't
-- [ ] Ten people who aren't good with computers got through the first five minutes without help
+- [ ] Ten people who aren't good with computers got through the first five minutes without help ([how to watch them](user-testing.md))
 - [ ] Someone who uses a screen reader every day has tried it
 - [ ] The name is checked for trademarks
 

@@ -130,7 +130,7 @@ The browser tests need Google Chrome and Node.js 26. All of them use temporary d
 
 It works, on one computer at home. It isn't online yet, and nobody independent has reviewed its security, so don't put other people's data in it. The [launch plan](docs/launch-plan.md) says what has to be true first, and what it costs.
 
-**Next:** the [first deploy](docs/plans/first-deploy.md), [time limits for old data](docs/plans/retention.md), [signing the checker](docs/plans/sign-the-checker.md), and an [iPhone app](docs/plans/iphone-app.md). Known problems and what's done are in [status.md](docs/status.md).
+**Next:** the [first deploy](docs/plans/first-deploy.md), [time limits for old data](docs/plans/retention.md), [signing the checker](docs/plans/sign-the-checker.md), an [iPhone app](docs/plans/iphone-app.md), [watching three people use it](docs/user-testing.md), and [what it could cost](docs/plans/pricing.md). Known problems and what's done are in [status.md](docs/status.md).
 
 **More:** [help pages](docs/help/start.md) · [guide](docs/GUIDE.md) · [API](docs/API.md) · [decisions](docs/decisions.md) · [privacy](docs/privacy.md) · [threat model](docs/threat-model.md) · [launch plan](docs/launch-plan.md) · [deploying](docs/deploy.md) · [Mac checker](agent/README.md) · [Windows checker](agent/windows/README.md) · [product brief](docs/PRODUCT-BRIEF.md)
 
