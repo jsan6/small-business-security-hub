@@ -201,6 +201,8 @@
 
 /* A button: "btn btn-main" once on a page, "btn btn-quiet" for the rest. */
 @utility btn {
+  /* Words on two lines stay next to their icon. */
+  &:has(> svg) { text-align: left; }
   display: inline-flex;
   align-items: center;
   justify-content: center;

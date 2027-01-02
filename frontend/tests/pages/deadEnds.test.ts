@@ -59,7 +59,7 @@ describe('No dead ends', { concurrency: 4 }, () => {
   test('an empty inventory offers to add the first device', () => on('Asset Inventory', (site) => {
     site.answers['/assets'] = { ...site.answers['/assets'], items: [], total: 0 }
   }, async (_site, page) => {
-    await page.shows('Nothing here yet.')
+    await page.shows('Nothing here yet')
     await page.click('Add your first device')
     await page.shows('Register New Asset')
   }))
