@@ -80,10 +80,11 @@ def test_reminds_on_the_day_and_not_forever(home):
     assert bell(home.owner) == []
 
 
-def test_each_guide_has_steps_and_a_reminder_of_its_own(home):
+def test_each_guide_has_steps_and_its_own_reminder_if_it_has_one(home):
     import typing
 
-    assert set(guides.STEPS) == set(guides.REMINDERS) == set(typing.get_args(guides.Guide))
+    assert set(guides.STEPS) == set(typing.get_args(guides.Guide))
+    assert set(guides.STEPS) - set(guides.REMINDERS) == {"new_phone", "we_moved"}
     save(home.owner, ["equifax"], TODAY)
     save(home.owner, ["google"], TODAY, guide="footprint")
     assert {item["title"] for item in bell(home.owner)} == {title for title, _detail in guides.REMINDERS.values()}
