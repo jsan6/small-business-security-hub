@@ -34,12 +34,14 @@ async function overview(check: (page: Page, site: Site) => Promise<void>, { hist
     site.stop()
   }
 }
+// The button also says how the week went, so it's found by its last words.
+const openWeek = (page: Page) => page.run(`[...document.querySelectorAll('button')].find((one) => one.innerText.includes('See your week')).click()`)
 const sheet = (page: Page) => page.run<string>(`document.querySelector('dialog')?.innerText ?? ''`)
 
 describe('Your week', { concurrency: 4 }, () => {
   for (const profile of ['business', 'personal']) test(`what got better, what went down, and one next step (${profile})`, () => overview(async (page) => {
     await page.shows('Your score went from 30 to 37.')
-    await page.click('See your week')
+    await openWeek(page)
     await page.until('the next step', async () => (await sheet(page)).includes('One next step'))
     const text = await sheet(page)
     assert.match(text, /What got better\s+The risk “Old laptop” is dealt with\.\s+“Admin accounts use two-step sign-in” is now: in place\./)
@@ -51,14 +53,14 @@ describe('Your week', { concurrency: 4 }, () => {
 
   test('a quiet week is fine', () => overview(async (page) => {
     await page.shows('the same as a week ago')
-    await page.click('See your week')
+    await openWeek(page)
     await page.until('the sheet', async () => (await sheet(page)).includes('A quiet week: nothing changed. That’s fine.'))
     assert.doesNotMatch(await sheet(page), /What got better|What went down/)
   }, { history: [{ recorded_at: ago(30), score: 37, why: [] }], empty: true }))
 
   test('without a next step the week still opens', () => overview(async (page, site) => {
     site.failing.set('/next-step', 'error')
-    await page.click('See your week')
+    await openWeek(page)
     await page.until('the sheet', async () => (await sheet(page)).includes('What got better'))
     assert.doesNotMatch(await sheet(page), /One next step/)
   }))
@@ -73,7 +75,7 @@ describe('Your week', { concurrency: 4 }, () => {
 
   for (const scheme of ['light', 'dark'] as const) test(`one screen on a phone, ${scheme}: names, contrast and sizes`, () => overview(async (page) => {
     await page.scheme(scheme)
-    await page.click('See your week')
+    await openWeek(page)
     await page.until('the next step', async () => (await sheet(page)).includes('One next step'))
     assert.deepEqual(await look(page), [])
     assert.ok(await page.run<boolean>(`document.querySelector('dialog').scrollHeight <= innerHeight`), 'it fits without scrolling')
