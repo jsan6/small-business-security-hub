@@ -85,10 +85,10 @@ describe('The welcome', { concurrency: 4 }, () => {
   test('an answer that couldn’t be saved says so, and can be skipped', () => justJoined(async (page) => {
     await page.click('Next')
     await page.click('No, only my password')
-    await page.until('the problem', () => page.run<boolean>(`Boolean(document.querySelector('[role=alert]'))`))
+    await page.until('the problem', () => page.run<boolean>(`Boolean(document.querySelector('[role=alert]')?.innerText)`))
     await page.click('I’m not sure')
     assert.equal(await heading(page), 'Your first next step')
-  }, { prepare: (site) => { site.failing.set('POST /assessments', 'error') } }))
+  }, { prepare: (site) => { site.failing.set('/assessments', 'error') } }))
 
   test('on a phone: every screen fits and reads well, in light and dark', () => justJoined(async (page) => {
     for (const next of ['Next', 'I’m not sure', null]) {
