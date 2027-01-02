@@ -1,6 +1,15 @@
 # Plan: sign the checker
 
-A plan only. Nothing here is built, and no key exists.
+**No key exists, and signed updates are switched off.** The Mac's half of the work is written and tested with keys that are made up for each test run. Nobody's checker has it yet.
+
+| Step ([below](#in-which-order)) | State |
+|---|---|
+| 1. Try it on Windows | **Done** on January 2, 2027, with made-up keys: [it works](#which-tool) |
+| 1. Try it on the oldest macOS we support | Not done. It needs such a Mac |
+| 2. Make the two keys | For the owner |
+| 3 and 4. `--update` for the Mac | Written, in [agent/signed_update.py](../../agent/signed_update.py). It isn't in the download, no key is in it, and without one it refuses everything before asking the server anything |
+| 5. The tests that must fail | **Done**, and about 40 relatives: [test_signed_update.py](../../agent/tests/test_signed_update.py) |
+| 6. The Apple installer | Later |
 
 ## The problem
 
@@ -33,14 +42,18 @@ A small text file next to the download: the version, the platform, the SHA-256 a
 3. The version is **newer** than what's installed. Otherwise an old version with a known hole could be offered again, with a real signature.
 4. The download has that SHA-256.
 
-Only then is anything unpacked, first beside the old version and then in its place, so a failed update leaves the old one working.
+Only then is anything unpacked, first beside the old version, where it's started once to see that it runs. Then the two folders change places, on a Mac in one step. A failed update leaves the old one working.
+
+One thing it can't notice: a server that says there's nothing new when there is. So a security fix is announced on GitHub and by email too.
 
 The downloads already have the same bytes every time they're built, so one signature per release is enough, for the hosted site and for everyone's own copy. The signature is a file in the repository. Someone who changes their own copy of the checker gets "This checker was changed, so it has no signature", and can still update the way it works now.
 
 ## Which tool
 
 - **Mac:** `ssh-keygen -Y verify`, which is part of macOS, so nothing has to be installed. Tried on one Mac (OpenSSH 10.5) with a made-up file: the right signature was accepted, and a changed file was refused.
-- **Windows:** not settled. OpenSSH is an optional part of Windows, so it may be missing. Windows PowerShell can check RSA and ECDSA signatures itself. That probably means a second signature of another kind for Windows. To try before building.
+- **Windows:** PowerShell checks an RSA signature by itself, with nothing installed. Tried on Windows at GitHub, in the built-in PowerShell 5.1 and in 7 ([the trial](../../agent/windows/tests/signature-trial.ps1)): the right signature was accepted, and a changed file, another key and a missing signature were refused. `ssh-keygen` was there too, but it's an optional part of Windows, so we can't count on it.
+
+So each release gets two signatures: one of `ssh-keygen`'s for the Mac, and an RSA one for Windows. That means a second pair of keys, for Windows. Not every small hardware key can make that kind (RSA with 3072 bits, PSS), so look before buying.
 
 ## The keys
 
@@ -102,6 +115,7 @@ Each release also takes a few minutes of someone's time with the key in their ha
 3. One release, installed the way it works now, that knows both keys and has `--update`.
 4. The release after that is the first one that's really checked. The Devices page then shows the fixed command.
 5. A test that must fail for each of: a changed download, a wrong key, an older version, the other platform, no signature.
+   What's left to switch it on, all in the release of step 3: put both public keys in `KEYS`, move `signed_update.py` into the `checker` folder so that it's in the download, add `--update` to `check.py` (it calls `main`), give the server the addresses for `macos.version` and `macos.version.sig`, and raise the checker's version.
 6. Later, with strangers as customers: the Apple installer.
 
 Steps 2 and 6 need the owner.
