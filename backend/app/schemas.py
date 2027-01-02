@@ -302,7 +302,7 @@ class SetupRequest(BaseModel):
     # Who this copy is for: one person or household, or a business or team.
     profile: Literal["personal", "business"] = "business"
     # Two letters, such as "US". Only hides advice that works in one country.
-    country: str | None = Field(default=None, pattern="^[A-Z]{2}$")
+    country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
 
 
 class SignupRequest(SetupRequest):
@@ -770,7 +770,7 @@ class WorkspaceUpdate(BaseModel):
 
     profile: Literal["personal", "business"] | None = None
     name: str | None = Field(default=None, max_length=120)
-    country: str | None = Field(default=None, pattern="^[A-Z]{2}$")
+    country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
     count_pages: bool | None = None
 
 

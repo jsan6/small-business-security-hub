@@ -517,7 +517,7 @@ READABLE = {
     "network_devices": "kind answer steps",
     "audit_events": "actor_email action entity_type entity_id summary ip_address user_agent",
     "login_events": "outcome ip_address browser os device_type city country",
-    "workspace_settings": "profile name",
+    "workspace_settings": "profile name country",
     "reminder_states": "key",
     "guide_progress": "guide",
     "calendar_items": "key",
@@ -533,6 +533,7 @@ READABLE = {
     "signup_links": "label",
     "feedback": "account_type page message status",
     "usage_events": "event",
+    "page_counts": "name",  # a page's, from a fixed list
     "deleted_workspaces": "method",
     "encryption_keys": "label fingerprint",
     "email_codes": "purpose new_address",
