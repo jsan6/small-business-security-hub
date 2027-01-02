@@ -374,10 +374,10 @@
  ],
  "/next-step": {
   "step": {
-   "key": "phone:2:fix:6f952ba23b9967d5",
+   "key": "phone:2:fix:bad03514bc8fe445",
    "kind": "phone_to_fix",
    "level": "open",
-   "title": "Delivery phone: 2 things to fix (Software Update says it's up to date, iCloud Backup (or a computer backup) is on)",
+   "title": "Delivery phone: 2 things to fix (latest update, backup)",
    "detail": "Open Device checks to see how to fix each one, then check it again.",
    "page": "Devices",
    "control": null
@@ -393,10 +393,10 @@
     "control": null
    },
    {
-    "key": "phone:1:fix:936cb5acfb8a9bef",
+    "key": "phone:1:fix:ab852d434f0fa443",
     "kind": "phone_to_fix",
     "level": "repair",
-    "title": "Till tablet: 1 thing to fix (Backup by Google is on)",
+    "title": "Till tablet: 1 thing to fix (backup)",
     "detail": "Open Device checks to see how to fix each one, then check it again.",
     "page": "Devices",
     "control": null
@@ -434,19 +434,19 @@
  "/reminders": {
   "items": [
    {
-    "key": "phone:2:fix:6f952ba23b9967d5",
+    "key": "phone:2:fix:bad03514bc8fe445",
     "kind": "phone_to_fix",
     "severity": "urgent",
-    "title": "Delivery phone: 2 things to fix (Software Update says it's up to date, iCloud Backup (or a computer backup) is on)",
+    "title": "Delivery phone: 2 things to fix (latest update, backup)",
     "detail": "Open Device checks to see how to fix each one, then check it again.",
     "page": "Devices",
     "on": "2026-12-02"
    },
    {
-    "key": "phone:1:fix:936cb5acfb8a9bef",
+    "key": "phone:1:fix:ab852d434f0fa443",
     "kind": "phone_to_fix",
     "severity": "warning",
-    "title": "Till tablet: 1 thing to fix (Backup by Google is on)",
+    "title": "Till tablet: 1 thing to fix (backup)",
     "detail": "Open Device checks to see how to fix each one, then check it again.",
     "page": "Devices",
     "on": "2026-12-02"
