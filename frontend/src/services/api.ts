@@ -3,6 +3,7 @@ import axios from 'axios'
 
 import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
+import type { ScoreReason } from '../utils/scoreStory'
 import { todayISO } from '../utils/dates'
 
 export const api = axios.create({
@@ -982,6 +983,7 @@ export interface SecurityScore {
 export interface ScorePoint {
   recorded_at: string
   score: number
+  why: ScoreReason[]
 }
 
 /** Something that raises the security score (backend/app/score_up.py). */

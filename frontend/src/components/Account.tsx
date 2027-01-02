@@ -36,6 +36,7 @@ import { RecentSignIns } from './SignIns'
 import { CodeField, FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 import LoadError from './LoadError'
+import { focusSoon } from './network/ui'
 import { useLoading } from '../utils/useLoading'
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -798,6 +799,16 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
 // Page
 // -----------------------------------------
 
+/** One of the three parts of this page, with a name to jump to. */
+function Part({ id, name, children }: { id: string; name: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-labelledby={id} className="space-y-6">
+      <p id={id} tabIndex={-1} className="scroll-mt-24 text-sm font-semibold text-quiet focus:outline-none">{name}</p>
+      {children}
+    </div>
+  )
+}
+
 export default function Account({
   user,
   onUserChange,
@@ -810,12 +821,20 @@ export default function Account({
   onOpenDomains: () => void
 }) {
   const [passwordChanged, setPasswordChanged] = useState(false)
+  const [changing, setChanging] = useState(false)
   const [naming, setNaming] = useState(false)
+  const isOwner = user.role === 'owner'
+  const parts = [['account-you', 'You'], ['account-people', isOwner ? 'People and workspace' : 'Workspace'], ['account-data', 'Your data']]
 
   return (
-    <div className="space-y-8 text-ink">
+    <div className="space-y-10 text-ink">
       <PageHeader title="Account">Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.</PageHeader>
 
+      <nav aria-label="On this page" className="-mt-4 flex flex-wrap gap-2">
+        {parts.map(([id, name]) => <button key={id} type="button" onClick={() => focusSoon(id)} className="btn btn-quiet btn-small">{name}</button>)}
+      </nav>
+
+      <Part id="account-you" name="You">
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
         <section aria-labelledby="profile-heading" className="card p-5 sm:p-6">
           <h2 id="profile-heading" className="text-lg font-semibold text-ink">Your account</h2>
@@ -851,24 +870,31 @@ export default function Account({
         </section>
 
         <section aria-labelledby="password-heading" className="card p-5 sm:p-6">
-          <h2 id="password-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-ink">Change password</h2>
+          {/* Whoever is sent here, by the bell or a warning, came to change it: then the form is open. */}
+          <h2 id="password-heading" tabIndex={-1} onFocus={() => setChanging(true)} className="scroll-mt-24 text-lg font-semibold text-ink focus:outline-none">Password</h2>
           <p className="mt-1 text-sm text-quiet">
             Changing your password signs you out on other devices.
           </p>
           <div className="mt-5 space-y-4">
             {passwordChanged && (
-              <p role="status" className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink">
+              <p id="password-changed" tabIndex={-1} role="status" className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink focus:outline-none">
                 Password changed. You've been signed out everywhere else.
               </p>
             )}
-            <ChangePasswordForm
-              quiet
-              user={user}
-              onDone={(updated) => {
-                setPasswordChanged(true)
-                onUserChange(updated)
-              }}
-            />
+            {changing ? (
+              <ChangePasswordForm
+                quiet
+                user={user}
+                onDone={(updated) => {
+                  setPasswordChanged(true)
+                  setChanging(false)
+                  focusSoon('password-changed')
+                  onUserChange(updated)
+                }}
+              />
+            ) : (
+              <button type="button" onClick={() => { setPasswordChanged(false); setChanging(true); focusSoon('password-heading') }} className="btn btn-quiet">Change password</button>
+            )}
           </div>
         </section>
       </div>
@@ -883,7 +909,9 @@ export default function Account({
       </div>
 
       <EmailSummary user={user} />
+      </Part>
 
+      <Part id="account-people" name={parts[1][1]}>
       <WorkspaceSettings user={user} onChange={onWorkspaceChange} onOpenDomains={onOpenDomains} />
 
       {user.role === 'owner' && <People currentUser={user} onUserChange={onUserChange} />}
@@ -891,10 +919,13 @@ export default function Account({
       <WhoSeesWhat user={user} />
 
       <FamilyHelper user={user} />
+      </Part>
 
+      <Part id="account-data" name="Your data">
       {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups twoStep={Boolean(user.two_step_enabled_at)} />)}
 
       <DeleteWorkspace user={user} />
+      </Part>
     </div>
   )
 }

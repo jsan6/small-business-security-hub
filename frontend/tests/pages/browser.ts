@@ -223,6 +223,11 @@ export async function startBrowser() {
       still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
       /** Set to dark or light, like a computer or phone is. Nothing moves, so nothing is half faded when it's looked at. */
       scheme: (value: 'dark' | 'light') => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value }] }, session),
+      /** Print it, as the browser would on Letter paper, and count the sheets. */
+      async sheets() {
+        const { data } = await send('Page.printToPDF', { printBackground: true }, session) as { data: string }
+        return Buffer.from(data, 'base64').toString('latin1').match(/\/Type\s*\/Page\b/g)?.length ?? 0
+      },
       /** A computer's window. */
       window: (width: number, height: number) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, session),
       /** A phone's screen, this many pixels wide. */
