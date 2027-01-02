@@ -27,10 +27,23 @@ STALE_AFTER_DAYS = 180
 @dataclass(frozen=True)
 class Check:
     id: str
-    title: str  # phrased as the thing that should be true
+    title: str  # phrased as the thing that should be true, to answer yes or no to
     why: str
     how: str  # where to look, and what to turn on
     core: bool = False  # a failure here leaves the device badly exposed
+
+    @property
+    def short(self) -> str:
+        """What to fix, in a list of things to fix. The title would say there that it's on already."""
+        return SHORT[self.id]
+
+
+SHORT = {
+    "passcode": "passcode", "up_to_date": "latest update", "auto_updates": "automatic updates", "find_my": "Find My",
+    "backup": "backup", "auto_lock": "Auto-Lock", "previews": "notification previews", "stolen_device": "Stolen Device Protection",
+    "screen_lock": "screen lock", "play_protect": "Google Play Protect", "find_hub": "Find Hub", "unknown_apps": "unknown apps",
+    "lock_notifications": "lock-screen notifications", "theft_lock": "Theft Detection Lock",
+}
 
 
 _IOS_PASSCODE = Check(

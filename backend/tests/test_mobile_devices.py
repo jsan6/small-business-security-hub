@@ -308,7 +308,7 @@ def test_things_to_fix_are_urgent_when_the_lock_or_updates_are_missing(owner):
     owner.post(f"/mobile-devices/{device['id']}/checks", json={"answers": answers(find_my="not_yet")})
     [found] = reminders(owner)
     assert found["kind"] == "phone_to_fix" and found["severity"] == "warning"
-    assert "1 thing to fix (Find My is on)" in found["title"]
+    assert "1 thing to fix (Find My)" in found["title"]
 
     owner.post(f"/mobile-devices/{device['id']}/checks", json={"answers": answers(passcode="not_sure")})
     [found] = reminders(owner)
@@ -331,3 +331,12 @@ def test_members_are_reminded_only_about_their_own_devices(owner, member):
     sams = add(member, "Sam's Pixel", "android")
     assert [item["key"] for item in reminders(member)] == [f"phone:{sams['id']}:unchecked"]
     assert len(reminders(owner)) == 2  # owners see every device
+
+
+def test_every_check_has_a_short_name_that_doesnt_say_its_on():
+    """"2 things to fix (Backup is on)" would read as if it's fine."""
+    for checks in mobile_checks.CHECKS.values():
+        for check in checks:
+            assert check.short and len(check.short) < 30
+            assert not {"on", "is", "are", "says"} & set(check.short.split()), check.short
+    assert set(mobile_checks.SHORT) == {check.id for checks in mobile_checks.CHECKS.values() for check in checks}

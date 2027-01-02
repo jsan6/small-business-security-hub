@@ -529,7 +529,7 @@ def _phones(db: Session, user: models.User, now: datetime) -> list[dict]:
         if not missing:
             continue
         ids = sorted(item.id for item in missing)
-        names = ", ".join(item.title for item in missing[:REVIEW_TITLES_SHOWN])
+        names = ", ".join(item.short for item in missing[:REVIEW_TITLES_SHOWN])
         if len(missing) > REVIEW_TITLES_SHOWN:
             names += f" and {len(missing) - REVIEW_TITLES_SHOWN} more"
         which = hashlib.sha256(",".join(ids).encode()).hexdigest()[:16]
