@@ -711,11 +711,22 @@ class SecurityScore(BaseModel):
     accounts_max: int = 0
 
 
-class ScorePoint(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class ScoreReason(BaseModel):
+    """What moved one part of the score (score_story.py)."""
 
+    part: Literal["controls", "devices", "risks", "actions", "network", "accounts"]
+    gain: int
+    # What somebody did, or "late" when a task's date passed. None: only the part is known.
+    did: Literal["create", "update", "delete", "late", "switched", "joined", "left"] | None
+    name: str | None
+    control: str | None
+    status: str | None
+
+
+class ScorePoint(BaseModel):
     recorded_at: datetime
     score: int
+    why: list[ScoreReason]
 
 
 class ScoreThing(BaseModel):

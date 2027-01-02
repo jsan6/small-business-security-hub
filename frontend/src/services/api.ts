@@ -979,9 +979,20 @@ export interface SecurityScore {
   accounts_max: number
 }
 
+/** What moved one part of the score, as far as it's known (backend/app/score_story.py). */
+export interface ScoreReason {
+  part: 'controls' | 'devices' | 'risks' | 'actions' | 'network' | 'accounts'
+  gain: number
+  did: 'create' | 'update' | 'delete' | 'late' | 'switched' | 'joined' | 'left' | null
+  name: string | null
+  control: string | null
+  status: string | null
+}
+
 export interface ScorePoint {
   recorded_at: string
   score: number
+  why: ScoreReason[]
 }
 
 /** Something that raises the security score (backend/app/score_up.py). */

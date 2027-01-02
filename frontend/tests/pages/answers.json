@@ -512,11 +512,15 @@
   "history": [
    {
     "recorded_at": "2026-12-30T03:44:24.145868Z",
-    "score": 33
+    "score": 33,
+    "why": []
    },
    {
     "recorded_at": "2026-12-30T03:44:24.180696Z",
-    "score": 37
+    "score": 37,
+    "why": [
+     { "part": "controls", "gain": 4, "did": "create", "name": "x", "control": "AC-01", "status": "in_place" }
+    ]
    }
   ]
  },
