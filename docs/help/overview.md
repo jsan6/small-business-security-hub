@@ -8,6 +8,10 @@ The Overview shows one thing to do now, and why it comes first. Everything else 
 2. No time today? **Not now** puts it away for a week. Something urgent can't be put away.
 3. **After that** shows what comes next.
 
+## Your week
+
+**See your week** shows one screen: what got better in the last seven days, what went down, and one next step. A quiet week is fine too.
+
 ## Your score
 
 - It goes from 0 to 100. Next to it you see which things would raise it, and to what number.
