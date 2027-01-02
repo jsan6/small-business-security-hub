@@ -16,7 +16,7 @@ import {
 } from '../data/controls'
 
 import { latestForProfile } from './assessments'
-import { CHANGES_NOTE, scoreLine, type Changes } from './changes'
+import { CHANGES_NOTE, changesInShort, scoreLine, type Changes } from './changes'
 import { isOpenRisk, riskLevel, riskScore, type RiskLevel } from './risks'
 
 // -----------------------------------------
@@ -433,6 +433,7 @@ export function reportToMarkdown(
   report: Report,
   meta: { preparedFor: string; preparedBy: string },
   changes: Changes | null = null,
+  details = true,
 ) {
   const { controls, risks, actions, assets } = report
   const lines: string[] = []
@@ -462,16 +463,7 @@ export function reportToMarkdown(
   lines.push(`- **Things you own:** ${assets.total} (${assets.high.length} that matter most)`)
   lines.push('')
 
-  if (changes) {
-    const score = scoreLine(changes)
-    lines.push(`## What changed since ${formatDate(changes.since)}`, '')
-    if (score) lines.push(score, '')
-    if (changes.groups.length === 0) lines.push('Nothing was added, answered or finished.', '')
-    for (const group of changes.groups) {
-      lines.push(`**${group.title} (${group.items.length})**`, '', ...group.items.map((item) => `- ${cell(item)}`), '')
-    }
-    lines.push(`_${CHANGES_NOTE}_`, '')
-  }
+  if (changes) lines.push(`**Since ${formatDate(changes.since)}:** ${changesInShort(changes)}`, '')
 
   lines.push('## The next three things to do')
   lines.push('')
@@ -490,6 +482,21 @@ export function reportToMarkdown(
     })
   }
   lines.push('')
+
+  // Like the printed one: the first part says it all, and the rest is for who wants it.
+  if (!details) return lines.join('\n')
+  lines.push('---', '')
+
+  if (changes) {
+    const score = scoreLine(changes)
+    lines.push(`## What changed since ${formatDate(changes.since)}`, '')
+    if (score) lines.push(score, '')
+    if (changes.groups.length === 0) lines.push('Nothing was added, answered or finished.', '')
+    for (const group of changes.groups) {
+      lines.push(`**${group.title} (${group.items.length})**`, '', ...group.items.map((item) => `- ${cell(item)}`), '')
+    }
+    lines.push(`_${CHANGES_NOTE}_`, '')
+  }
 
   lines.push(`## Your checklist`)
   lines.push('')
@@ -559,7 +566,7 @@ export function reportToMarkdown(
   } else {
     lines.push(
       table(
-        ['Action', 'Owner', 'Due', 'Priority', 'Status'],
+        ['Task', 'Who', 'Due', 'Priority', 'Status'],
         actions.open.map((action) => [
           action.title,
           action.owner ?? 'Nobody yet',
@@ -587,7 +594,7 @@ export function reportToMarkdown(
     lines.push('')
     lines.push(
       table(
-        ['Matters most', 'Type', 'Owner', 'Status'],
+        ['Matters most', 'Type', 'Whose', 'Status'],
         assets.high.map((asset) => [asset.name, asset.asset_type, asset.owner, capitalize(asset.status)]),
       ),
     )
