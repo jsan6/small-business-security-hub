@@ -43,6 +43,15 @@ jobs:
         shell: pwsh
         run: ./agent/windows/tests/run-tests.ps1 -WriteSample "$env:RUNNER_TEMP\sample-7.json"
 
+      # For docs/plans/sign-the-checker.md, with keys made up for the run.
+      - name: Can Windows check a signature by itself (5.1)
+        shell: powershell
+        run: .\agent\windows\tests\signature-trial.ps1
+
+      - name: Can Windows check a signature by itself (7)
+        shell: pwsh
+        run: ./agent/windows/tests/signature-trial.ps1
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
