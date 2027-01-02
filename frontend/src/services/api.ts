@@ -97,6 +97,7 @@ export async function setupOwner(data: {
   email: string
   password: string
   profile: 'personal' | 'business'
+  country: string | null
 }): Promise<User> {
   const response = await api.post('/auth/setup', data)
   return response.data
@@ -1021,6 +1022,7 @@ export type WorkspaceProfile = 'personal' | 'business'
 export interface WorkspaceSettings {
   profile: WorkspaceProfile
   name: string | null
+  country: string | null
 }
 
 export async function getWorkspace(): Promise<WorkspaceSettings> {

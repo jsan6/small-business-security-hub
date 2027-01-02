@@ -61,6 +61,8 @@ def update_workspace(
         settings.profile = values["profile"]
     if "name" in values:
         settings.name = (values["name"] or "").strip() or None
+    if "country" in values:
+        settings.country = values["country"]
 
     audit.updated("workspace", settings, before)
     db.commit()

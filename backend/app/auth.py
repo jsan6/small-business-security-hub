@@ -184,13 +184,13 @@ def add_account(db: Session, user: models.User, taken: str = EMAIL_TAKEN) -> Non
         raise  # something else is wrong, so don't hide it
 
 
-def _new_workspace(db: Session, profile: str) -> models.Workspace:
+def _new_workspace(db: Session, profile: str, country: str | None = None) -> models.Workspace:
     """A workspace with its settings, which this session then belongs to."""
     workspace = models.Workspace()
     db.add(workspace)
     db.flush()
     use_workspace(db, workspace.id)
-    db.add(models.WorkspaceSettings(profile=profile))
+    db.add(models.WorkspaceSettings(profile=profile, country=country))
     return workspace
 
 
@@ -282,8 +282,9 @@ def setup(
             settings = models.WorkspaceSettings()
             db.add(settings)
         settings.profile = payload.profile
+        settings.country = payload.country
     else:
-        _new_workspace(db, payload.profile)
+        _new_workspace(db, payload.profile, payload.country)
 
     user = _create_owner(db, payload, email)
 
@@ -343,7 +344,7 @@ def signup(
 
     if link is not None:
         signup_links.claim(db, link)
-    _new_workspace(db, payload.profile)
+    _new_workspace(db, payload.profile, payload.country)
     user = _create_owner(db, payload, email)
     if link is not None:
         db.execute(

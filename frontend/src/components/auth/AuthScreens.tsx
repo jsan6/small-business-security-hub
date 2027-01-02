@@ -21,6 +21,8 @@ import {
   type User,
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
+import { guessCountry } from '../../utils/country'
+import CountryField from '../CountryField'
 
 import { CodeField, FormError, PasswordField, TextField } from './fields'
 import { wasRefused } from '../../utils/apiError'
@@ -104,6 +106,7 @@ export function SetupScreen({
 }) {
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
   const [name, setName] = useState('')
+  const [country, setCountry] = useState(() => guessCountry(navigator.languages))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -127,7 +130,7 @@ export function SetupScreen({
     try {
       setBusy(true)
       setError('')
-      const details = { name: name.trim(), email: email.trim(), password, profile }
+      const details = { name: name.trim(), email: email.trim(), password, profile, country }
       onDone(await (mode === 'signup' ? signUp({ ...details, signup_token: signupToken }) : setupOwner(details)))
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t create the account.'))
@@ -191,6 +194,8 @@ export function SetupScreen({
             })}
           </div>
         </fieldset>
+
+        <CountryField value={country} onChange={setCountry} />
 
         <TextField
           label="Your name"

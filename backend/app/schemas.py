@@ -299,6 +299,8 @@ class SetupRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
     # Who this copy is for: one person or household, or a business or team.
     profile: Literal["personal", "business"] = "business"
+    # Two letters, such as "US". Only hides advice that works in one country.
+    country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
 
 
 class SignupRequest(SetupRequest):
@@ -756,6 +758,7 @@ class WorkspaceRead(BaseModel):
 
     profile: Literal["personal", "business"]
     name: str | None
+    country: str | None
 
 
 class WorkspaceUpdate(BaseModel):
@@ -763,6 +766,7 @@ class WorkspaceUpdate(BaseModel):
 
     profile: Literal["personal", "business"] | None = None
     name: str | None = Field(default=None, max_length=120)
+    country: str | None = Field(default=None, max_length=2, pattern="^[A-Z]{2}$")
 
 
 # -----------------------------------------

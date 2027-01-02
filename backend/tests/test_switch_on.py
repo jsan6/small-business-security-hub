@@ -596,6 +596,21 @@ def test_undoing_takes_away_confirmed_addresses_and_codes_and_says_so(real):
 
 
 @sqlite_only
+def test_undoing_takes_away_the_country_and_says_so(real):
+    assert apply()[0] == 0
+    with sqlite3.connect(real) as connection:
+        connection.execute("DELETE FROM workspace_settings")
+        connection.execute("INSERT INTO workspace_settings (workspace_id, profile, country, count_pages, updated_at) "
+                           "SELECT id, 'personal', 'CA', 1, '2027-01-02' FROM workspaces")
+    connection.close()
+    code, said = undo()
+    assert code == 0 and "doesn't know your country" in said, said
+    with sqlite3.connect(real) as connection:
+        assert "country" not in {row[1] for row in connection.execute("PRAGMA table_info(workspace_settings)")}
+    connection.close()
+
+
+@sqlite_only
 def test_undoing_takes_away_the_network_page_and_says_so(real, key):  # noqa: F811
     """What it found is encrypted too, so those values must go without counting as lost ones."""
     assert apply()[0] == 0
