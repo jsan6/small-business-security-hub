@@ -30,6 +30,7 @@ import {
   buildReport,
   capitalize,
   formatDate,
+  nextHeading,
   noGaps,
   noNextActions,
   reportToMarkdown,
@@ -439,8 +440,7 @@ export default function Reports() {
             </p>
           )}
 
-          {/* The next three things to do */}
-          <Section title="The next three things to do">
+          <Section title={nextHeading(report)}>
             {report.nextActions.length === 0 ? (
               <Muted>{noNextActions(report.controls)}</Muted>
             ) : (

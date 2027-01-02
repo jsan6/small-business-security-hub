@@ -285,7 +285,7 @@ export function buildReport({
     const overdue = isOverdue(action, today)
     const reasons = [
       risk && `For the risk: ${risk.title}`,
-      action.control_key && `Control ${action.control_key}`,
+      action.control_key && 'From your checklist',
     ].filter(Boolean)
 
     candidates.push({
@@ -429,6 +429,9 @@ function table(headers: string[], rows: (string | number | null | undefined)[][]
   ].join('\n')
 }
 
+/** It only says three when there are three. */
+export const nextHeading = (report: Pick<Report, 'nextActions'>) => report.nextActions.length === 3 ? 'The next three things to do' : 'What to do next'
+
 export function reportToMarkdown(
   report: Report,
   meta: { preparedFor: string; preparedBy: string },
@@ -465,7 +468,7 @@ export function reportToMarkdown(
 
   if (changes) lines.push(`**Since ${formatDate(changes.since)}:** ${changesInShort(changes)}`, '')
 
-  lines.push('## The next three things to do')
+  lines.push(`## ${nextHeading(report)}`)
   lines.push('')
   if (report.nextActions.length === 0) {
     lines.push(noNextActions(controls))
