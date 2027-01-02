@@ -34,6 +34,8 @@ import {
 import { shortDate, todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { whyScoreChanged } from '../utils/scoreStory'
+import { yourWeek } from '../utils/week'
+import YourWeek from './YourWeek'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
 import { useWorkspace } from '../workspace'
 import Fortress from './Fortress'
@@ -836,6 +838,8 @@ export default function OverviewInsights({
     [result, profile],
   )
 
+  const week = useMemo(() => (result ? yourWeek({ ...result.data, overview: result.overview }, profile) : null), [result, profile])
+
   // Only now: any earlier, on a slow connection, they'd hold up what this page is waiting for.
   const ready = result !== null
   useEffect(() => {
@@ -879,6 +883,8 @@ export default function OverviewInsights({
           </span>
         </button>
       )}
+
+      {week && <YourWeek week={week} />}
 
       {report && <GuideCounts report={report} email={user.email} />}
       <div id={restId} hidden={!open} className="space-y-5">
