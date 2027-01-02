@@ -343,7 +343,7 @@ export default function RiskRegister() {
               onClick={loading.reload}
               disabled={loading.busy}
               title="Refresh risks"
-              className="btn btn-quiet btn-small"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw
                 size={17}

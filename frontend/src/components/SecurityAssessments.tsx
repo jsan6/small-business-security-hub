@@ -899,7 +899,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
               onClick={loading.reload}
               disabled={loading.busy}
               title={say('Refresh assessments', 'Refresh')}
-              className="btn btn-quiet btn-small"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw
                 size={17}

@@ -37,8 +37,8 @@ describe('The next step', { concurrency: 4 }, () => {
     for (const folded of ['Getting started', 'What to do next', 'My tasks', 'Assets Tracked', 'Overdue actions', 'MacBook Air: 1 thing to fix']) {
       assert.ok(!text.includes(folded), folded)
     }
-    // One thing to press in the card that looks like the main one.
-    assert.equal(await page.run(`document.querySelectorAll('main .btn-main').length`), 2)  // and "Add Asset"
+    // One thing to press looks like the main one: the step.
+    assert.equal(await page.run(`document.querySelectorAll('main .btn-main').length`), 1)
   }))
 
   test('“Show everything” opens the rest, and it stays open on this browser', () => onOverview(() => {}, async (site, page) => {

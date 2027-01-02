@@ -54,8 +54,8 @@ describe('One product, not fifteen pages', { concurrency: 4 }, () => {
         assert.equal(heading.words, name === 'Overview' ? 'Security Overview' : name)
         tops.add(heading.at)
         const main = await page.run<string[]>(`[...document.querySelectorAll('main .btn-main')].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim())`)
-        // The Overview's step is the main thing there; “Add” stays within reach. A phone without a check has its own, on its card.
-        assert.ok(main.length <= (name === 'Overview' ? 2 : 1) || /^Device/.test(name), `${name}: ${main.join(', ')}`)
+        // A phone without a check has its own, on its card.
+        assert.ok(main.length <= 1 || /^Device/.test(name), `${name}: ${main.join(', ')}`)
       }
       assert.equal(tops.size, 1, [...tops].join(' / '))
     }))

@@ -294,7 +294,7 @@ export default function Reports() {
               onClick={loading.reload}
               disabled={loading.busy}
               title="Refresh report"
-              className="btn btn-quiet btn-small"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>

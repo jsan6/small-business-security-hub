@@ -832,7 +832,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         setActivePage('Asset Inventory')
                         openNewAsset()
                       }}
-                      className="btn btn-main"
+                      className="btn btn-quiet"
                     >
                       <Plus size={17} /> {say('Add Asset', 'Add something')}
                     </button>

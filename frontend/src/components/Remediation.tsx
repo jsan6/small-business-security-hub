@@ -692,7 +692,7 @@ export default function Remediation() {
           id: `control-${key}`,
           kind: 'control',
           label: missing ? 'Not in place' : 'Needs improvement',
-          title: `${key}: ${title}`,
+          title: say(`${key}: ${title}`, title),
           detail: assessment.notes?.trim() || say('Control assessment flagged a gap', 'From your checklist'),
           initial: {
             ...emptyForm,
@@ -960,7 +960,7 @@ export default function Remediation() {
               onClick={loading.reload}
               disabled={loading.busy}
               title="Refresh actions"
-              className="btn btn-quiet btn-small"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>
