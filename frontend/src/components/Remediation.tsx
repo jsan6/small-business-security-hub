@@ -178,6 +178,7 @@ function LinkChips({
   controlKey: string | null
   latest: Map<string, Assessment>
 }) {
+  const { profile } = useWorkspace()
   if (!risk && !controlKey) return null
 
   return (
@@ -190,11 +191,11 @@ function LinkChips({
       )}
       {controlKey && (
         <span
-          className="inline-flex items-center gap-1 rounded bg-raised px-2 py-0.5 text-xs text-body"
+          className="inline-flex max-w-full items-center gap-1 truncate rounded bg-raised px-2 py-0.5 text-xs text-body"
           title={controlTitle(controlKey, latest)}
         >
-          <ShieldCheck size={12} />
-          <span className="font-mono">{controlKey}</span>
+          <ShieldCheck size={12} className="shrink-0" />
+          {profile === 'business' ? <span className="font-mono">{controlKey}</span> : <span className="truncate">{controlTitle(controlKey, latest)}</span>}
         </span>
       )}
     </div>
@@ -324,6 +325,7 @@ function ActionModal({
   onSave: (form: FormState) => void
   onDelete: (action: RemediationAction) => void
 }) {
+  const { profile } = useWorkspace()
   const [form, setForm] = useState<FormState>(() =>
     editing.mode === 'edit' ? formFromAction(editing.action) : editing.initial,
   )
@@ -508,7 +510,7 @@ function ActionModal({
                 <option value="">None</option>
                 {controls.map((control) => (
                   <option key={control.key} value={control.key}>
-                    {control.key}: {control.title}
+                    {profile === 'business' && `${control.key}: `}{control.title}
                   </option>
                 ))}
               </select>

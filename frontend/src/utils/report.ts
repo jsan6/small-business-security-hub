@@ -437,6 +437,8 @@ export function reportToMarkdown(
   meta: { preparedFor: string; preparedBy: string },
   changes: Changes | null = null,
   details = true,
+  /** Checklist codes, such as AC-01. Not at home. */
+  codes = true,
 ) {
   const { controls, risks, actions, assets } = report
   const lines: string[] = []
@@ -525,7 +527,7 @@ export function reportToMarkdown(
       table(
         ['Item', 'Status', 'How you know', 'Notes', 'Planned task'],
         controls.gaps.map((gap) => [
-          `${gap.key}: ${gap.title}`,
+          codes ? `${gap.key}: ${gap.title}` : gap.title,
           ASSESSMENT_LABELS[gap.status],
           EVIDENCE_LABELS[gap.evidence],
           gap.notes,
