@@ -67,4 +67,23 @@ describe('What changed the score', { concurrency: 4 }, () => {
       assert.ok(await page.run<boolean>('document.documentElement.scrollWidth <= innerWidth'))
     }, true))
   }
+
+  test('the little bars show what’s filled and what isn’t', async () => {
+    const site = await startSite()
+    const page = await browser.newPage()
+    try {
+      await page.still()
+      for (const scheme of ['light', 'dark'] as const) {
+        await page.scheme(scheme)
+        await page.open(site.url)
+        await page.shows('Security score')
+        const colors = await page.run<[string, string][]>(`[...document.querySelectorAll('[data-meter]')].map((one) => [getComputedStyle(one).backgroundColor, getComputedStyle(one.firstElementChild).backgroundColor])`)
+        assert.ok(colors.length >= 2)
+        for (const [empty, filled] of colors) assert.notEqual(empty, filled, scheme)
+      }
+    } finally {
+      await page.close()
+      site.stop()
+    }
+  })
 })
