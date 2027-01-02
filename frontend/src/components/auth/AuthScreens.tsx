@@ -50,7 +50,7 @@ export function AuthLayout({
         </div>
 
         <div className="rounded-2xl border border-line bg-card p-6 shadow-2xl sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight text-ink focus:outline-none">{title}</h1>
           <div className="mt-2 text-sm leading-6 text-body">{intro}</div>
           <div className="mt-6">{children}</div>
         </div>

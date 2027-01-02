@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 
-import { App, PrivacyPage } from '../../utils/parts'
+import { App, PrivacyPage, Welcome } from '../../utils/parts'
+import type { DeviceStart } from '../../utils/thisDevice'
 import Later, { PageProblem } from '../Later'
 import {
   AUTH_EXPIRED_EVENT,
@@ -62,6 +63,9 @@ export default function AuthGate() {
   const [state, setState] = useState<State>({ phase: 'loading' })
   useStartAtTop(state.phase)
   const [attempt, setAttempt] = useState(0)
+  const [welcome, setWelcome] = useState(false)
+  // From its last screen straight into checking a device.
+  const [firstDevice, setFirstDevice] = useState<DeviceStart>()
   // A shared server lets anyone create their own workspace.
   const [signupOpen, setSignupOpen] = useState(false)
   const [resetByEmail, setResetByEmail] = useState<EmailDelivery>('unavailable')
@@ -131,11 +135,19 @@ export default function AuthGate() {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired)
   }, [])
 
+  /** A new account: the welcome comes first, once. */
+  function joined(user: User) {
+    setWelcome(true)
+    signedIn(user)
+  }
+
   function signedIn(user: User) {
     setState({ phase: 'signed-in', user })
   }
 
   function signedOut() {
+    setWelcome(false)
+    setFirstDevice(undefined)
     setState({ phase: 'login', notice: 'You have signed out.' })
   }
 
@@ -175,7 +187,7 @@ export default function AuthGate() {
         signedInAs={state.phase === 'signed-in' ? state.user : undefined}
         onDone={(user) => {
           leaveSignup()
-          signedIn(user)
+          joined(user)
         }}
         onLeave={() => {
           leaveSignup()
@@ -194,7 +206,7 @@ export default function AuthGate() {
         signedInAs={state.phase === 'signed-in' ? state.user : undefined}
         onDone={(user) => {
           leaveInvite()
-          signedIn(user)
+          joined(user)
         }}
         onLeave={leaveInvite}
         onSignOut={() => setState({ phase: 'login' })}
@@ -230,10 +242,10 @@ export default function AuthGate() {
       )
 
     case 'setup':
-      return <SetupScreen emails={emails} onDone={signedIn} />
+      return <SetupScreen emails={emails} onDone={joined} />
 
     case 'signup':
-      return <SetupScreen emails={emails} mode="signup" onDone={signedIn} onSignIn={() => setState({ phase: 'login' })} />
+      return <SetupScreen emails={emails} mode="signup" onDone={joined} onSignIn={() => setState({ phase: 'login' })} />
 
     case 'login':
       return (
@@ -269,6 +281,15 @@ export default function AuthGate() {
         )
       }
 
-      return <WholePage><App user={state.user} onUserChange={signedIn} onSignedOut={signedOut} /></WholePage>
+      if (welcome) {
+        return (
+          <WholePage><Welcome user={state.user} onDone={(start) => {
+            setFirstDevice(start)
+            setWelcome(false)
+          }} /></WholePage>
+        )
+      }
+
+      return <WholePage><App user={state.user} firstDevice={firstDevice} onUserChange={signedIn} onSignedOut={signedOut} /></WholePage>
   }
 }
