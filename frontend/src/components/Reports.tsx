@@ -377,7 +377,7 @@ export default function Reports() {
       {report && (
         <article className="mx-auto max-w-4xl rounded-xl bg-paper px-6 py-10 text-paper-ink shadow-2xl sm:px-12 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
 
-          <header className="border-b-2 border-line pb-6">
+          <header className="border-b-2 border-paper-line pb-6">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-paper-quiet">
               Security report
             </p>
