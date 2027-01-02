@@ -1,7 +1,16 @@
 // Why the score changed, in a sentence. The server says what happened
 // (backend/app/score_story.py); nothing is guessed here either.
 import { CATALOGS } from '../data/controls.ts'
-import type { ScoreReason } from '../services/api'
+
+/** What moved one part of the score, as far as it's known (backend/app/score_story.py). */
+export interface ScoreReason {
+  part: 'controls' | 'devices' | 'risks' | 'actions' | 'network' | 'accounts'
+  gain: number
+  did: 'create' | 'update' | 'delete' | 'late' | 'switched' | 'joined' | 'left' | null
+  name: string | null
+  control: string | null
+  status: string | null
+}
 
 const ANSWER: Record<string, string> = {
   in_place: 'in place', needs_improvement: 'needs improvement', not_in_place: 'not in place', not_applicable: 'doesn’t apply', not_assessed: 'not answered',

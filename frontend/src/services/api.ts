@@ -3,6 +3,7 @@ import axios from 'axios'
 
 import type { Account, CanSignIn, Happened } from '../data/badDay'
 import { errorText, messageUnlessUnreachable } from '../utils/apiError'
+import type { ScoreReason } from '../utils/scoreStory'
 import { todayISO } from '../utils/dates'
 
 export const api = axios.create({
@@ -977,16 +978,6 @@ export interface SecurityScore {
   /** null until enough online accounts are listed (accounts_max is then 0). */
   accounts_points: number | null
   accounts_max: number
-}
-
-/** What moved one part of the score, as far as it's known (backend/app/score_story.py). */
-export interface ScoreReason {
-  part: 'controls' | 'devices' | 'risks' | 'actions' | 'network' | 'accounts'
-  gain: number
-  did: 'create' | 'update' | 'delete' | 'late' | 'switched' | 'joined' | 'left' | null
-  name: string | null
-  control: string | null
-  status: string | null
 }
 
 export interface ScorePoint {

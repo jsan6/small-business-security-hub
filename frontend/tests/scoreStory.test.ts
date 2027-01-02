@@ -1,8 +1,7 @@
 // Why the score changed, in sentences: what happened, never more than is known, and no praise or blame.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ScoreReason } from '../src/services/api.ts'
-import { whyScoreChanged } from '../src/utils/scoreStory.ts'
+import { whyScoreChanged, type ScoreReason } from '../src/utils/scoreStory.ts'
 
 const said = (more: Partial<ScoreReason>) => whyScoreChanged({ part: 'controls', gain: 3, did: null, name: null, control: null, status: null, ...more })
 
