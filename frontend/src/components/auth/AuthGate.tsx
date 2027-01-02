@@ -27,6 +27,7 @@ import {
 } from './AuthScreens'
 import ForgotPassword from './ForgotPassword'
 import type { Carried } from '../../data/freeCheck'
+import type { WorkspaceProfile } from '../../workspace'
 import { useStartAtTop } from '../../utils/useStartAtTop'
 
 type State =
@@ -70,6 +71,7 @@ export default function AuthGate({ joining = false, carried = null }: {
   useStartAtTop(state.phase)
   const [attempt, setAttempt] = useState(0)
   const [welcome, setWelcome] = useState(false)
+  const [chose, setChose] = useState<WorkspaceProfile>()
   // From its last screen straight into checking a device.
   const [firstDevice, setFirstDevice] = useState<DeviceStart>()
   // A shared server lets anyone create their own workspace.
@@ -145,7 +147,8 @@ export default function AuthGate({ joining = false, carried = null }: {
   }, [])
 
   /** A new account: the welcome comes first, once. */
-  function joined(user: User) {
+  function joined(user: User, profile?: WorkspaceProfile) {
+    setChose(profile)
     setWelcome(true)
     signedIn(user)
   }
@@ -194,9 +197,9 @@ export default function AuthGate({ joining = false, carried = null }: {
         token={signupToken}
         emails={emails}
         signedInAs={state.phase === 'signed-in' ? state.user : undefined}
-        onDone={(user) => {
+        onDone={(user, profile) => {
           leaveSignup()
-          joined(user)
+          joined(user, profile)
         }}
         onLeave={() => {
           leaveSignup()
@@ -293,7 +296,7 @@ export default function AuthGate({ joining = false, carried = null }: {
 
       if (welcome) {
         return (
-          <WholePage><Welcome user={state.user} carried={carried} onDone={(start) => {
+          <WholePage><Welcome user={state.user} chose={chose} carried={carried} onDone={(start) => {
             setFirstDevice(start)
             setWelcome(false)
           }} /></WholePage>

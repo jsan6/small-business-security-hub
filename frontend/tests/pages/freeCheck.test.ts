@@ -112,6 +112,19 @@ describe('The free check', { concurrency: 4 }, () => {
     assert.ok(!JSON.stringify(site.sent.find((one) => one.to === 'POST /auth/signup')).includes('partly'), 'not with the sign-up either')
   }))
 
+  test('pressing Next at once, before the server has said anything, still brings them along', () => onCheck(async (page, site) => {
+    await answer(page, Array(8).fill('No'))
+    await page.run(`document.querySelector('input[type=checkbox]').click()`)
+    await page.click('Create a free account')
+    await page.shows('Your answers from the check go on your checklist')
+    site.failing.set('/workspace', 'silent') // as slow as it gets: no answer
+    await createAccount(page)
+    await page.shows('from the check on your checklist.')
+    await page.click('Next')
+    await page.shows('Your first next step')
+    assert.ok(site.sent.filter((one) => one.to === 'POST /assessments').length > 5)
+  }))
+
   test('without the tick they’re forgotten', () => onCheck(async (page, site) => {
     await answer(page, Array(8).fill('No'))
     await page.click('Create a free account')

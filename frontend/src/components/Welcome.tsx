@@ -25,12 +25,18 @@ const QUESTION: Record<WorkspaceProfile, { key: string; ask: string; why: string
 }
 
 /** After creating an account: three short screens at most, each with a way out. Shown once. */
-export default function Welcome({ user, carried = null, onDone }: { user: User; carried?: Carried | null; onDone: (start?: DeviceStart) => void }) {
+export default function Welcome({ user, chose, carried = null, onDone }: {
+  user: User
+  /** What they just picked while signing up. Waiting to hear it from the server would let a quick “Next” leave their answers behind. */
+  chose?: WorkspaceProfile
+  carried?: Carried | null
+  onDone: (start?: DeviceStart) => void
+}) {
   // Someone who was invited joins a workspace that's already going: the question is for whoever starts one.
   const owner = user.role === 'owner'
   const viewer = user.role === 'viewer'
   const [screen, setScreen] = useState<'hello' | 'question' | 'step'>('hello')
-  const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
+  const [profile, setProfile] = useState<WorkspaceProfile | null>(chose ?? null)
   const [score, setScore] = useState<number | null>(null)
   const [answered, setAnswered] = useState(0)
   // So that trying again after a problem doesn't write the first ones twice.
@@ -40,13 +46,14 @@ export default function Welcome({ user, carried = null, onDone }: { user: User; 
   const content = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (chose) return
     let current = true
     // Without it there's no question to ask, and the rest still works.
     getWorkspace().then((workspace) => current && setProfile(workspace.profile), () => current && setScreen((now) => (now === 'question' ? 'step' : now)))
     return () => {
       current = false
     }
-  }, [])
+  }, [chose])
 
   const first = useRef(true)
   useEffect(() => {
