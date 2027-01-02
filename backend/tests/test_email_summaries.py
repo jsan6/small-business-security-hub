@@ -341,6 +341,19 @@ def test_score_and_its_change_since_last_week(owner, mail):
     assert summary.score is not None and summary.change == summary.score - 3
     text = owner.post("/email/preview").json()["text"]
     assert f"Security score: {summary.score} / 100" in text
+    # Which parts moved, biggest first, and never what in them.
+    assert summary.moved[:2] == ["risks up 25", "tasks up 15"] and summary.moved[2].startswith("checklist up ")
+    assert "What moved: risks up 25, tasks up 15, checklist up" in text
+    assert "MFA" not in text and "AC-01" not in text
+
+
+def test_what_moved_is_left_out_when_the_parts_are_worth_something_else():
+    before = models.ScoreSnapshot(score=40, controls_points=10, risks_points=20, actions_points=10, devices_points=None, network_points=None, accounts_points=None)
+    same = models.ScoreSnapshot(score=35, controls_points=10, risks_points=20, actions_points=5, devices_points=None, network_points=None, accounts_points=None)
+    joined = models.ScoreSnapshot(score=45, controls_points=8, risks_points=20, actions_points=10, devices_points=7, network_points=None, accounts_points=None)
+    assert email_summaries._moved(before, same) == ["tasks down 5"]
+    assert email_summaries._moved(before, before) == []
+    assert email_summaries._moved(before, joined) == []
 
 
 def answer_everything(but=0):
