@@ -1008,6 +1008,7 @@ npm run lint      # ESLint
 npm run test      # Frontend tests (Node's built-in test runner, no extra packages)
 npm run build && npm run test:pages   # The built pages in a hidden Chrome, with made-up data (needs Google Chrome)
 npm run build     # Type-check and production build
+npm run check-links   # By hand, now and then: opens each outside link in the app and the help pages once
 npm run preview   # Serve the production build locally
 ```
 
