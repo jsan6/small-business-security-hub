@@ -1743,3 +1743,4 @@ export async function getPrivacyFacts(): Promise<PrivacyFacts> {
 export const PRIVACY_PATH = '/privacy'
 export const HELP_PATH = '/help'
 export const BAD_DAY_PATH = '/hacked'
+export const CHECK_PATH = '/check'

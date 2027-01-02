@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.web import create_app
 
 
-@pytest.mark.parametrize("address", ["/privacy", "/help", "/hacked"])
+@pytest.mark.parametrize("address", ["/privacy", "/help", "/hacked", "/check"])
 def test_public_pages_open_without_signing_in(tmp_path, address):
     (tmp_path / "index.html").write_text("<title>Security Hub</title>")
     visitor = TestClient(create_app(tmp_path, auto_backup=False))

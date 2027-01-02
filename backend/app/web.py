@@ -193,10 +193,11 @@ def create_app(
         index_page = frontend_dir / "index.html"
 
         # The app shows these pages by their address, signed in or not:
-        # privacy, help, and "I think I got hacked".
+        # privacy, help, the 2-minute check, and "I think I got hacked".
         @web.get("/privacy", include_in_schema=False)
         @web.get("/help", include_in_schema=False)
         @web.get("/hacked", include_in_schema=False)
+        @web.get("/check", include_in_schema=False)
         def public_page():
             return FileResponse(index_page)
 

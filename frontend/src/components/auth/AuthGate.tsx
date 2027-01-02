@@ -26,6 +26,7 @@ import {
   UnsubscribeScreen,
 } from './AuthScreens'
 import ForgotPassword from './ForgotPassword'
+import type { Carried } from '../../data/freeCheck'
 import { useStartAtTop } from '../../utils/useStartAtTop'
 
 type State =
@@ -59,7 +60,12 @@ export function WholePage({ children }: { children: ReactNode }) {
 }
 
 /** Shows first-run setup, sign-in, or the app, depending on the session. */
-export default function AuthGate() {
+export default function AuthGate({ joining = false, carried = null }: {
+  /** Came to create an account, from the free check. */
+  joining?: boolean
+  /** Their answers from it, if they said to bring them. */
+  carried?: Carried | null
+}) {
   const [state, setState] = useState<State>({ phase: 'loading' })
   useStartAtTop(state.phase)
   const [attempt, setAttempt] = useState(0)
@@ -105,7 +111,8 @@ export default function AuthGate() {
         setResetByEmail(status.reset_by_email)
         if (status.setup_required) setState({ phase: 'setup' })
         else if (status.user) setState({ phase: 'signed-in', user: status.user })
-        else setState({ phase: 'login' })
+        else if (joining && status.signup_open) setState({ phase: 'signup' })
+        else setState({ phase: 'login', notice: joining ? 'This Security Hub isn’t open for new accounts. Ask whoever runs it for a link.' : undefined })
       })
       .catch((err) => {
         if (ignore) return
@@ -118,7 +125,7 @@ export default function AuthGate() {
     return () => {
       ignore = true
     }
-  }, [attempt])
+  }, [attempt, joining])
 
   // Any API call that comes back 401 means the session ended elsewhere.
   useEffect(() => {
@@ -242,10 +249,10 @@ export default function AuthGate() {
       )
 
     case 'setup':
-      return <SetupScreen emails={emails} onDone={joined} />
+      return <SetupScreen emails={emails} carried={carried} onDone={joined} />
 
     case 'signup':
-      return <SetupScreen emails={emails} mode="signup" onDone={joined} onSignIn={() => setState({ phase: 'login' })} />
+      return <SetupScreen emails={emails} mode="signup" carried={carried} onDone={joined} onSignIn={() => setState({ phase: 'login' })} />
 
     case 'login':
       return (
@@ -283,7 +290,7 @@ export default function AuthGate() {
 
       if (welcome) {
         return (
-          <WholePage><Welcome user={state.user} onDone={(start) => {
+          <WholePage><Welcome user={state.user} carried={carried} onDone={(start) => {
             setFirstDevice(start)
             setWelcome(false)
           }} /></WholePage>
