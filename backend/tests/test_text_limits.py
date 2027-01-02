@@ -39,6 +39,8 @@ STORED_IN = {
 STORED_ELSEWHERE = {
     ("SetupRequest", "profile"): models.WorkspaceSettings.profile,
     ("SignupRequest", "profile"): models.WorkspaceSettings.profile,
+    ("SetupRequest", "country"): models.WorkspaceSettings.country,
+    ("SignupRequest", "country"): models.WorkspaceSettings.country,
     ("DeviceReportUpload", "platform"): models.Device.platform,
     ("ChangeEmail", "new_email"): models.EmailCode.new_address,
     ("NetworkCheckIn", "checker_version"): models.NetworkMac.checker_version,
