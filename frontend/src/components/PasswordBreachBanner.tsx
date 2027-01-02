@@ -36,10 +36,10 @@ export default function PasswordBreachBanner({
   return (
     <div
       role="status"
-      className="flex flex-col gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-50 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-3 rounded-xl border border-warn-line bg-warn-soft p-4 text-sm text-ink sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="flex items-start gap-2">
-        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
+        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
         <span>
           Your password has appeared in data breaches, so it’s easy for attackers to guess. Please change it.
         </span>
@@ -48,7 +48,7 @@ export default function PasswordBreachBanner({
         <button
           type="button"
           onClick={onChangePassword}
-          className="rounded-lg border border-amber-300/50 px-4 py-2 font-medium text-amber-50 hover:bg-amber-500/10"
+          className="btn btn-quiet"
         >
           Change password
         </button>
@@ -58,7 +58,7 @@ export default function PasswordBreachBanner({
             setFound(false)
             void dismissPasswordWarning().catch(() => undefined)
           }}
-          className="rounded-lg px-4 py-2 font-medium text-amber-100 underline-offset-2 hover:underline"
+          className="rounded-lg px-4 py-2 font-medium text-ink underline-offset-2 hover:underline"
         >
           Not now
         </button>

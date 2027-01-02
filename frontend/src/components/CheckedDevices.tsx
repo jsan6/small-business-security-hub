@@ -58,25 +58,25 @@ export default function CheckedDevices({ listed, onOpen }: { listed: string[]; o
   if (loading.ready && shown.length === 0) return null
 
   return (
-    <section aria-labelledby="checked-heading" className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-      <h3 id="checked-heading" className="font-semibold text-white">Also checked by Security Hub</h3>
-      <p className="mt-1 text-xs text-slate-400">Computers and phones from Device checks that aren’t on the list above by the same name.</p>
+    <section aria-labelledby="checked-heading" className="card p-5">
+      <h3 id="checked-heading" className="font-semibold text-ink">Also checked by Security Hub</h3>
+      <p className="mt-1 text-xs text-quiet">Computers and phones from Device checks that aren’t on the list above by the same name.</p>
       <LoadError loading={loading} />
-      <ul className="mt-4 divide-y divide-slate-800">
+      <ul className="mt-4 divide-y divide-line">
         {shown.map((device) => {
           const Icon = device.phone ? Smartphone : Laptop
           return (
             <li key={device.key} className="flex items-center gap-3 py-3">
-              <Icon size={17} className="shrink-0 text-slate-400" aria-hidden="true" />
+              <Icon size={17} className="shrink-0 text-quiet" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="break-words text-sm font-medium text-slate-200">{device.name}</p>
-                <p className="text-xs text-slate-400">{device.kind} · {when(device.checked)}</p>
+                <p className="break-words text-sm font-medium text-ink">{device.name}</p>
+                <p className="text-xs text-quiet">{device.kind} · {when(device.checked)}</p>
               </div>
             </li>
           )
         })}
       </ul>
-      <button type="button" onClick={onOpen} className="mt-3 inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline">
+      <button type="button" onClick={onOpen} className="mt-3 inline-flex items-center gap-1 text-sm text-link hover:underline">
         Open Device checks <ArrowRight size={14} aria-hidden="true" />
       </button>
     </section>

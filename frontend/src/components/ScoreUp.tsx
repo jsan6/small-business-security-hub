@@ -23,20 +23,20 @@ export default function ScoreUp({ now, up, onOpen }: {
   }
 
   return (
-    <section aria-labelledby="score-up" className="mt-5 rounded-lg border border-slate-700 p-4">
-      <h3 id="score-up" className="text-sm font-semibold text-white">
+    <section aria-labelledby="score-up" className="mt-5 rounded-lg border border-line p-4">
+      <h3 id="score-up" className="text-sm font-semibold text-ink">
         {up.things.length === 0 ? 'Nothing here adds a point by itself' : `${up.things.length === 1 ? 'This' : 'These things'} would bring it from ${now} to ${up.score}`}
       </h3>
       {up.things.length === 0 ? (
-        <p className="mt-1 text-sm leading-6 text-slate-300">The score only knows what you told us and what your devices reported. Keep things updated, and answer again when something changes.</p>
+        <p className="mt-1 text-sm leading-6 text-body">The score only knows what you told us and what your devices reported. Keep things updated, and answer again when something changes.</p>
       ) : (
-        <ol className="mt-2 divide-y divide-slate-800">
+        <ol className="mt-2 divide-y divide-line">
           {up.things.map((thing, index) => (
             <li key={index}>
-              <button type="button" onClick={() => onOpen(thing.page)} className="flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm text-slate-200 hover:text-white">
+              <button type="button" onClick={() => onOpen(thing.page)} className="flex min-h-11 w-full items-center gap-3 py-2 text-left text-sm text-ink hover:text-ink">
                 <span className="min-w-0 flex-1 break-words">{words(thing)}</span>
-                <span className="shrink-0 font-semibold text-emerald-300">+{thing.gain}</span>
-                <ArrowRight size={15} className="shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="shrink-0 font-semibold text-good">+{thing.gain}</span>
+                <ArrowRight size={15} className="shrink-0 text-quiet" aria-hidden="true" />
               </button>
             </li>
           ))}

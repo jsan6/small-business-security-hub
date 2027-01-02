@@ -19,7 +19,7 @@ function MacChoice({ macs, value, onChange, label }: {
   if (macs.length < 2) return null
   return (
     <div className="mt-4">
-      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-200">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">{label}</label>
       <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={selectClass}>
         {macs.map((mac) => <option key={mac.device_id} value={mac.device_id}>{mac.name}</option>)}
       </select>
@@ -30,11 +30,11 @@ function MacChoice({ macs, value, onChange, label }: {
 /** The command to paste, once it's ready. */
 function Command({ answer }: { answer: { command?: InstallCommand; error?: string } | null }) {
   if (answer?.error) return <FormError message={answer.error} />
-  if (!answer?.command) return <p role="status" className="mt-2 text-sm text-slate-400">Preparing the command…</p>
+  if (!answer?.command) return <p role="status" className="mt-2 text-sm text-quiet">Preparing the command…</p>
   return (
-    <div className="mt-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
+    <div className="mt-2 rounded-lg border border-line bg-sunken p-3">
       <CopyButton text={answer.command.command} label="Copy command" />
-      <code className="mt-3 block max-h-32 overflow-y-auto break-all font-mono text-xs text-cyan-100" tabIndex={0} aria-label="The command">
+      <code className="mt-3 block max-h-32 overflow-y-auto break-all font-mono text-xs text-link" tabIndex={0} aria-label="The command">
         {answer.command.command}
       </code>
     </div>
@@ -66,20 +66,20 @@ export function TurnOnSteps({ mac }: { mac: NetworkMac | null }) {
   return (
     <>
       {insecure && (
-        <p role="alert" className="mt-4 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+        <p role="alert" className="mt-4 rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-ink">
           This page is open over http://, so the Mac will refuse to send anything here. Open Security Hub over
           https://, or on the Mac that runs it, first.
         </p>
       )}
-      <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm text-slate-200 marker:text-slate-400">
+      <ol className="mt-4 list-decimal space-y-4 pl-5 text-sm text-ink marker:text-quiet">
         <li>
-          On <strong className="text-white">{mac ? mac.name : 'your Mac'}</strong>, open Terminal. It’s in Applications,
+          On <strong className="text-ink">{mac ? mac.name : 'your Mac'}</strong>, open Terminal. It’s in Applications,
           then Utilities.
         </li>
         <li>
           Copy this command, paste it in Terminal, and press Return.
           <Command answer={answer?.for === deviceId ? answer : null} />
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-quiet">
             {mac
               ? 'It updates the checker if needed, keeps the pairing, and lets this Mac scan. It also sends the daily security report.'
               : 'It downloads the checker from this Security Hub, pairs your Mac, and lets it scan. It also sends a daily security report. The command works once, for 15 minutes.'}{' '}
@@ -87,12 +87,12 @@ export function TurnOnSteps({ mac }: { mac: NetworkMac | null }) {
           </p>
         </li>
         <li>
-          If your Mac asks whether <strong className="text-white">Python</strong> may find devices on your local network,
-          click <strong className="text-white">Allow</strong>. It may ask during the first scan instead. That’s the checker.
+          If your Mac asks whether <strong className="text-ink">Python</strong> may find devices on your local network,
+          click <strong className="text-ink">Allow</strong>. It may ask during the first scan instead. That’s the checker.
         </li>
         <li>Come back here. This page goes on by itself.</li>
       </ol>
-      <p role="status" className="mt-4 text-sm text-slate-400">Waiting for {mac ? mac.name : 'your Mac'}…</p>
+      <p role="status" className="mt-4 text-sm text-quiet">Waiting for {mac ? mac.name : 'your Mac'}…</p>
     </>
   )
 }
@@ -106,9 +106,9 @@ function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windo
 
   return (
     <section aria-labelledby="network-mac" className={card}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Step 1 of 3</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-quiet">Step 1 of 3</p>
       <h2 id="network-mac" className={`mt-1 ${heading}`}>{mac ? 'Let your Mac look around' : 'You need a Mac for this'}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
         A web page can’t see what’s on your network, but a small checker on your own Mac can. It only looks. It can’t
         get into your other devices, change them, or see what’s on them.
       </p>
@@ -123,7 +123,7 @@ function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windo
       ) : (
         <>
           {windows > 0 && (
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-body">
               Your Windows {windows === 1 ? 'PC' : 'PCs'} can’t do this yet. It’s planned.
             </p>
           )}
@@ -133,7 +133,7 @@ function GetMacReady({ macs, windows, onAddByHand }: { macs: NetworkMac[]; windo
             </button>
             <button type="button" onClick={onAddByHand} className={secondaryButton}>Add devices by hand</button>
           </div>
-          <p className="mt-3 text-sm text-slate-400">
+          <p className="mt-3 text-sm text-quiet">
             {named('No Mac? You can still list your devices by hand, and check phones on the Devices page.')}
           </p>
         </>
@@ -172,32 +172,32 @@ function Consent({ macs, onAgree, busy }: { macs: NetworkMac[]; onAgree: (device
 
   return (
     <section aria-labelledby="network-consent" className={card}>
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Step 2 of 3</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-quiet">Step 2 of 3</p>
       <h2 id="network-consent" tabIndex={-1} className={`mt-1 ${heading}`}>Is this your network?</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
-        <strong className="font-semibold text-white">{mac.name}</strong> is ready. Make sure it’s on {words.yours} right
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
+        <strong className="font-semibold text-ink">{mac.name}</strong> is ready. Make sure it’s on {words.yours} right
         now, because that’s the network it will remember.
       </p>
       <MacChoice macs={macs} value={mac.device_id} onChange={setChosen} label="Which Mac should scan?" />
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
-          <h3 className="text-sm font-semibold text-white">What a scan does</h3>
-          <ul className="mt-2 space-y-2 text-sm text-slate-300">
+        <div className="rounded-lg border border-line bg-sunken p-4">
+          <h3 className="text-sm font-semibold text-ink">What a scan does</h3>
+          <ul className="mt-2 space-y-2 text-sm text-body">
             {DOES.map((line) => (
               <li key={line} className="flex gap-2">
-                <Check size={16} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <Check size={16} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
                 {line}
               </li>
             ))}
           </ul>
         </div>
-        <div className="rounded-lg border border-slate-800 bg-slate-950/50 p-4">
-          <h3 className="text-sm font-semibold text-white">What it never does</h3>
-          <ul className="mt-2 space-y-2 text-sm text-slate-300">
+        <div className="rounded-lg border border-line bg-sunken p-4">
+          <h3 className="text-sm font-semibold text-ink">What it never does</h3>
+          <ul className="mt-2 space-y-2 text-sm text-body">
             {DOESNT.map((line) => (
               <li key={line} className="flex gap-2">
-                <Minus size={16} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+                <Minus size={16} className="mt-0.5 shrink-0 text-quiet" aria-hidden="true" />
                 {line}
               </li>
             ))}
@@ -205,12 +205,12 @@ function Consent({ macs, onAgree, busy }: { macs: NetworkMac[]; onAgree: (device
         </div>
       </div>
 
-      <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-300">
+      <p className="mt-4 max-w-2xl text-sm leading-6 text-body">
         After this, it scans again every 6 hours when the Mac is awake and there. The list shows the devices of everyone
         on this network, so tell {words.others}. Only owners of this workspace can see it, and you can turn it off at any time.
       </p>
 
-      <label className="mt-4 flex max-w-2xl items-start gap-3 text-sm text-slate-100">
+      <label className="mt-4 flex max-w-2xl items-start gap-3 text-sm text-ink">
         <input
           ref={boxRef}
           type="checkbox"
@@ -220,11 +220,11 @@ function Consent({ macs, onAgree, busy }: { macs: NetworkMac[]; onAgree: (device
             setError('')
           }}
           aria-describedby="network-consent-note"
-          className="mt-0.5 h-5 w-5 shrink-0 accent-cyan-500"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
         />
         <span>
           This network is mine, or I’m allowed to scan it.
-          <span id="network-consent-note" className="block text-slate-400">
+          <span id="network-consent-note" className="block text-quiet">
             Only scan a network you own or are allowed to scan. Your answer is kept in the audit log.
           </span>
         </span>

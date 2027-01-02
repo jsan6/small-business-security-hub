@@ -25,13 +25,13 @@ function PasswordHere({ user, onUserChange }: Props) {
   const [changed, setChanged] = useState(false)
   if (changed) {
     return (
-      <p role="status" className="text-emerald-200">
+      <p role="status" className="text-good">
         Password changed. You’ve been signed out everywhere else.
       </p>
     )
   }
   return (
-    <div className="rounded-xl border border-slate-700 bg-slate-900/70 p-5">
+    <div className="card p-5">
       <ChangePasswordForm
         user={user}
         onDone={(updated) => {
@@ -47,7 +47,7 @@ function TwoStepHere({ user, onUserChange }: Props) {
   // As it was when this opened: turning it on shows recovery codes, which have to stay on the page.
   const [wasOn] = useState(Boolean(user.two_step_enabled_at))
   return wasOn ? (
-    <p className="text-emerald-200">It’s on for your account.</p>
+    <p className="text-good">It’s on for your account.</p>
   ) : (
     <TwoStepSettings user={user} onUserChange={onUserChange} />
   )
@@ -65,9 +65,9 @@ function WhoWillKnow({ who, tell, onTell }: { who: WhoKnows; tell: boolean | nul
     return <p>{listed(who.names)} will see that you started this, when, and whether it’s finished, but not your answers.</p>
   }
   return (
-    <fieldset className="rounded-xl border border-slate-600 p-4">
-      <legend className="px-1 font-semibold text-white">Do you want {listed(who.names)} to know?</legend>
-      <p className="text-sm text-slate-300">They’d see that you started this, when, and whether it’s finished. Never your answers. You decide.</p>
+    <fieldset className="rounded-xl border border-line-strong p-4">
+      <legend className="px-1 font-semibold text-ink">Do you want {listed(who.names)} to know?</legend>
+      <p className="text-sm text-body">They’d see that you started this, when, and whether it’s finished. Never your answers. You decide.</p>
       <div className="mt-3 flex flex-wrap gap-x-6">
         {([[true, 'Yes, tell them'], [false, 'No, don’t tell anyone']] as const).map(([value, label]) => (
           <label key={label} className="flex min-h-11 cursor-pointer items-center gap-2">
@@ -85,19 +85,19 @@ function FromTheList({ accounts }: { accounts: OnlineAccount[] }) {
   const list = toLookAt(accounts)
   if (!list.length) return null
   return (
-    <div className="rounded-xl border border-slate-700 bg-slate-900/70 p-5">
-      <h2 className="font-semibold text-white">From your Online accounts</h2>
+    <div className="card p-5">
+      <h2 className="font-semibold text-ink">From your Online accounts</h2>
       <ul className="mt-2 list-disc space-y-1 pl-5 wrap-anywhere">
         {list.map((account) => (
-          <li key={account.id}>{account.name}{account.two_step === 'no' && <span className="text-amber-200"> (no two-step sign-in)</span>}</li>
+          <li key={account.id}>{account.name}{account.two_step === 'no' && <span className="text-warn"> (no two-step sign-in)</span>}</li>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-slate-300">Only what you listed yourself. There may be others.</p>
+      <p className="mt-2 text-sm text-body">Only what you listed yourself. There may be others.</p>
     </div>
   )
 }
 
-const LINK = 'min-h-11 text-left text-cyan-300 underline-offset-2 hover:underline disabled:opacity-60'
+const LINK = 'min-h-11 text-left text-link underline-offset-2 hover:underline disabled:opacity-60'
 
 function asProgress(saved: BadDayProgress | null): Progress | undefined {
   if (!saved?.answers) return undefined
@@ -256,12 +256,12 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
 
   if (!loading.ready) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 text-sm text-slate-200">
+      <div className="mx-auto max-w-2xl space-y-4 text-sm text-ink">
         <LoadError loading={loading} />
         {loading.error ? (
           <p>
             In a hurry?{' '}
-            <a href={BAD_DAY_PATH} className="text-cyan-300 underline underline-offset-2">
+            <a href={BAD_DAY_PATH} className="text-link underline underline-offset-2">
               Open the steps without saving
             </a>
           </p>
@@ -276,7 +276,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
   return (
     <div className="mx-auto max-w-2xl print:max-w-none">
       {saved?.unreadable && (
-        <p role="alert" className="mb-6 rounded-lg border border-amber-300/40 bg-amber-400/10 p-4 text-sm text-amber-100">
+        <p role="alert" className="mb-6 rounded-lg border border-warn-line bg-warn-soft p-4 text-sm text-ink">
           You started this before, but what you did can’t be read, because its data key isn’t here. You can start again below.
         </p>
       )}
@@ -295,9 +295,9 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
           }} />
       )}
 
-      <div className="mt-10 space-y-3 border-t border-slate-800 pt-4 text-sm leading-6 text-slate-300 print:hidden">
+      <div className="mt-10 space-y-3 border-t border-line pt-4 text-sm leading-6 text-body print:hidden">
         {saving.state === 'failed' ? (
-          <p role="alert" className="text-amber-100">
+          <p role="alert" className="text-ink">
             Your last step isn’t saved yet. You can go on.{' '}
             <button type="button" onClick={saving.again} className={LINK}>
               Save again
@@ -314,7 +314,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
         ) : (
           <p>What you choose is saved, so you can stop and carry on later. Only you can see your answers here.</p>
         )}
-        {error && <p role="alert" className="text-red-200">{error}</p>}
+        {error && <p role="alert" className="text-bad">{error}</p>}
         {saved && (
           <div className="flex flex-wrap gap-x-6">
             {saved.answers && !summary && (
@@ -325,7 +325,7 @@ export default function BadDayInside({ user, onUserChange, startWith }: Props & 
             {asking ? (
               <span className="flex flex-wrap items-center gap-x-4">
                 Delete your progress? This can’t be undone.
-                <button type="button" onClick={() => void forget()} className="min-h-11 font-semibold text-red-300 hover:underline">
+                <button type="button" onClick={() => void forget()} className="min-h-11 font-semibold text-bad hover:underline">
                   Yes, delete it
                 </button>
                 <button type="button" onClick={() => setAsking(false)} className={LINK}>

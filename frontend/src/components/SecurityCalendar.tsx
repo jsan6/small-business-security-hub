@@ -8,7 +8,7 @@ import { useLoading } from '../utils/useLoading'
 import { useWorkspace } from '../workspace'
 import LoadError from './LoadError'
 
-const quiet = 'min-h-11 rounded-lg border border-slate-600 px-4 py-2.5 font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
+const quiet = 'btn btn-quiet'
 type Say = ReturnType<typeof useWorkspace>['say']
 
 /** The names are the same as in the bell. */
@@ -22,7 +22,7 @@ const ITEMS: Record<CalendarKey, { title: string; often: string; how: (say: Say)
 function When({ item }: { item: CalendarItem }) {
   const due = item.next_on <= todayISO()
   return (
-    <p className={due ? 'font-medium text-amber-100' : 'text-slate-400'}>
+    <p className={due ? 'font-medium text-ink' : 'text-quiet'}>
       {due ? 'Ready when you are' : `Next: ${shortDate(item.next_on)}${item.next_on.slice(0, 4) === todayISO().slice(0, 4) ? '' : `, ${item.next_on.slice(0, 4)}`}`}
       {item.done_on && ` · Last done ${shortDate(item.done_on)}, ${item.done_on.slice(0, 4)}`}
     </p>
@@ -66,23 +66,23 @@ export default function SecurityCalendar() {
   }
 
   return (
-    <section aria-labelledby="calendar-heading" className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-6 text-slate-300 sm:p-6">
+    <section aria-labelledby="calendar-heading" className="space-y-4 card p-5 text-sm leading-6 text-body sm:p-6">
       <div>
-        <h2 id="calendar-heading" className="flex items-center gap-2 text-lg font-semibold text-white"><CalendarCheck size={18} className="text-cyan-300" aria-hidden="true" /> Security calendar</h2>
+        <h2 id="calendar-heading" className="flex items-center gap-2 text-lg font-semibold text-ink"><CalendarCheck size={18} className="text-link" aria-hidden="true" /> Security calendar</h2>
         <p className="mt-1 max-w-3xl">Four small things that are easy to forget. When one is due, the bell says so once, and so does the weekly email if you get it. Not now? Snooze it, or leave it: the bell stops by itself after a month.</p>
       </div>
       <LoadError loading={loading} />
-      {error && <p role="alert" className="text-red-200">{error}</p>}
-      <p role="status" className={said ? 'text-emerald-200' : 'sr-only'}>{said}</p>
+      {error && <p role="alert" className="text-bad">{error}</p>}
+      <p role="status" className={said ? 'text-good' : 'sr-only'}>{said}</p>
       {calendar && (calendar.on ? (
         <>
-          <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <ul className="divide-y divide-line rounded-lg border border-line">
             {calendar.items.map((item) => {
               const about = ITEMS[item.key]
               return (
                 <li key={item.key} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-4">
                   <div className="min-w-0 flex-1 basis-72">
-                    <h3 className="font-medium text-white">{about.title} <span className="font-normal text-slate-400">· {about.often}</span></h3>
+                    <h3 className="font-medium text-ink">{about.title} <span className="font-normal text-quiet">· {about.often}</span></h3>
                     <p>{about.how(say)}</p>
                     <When item={item} />
                   </div>
@@ -94,12 +94,12 @@ export default function SecurityCalendar() {
               )
             })}
           </ul>
-          <button type="button" disabled={busy} className="min-h-11 text-slate-400 hover:underline"
+          <button type="button" disabled={busy} className="min-h-11 text-quiet hover:underline"
             onClick={() => void change(async () => { await turnCalendarOff(); return { on: false, items: [] } }, 'The calendar is off.')}>Turn the calendar off</button>
         </>
       ) : (
         <>
-          <ul className="list-disc pl-5">{Object.values(ITEMS).map((item) => <li key={item.title}>{item.title} <span className="text-slate-400">({item.often.toLowerCase()})</span></li>)}</ul>
+          <ul className="list-disc pl-5">{Object.values(ITEMS).map((item) => <li key={item.title}>{item.title} <span className="text-quiet">({item.often.toLowerCase()})</span></li>)}</ul>
           <button type="button" disabled={busy} className={quiet} onClick={() => void change(turnCalendarOn, 'It’s on. The first reminder comes in about a week.')}>Turn the calendar on</button>
         </>
       ))}

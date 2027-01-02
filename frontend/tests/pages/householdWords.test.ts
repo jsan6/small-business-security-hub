@@ -78,7 +78,7 @@ test('nor while a page is still loading', async () => {
       await page.click(menu, 'aside')
       const words = await everything(page)
       assert.deepEqual(words.filter((line) => OFFICE_WORDS.test(line.replace(EVERYDAY, ''))), [], menu)
-      if (menu === 'Risks') assert.ok(words.includes('Loading your risks...'), 'it was looked at too late')
+      if (menu === 'Risks') assert.ok(words.includes('Loading your risks…'), 'it was looked at too late')
     }
   } finally {
     await page.close()

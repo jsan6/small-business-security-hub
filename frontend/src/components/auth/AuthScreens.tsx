@@ -38,26 +38,26 @@ export function AuthLayout({
   children: ReactNode
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#080d18] px-4 py-10 text-slate-200">
+    <div className="flex min-h-screen items-center justify-center bg-page px-4 py-10 text-ink">
       <main className="w-full max-w-md">
         <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-link">
             <Shield size={24} aria-hidden="true" />
           </div>
-          <p className="text-sm font-bold tracking-wide text-white">SECURITY HUB</p>
+          <p className="text-sm font-bold tracking-wide text-ink">SECURITY HUB</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-white">{title}</h1>
-          <div className="mt-2 text-sm leading-6 text-slate-300">{intro}</div>
+        <div className="rounded-2xl border border-line bg-card p-6 shadow-2xl sm:p-8">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+          <div className="mt-2 text-sm leading-6 text-body">{intro}</div>
           <div className="mt-6">{children}</div>
         </div>
         <p className="mt-6 text-center text-xs">
-          <a href={PRIVACY_PATH} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+          <a href={PRIVACY_PATH} className="text-quiet underline-offset-2 hover:text-ink hover:underline">
             Privacy
           </a>
-          <span aria-hidden="true" className="mx-2 text-slate-600">·</span>
-          <a href={HELP_PATH} className="text-slate-400 underline-offset-2 hover:text-slate-200 hover:underline">
+          <span aria-hidden="true" className="mx-2 text-quiet">·</span>
+          <a href={HELP_PATH} className="text-quiet underline-offset-2 hover:text-ink hover:underline">
             Help
           </a>
         </p>
@@ -72,7 +72,7 @@ export function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label:
       type="submit"
       disabled={busy}
       aria-disabled={busy}
-      className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+      className="btn btn-main w-full"
     >
       {busy ? busyLabel : label}
     </button>
@@ -158,8 +158,8 @@ export function SetupScreen({
         <FormError message={error} />
 
         <fieldset aria-describedby="profile-hint">
-          <legend className="mb-1 text-sm font-medium text-slate-200">Who is Security Hub for?</legend>
-          <p id="profile-hint" className="mb-3 text-sm text-slate-400">
+          <legend className="mb-1 text-sm font-medium text-ink">Who is Security Hub for?</legend>
+          <p id="profile-hint" className="mb-3 text-sm text-quiet">
             This picks your checklist and wording. You can change it later on the Account page.
           </p>
           <div className="grid gap-3">
@@ -169,7 +169,7 @@ export function SetupScreen({
                 <label
                   key={choice.value}
                   className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
-                    selected ? 'border-blue-500 bg-blue-500/10' : 'border-slate-600 hover:bg-slate-800/50'
+                    selected ? 'border-accent-line bg-accent-soft' : 'border-line-strong hover:bg-raised'
                   }`}
                 >
                   <input
@@ -180,11 +180,11 @@ export function SetupScreen({
                     required
                     aria-invalid={!!error && !profile}
                     onChange={() => setProfile(choice.value)}
-                    className="mt-1 h-4 w-4 shrink-0 accent-blue-500"
+                    className="mt-1 h-4 w-4 shrink-0 accent-accent"
                   />
                   <span>
-                    <span className="block text-sm font-medium text-white">{choice.title}</span>
-                    <span className="block text-sm text-slate-400">{choice.description}</span>
+                    <span className="block text-sm font-medium text-ink">{choice.title}</span>
+                    <span className="block text-sm text-quiet">{choice.description}</span>
                   </span>
                 </label>
               )
@@ -231,8 +231,8 @@ export function SetupScreen({
           onChange={(event) => setConfirm(event.target.value)}
         />
 
-        <details className="text-sm leading-6 text-slate-300">
-          <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">What if I forget this password?</summary>
+        <details className="text-sm leading-6 text-body">
+          <summary className="cursor-pointer font-medium text-link hover:underline">What if I forget this password?</summary>
           <p className="mt-2">
             We can email you a code to choose a new one, once you've confirmed your email address. If that doesn't
             work, ask whoever runs this Security Hub for help.
@@ -242,9 +242,9 @@ export function SetupScreen({
         <SubmitButton busy={busy} label="Create account" busyLabel="Creating account…" />
 
         {onSignIn && (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-quiet">
             Already have an account?{' '}
-            <button type="button" onClick={onSignIn} className="font-medium text-cyan-300 hover:underline">
+            <button type="button" onClick={onSignIn} className="font-medium text-link hover:underline">
               Sign in
             </button>
           </p>
@@ -354,7 +354,7 @@ export function LoginScreen({
 
           <SubmitButton busy={busy} label="Sign in" busyLabel="Checking…" />
 
-          <button type="button" onClick={startAgain} className="text-sm font-medium text-cyan-300 hover:underline">
+          <button type="button" onClick={startAgain} className="text-sm font-medium text-link hover:underline">
             Start again with a different account
           </button>
         </form>
@@ -366,7 +366,7 @@ export function LoginScreen({
     <AuthLayout title="Sign in" intro="Sign in to your Security Hub workspace.">
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         {notice && !error && (
-          <p role="status" className="rounded-lg border border-blue-400/30 bg-blue-500/10 p-3 text-sm text-blue-100">
+          <p role="status" className="rounded-lg border border-accent-line bg-accent-soft p-3 text-sm text-link">
             {notice}
           </p>
         )}
@@ -396,9 +396,9 @@ export function LoginScreen({
         <SubmitButton busy={busy} label="Sign in" busyLabel="Signing in…" />
 
         {onSignUp && (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-quiet">
             New to Security Hub?{' '}
-            <button type="button" onClick={onSignUp} className="font-medium text-cyan-300 hover:underline">
+            <button type="button" onClick={onSignUp} className="font-medium text-link hover:underline">
               Create an account
             </button>
           </p>
@@ -407,14 +407,14 @@ export function LoginScreen({
         <button
           type="button"
           onClick={() => onForgot(email.trim())}
-          className="text-sm font-medium text-cyan-300 underline-offset-2 hover:underline"
+          className="text-sm font-medium text-link underline-offset-2 hover:underline"
         >
           Forgot your password?
         </button>
 
-        <p className="border-t border-slate-700 pt-4 text-sm text-slate-300">
+        <p className="border-t border-line pt-4 text-sm text-body">
           Think you’ve been hacked?{' '}
-          <a href={BAD_DAY_PATH} className="font-medium text-cyan-300 underline-offset-2 hover:underline">
+          <a href={BAD_DAY_PATH} className="font-medium text-link underline-offset-2 hover:underline">
             Start here
           </a>
         </p>
@@ -543,7 +543,7 @@ export function ForcedPasswordChangeScreen({
       <button
         type="button"
         onClick={() => void handleSignOut()}
-        className="mt-4 w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+        className="mt-4 w-full rounded-lg px-5 py-2.5 text-sm font-medium text-body hover:bg-raised hover:text-ink"
       >
         Sign out instead
       </button>
@@ -605,7 +605,7 @@ function LinkProblem({
 }) {
   if (!refused && !loading.error) {
     return (
-      <div role="status" className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300">
+      <div role="status" className="flex min-h-screen items-center justify-center bg-page text-sm text-body">
         Checking your {link}…
       </div>
     )
@@ -620,7 +620,7 @@ function LinkProblem({
         <button
           type="button"
           onClick={onLeave}
-          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+          className="btn btn-main w-full"
         >
           Go to sign in
         </button>
@@ -692,7 +692,7 @@ export function InviteScreen({
         title="You're already signed in"
         intro={
           <>
-            This browser is signed in as <strong className="text-white">{signedInAs.email}</strong>. An invite
+            This browser is signed in as <strong className="text-ink">{signedInAs.email}</strong>. An invite
             link creates a new account, so sign out first if it's meant for you.
           </>
         }
@@ -701,14 +701,14 @@ export function InviteScreen({
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+            className="btn btn-main w-full"
           >
             Sign out and accept the invite
           </button>
           <button
             type="button"
             onClick={onLeave}
-            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-body hover:bg-raised hover:text-ink"
           >
             Go to Security Hub instead
           </button>
@@ -777,9 +777,9 @@ export function InviteScreen({
 
         <SubmitButton busy={busy} label="Create account and join" busyLabel="Joining…" />
 
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-quiet">
           Already have an account?{' '}
-          <button type="button" onClick={onLeave} className="font-medium text-cyan-300 hover:underline">
+          <button type="button" onClick={onLeave} className="font-medium text-link hover:underline">
             Sign in
           </button>
         </p>
@@ -826,7 +826,7 @@ export function UnsubscribeScreen({ token, onLeave }: { token: string; onLeave: 
         <button
           type="button"
           onClick={onLeave}
-          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+          className="btn btn-main w-full"
         >
           Go to Security Hub
         </button>
@@ -846,14 +846,14 @@ export function UnsubscribeScreen({ token, onLeave }: { token: string; onLeave: 
           onClick={() => void stop()}
           disabled={status === 'busy'}
           aria-disabled={status === 'busy'}
-          className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn btn-main w-full"
         >
           {status === 'busy' ? 'Turning off…' : 'Stop weekly emails'}
         </button>
         <button
           type="button"
           onClick={onLeave}
-          className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+          className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-body hover:bg-raised hover:text-ink"
         >
           Keep getting them
         </button>
@@ -902,7 +902,7 @@ export function SignupLinkScreen({
         title="You're already signed in"
         intro={
           <>
-            This browser is signed in as <strong className="text-white">{signedInAs.email}</strong>. A sign-up link
+            This browser is signed in as <strong className="text-ink">{signedInAs.email}</strong>. A sign-up link
             creates a new account, so sign out first if it's meant for you.
           </>
         }
@@ -911,14 +911,14 @@ export function SignupLinkScreen({
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="w-full rounded-lg bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700"
+            className="btn btn-main w-full"
           >
             Sign out and create an account
           </button>
           <button
             type="button"
             onClick={onLeave}
-            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="w-full rounded-lg px-5 py-2.5 text-sm font-medium text-body hover:bg-raised hover:text-ink"
           >
             Go to Security Hub instead
           </button>

@@ -52,7 +52,7 @@ export default function PasswordToDownload({ name, hint, button, failed, twoStep
         <button
           type="submit"
           disabled={busy || !password || (twoStep && !code.trim())}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          className="btn btn-main"
         >
           <Download size={16} aria-hidden="true" />
           {busy ? 'Downloading…' : button}
@@ -61,7 +61,7 @@ export default function PasswordToDownload({ name, hint, button, failed, twoStep
           type="button"
           onClick={onCancel}
           disabled={busy}
-          className="rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+          className="btn btn-quiet"
         >
           Cancel
         </button>

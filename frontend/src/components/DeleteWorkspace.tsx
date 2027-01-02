@@ -17,11 +17,9 @@ import {
 import { CodeField, FormError, PasswordField, TextField } from './auth/fields'
 import PasswordToDownload from './PasswordToDownload'
 
-const card = 'rounded-xl border border-red-500/30 bg-slate-900/70 p-5 sm:p-6'
-const dangerButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50'
-const secondaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800'
+const card = 'rounded-xl border border-bad-line bg-card p-5 sm:p-6'
+const dangerButton = 'btn btn-bad'
+const secondaryButton = 'btn btn-quiet'
 
 function DownloadButton({ label, twoStep, download }: {
   label: string
@@ -50,7 +48,7 @@ function DownloadButton({ label, twoStep, download }: {
           {label}
         </button>
       )}
-      <p role="status" className="mt-2 text-sm text-emerald-200 empty:hidden">{done && 'Downloaded.'}</p>
+      <p role="status" className="mt-2 text-sm text-good empty:hidden">{done && 'Downloaded.'}</p>
     </div>
   )
 }
@@ -96,8 +94,8 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
   return (
     <div className="mt-5 space-y-5">
       <div>
-        <h3 className="text-sm font-semibold text-white">This deletes, for good:</h3>
-        <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm text-slate-300 sm:grid-cols-2">
+        <h3 className="text-sm font-semibold text-ink">This deletes, for good:</h3>
+        <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm text-body sm:grid-cols-2">
           <li>
             People: {summary.members.length}, including you
           </li>
@@ -113,7 +111,7 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
       </div>
 
       {others > 0 && (
-        <div role="note" className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-sm leading-6 text-amber-50">
+        <div role="note" className="rounded-lg border border-warn-line bg-warn-soft p-4 text-sm leading-6 text-ink">
           <p className="flex items-center gap-2 font-semibold">
             <AlertTriangle size={16} aria-hidden="true" />
             {others === 1 ? 'Someone else uses this workspace' : `${others} other people use this workspace`}
@@ -135,15 +133,15 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
       )}
 
       {summary.you_are_admin && (
-        <p role="note" className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-sm leading-6 text-amber-50">
+        <p role="note" className="rounded-lg border border-warn-line bg-warn-soft p-4 text-sm leading-6 text-ink">
           You’re this server’s admin. Your admin access goes with your account, so someone will need to run{' '}
-          <code className="rounded bg-slate-950 px-1">python -m app.manage make-admin</code> for another account.
+          <code className="rounded bg-sunken px-1">python -m app.manage make-admin</code> for another account.
         </p>
       )}
 
-      <p className="text-sm leading-6 text-slate-400">
+      <p className="text-sm leading-6 text-quiet">
         Backups made before now still contain this workspace until they’re replaced.{' '}
-        <a href={PRIVACY_PATH} className="text-cyan-300 underline underline-offset-2">
+        <a href={PRIVACY_PATH} className="text-link underline underline-offset-2">
           How long that takes
         </a>
         . A record that a workspace was deleted, and when, is kept, with no names, emails or device details.
@@ -151,13 +149,13 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
 
       <div>
         <DownloadButton label="Download my data (JSON)" twoStep={twoStep} download={downloadWorkspaceData} />
-        <p className="mt-2 text-xs text-slate-400">
+        <p className="mt-2 text-xs text-quiet">
           Anyone who opens this file can read it, including check results that are stored encrypted here. Your two-step
           secret is left out.
         </p>
       </div>
 
-      <form onSubmit={submit} noValidate className="space-y-4 border-t border-slate-800 pt-5">
+      <form onSubmit={submit} noValidate className="space-y-4 border-t border-line pt-5">
         <TextField
           label={`Type the workspace name to confirm: ${summary.confirm_name}`}
           autoComplete="off"
@@ -201,11 +199,11 @@ function OwnerSection({ me, twoStep }: { me: string; twoStep: boolean }) {
 
   return (
     <section aria-labelledby="delete-workspace-heading" className={card}>
-      <h2 id="delete-workspace-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
-        <Trash2 size={19} className="text-red-300" aria-hidden="true" />
+      <h2 id="delete-workspace-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
+        <Trash2 size={19} className="text-bad" aria-hidden="true" />
         Delete workspace
       </h2>
-      <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-quiet">
         Deletes the workspace and everything in it, including every account. This can’t be undone.
       </p>
       <FormError message={error} />
@@ -245,22 +243,22 @@ function MemberSection({ twoStep }: { twoStep: boolean }) {
 
   return (
     <section aria-labelledby="leave-workspace-heading" className={card}>
-      <h2 id="leave-workspace-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
-        <LogOut size={19} className="text-red-300" aria-hidden="true" />
+      <h2 id="leave-workspace-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
+        <LogOut size={19} className="text-bad" aria-hidden="true" />
         Leave workspace
       </h2>
-      <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
+      <p className="mt-1 max-w-3xl text-sm leading-6 text-quiet">
         Deletes your account, your sign-in records, your feedback and your email settings. The workspace and its
         records stay, and its audit history still shows what you did, with your name. This can’t be undone.
       </p>
       <div className="mt-4">
         <DownloadButton label="Download my data (JSON)" twoStep={twoStep} download={downloadAccountData} />
-        <p className="mt-2 text-xs text-slate-400">
+        <p className="mt-2 text-xs text-quiet">
           Anyone who opens this file can read it. Your two-step
           secret is left out.
         </p>
       </div>
-      <form onSubmit={submit} noValidate className="mt-5 max-w-md space-y-4 border-t border-slate-800 pt-5">
+      <form onSubmit={submit} noValidate className="mt-5 max-w-md space-y-4 border-t border-line pt-5">
         <PasswordField
           label="Your password"
           autoComplete="current-password"

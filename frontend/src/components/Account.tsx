@@ -63,20 +63,20 @@ function TemporaryPasswordNotice({
 }) {
 
   return (
-    <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
+    <div role="status" className="rounded-lg border border-good-line bg-good-soft p-4 text-sm text-ink">
       <p>
         Share this temporary password with {name}. They'll choose their own
         password the first time they sign in. It won't be shown again.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <code className="rounded-md bg-slate-950 px-3 py-2 font-mono text-base tracking-wide text-white">
+        <code className="rounded-md bg-sunken px-3 py-2 font-mono text-base tracking-wide text-ink">
           {password}
         </code>
-        <CopyButton text={password} label="Copy" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10" />
+        <CopyButton text={password} label="Copy" className="btn btn-quiet btn-small" />
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-lg px-3 py-2 font-medium text-emerald-100 underline-offset-2 hover:underline"
+          className="rounded-lg px-3 py-2 font-medium text-ink underline-offset-2 hover:underline"
         >
           Done
         </button>
@@ -92,13 +92,13 @@ function TemporaryPasswordNotice({
 function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; onChange: (role: UserRole) => void }) {
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-medium text-slate-200">Role</legend>
+      <legend className="mb-2 text-sm font-medium text-ink">Role</legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {(['member', 'owner'] as UserRole[]).map((value) => (
           <label
             key={value}
             className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${
-              role === value ? 'border-blue-400 bg-blue-500/10' : 'border-slate-600'
+              role === value ? 'border-accent-line bg-accent-soft' : 'border-line-strong'
             }`}
           >
             <input
@@ -107,11 +107,11 @@ function RoleChoice({ name, role, onChange }: { name: string; role: UserRole; on
               value={value}
               checked={role === value}
               onChange={() => onChange(value)}
-              className="mt-1 accent-blue-500"
+              className="mt-1 accent-accent"
             />
             <span>
-              <span className="block text-sm font-medium text-white">{ROLE_LABELS[value]}</span>
-              <span className="block text-sm text-slate-400">
+              <span className="block text-sm font-medium text-ink">{ROLE_LABELS[value]}</span>
+              <span className="block text-sm text-quiet">
                 {value === 'member'
                   ? 'Sees and changes what you share, but not your network, other people’s accounts or backups.'
                   : 'Also manages people and their access.'}
@@ -129,21 +129,21 @@ function InviteLinkNotice({ invite, onDismiss }: { invite: Invite & { token: str
   const link = inviteLink(invite.token)
 
   return (
-    <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
+    <div role="status" className="rounded-lg border border-good-line bg-good-soft p-4 text-sm text-ink">
       <p>
         Send this link to {invite.label || 'the person you’re inviting'}, by text or chat. It works once,
         for 7 days, and makes them {invite.role === 'owner' ? 'an owner' : 'a member'}. It won't be shown
         again, so copy it now.
       </p>
-      <code className="mt-3 block break-all rounded-md bg-slate-950 px-3 py-2 font-mono text-sm text-white">
+      <code className="mt-3 block break-all rounded-md bg-sunken px-3 py-2 font-mono text-sm text-ink">
         {link}
       </code>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <CopyButton text={link} label="Copy link" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10" />
+        <CopyButton text={link} label="Copy link" className="btn btn-quiet btn-small" />
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-lg px-3 py-2 font-medium text-emerald-100 underline-offset-2 hover:underline"
+          className="rounded-lg px-3 py-2 font-medium text-ink underline-offset-2 hover:underline"
         >
           Done
         </button>
@@ -183,13 +183,13 @@ function InviteForm({
       onSubmit={handleSubmit}
       noValidate
       aria-labelledby="invite-heading"
-      className="space-y-5 rounded-xl border border-slate-700 bg-slate-950/40 p-5"
+      className="space-y-5 rounded-xl border border-line bg-sunken p-5"
     >
       <div>
-        <h3 id="invite-heading" className="font-semibold text-white">
+        <h3 id="invite-heading" className="font-semibold text-ink">
           Invite someone with a link
         </h3>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-quiet">
           They open the link, choose their own password and join. No password passes between you.
         </p>
       </div>
@@ -212,14 +212,14 @@ function InviteForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-600 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+          className="btn btn-quiet"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          className="btn btn-main"
         >
           {busy ? 'Creating…' : 'Create invite link'}
         </button>
@@ -272,9 +272,9 @@ function AddPersonForm({
       onSubmit={handleSubmit}
       noValidate
       aria-labelledby="add-person-heading"
-      className="space-y-5 rounded-xl border border-slate-700 bg-slate-950/40 p-5"
+      className="space-y-5 rounded-xl border border-line bg-sunken p-5"
     >
-      <h3 id="add-person-heading" className="font-semibold text-white">
+      <h3 id="add-person-heading" className="font-semibold text-ink">
         Add a person
       </h3>
 
@@ -309,7 +309,7 @@ function AddPersonForm({
           required
           autoComplete="off"
           spellCheck={false}
-          className="w-full rounded-lg border border-slate-600 bg-slate-950 px-4 py-3 font-mono text-base text-white outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-400/40"
+          className="w-full field px-4 py-3 font-mono text-base text-ink outline-none focus:border-accent-line focus:ring-2 focus:ring-accent-line"
           hint="They'll be asked to replace it the first time they sign in."
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -317,7 +317,7 @@ function AddPersonForm({
         <button
           type="button"
           onClick={() => setPassword(generateTemporaryPassword())}
-          className="mt-2 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-blue-300 hover:bg-slate-800"
+          className="mt-2 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-link hover:bg-raised"
         >
           <RefreshCw size={14} aria-hidden="true" />
           Generate a new one
@@ -328,14 +328,14 @@ function AddPersonForm({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-600 px-5 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+          className="btn btn-quiet"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={busy}
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          className="btn btn-main"
         >
           {busy ? 'Adding…' : 'Add person'}
         </button>
@@ -374,10 +374,10 @@ function NameForm({ name, label, onSave, onCancel }: {
       <TextField label={label} maxLength={120} autoComplete="off" autoFocus value={value}
         onChange={(event) => setValue(event.target.value)} />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+        <button type="submit" disabled={busy} className="btn btn-main">
           {busy ? 'Saving…' : 'Save name'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">
+        <button type="button" onClick={onCancel} className="btn btn-quiet">
           Cancel
         </button>
       </div>
@@ -408,8 +408,8 @@ function TurnOffTwoStepForm({ user, onDone, onCancel }: {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-lg border border-amber-400/30 bg-amber-500/10 p-4" noValidate>
-      <p className="text-sm leading-6 text-amber-50">
+    <form onSubmit={submit} className="space-y-4 rounded-lg border border-warn-line bg-warn-soft p-4" noValidate>
+      <p className="text-sm leading-6 text-ink">
         <strong>Turn off two-step sign-in for {user.name}?</strong> Do this only if they’ve lost their phone and their
         recovery codes. They’ll be signed out, and can sign in with their password and turn it on again.
       </p>
@@ -423,10 +423,10 @@ function TurnOffTwoStepForm({ user, onDone, onCancel }: {
         onChange={(event) => setCode(event.target.value)}
       />
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy || !code.trim()} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">
+        <button type="submit" disabled={busy || !code.trim()} className="btn btn-bad">
           {busy ? 'Checking…' : 'Turn off two-step'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800">
+        <button type="button" onClick={onCancel} className="btn btn-quiet">
           Cancel
         </button>
       </div>
@@ -556,14 +556,14 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
   }
 
   return (
-    <section aria-labelledby="people-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+    <section aria-labelledby="people-heading" className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 id="people-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+          <h2 id="people-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
             <Users size={19} aria-hidden="true" />
             People
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-quiet">
             Everyone here can see and change what you share: {say('the inventory, assessments, risks and remediation', 'things you own, the checklist, risks and to-dos')}.
             Online accounts are different: each person sees their own, and owners see all of them. Only owners can manage people.
           </p>
@@ -574,7 +574,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             <button
               type="button"
               onClick={startInvite}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover"
             >
               <Link2 size={16} aria-hidden="true" />
               Invite with a link
@@ -586,7 +586,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                 setNewInvite(null)
                 setAdding(true)
               }}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800"
+              className="inline-flex items-center gap-2 rounded-lg border border-line-strong px-4 py-2.5 text-sm font-medium text-ink hover:bg-raised"
             >
               <UserPlus size={16} aria-hidden="true" />
               Add with a temporary password
@@ -623,13 +623,13 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
 
         {invites.length > 0 && (
           <div>
-            <h3 className="text-sm font-semibold text-white">Open invites</h3>
-            <ul className="mt-2 divide-y divide-slate-800 rounded-lg border border-slate-800">
+            <h3 className="text-sm font-semibold text-ink">Open invites</h3>
+            <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
               {invites.map((invite) => (
                 <li key={invite.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-white">{invite.label || `Invite for ${invite.role === 'owner' ? 'an owner' : 'a member'}`}</p>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="font-medium text-ink">{invite.label || `Invite for ${invite.role === 'owner' ? 'an owner' : 'a member'}`}</p>
+                    <p className="mt-1 text-xs text-quiet">
                       {ROLE_LABELS[invite.role]}
                       {invite.created_by ? ` · from ${invite.created_by}` : ''} · works until{' '}
                       {formatDateTime(invite.expires_at)}
@@ -639,7 +639,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                     type="button"
                     onClick={() => revokeInvite(invite)}
                     aria-label={`Cancel the invite${invite.label ? ` for ${invite.label}` : ''}`}
-                    className="self-start rounded-lg px-3 py-2 text-sm text-red-300 hover:bg-red-500/10 sm:self-auto"
+                    className="self-start rounded-lg px-3 py-2 text-sm text-bad hover:bg-bad-soft sm:self-auto"
                   >
                     Cancel invite
                   </button>
@@ -661,9 +661,9 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
         )}
 
         {!loading.ready ? (
-          !loading.error && <p role="status" className="text-sm text-slate-400">Loading people…</p>
+          !loading.error && <p role="status" className="text-sm text-quiet">Loading people…</p>
         ) : (
-          <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <ul className="divide-y divide-line rounded-lg border border-line">
             {users.map((listed) => {
               const isMe = listed.id === currentUser.id
               // Your own name can also be changed further up the page.
@@ -673,15 +673,15 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                 <li key={user.id} className="space-y-4 p-4">
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-white">
+                    <p className="font-medium text-ink">
                       {user.name}
-                      {isMe && <span className="ml-2 text-sm font-normal text-slate-400">(you)</span>}
+                      {isMe && <span className="ml-2 text-sm font-normal text-quiet">(you)</span>}
                     </p>
-                    <p className="break-all text-sm text-slate-300">{user.email}</p>
+                    <p className="break-all text-sm text-body">{user.email}</p>
                     {user.email_unconfirmed && (
-                      <p className="text-xs text-amber-200">Not confirmed yet: {isMe ? 'you can do that higher on this page' : 'we don’t know that this address is really theirs'}.</p>
+                      <p className="text-xs text-warn">Not confirmed yet: {isMe ? 'you can do that higher on this page' : 'we don’t know that this address is really theirs'}.</p>
                     )}
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-1 text-xs text-quiet">
                       {!user.is_active
                         ? 'Deactivated'
                         : user.must_change_password
@@ -689,7 +689,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           : `Last sign-in: ${formatDateTime(user.last_login_at)}`}
                       {' · '}
                       {user.two_step_enabled_at ? (
-                        <span className="text-emerald-300">Two-step on</span>
+                        <span className="text-good">Two-step on</span>
                       ) : (
                         <span>Two-step off</span>
                       )}
@@ -705,7 +705,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                       value={user.role}
                       disabled={isMe}
                       onChange={(event) => changeRole(user, event.target.value as UserRole)}
-                      className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 disabled:opacity-60"
+                      className="field px-3 py-2 text-sm text-ink disabled:opacity-60"
                     >
                       <option value="member">Member</option>
                       <option value="owner">Owner</option>
@@ -715,7 +715,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                       type="button"
                       onClick={() => setOpen({ id: user.id, form: 'name' })}
                       aria-label={`Change the name of ${user.name}`}
-                      className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                      className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
                     >
                       Rename
                     </button>
@@ -726,7 +726,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => resetPassword(user)}
                           aria-label={`Reset password for ${user.name}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
                         >
                           <KeyRound size={14} aria-hidden="true" />
                           Reset password
@@ -736,7 +736,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                             type="button"
                             onClick={() => turnOffTwoStep(user)}
                             aria-label={`Turn off two-step sign-in for ${user.name}`}
-                            className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
                           >
                             Turn off two-step
                           </button>
@@ -745,7 +745,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => toggleActive(user)}
                           aria-label={`${user.is_active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
-                          className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800"
+                          className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
                         >
                           {user.is_active ? 'Deactivate' : 'Reactivate'}
                         </button>
@@ -753,7 +753,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => remove(user)}
                           aria-label={`Remove ${user.name}`}
-                          className="rounded-lg px-3 py-2 text-sm text-red-300 hover:bg-red-500/10"
+                          className="rounded-lg px-3 py-2 text-sm text-bad hover:bg-bad-soft"
                         >
                           Remove
                         </button>
@@ -814,20 +814,20 @@ export default function Account({
   const [naming, setNaming] = useState(false)
 
   return (
-    <div className="space-y-8 text-slate-100">
+    <div className="space-y-8 text-ink">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-white">Account</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+        <h1 className="text-3xl font-semibold tracking-tight text-ink">Account</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
           Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.
         </p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-        <section aria-labelledby="profile-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-          <h2 id="profile-heading" className="text-lg font-semibold text-white">Your account</h2>
+        <section aria-labelledby="profile-heading" className="card p-5 sm:p-6">
+          <h2 id="profile-heading" className="text-lg font-semibold text-ink">Your account</h2>
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
-            <dt className="text-slate-400">Name</dt>
-            <dd className="text-white">
+            <dt className="text-quiet">Name</dt>
+            <dd className="text-ink">
               {naming ? (
                 <NameForm
                   name={user.name}
@@ -841,29 +841,29 @@ export default function Account({
               ) : (
                 <>
                   {user.name}{' '}
-                  <button type="button" onClick={() => setNaming(true)} aria-label="Change your name" className="ml-2 text-cyan-300 hover:underline">
+                  <button type="button" onClick={() => setNaming(true)} aria-label="Change your name" className="ml-2 text-link hover:underline">
                     Change
                   </button>
                 </>
               )}
             </dd>
-            <dt className="text-slate-400">Email</dt>
-            <dd className="break-all text-white">{user.email}</dd>
-            <dt className="text-slate-400">Role</dt>
-            <dd className="text-white">{ROLE_LABELS[user.role]}</dd>
-            <dt className="text-slate-400">Last sign-in</dt>
-            <dd className="text-white">{formatDateTime(user.last_login_at)}</dd>
+            <dt className="text-quiet">Email</dt>
+            <dd className="break-all text-ink">{user.email}</dd>
+            <dt className="text-quiet">Role</dt>
+            <dd className="text-ink">{ROLE_LABELS[user.role]}</dd>
+            <dt className="text-quiet">Last sign-in</dt>
+            <dd className="text-ink">{formatDateTime(user.last_login_at)}</dd>
           </dl>
         </section>
 
-        <section aria-labelledby="password-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-          <h2 id="password-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-white">Change password</h2>
-          <p className="mt-1 text-sm text-slate-400">
+        <section aria-labelledby="password-heading" className="card p-5 sm:p-6">
+          <h2 id="password-heading" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-ink">Change password</h2>
+          <p className="mt-1 text-sm text-quiet">
             Changing your password signs you out on other devices.
           </p>
           <div className="mt-5 space-y-4">
             {passwordChanged && (
-              <p role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+              <p role="status" className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink">
                 Password changed. You've been signed out everywhere else.
               </p>
             )}

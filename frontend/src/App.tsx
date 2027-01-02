@@ -64,6 +64,7 @@ import ReminderBell from './components/ReminderBell'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Say, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
+import { LoadingState } from './components/States'
 import {
   Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Guides, Network, OnlineAccounts, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
@@ -140,13 +141,13 @@ function assetStatuses(say: Say): { value: AssetPayload['status']; label: string
 
 function CriticalityBadge({ value }: { value: string }) {
   const styles: Record<string, string> = {
-    high: 'bg-red-500/10 text-red-400',
-    medium: 'bg-amber-500/10 text-amber-400',
-    low: 'bg-emerald-500/10 text-emerald-400',
+    high: 'bg-bad-soft text-bad',
+    medium: 'bg-warn-soft text-warn',
+    low: 'bg-good-soft text-good',
   }
 
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
+    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-raised-strong text-body'}`}>
       {value.charAt(0).toUpperCase() + value.slice(1)}
     </span>
   )
@@ -155,15 +156,15 @@ function CriticalityBadge({ value }: { value: string }) {
 function StatusBadge({ value }: { value: string }) {
   const { say } = useWorkspace()
   const styles: Record<string, string> = {
-    active: 'bg-emerald-500/10 text-emerald-400',
-    inactive: 'bg-slate-700 text-slate-300',
-    maintenance: 'bg-amber-500/10 text-amber-400',
-    retired: 'bg-slate-700 text-slate-400',
-    lost: 'bg-red-500/10 text-red-400',
+    active: 'bg-good-soft text-good',
+    inactive: 'bg-raised-strong text-body',
+    maintenance: 'bg-warn-soft text-warn',
+    retired: 'bg-raised-strong text-quiet',
+    lost: 'bg-bad-soft text-bad',
   }
 
   return (
-    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-slate-700 text-slate-300'}`}>
+    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-raised-strong text-body'}`}>
       {assetStatuses(say).find((one) => one.value === value)?.label ?? value}
     </span>
   )
@@ -185,7 +186,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
   return (
     <div className="@container relative overflow-x-auto">
       <table className="@max-2xl:stacked-table w-full text-left text-sm">
-        <thead className="bg-slate-900/60 text-xs text-slate-400">
+        <thead className="bg-card text-xs text-quiet">
           <tr>
             <th className="px-5 py-4 font-medium">{say('Asset', 'Name')}</th>
             <th className="px-5 py-4 font-medium">Type</th>
@@ -195,24 +196,24 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
             <th className="px-5 py-4 text-right font-medium">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800">
+        <tbody className="divide-y divide-line">
           {assets.map((asset) => (
-            <tr key={asset.id} className="transition hover:bg-slate-800/30">
+            <tr key={asset.id} className="transition hover:bg-raised">
               <td className="px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-slate-800 p-2 text-slate-400">
+                  <div className="rounded-lg bg-raised p-2 text-quiet">
                     <Monitor size={17} />
                   </div>
                   <div>
-                    <p className="font-medium text-slate-200">{asset.name}</p>
-                    <p className="text-xs text-slate-400">
+                    <p className="font-medium text-ink">{asset.name}</p>
+                    <p className="text-xs text-quiet">
                       {asset.owner || 'No assigned owner'}
                     </p>
                   </div>
                 </div>
               </td>
-              <td data-label="Type" className="px-5 py-4 text-slate-400">{asset.asset_type}</td>
-              <td data-label="Manufacturer / Model" className="px-5 py-4 text-slate-400">
+              <td data-label="Type" className="px-5 py-4 text-quiet">{asset.asset_type}</td>
+              <td data-label="Manufacturer / Model" className="px-5 py-4 text-quiet">
                 {asset.manufacturer || '—'}
                 {asset.model ? ` / ${asset.model}` : ''}
               </td>
@@ -228,7 +229,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
                     onClick={() => onEdit(asset)}
                     title={say('Edit asset', 'Edit')}
                     aria-label={`Edit ${asset.name}`}
-                    className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-cyan-500/50 hover:text-cyan-400"
+                    className="rounded-lg border border-line p-2 text-quiet hover:border-accent-line hover:text-link"
                   >
                     <Pencil size={15} />
                   </button>
@@ -236,7 +237,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
                     onClick={() => onDelete(asset)}
                     title={say('Delete asset', 'Delete')}
                     aria-label={`Delete ${asset.name}`}
-                    className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-red-500/50 hover:text-red-400"
+                    className="rounded-lg border border-line p-2 text-quiet hover:border-bad-line hover:text-bad"
                   >
                     <Trash2 size={15} />
                   </button>
@@ -247,11 +248,11 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
 
           {assets.length === 0 && (
             <tr>
-              <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
+              <td colSpan={6} className="px-5 py-12 text-center text-quiet">
                 {onAddFirst ? (
                   <>
                     Nothing here yet.{' '}
-                    <button type="button" onClick={onAddFirst} className="font-semibold text-cyan-300 hover:underline">
+                    <button type="button" onClick={onAddFirst} className="font-semibold text-link hover:underline">
                       Add your first device
                     </button>
                   </>
@@ -624,14 +625,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
   return (
     <WorkspaceContext.Provider value={workspace}>
-    <div className="min-h-screen bg-[#080d18] text-slate-200 print:min-h-0 print:bg-white">
+    <div className="min-h-screen bg-page text-ink print:min-h-0 print:bg-paper">
       <a
         href="#main"
         onClick={(event) => {
           event.preventDefault()
           mainRef.current?.focus()
         }}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-cyan-400 focus:px-4 focus:py-3 focus:font-semibold focus:text-slate-950"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-3 focus:font-semibold focus:text-on-accent"
       >
         Skip to the page
       </a>
@@ -639,25 +640,25 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0b1220] transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 print:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-line bg-card transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 print:hidden ${
             mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
           inert={menuAway}
         >
-          <div className="flex h-20 shrink-0 items-center gap-3 border-b border-slate-800 px-6">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+          <div className="flex h-20 shrink-0 items-center gap-3 border-b border-line px-6">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-link">
               <Shield size={23} />
             </div>
             <div>
-              <p className="text-sm font-bold tracking-wide text-white">SECURITY HUB</p>
-              <p className="text-xs text-slate-400">{savedWorkspace && wording.tagline}</p>
+              <p className="text-sm font-bold tracking-wide text-ink">SECURITY HUB</p>
+              <p className="text-xs text-quiet">{savedWorkspace && wording.tagline}</p>
             </div>
             <button
               type="button"
               ref={closeMenuButton}
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close menu"
-              className="-m-2 ml-auto p-2 text-slate-400 lg:hidden"
+              className="-m-2 ml-auto p-2 text-quiet lg:hidden"
             >
               <X size={20} aria-hidden="true" />
             </button>
@@ -673,7 +674,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   return (
                     <div key={group ?? 'first'} role={group && 'group'} aria-labelledby={id}>
                       {group && (
-                        <p id={id} className="mb-1 px-3 text-xs font-bold uppercase tracking-[0.14em] text-slate-400">{group}</p>
+                        <p id={id} className="mb-1 px-3 text-xs font-bold uppercase tracking-[0.14em] text-quiet">{group}</p>
                       )}
                       <div className="space-y-1">
                         {items.map((item) => {
@@ -690,13 +691,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                               }}
                               className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
                                 active
-                                  ? 'bg-cyan-500/10 font-semibold text-cyan-400'
-                                  : 'text-slate-400 hover:bg-slate-800/70 hover:text-white'
+                                  ? 'bg-accent-soft font-semibold text-link'
+                                  : 'text-quiet hover:bg-raised hover:text-ink'
                               }`}
                             >
                               <Icon size={18} aria-hidden="true" />
                               {pageName(item.label, workspace.profile)}
-                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-cyan-400" />}
+                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />}
                             </button>
                           )
                         })}
@@ -708,7 +709,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           </div>
 
           {/* Always in sight, however long the page or the list above. */}
-          <div className="mt-auto shrink-0 border-t border-slate-800 p-4">
+          <div className="mt-auto shrink-0 border-t border-line p-4">
             <button
               type="button"
               aria-current={activePage === BAD_DAY ? 'page' : undefined}
@@ -716,7 +717,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 openBadDay()
                 setMobileMenuOpen(false)
               }}
-              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-3 py-3 text-left text-sm font-medium text-slate-100 hover:bg-slate-800"
+              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-line-strong px-3 py-3 text-left text-sm font-medium text-ink hover:bg-raised"
             >
               <LifeBuoy size={18} aria-hidden="true" />
               {BAD_DAY}
@@ -725,7 +726,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               href={`${HELP_PATH}#${HELP_FOR[activePage] ?? 'start'}`}
               target="_blank"
               rel="noopener"
-              className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-400 hover:bg-slate-800/70 hover:text-white"
+              className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-quiet hover:bg-raised hover:text-ink"
             >
               <CircleHelp size={18} aria-hidden="true" />
               Help with this page<span className="sr-only"> (opens a new tab)</span>
@@ -733,13 +734,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <div className="mt-3 flex items-center gap-3 px-2">
               <div
                 aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-700 text-sm font-bold text-white"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised-strong text-sm font-bold text-ink"
               >
                 {initials(user.name)}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-white">{user.name}</p>
-                <p className="text-xs text-slate-400">
+                <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+                <p className="text-xs text-quiet">
                   {user.role === 'owner' ? 'Owner' : 'Member'}
                 </p>
               </div>
@@ -748,7 +749,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 onClick={() => void handleSignOut()}
                 title="Sign out"
                 aria-label="Sign out"
-                className="ml-auto rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="ml-auto rounded-lg p-2 text-quiet hover:bg-raised hover:text-ink"
               >
                 <LogOut size={17} aria-hidden="true" />
               </button>
@@ -758,27 +759,27 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Main content */}
         <main id="main" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-800 bg-[#080d18]/95 px-5 backdrop-blur md:px-8 print:hidden">
+          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-line bg-page/95 px-5 backdrop-blur md:px-8 print:hidden">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open menu"
-                className="-m-2 p-2 text-slate-400 lg:hidden"
+                className="-m-2 p-2 text-quiet lg:hidden"
               >
                 <Menu size={22} aria-hidden="true" />
               </button>
               <div>
                 {/* A phone has no room for both, and the title says it. */}
-                <p className="hidden text-xs text-slate-400 sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
-                <PageTitle className="text-lg font-semibold text-white">{pageName(activePage, workspace.profile)}</PageTitle>
+                <p className="hidden text-xs text-quiet sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
+                <PageTitle className="text-lg font-semibold text-ink">{pageName(activePage, workspace.profile)}</PageTitle>
               </div>
             </div>
             <div className="flex items-center gap-3">
               <SendFeedback page={activePage} />
               <button
                 onClick={loadData}
-                className="flex size-11 items-center justify-center rounded-lg border border-slate-700 lg:size-9 text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="flex size-11 items-center justify-center rounded-lg border border-line lg:size-9 text-quiet hover:bg-raised hover:text-ink"
                 title="Refresh data"
                 aria-label="Refresh data"
               >
@@ -791,11 +792,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               />
               {savedWorkspace && <div className="hidden items-center gap-2 sm:flex">
                 {workspace.profile === 'personal' ? (
-                  <Home size={17} className="text-slate-400" aria-hidden="true" />
+                  <Home size={17} className="text-quiet" aria-hidden="true" />
                 ) : (
-                  <Building2 size={17} className="text-slate-400" aria-hidden="true" />
+                  <Building2 size={17} className="text-quiet" aria-hidden="true" />
                 )}
-                <span className="text-sm text-slate-300">{workspaceName}</span>
+                <span className="text-sm text-body">{workspaceName}</span>
               </div>}
             </div>
           </header>
@@ -805,13 +806,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <PasswordBreachBanner user={user} onChangePassword={openPasswordForm} />
 
             {error && !modalOpen && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+              <div className="rounded-xl border border-bad-line bg-bad-soft p-4 text-sm text-bad">
                 {error}
               </div>
             )}
 
             {success && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
+              <div className="rounded-xl border border-good-line bg-good-soft p-4 text-sm text-good">
                 {success}
                 {justAdded && (
                   <button type="button" onClick={() => setSettingUp(justAdded)} className="ml-3 font-medium underline">Is it new? Set it up safely</button>
@@ -825,7 +826,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {!savedWorkspace && (
               workspaceLoading.error
                 ? <LoadError loading={workspaceLoading} />
-                : <p role="status" className="py-16 text-center text-sm text-slate-400">Loading…</p>
+                : <LoadingState>Loading…</LoadingState>
             )}
 
             {/* The pages: only once we know who this is for, since that picks the checklist and wording. */}
@@ -839,17 +840,17 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <button
                   type="button"
                   onClick={() => openBadDay()}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-600 px-4 py-3 text-left text-sm font-medium text-slate-100 lg:hidden"
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-line-strong px-4 py-3 text-left text-sm font-medium text-ink lg:hidden"
                 >
                   <LifeBuoy size={18} aria-hidden="true" />
                   {BAD_DAY}
                 </button>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-white md:text-3xl">
+                    <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">
                       Security Overview
                     </h1>
-                    <p className="mt-2 text-sm text-slate-400">
+                    <p className="mt-2 text-sm text-quiet">
                       {wording.overviewIntro}
                     </p>
                   </div>
@@ -859,7 +860,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         setActivePage('Asset Inventory')
                         openNewAsset()
                       }}
-                      className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                      className="btn btn-main"
                     >
                       <Plus size={17} /> {say('Add Asset', 'Add something')}
                     </button>
@@ -868,7 +869,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
                 <LoadError loading={loading} onRetry={loadData} />
                 {!loading.ready && !loading.error && (
-                  <p role="status" className="py-16 text-center text-sm text-slate-400">Loading security dashboard…</p>
+                  <LoadingState>Loading security dashboard…</LoadingState>
                 )}
 
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
@@ -896,29 +897,29 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   {stats.map((stat) => {
                     const Icon = stat.icon
                     return (
-                      <div key={stat.label} className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+                      <div key={stat.label} className="card p-5">
                         <div className="flex items-center justify-between">
-                          <p className="text-sm text-slate-400">{stat.label}</p>
-                          <div className="rounded-lg bg-cyan-500/10 p-2 text-cyan-400">
+                          <p className="text-sm text-quiet">{stat.label}</p>
+                          <div className="rounded-lg bg-accent-soft p-2 text-link">
                             <Icon size={19} />
                           </div>
                         </div>
-                        <p className="mt-5 text-3xl font-bold text-white">{stat.value}</p>
-                        <p className="mt-2 text-xs text-slate-400">{stat.detail}</p>
+                        <p className="mt-5 text-3xl font-bold text-ink">{stat.value}</p>
+                        <p className="mt-2 text-xs text-quiet">{stat.detail}</p>
                       </div>
                     )
                   })}
                 </section>
 
-                <section className="rounded-xl border border-slate-800 bg-[#0d1524]">
-                  <div className="flex items-center justify-between border-b border-slate-800 p-5">
+                <section className="card">
+                  <div className="flex items-center justify-between border-b border-line p-5">
                     <div>
-                      <h2 className="font-semibold text-white">{say('Asset Inventory', 'Things you own')}</h2>
-                      <p className="mt-1 text-xs text-slate-400">{say('Recently registered assets', 'Added most recently')}</p>
+                      <h2 className="font-semibold text-ink">{say('Asset Inventory', 'Things you own')}</h2>
+                      <p className="mt-1 text-xs text-quiet">{say('Recently registered assets', 'Added most recently')}</p>
                     </div>
                     <button
                       onClick={() => setActivePage('Asset Inventory')}
-                      className="flex items-center gap-1 text-xs text-cyan-400"
+                      className="flex items-center gap-1 text-xs text-link"
                     >
                       {say('View inventory', 'See the whole list')} <ArrowUpRight size={14} />
                     </button>
@@ -946,8 +947,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               <>
                 <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
-                    <h1 className="text-2xl font-bold text-white">{say('Asset Inventory', 'Things you own')}</h1>
-                    <p className="mt-2 text-sm text-slate-400">
+                    <h1 className="text-2xl font-bold text-ink">{say('Asset Inventory', 'Things you own')}</h1>
+                    <p className="mt-2 text-sm text-quiet">
                       {wording.assetsIntro}
                     </p>
                   </div>
@@ -955,7 +956,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     <div className="flex flex-col gap-3 sm:flex-row-reverse">
                       <button
                         onClick={openNewAsset}
-                        className="flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400"
+                        className="btn btn-main"
                       >
                         <Plus size={17} /> {say('Add New Asset', 'Add something')}
                       </button>
@@ -965,7 +966,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                           setSuccess('')
                           setSpreadsheetOpen(true)
                         }}
-                        className="flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-3 text-sm font-medium text-slate-200 hover:bg-slate-800"
+                        className="btn btn-quiet"
                       >
                         <FileSpreadsheet size={17} aria-hidden="true" /> Add from a spreadsheet
                       </button>
@@ -975,58 +976,58 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
                 <LoadError loading={loading} onRetry={loadData} />
                 {!loading.ready && !loading.error && (
-                  <p role="status" className="py-16 text-center text-sm text-slate-400">{say('Loading assets…', 'Loading your list…')}</p>
+                  <LoadingState>{say('Loading assets…', 'Loading your list…')}</LoadingState>
                 )}
 
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
                 {loading.ready && (
                 <>
                 <section className="grid gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-                    <p className="text-sm text-slate-400">{say('Total Assets', 'All')}</p>
-                    <p className="mt-3 text-3xl font-bold text-white">{assets.length}</p>
+                  <div className="card p-5">
+                    <p className="text-sm text-quiet">{say('Total Assets', 'All')}</p>
+                    <p className="mt-3 text-3xl font-bold text-ink">{assets.length}</p>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-                    <p className="text-sm text-slate-400">{say('Active Assets', 'In use')}</p>
-                    <p className="mt-3 text-3xl font-bold text-emerald-400">
+                  <div className="card p-5">
+                    <p className="text-sm text-quiet">{say('Active Assets', 'In use')}</p>
+                    <p className="mt-3 text-3xl font-bold text-good">
                       {assets.filter((asset) => asset.status === 'active').length}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-                    <p className="text-sm text-slate-400">{say('High Criticality', 'Matter most')}</p>
-                    <p className="mt-3 text-3xl font-bold text-red-400">
+                  <div className="card p-5">
+                    <p className="text-sm text-quiet">{say('High Criticality', 'Matter most')}</p>
+                    <p className="mt-3 text-3xl font-bold text-bad">
                       {assets.filter((asset) => asset.criticality === 'high').length}
                     </p>
                   </div>
                 </section>
 
-                <section className="overflow-hidden rounded-xl border border-slate-800 bg-[#0d1524]">
-                  <div className="flex flex-col gap-4 border-b border-slate-800 p-5 lg:flex-row lg:items-center">
+                <section className="overflow-hidden card">
+                  <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center">
                     <div>
-                      <h2 className="font-semibold text-white">{say('All Assets', 'Your list')}</h2>
-                      <p className="mt-1 text-xs text-slate-400">
+                      <h2 className="font-semibold text-ink">{say('All Assets', 'Your list')}</h2>
+                      <p className="mt-1 text-xs text-quiet">
                         {filteredAssets.length} of {assets.length} {say('assets displayed', 'shown')}
                       </p>
-                      <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-cyan-300 hover:underline">
+                      <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-link hover:underline">
                         Just bought something?
                       </button>
                     </div>
                     <div className="flex flex-1 flex-col gap-3 sm:flex-row lg:justify-end">
                       <div className="relative flex-1 lg:max-w-xs">
-                        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-quiet" />
                         <input
                           value={search}
                           onChange={(event) => setSearch(event.target.value)}
                           placeholder={say('Search assets...', 'Search your list...')}
                           aria-label={say('Search assets', 'Search your list')}
-                          className="w-full rounded-lg border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-3 text-sm text-white outline-none focus:border-cyan-500"
+                          className="w-full rounded-lg border border-line bg-card py-2.5 pl-10 pr-3 text-sm text-ink outline-none focus:border-accent-line"
                         />
                       </div>
                       <select
                         aria-label={say('Filter by criticality', 'Filter by how much it matters')}
                         value={criticalityFilter}
                         onChange={(event) => setCriticalityFilter(event.target.value)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
+                        className="rounded-lg border border-line bg-card px-3 py-2.5 text-sm text-body outline-none focus:border-accent-line"
                       >
                         <option value="all">{say('All criticality', 'Any importance')}</option>
                         <option value="high">High</option>
@@ -1037,7 +1038,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         aria-label="Filter by status"
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value)}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300 outline-none focus:border-cyan-500"
+                        className="rounded-lg border border-line bg-card px-3 py-2.5 text-sm text-body outline-none focus:border-accent-line"
                       >
                         <option value="all">All statuses</option>
                         {assetStatuses(say).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
@@ -1122,10 +1123,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             )}
 
 
-            <footer className="flex flex-col justify-between gap-2 border-t border-slate-800 pt-5 text-xs text-slate-400 sm:flex-row print:hidden">
+            <footer className="flex flex-col justify-between gap-2 border-t border-line pt-5 text-xs text-quiet sm:flex-row print:hidden">
               <p>
                 Security Hub ·{' '}
-                <a href={PRIVACY_PATH} className="underline-offset-2 hover:text-slate-200 hover:underline">
+                <a href={PRIVACY_PATH} className="underline-offset-2 hover:text-ink hover:underline">
                   Privacy
                 </a>
               </p>
@@ -1153,12 +1154,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
       {modalOpen && (
         <Modal onClose={closeModal} error={error}>
-            <div className="flex items-center justify-between border-b border-slate-800 p-5">
+            <div className="flex items-center justify-between border-b border-line p-5">
               <div>
-                <h2 className="text-lg font-semibold text-white">
+                <h2 className="text-lg font-semibold text-ink">
                   {editingAsset ? say('Edit Asset', 'Edit') : say('Register New Asset', 'Add something you own')}
                 </h2>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-quiet">
                   {say('Enter the asset information below.', 'Only the name is needed. Fill in the rest if you like.')}
                 </p>
               </div>
@@ -1166,7 +1167,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 type="button"
                 onClick={closeModal}
                 aria-label="Close form"
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-800"
+                className="rounded-lg p-2 text-quiet hover:bg-raised"
               >
                 <X size={20} aria-hidden="true" />
               </button>
@@ -1174,7 +1175,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
             <form onSubmit={handleSave} className="space-y-5 p-5">
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="space-y-2 text-sm text-slate-300">
+                <label className="space-y-2 text-sm text-body">
                   {say('Asset Name *', 'Name *')}
                   <input
                     required
@@ -1182,17 +1183,17 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     value={formData.name}
                     onChange={(event) => setFormData({ ...formData, name: event.target.value })}
                     placeholder={say('e.g. Office Laptop 03', 'e.g. Kitchen iPad')}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   />
                 </label>
 
-                <label className="space-y-2 text-sm text-slate-300">
+                <label className="space-y-2 text-sm text-body">
                   {say('Asset Type *', 'What is it? *')}
                   <select
                     required
                     value={formData.asset_type}
                     onChange={(event) => setFormData({ ...formData, asset_type: event.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   >
                     <option>Laptop</option>
                     <option>Desktop</option>
@@ -1207,12 +1208,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   </select>
                 </label>
 
-                <label className="space-y-2 text-sm text-slate-300">
+                <label className="space-y-2 text-sm text-body">
                   {say('Criticality', 'How much does it matter?')}
                   <select
                     value={formData.criticality}
                     onChange={(event) => setFormData({ ...formData, criticality: event.target.value as AssetPayload['criticality'] })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -1220,100 +1221,100 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   </select>
                 </label>
 
-                <label className="space-y-2 text-sm text-slate-300 sm:col-span-2">
+                <label className="space-y-2 text-sm text-body sm:col-span-2">
                   {say('Asset Status', 'Status')}
                   <select
                     value={formData.status}
                     onChange={(event) => setFormData({ ...formData, status: event.target.value as AssetPayload['status'] })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                    className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   >
                     {assetStatuses(say).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
 
-                <label className="space-y-2 text-sm text-slate-300 sm:col-span-2">
+                <label className="space-y-2 text-sm text-body sm:col-span-2">
                   Notes
                   <textarea
                     rows={3}
                     value={formData.notes ?? ''}
                     onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
                     placeholder={say('Additional asset details...', 'Anything worth remembering...')}
-                    className="w-full resize-y rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                    className="w-full resize-y rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   />
                 </label>
 
                 {/* Open when something in it is filled in, so nothing is hidden while editing. */}
                 <details open={hasMoreDetails(editingAsset)} className="sm:col-span-2">
-                  <summary className="cursor-pointer py-3 text-sm font-medium text-cyan-300">
+                  <summary className="cursor-pointer py-3 text-sm font-medium text-link">
                     More details (optional): maker, model, system, owner
                   </summary>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                    <label className="space-y-2 text-sm text-slate-300">
+                    <label className="space-y-2 text-sm text-body">
                       Manufacturer
                       <input
                         value={formData.manufacturer ?? ''}
                         onChange={(event) => setFormData({ ...formData, manufacturer: event.target.value })}
                         placeholder="e.g. Dell"
-                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                        className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                       />
                     </label>
 
-                    <label className="space-y-2 text-sm text-slate-300">
+                    <label className="space-y-2 text-sm text-body">
                       Model
                       <input
                         value={formData.model ?? ''}
                         onChange={(event) => setFormData({ ...formData, model: event.target.value })}
                         placeholder="e.g. Latitude 5450"
-                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                        className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                       />
                     </label>
 
-                    <label className="space-y-2 text-sm text-slate-300">
+                    <label className="space-y-2 text-sm text-body">
                       Operating System
                       <input
                         value={formData.operating_system ?? ''}
                         onChange={(event) => setFormData({ ...formData, operating_system: event.target.value })}
                         placeholder="e.g. Windows 11 Pro"
-                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                        className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                       />
                     </label>
 
-                    <label className="space-y-2 text-sm text-slate-300">
+                    <label className="space-y-2 text-sm text-body">
                       OS Version
                       <input
                         value={formData.os_version ?? ''}
                         onChange={(event) => setFormData({ ...formData, os_version: event.target.value })}
                         placeholder="e.g. 24H2"
-                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                        className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                       />
                     </label>
 
-                    <label className="space-y-2 text-sm text-slate-300">
+                    <label className="space-y-2 text-sm text-body">
                       Assigned Owner
                       <input
                         value={formData.owner ?? ''}
                         onChange={(event) => setFormData({ ...formData, owner: event.target.value })}
                         placeholder="e.g. Jane Smith"
-                        className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 text-white outline-none focus:border-cyan-500"
+                        className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                       />
                     </label>
                   </div>
                 </details>
               </div>
 
-              <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={closeModal}
                   disabled={saving}
-                  className="rounded-lg border border-slate-700 px-5 py-3 text-sm text-slate-300 hover:bg-slate-800"
+                  className="btn btn-quiet"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+                  className="btn btn-main"
                 >
                   {saving ? 'Saving...' : editingAsset ? 'Save Changes' : say('Register Asset', 'Add')}
                 </button>

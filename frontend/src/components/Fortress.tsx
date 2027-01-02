@@ -944,7 +944,7 @@ const LEGEND: { label: string; swatch: ReactNode }[] = [
 function Legend() {
   const { say } = useWorkspace()
   return (
-    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-400" aria-label="What the fortress shows">
+    <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-quiet" aria-label="What the fortress shows">
       {LEGEND.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5">
           <svg width={18} height={16} viewBox="0 0 18 16" aria-hidden="true">{item.swatch}</svg>
@@ -990,11 +990,11 @@ export default function Fortress({
   const activePart = fortress?.parts.find((part) => part.id === active)
 
   return (
-    <section aria-labelledby={headingId} className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
+    <section aria-labelledby={headingId} className="rounded-xl border border-line bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id={headingId} className="font-semibold text-white">{title}</h2>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <h2 id={headingId} className="font-semibold text-ink">{title}</h2>
+          <p className="mt-0.5 text-xs text-quiet">
             Drawn from your security score: what's recorded, not a guarantee.
           </p>
         </div>
@@ -1003,7 +1003,7 @@ export default function Fortress({
 
       {fortress ? (
         <>
-          <div className="mt-4 overflow-hidden rounded-lg border border-slate-800">
+          <div className="mt-4 overflow-hidden rounded-lg border border-line">
             <FortressScene
               fortress={fortress}
               onNavigate={onNavigate}
@@ -1014,14 +1014,14 @@ export default function Fortress({
               describedBy={summaryId}
             />
           </div>
-          <p aria-live="polite" className="mt-3 min-h-6 text-sm text-slate-200">
+          <p aria-live="polite" className="mt-3 min-h-6 text-sm text-ink">
             {activePart ? (
               <>
                 {activePart.label}.{' '}
-                <span className="text-cyan-300">Select to open {activePart.page}.</span>
+                <span className="text-link">Select to open {activePart.page}.</span>
               </>
             ) : (
-              <span className="text-slate-400">
+              <span className="text-quiet">
                 Point at or tab to a part of the fortress to see what it shows, and select it to improve it.
               </span>
             )}
@@ -1029,14 +1029,14 @@ export default function Fortress({
           <p id={summaryId} className="sr-only">{fortress.summary}</p>
           <Legend />
           {build && (
-            <p className="mt-2 text-sm font-medium text-emerald-300">
+            <p className="mt-2 text-sm font-medium text-good">
               Your score went up since your last visit, so your fortress grew.
             </p>
           )}
         </>
       ) : (
         <div className="mt-4">
-          <div className="overflow-hidden rounded-lg border border-slate-800">
+          <div className="overflow-hidden rounded-lg border border-line">
             <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" aria-hidden="true">
               <Defs band="good" id={emptyId} />
               <Sky band="good" id={emptyId} />
@@ -1048,14 +1048,14 @@ export default function Fortress({
               </g>
             </svg>
           </div>
-          <p className="mt-4 text-sm leading-6 text-slate-300">
+          <p className="mt-4 text-sm leading-6 text-body">
             An empty hill, for now. Each {say('control you assess', 'question you answer')} becomes a section of wall, and the
             fortress grows as your score does.
           </p>
           <button
             type="button"
             onClick={() => onNavigate('Security Assessments')}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="btn btn-main mt-4"
           >
             Lay your first stone <ArrowRight size={16} aria-hidden="true" />
           </button>

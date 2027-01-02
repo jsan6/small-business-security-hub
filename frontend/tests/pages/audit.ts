@@ -68,3 +68,12 @@ export const AUDIT = `(() => {
   if (!document.querySelector('main')) found.add('no main part')
   return [...found]
 })()`
+
+/** The same, in the light and in the dark. */
+export async function look(page: { run<T>(script: string): Promise<T>; scheme(value: 'dark' | 'light'): Promise<unknown> }) {
+  const light = await page.run<string[]>(AUDIT)
+  await page.scheme('dark')
+  const dark = await page.run<string[]>(AUDIT)
+  await page.scheme('light')
+  return [...light, ...dark.filter((found) => !light.includes(found)).map((found) => `in the dark: ${found}`)]
+}

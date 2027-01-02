@@ -21,7 +21,7 @@ import {
   type RiskRating,
 } from '../utils/risks'
 
-const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+const card = 'card p-5'
 
 const RATING_LABELS: Record<RiskRating, string> = { low: 'Low', medium: 'Medium', high: 'High' }
 const LIKELIHOOD_ROWS: RiskRating[] = ['high', 'medium', 'low'] // most likely at the top
@@ -55,12 +55,12 @@ export function Swatch({ level }: { level: RiskLevel }) {
 
 function Legend({ counts }: { counts?: Record<RiskLevel, number> }) {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-300" aria-label="Risk levels">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-body" aria-label="Risk levels">
       {RISK_LEVELS.map((level) => (
         <li key={level} className="inline-flex items-center gap-1.5">
           <Swatch level={level} />
           {RISK_LEVEL_LABELS[level]}
-          {counts && <span className="tabular-nums text-slate-400">{counts[level]}</span>}
+          {counts && <span className="tabular-nums text-quiet">{counts[level]}</span>}
         </li>
       ))}
     </ul>
@@ -73,7 +73,7 @@ function OpenRiskLink({ onOpen }: { onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
+      className="inline-flex items-center gap-1 text-sm text-link hover:underline"
     >
       {pageName('Risk Register', profile)} <ArrowRight size={14} aria-hidden="true" />
     </button>
@@ -102,20 +102,20 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
   return (
     <section aria-labelledby="matrix-heading" className={card}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="matrix-heading" className="flex items-center gap-2 font-semibold text-white">
-          <Grid3x3 size={18} className="text-cyan-400" aria-hidden="true" />
+        <h2 id="matrix-heading" className="flex items-center gap-2 font-semibold text-ink">
+          <Grid3x3 size={18} className="text-link" aria-hidden="true" />
           Risk matrix
         </h2>
         <OpenRiskLink onOpen={onOpenRegister} />
       </div>
-      <p id={summaryId} className="mt-1 text-sm text-slate-400">
+      <p id={summaryId} className="mt-1 text-sm text-quiet">
         {summary} Open and in-progress risks by likelihood and impact.
       </p>
 
       <div className="mt-4 flex gap-2">
         {/* Vertical axis title */}
         <div className="flex w-5 shrink-0 items-center justify-center" aria-hidden="true">
-          <span className="-rotate-90 whitespace-nowrap text-xs font-medium uppercase tracking-wide text-slate-400">
+          <span className="-rotate-90 whitespace-nowrap text-xs font-medium uppercase tracking-wide text-quiet">
             Likelihood
           </span>
         </div>
@@ -135,7 +135,7 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
           <tbody>
             {LIKELIHOOD_ROWS.map((likelihood) => (
               <tr key={likelihood}>
-                <th scope="row" className="w-16 pr-1 text-right text-xs font-medium text-slate-300">
+                <th scope="row" className="w-16 pr-1 text-right text-xs font-medium text-body">
                   {RATING_LABELS[likelihood]}
                   <span className="sr-only"> likelihood</span>
                 </th>
@@ -160,8 +160,8 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
                         onClick={() => setSelected(isSelected ? null : { likelihood, impact })}
                         style={style}
                         className={`flex h-16 w-full flex-col items-center justify-center rounded-md transition sm:h-20 ${
-                          filled ? 'hover:brightness-110' : 'cursor-default text-slate-300'
-                        } ${isSelected ? 'outline outline-2 outline-offset-2 outline-white' : ''}`}
+                          filled ? 'hover:brightness-110' : 'cursor-default text-body'
+                        } ${isSelected ? 'outline outline-2 outline-offset-2 outline-ink' : ''}`}
                       >
                         <span className="text-xl font-bold tabular-nums leading-none sm:text-2xl">{count}</span>
                         <span className="mt-1 text-xs font-semibold uppercase tracking-wide">
@@ -176,7 +176,7 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
             <tr aria-hidden="true">
               <td />
               {IMPACT_COLUMNS.map((impact) => (
-                <td key={impact} className="pt-1 text-center text-xs font-medium text-slate-300">
+                <td key={impact} className="pt-1 text-center text-xs font-medium text-body">
                   {RATING_LABELS[impact]}
                 </td>
               ))}
@@ -184,7 +184,7 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
           </tbody>
         </table>
       </div>
-      <p className="mt-1 pl-[5.5rem] text-center text-xs font-medium uppercase tracking-wide text-slate-400" aria-hidden="true">
+      <p className="mt-1 pl-[5.5rem] text-center text-xs font-medium uppercase tracking-wide text-quiet" aria-hidden="true">
         Impact
       </p>
 
@@ -193,11 +193,11 @@ export function RiskMatrix({ risks, onOpenRegister }: { risks: Risk[]; onOpenReg
       </div>
 
       {selected && selectedRisks.length > 0 && (
-        <div className="mt-4 rounded-lg border border-slate-800 p-3" aria-live="polite">
-          <p className="text-xs font-medium text-slate-400">
+        <div className="mt-4 rounded-lg border border-line p-3" aria-live="polite">
+          <p className="text-xs font-medium text-quiet">
             {RATING_LABELS[selected.likelihood]} likelihood × {RATING_LABELS[selected.impact].toLowerCase()} impact
           </p>
-          <ul className="mt-2 space-y-1 text-sm text-slate-200">
+          <ul className="mt-2 space-y-1 text-sm text-ink">
             {selectedRisks.map((risk) => (
               <li key={risk.id} className="break-words">{risk.title}</li>
             ))}
@@ -265,37 +265,37 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
   return (
     <section aria-labelledby="aging-heading" className={card}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="aging-heading" className="flex items-center gap-2 font-semibold text-white">
-          <Hourglass size={18} className="text-cyan-400" aria-hidden="true" />
+        <h2 id="aging-heading" className="flex items-center gap-2 font-semibold text-ink">
+          <Hourglass size={18} className="text-link" aria-hidden="true" />
           Risk aging
         </h2>
         <OpenRiskLink onOpen={onOpenRegister} />
       </div>
-      <p id={summaryId} className="mt-1 text-sm text-slate-400">{summary}</p>
+      <p id={summaryId} className="mt-1 text-sm text-quiet">{summary}</p>
 
       {count === 0 ? (
-        <p className="mt-4 text-sm text-slate-300">
+        <p className="mt-4 text-sm text-body">
           Open risks show up here by how long since they were updated.
         </p>
       ) : (
         <>
           <dl className="mt-4 grid grid-cols-2 gap-3">
-            <div className="rounded-lg border border-slate-800 p-3">
-              <dt className="text-xs font-medium text-slate-400">Avg. risk score</dt>
+            <div className="rounded-lg border border-line p-3">
+              <dt className="text-xs font-medium text-quiet">Avg. risk score</dt>
               <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-2xl font-bold text-white">{formatScore(avgScore)}</span>
-                <span className="text-sm text-slate-400">of 9</span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2 py-0.5 text-xs font-medium text-slate-200">
+                <span className="text-2xl font-bold text-ink">{formatScore(avgScore)}</span>
+                <span className="text-sm text-quiet">of 9</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2 py-0.5 text-xs font-medium text-ink">
                   <Swatch level={avgLevel} />
                   {RISK_LEVEL_LABELS[avgLevel]}
                 </span>
               </dd>
             </div>
-            <div className="rounded-lg border border-slate-800 p-3">
-              <dt className="text-xs font-medium text-slate-400">Avg. days since updated</dt>
+            <div className="rounded-lg border border-line p-3">
+              <dt className="text-xs font-medium text-quiet">Avg. days since updated</dt>
               <dd className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-white">{avgDays}</span>
-                <span className="text-sm text-slate-400">{avgDays === 1 ? 'day' : 'days'}</span>
+                <span className="text-2xl font-bold text-ink">{avgDays}</span>
+                <span className="text-sm text-quiet">{avgDays === 1 ? 'day' : 'days'}</span>
               </dd>
             </div>
           </dl>
@@ -311,18 +311,18 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
           </div>
 
           <details className="mt-4 text-sm">
-            <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">
+            <summary className="cursor-pointer font-medium text-link hover:underline">
               Show open risks as a table
             </summary>
             <div
               tabIndex={0}
               role="region"
               aria-label="Open risks by days since updated"
-              className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-800"
+              className="mt-3 max-h-64 overflow-auto rounded-lg border border-line"
             >
               <table className="w-full text-left">
                 <caption className="sr-only">Open risks, longest since updated first</caption>
-                <thead className="sticky top-0 bg-slate-900 text-xs uppercase tracking-wide text-slate-400">
+                <thead className="sticky top-0 bg-card text-xs uppercase tracking-wide text-quiet">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-semibold">Risk</th>
                     <th scope="col" className="px-3 py-2 font-semibold">Level</th>
@@ -330,18 +330,18 @@ export function RiskAging({ risks, onOpenRegister }: { risks: Risk[]; onOpenRegi
                     <th scope="col" className="px-3 py-2 text-right font-semibold">Days since updated</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800 tabular-nums">
+                <tbody className="divide-y divide-line tabular-nums">
                   {entries.map((entry) => (
                     <tr key={entry.risk.id}>
-                      <td className="break-words px-3 py-2 text-slate-200">{entry.risk.title}</td>
-                      <td className="px-3 py-2 text-slate-300">
+                      <td className="break-words px-3 py-2 text-ink">{entry.risk.title}</td>
+                      <td className="px-3 py-2 text-body">
                         <span className="inline-flex items-center gap-1.5">
                           <Swatch level={entry.level} />
                           {RISK_LEVEL_LABELS[entry.level]}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right text-white">{entry.score}</td>
-                      <td className="px-3 py-2 text-right text-slate-300">{entry.days}</td>
+                      <td className="px-3 py-2 text-right text-ink">{entry.score}</td>
+                      <td className="px-3 py-2 text-right text-body">{entry.days}</td>
                     </tr>
                   ))}
                 </tbody>

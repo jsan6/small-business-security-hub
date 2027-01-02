@@ -221,6 +221,8 @@ export async function startBrowser() {
       open: (url: string) => send('Page.navigate', { url }, session),
       /** No animations, as for someone who asked their computer for less motion. */
       still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
+      /** Set to dark or light, like a computer or phone is. Nothing moves, so nothing is half faded when it's looked at. */
+      scheme: (value: 'dark' | 'light') => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }, { name: 'prefers-color-scheme', value }] }, session),
       /** A computer's window. */
       window: (width: number, height: number) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, session),
       /** A phone's screen, this many pixels wide. */

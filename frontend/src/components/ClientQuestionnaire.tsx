@@ -8,7 +8,7 @@ import { useLoading } from '../utils/useLoading'
 import CopyButton from './CopyButton'
 import LoadError from './LoadError'
 
-const quiet = 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-5 py-2.5 text-slate-100 hover:bg-slate-800'
+const quiet = 'btn btn-quiet'
 
 /** Ready answers for a client who asks about security. For owners of a business. */
 export default function ClientQuestionnaire({ onBack }: { onBack: () => void }) {
@@ -42,13 +42,13 @@ export default function ClientQuestionnaire({ onBack }: { onBack: () => void }) 
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 print:max-w-none">
-      <div className="space-y-4 text-sm leading-6 text-slate-300 print:hidden">
-        <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight text-white outline-none">Answers for a client</h1>
+      <div className="space-y-4 text-sm leading-6 text-body print:hidden">
+        <h1 ref={heading} tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink outline-none">Answers for a client</h1>
         <p>Clients often send the same security questions. These answers come from what Security Hub knows today, and say what they’re based on. Read each one before you send it: you know your business better than we do.</p>
         <p>No person, device or domain is named. Nothing is sent from here.</p>
         <LoadError loading={loading} />
         {page && (
-          <p role="status" className="font-medium text-white">
+          <p role="status" className="font-medium text-ink">
             {gaps === 0 ? 'Every answer is complete.' : `${gaps} of ${page.answers.length} answers show something missing, old or not known yet. They’re marked below, only for you.`}
           </p>
         )}
@@ -65,17 +65,17 @@ export default function ClientQuestionnaire({ onBack }: { onBack: () => void }) 
       </div>
 
       {page && (
-        <article aria-label="The answers" className="space-y-5 rounded-xl bg-white p-6 text-sm leading-6 text-slate-800 sm:p-8 print:rounded-none print:p-0">
+        <article aria-label="The answers" className="space-y-5 rounded-xl bg-paper p-6 text-sm leading-6 text-paper-ink sm:p-8 print:rounded-none print:p-0">
           <header>
-            <h2 className="text-2xl font-semibold text-slate-950">Security questions and answers</h2>
+            <h2 className="text-2xl font-semibold text-paper-ink">Security questions and answers</h2>
             <p>{formatDate(page.made_on)}</p>
           </header>
           <dl className="space-y-4">
             {page.answers.map((one) => (
-              <div key={one.key} className="break-inside-avoid border-t border-slate-200 pt-3">
-                <dt className="font-semibold text-slate-950">{one.question}</dt>
+              <div key={one.key} className="break-inside-avoid border-t border-paper-line pt-3">
+                <dt className="font-semibold text-paper-ink">{one.question}</dt>
                 <dd>{one.answer}</dd>
-                <dd className="text-slate-600">{BASIS[one.basis]}{one.gap && <span className="font-medium text-amber-900 print:hidden"> · Look at this before you send it</span>}</dd>
+                <dd className="text-paper-quiet">{BASIS[one.basis]}{one.gap && <span className="font-medium text-paper-warn print:hidden"> · Look at this before you send it</span>}</dd>
               </div>
             ))}
           </dl>

@@ -28,7 +28,7 @@ function AlreadyThere({ label, items, onChoose }: { label: string; items: { id: 
   if (!items.length) return null
   return (
     <div className="mt-4">
-      <label htmlFor={id} className="mb-1 block text-sm text-slate-300">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-sm text-body">{label}</label>
       <select id={id} value="" onChange={(event) => onChoose(Number(event.target.value))} className={selectClass}>
         <option value="" disabled>Choose which one</option>
         {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -83,7 +83,7 @@ function ComputerPanel({ device, devices, actions }: PanelProps) {
   const free = (before ?? []).filter((item) => !devices.some((other) => other.computer?.id === item.id))
   return (
     <>
-      <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+      <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
         The checker looks at this computer’s own settings every day, such as updates, the firewall and disk encryption, and
         tells you what to fix. You need to be at the computer. It works on a Mac or a Windows PC.
       </p>
@@ -91,7 +91,7 @@ function ComputerPanel({ device, devices, actions }: PanelProps) {
       {pairing ? (
         <div className="mt-4">
           {paired && (
-            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-cyan-800/60 bg-cyan-500/5 p-3 text-sm text-slate-200">
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-accent-line bg-accent-soft p-3 text-sm text-ink">
               <p role="status">Is {paired.name} this device?</p>
               <button type="button" onClick={() => void link(paired)} className={primaryButton}>Yes, link them</button>
             </div>
@@ -165,13 +165,13 @@ function PhonePanel({ device, devices, actions }: PanelProps) {
   const free = phones.filter((phone) => phone.id !== added?.id && !devices.some((other) => other.phone?.id === phone.id))
   return (
     <>
-      <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+      <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
         A few questions about its settings, such as the screen lock and updates, with where to find each one. It takes about 5
         minutes, with the {device.kind === 'tablet' ? 'tablet' : 'phone'} in your hand.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <div>
-          <label htmlFor={id} className="mb-1 block text-sm text-slate-300">What is it?</label>
+          <label htmlFor={id} className="mb-1 block text-sm text-body">What is it?</label>
           <select id={id} value={kind} onChange={(event) => setKind(event.target.value as MobileKind)} className={selectClass}>
             <option value="" disabled>Choose</option>
             <option value="iphone">iPhone</option>
@@ -234,16 +234,16 @@ export default function Protect({ device, devices, actions, onClose, onDoors }: 
     return words ? [{ key, title: words.title, why: words.why, body: <StepList steps={words.how} /> }] : []
   })
   return (
-    <div className="mt-4 border-t border-slate-800 pt-4">
+    <div className="mt-4 border-t border-line pt-4">
       <div className="flex items-start justify-between gap-3">
-        <h4 id={headingId} tabIndex={-1} className="font-semibold text-white focus:outline-none">{all ? 'All steps done' : TITLES[next]}</h4>
+        <h4 id={headingId} tabIndex={-1} className="font-semibold text-ink focus:outline-none">{all ? 'All steps done' : TITLES[next]}</h4>
         <button type="button" onClick={onClose} className={linkButton}>Close</button>
       </div>
       {next === 'checker' && <ComputerPanel device={device} devices={devices} actions={actions} />}
       {next === 'phone' && <PhonePanel device={device} devices={devices} actions={actions} />}
       {next === 'checklist' && (
         <>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
             {all ? 'These are the steps that help most for this type of device. Look at updates again now and then.'
               : `${steps.length} short steps. You do them on the device or in its app; Security Hub only shows the way.`}
           </p>

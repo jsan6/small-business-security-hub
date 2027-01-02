@@ -14,7 +14,7 @@ const SHOW_COPIED_MS = 3000
 export default function CopyButton({
   text,
   label = 'Copy',
-  className = 'inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-2 text-sm font-medium text-slate-100 hover:border-cyan-400',
+  className = 'btn btn-quiet btn-small shrink-0',
   iconSize = 15,
 }: {
   text: string
@@ -61,7 +61,7 @@ export default function CopyButton({
       </button>
       <span role="status" className="sr-only">{copied ? 'Copied' : ''}</span>
       {failed && (
-        <span role="alert" className="block max-w-full text-sm text-amber-100">
+        <span role="alert" className="block max-w-full text-sm text-ink">
           {COPY_FAILED_MESSAGE}
           <code
             ref={fallbackRef}
@@ -72,7 +72,7 @@ export default function CopyButton({
               document.getSelection()?.removeAllRanges()
               document.getSelection()?.addRange(range)
             }}
-            className="mt-2 block select-all whitespace-pre-wrap break-all rounded-md bg-slate-950 px-3 py-3 font-mono text-base text-white"
+            className="mt-2 block select-all whitespace-pre-wrap break-all rounded-md bg-sunken px-3 py-3 font-mono text-base text-ink"
           >
             {text}
           </code>

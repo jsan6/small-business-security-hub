@@ -2,7 +2,7 @@
 // headings, contrast, text size, and forms that hold the keyboard.
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
-import { AUDIT } from './audit.ts'
+import { look } from './audit.ts'
 import { startBrowser, startSite, type Page, type Site } from './browser.ts'
 
 let browser: Awaited<ReturnType<typeof startBrowser>>
@@ -33,7 +33,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
   for (const name of PAGES) {
     for (const width of [undefined, 390]) {
       test(`${name}${width ? ' on a phone' : ''}: names, headings, contrast and sizes`, () => open(name, async (page) => {
-        assert.deepEqual(await page.run(AUDIT), [])
+        assert.deepEqual(await look(page), [])
         assert.match(await page.run('document.title'), / · Security Hub$/)
       }, width))
     }
@@ -47,7 +47,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
           await page.run(`[...document.querySelectorAll('main details:not([open]) > summary, main button[aria-expanded=false]')].filter((e) => e.checkVisibility()).forEach((e) => e.click())`)
           await new Promise((done) => setTimeout(done, 200))
         }
-        assert.deepEqual(await page.run(AUDIT), [])
+        assert.deepEqual(await look(page), [])
       }, width))
     }
   }
@@ -64,7 +64,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
         const page = await browser.newPage()
         const fine = async (heading: string) => {
           await page.shows(heading)
-          assert.deepEqual([heading, ...await page.run<string[]>(AUDIT)], [heading])
+          assert.deepEqual([heading, ...await look(page)], [heading])
         }
         try {
           await page.still()
@@ -86,7 +86,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
           const more = () => page.run<boolean>(`[...document.querySelectorAll('main button')].some((b) => b.innerText.trim() === 'Skip for now')`)
           for (let i = 0; i < 12 && await more(); i++) {
             await page.click('Skip for now')
-            assert.deepEqual(await page.run(AUDIT), [])
+            assert.deepEqual(await look(page), [])
           }
           await fine('That’s the end of the list')
         } finally {
@@ -100,10 +100,10 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
   test('“Is this a scam?” on a phone', () => open('I think I got hacked', async (page) => {
     await page.click('Not sure if a message is real? Check it')
     await page.shows('Nothing is saved or sent.')
-    assert.deepEqual(await page.run(AUDIT), [])
+    assert.deepEqual(await look(page), [])
     await page.run(`document.querySelectorAll('fieldset').forEach((set) => set.querySelector('label').click())`)
     await page.click('What should I do?')
-    assert.deepEqual(await page.run(AUDIT), [])
+    assert.deepEqual(await look(page), [])
   }, 390, { '/bad-day': null, '/bad-day/who-knows': { names: [], choice: 'nobody' } }))
 
   for (const [name, button] of FORMS) {
@@ -113,7 +113,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
       const inside = () => page.run<boolean>(`Boolean(document.activeElement.closest('dialog[open]'))`)
       await page.until('the form', inside)
       assert.ok(await page.run(`(() => { const form = document.querySelector('dialog[open]'); return document.getElementById(form.getAttribute('aria-labelledby'))?.innerText.trim() })()`), 'the form is read out without a name')
-      assert.deepEqual(await page.run(AUDIT), [])
+      assert.deepEqual(await look(page), [])
       // Past the last field, Tab may visit the browser itself, but never the page behind.
       for (let i = 0; i < 30; i++) {
         await page.key('Tab')
@@ -129,7 +129,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
     test(`${button}, opened on a phone: names, contrast and sizes`, () => open(name, async (page) => {
       await page.click(button, 'main')
       await page.until('it to open', () => page.run<boolean>(`Boolean(document.querySelector('dialog[open], main form, #pair-heading')) || document.body.innerText.includes('Check whether two-step sign-in is on')`))
-      assert.deepEqual(await page.run(AUDIT), [])
+      assert.deepEqual(await look(page), [])
     }, 390))
   }
 
@@ -155,7 +155,7 @@ describe('Everyone can use it', { concurrency: 4 }, () => {
             await page.click('Forgot your password?')
             await page.shows('code')
           }
-          assert.deepEqual(await page.run(AUDIT), [])
+          assert.deepEqual(await look(page), [])
         } finally {
           await page.close()
           site.stop()

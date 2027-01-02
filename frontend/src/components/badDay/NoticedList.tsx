@@ -26,11 +26,11 @@ export default function NoticedList() {
 
   const lines = noticed ? noticedFacts(noticed) : []
   return (
-    <section aria-labelledby="noticed-heading" className="rounded-xl border border-slate-700 bg-slate-900/70 p-5 text-sm leading-6">
-      <h2 id="noticed-heading" className="text-base font-semibold text-white">
+    <section aria-labelledby="noticed-heading" className="card p-5 text-sm leading-6">
+      <h2 id="noticed-heading" className="text-base font-semibold text-ink">
         What Security Hub noticed
       </h2>
-      <div className="mt-3 space-y-3 text-slate-200">
+      <div className="mt-3 space-y-3 text-ink">
         <LoadError loading={loading} />
         {!noticed && !loading.error && <p role="status">Looking…</p>}
         {lines.length > 0 && (
@@ -39,8 +39,8 @@ export default function NoticedList() {
           </ul>
         )}
         {noticed && (
-          <p className="text-slate-300">
-            {lines.length === 0 && <>We didn’t notice anything unusual <strong className="text-white">in Security Hub</strong>. </>}
+          <p className="text-body">
+            {lines.length === 0 && <>We didn’t notice anything unusual <strong className="text-ink">in Security Hub</strong>. </>}
             This is your own last {noticed.days} days in Security Hub only. We can’t see your email, bank or other accounts.
           </p>
         )}

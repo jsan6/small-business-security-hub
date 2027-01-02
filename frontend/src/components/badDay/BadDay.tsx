@@ -32,9 +32,9 @@ const CHECKED_ON = new Date(BAD_DAY_CHECKED).toLocaleDateString('en-US', { dateS
 const NOTHING: Answers = { happened: [], accounts: [] }
 
 const BIG_BUTTON =
-  'min-h-12 w-full rounded-xl bg-blue-600 px-5 py-3 text-base font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto'
+  'min-h-12 w-full rounded-xl bg-accent px-5 py-3 text-base font-semibold text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto'
 const QUIET_BUTTON =
-  'min-h-12 rounded-xl border border-slate-600 px-5 py-3 text-base font-medium text-slate-100 hover:bg-slate-800'
+  'min-h-12 rounded-xl border border-line-strong px-5 py-3 text-base font-medium text-ink hover:bg-raised'
 
 /** One screen: a heading that gets the focus, so a screen reader says where you are. */
 function Page({ title, children }: { title: string; children: ReactNode }) {
@@ -45,10 +45,10 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
   }, [title])
   return (
     <>
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight text-white outline-none sm:text-3xl">
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight text-ink outline-none sm:text-3xl">
         {title}
       </h1>
-      <div className="mt-4 space-y-5 text-base leading-7 text-slate-200">{children}</div>
+      <div className="mt-4 space-y-5 text-base leading-7 text-ink">{children}</div>
     </>
   )
 }
@@ -60,16 +60,16 @@ function Choice({ label, hint, chosen, onClick }: { label: string; hint?: string
       aria-pressed={chosen}
       onClick={onClick}
       className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-4 py-3 text-left text-base font-medium ${
-        chosen ? 'border-cyan-300 bg-cyan-500/15 text-white' : 'border-slate-600 bg-slate-900 text-slate-100 hover:bg-slate-800'
+        chosen ? 'border-accent-line bg-accent-soft text-ink' : 'border-line-strong bg-card text-ink hover:bg-raised'
       }`}
     >
       <span
         aria-hidden="true"
-        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border ${chosen ? 'border-cyan-300 bg-cyan-300 text-slate-950' : 'border-slate-500'}`}
+        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded border ${chosen ? 'border-accent-line bg-accent text-on-accent' : 'border-line-strong'}`}
       >
         {chosen && <Check size={18} strokeWidth={3} />}
       </span>
-      {hint ? <span className="min-w-0 wrap-anywhere">{label} <span className="block text-sm font-normal text-slate-300">{hint}</span></span> : label}
+      {hint ? <span className="min-w-0 wrap-anywhere">{label} <span className="block text-sm font-normal text-body">{hint}</span></span> : label}
     </button>
   )
 }
@@ -161,7 +161,7 @@ export default function BadDay({ here }: Props) {
         <Page title="You’re not in trouble. Let’s go step by step.">
           <p>This takes about 10 minutes. We’ll start with what matters most.</p>
           <p>
-            <strong className="text-white">Are you on a phone or computer you trust?</strong> If the problem is on this one, use
+            <strong className="text-ink">Are you on a phone or computer you trust?</strong> If the problem is on this one, use
             another if you can.
           </p>
           <p>In danger right now? Call your local emergency number first.</p>
@@ -229,7 +229,7 @@ export default function BadDay({ here }: Props) {
                 key={answer}
                 type="button"
                 onClick={() => showSteps({ ...answers, canSignIn: answer })}
-                className={`${QUIET_BUTTON} block w-full bg-slate-900 text-left`}
+                className={`${QUIET_BUTTON} block w-full bg-card text-left`}
               >
                 {CAN_SIGN_IN[answer]}
               </button>
@@ -243,7 +243,7 @@ export default function BadDay({ here }: Props) {
       const links = linksFor(step, inUS)
       return (
         <Page title={step.title}>
-          <p className="text-sm font-medium text-cyan-200">
+          <p className="text-sm font-medium text-link">
             Step {at + 1} of {steps.length}
             {marks[step.id] && ` · ${marks[step.id] === 'done' ? 'Done' : 'Skipped'}`}
           </p>
@@ -259,11 +259,11 @@ export default function BadDay({ here }: Props) {
                     href={link.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-cyan-300/40 bg-cyan-500/10 px-4 py-3 font-medium text-cyan-100 hover:bg-cyan-500/20"
+                    className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-accent-line bg-accent-soft px-4 py-3 font-medium text-link hover:bg-accent-soft"
                   >
                     <span>
                       {link.label}
-                      <span className="block text-sm font-normal text-slate-300">Opens {new URL(link.url).hostname}</span>
+                      <span className="block text-sm font-normal text-body">Opens {new URL(link.url).hostname}</span>
                     </span>
                     <ExternalLink size={18} aria-hidden="true" className="shrink-0" />
                   </a>
@@ -281,16 +281,16 @@ export default function BadDay({ here }: Props) {
           </div>
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             {at > 0 && (
-              <button type="button" onClick={() => setAt(at - 1)} className="inline-flex min-h-11 items-center gap-2 text-cyan-300 hover:underline">
+              <button type="button" onClick={() => setAt(at - 1)} className="inline-flex min-h-11 items-center gap-2 text-link hover:underline">
                 <ArrowLeft size={16} aria-hidden="true" />
                 Previous step
               </button>
             )}
-            <button type="button" onClick={() => setScreen('happened')} className="min-h-11 text-cyan-300 hover:underline">
+            <button type="button" onClick={() => setScreen('happened')} className="min-h-11 text-link hover:underline">
               Change my answers
             </button>
           </div>
-          <div className="border-t border-slate-800 pt-4 text-sm leading-6 text-slate-300">
+          <div className="border-t border-line pt-4 text-sm leading-6 text-body">
             <label className="flex min-h-11 items-center gap-3">
               <input type="checkbox" checked={inUS} onChange={(event) => {
                   setInUS(event.target.checked)
@@ -326,7 +326,7 @@ export default function BadDay({ here }: Props) {
                         setAt(steps.indexOf(each))
                         setScreen('steps')
                       }}
-                      className="min-h-11 text-left text-cyan-300 underline underline-offset-4"
+                      className="min-h-11 text-left text-link underline underline-offset-4"
                     >
                       {each.title}
                     </button>
@@ -336,7 +336,7 @@ export default function BadDay({ here }: Props) {
             </div>
           )}
           <p>
-            <strong className="text-white">What this can’t tell you:</strong> whether the problem is over. Security Hub can’t see
+            <strong className="text-ink">What this can’t tell you:</strong> whether the problem is over. Security Hub can’t see
             your email, bank or other accounts.
           </p>
           <p>For the next few weeks, watch for payments, sign-in alerts and password emails that you don’t recognize.</p>

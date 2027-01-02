@@ -20,10 +20,10 @@ function inAbout(seconds: number) {
 /** Where to give the checker permission, on the Mac. */
 export function PermissionSteps() {
   return (
-    <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-200 marker:text-slate-400">
+    <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-ink marker:text-quiet">
       <li>On your Mac, open the Apple menu, then System Settings.</li>
       <li>Choose Privacy &amp; Security, then Local Network.</li>
-      <li>Find <strong className="text-white">Python</strong> and turn it on. That’s what the checker runs in.</li>
+      <li>Find <strong className="text-ink">Python</strong> and turn it on. That’s what the checker runs in.</li>
       <li>Come back here and choose Scan now.</li>
     </ol>
   )
@@ -31,8 +31,8 @@ export function PermissionSteps() {
 
 function Moving() {
   return (
-    <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
-      <div className="h-full w-1/3 rounded-full bg-cyan-400 motion-safe:animate-pulse motion-reduce:opacity-60" />
+    <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+      <div className="h-full w-1/3 rounded-full bg-accent motion-safe:animate-pulse motion-reduce:opacity-60" />
     </div>
   )
 }
@@ -44,7 +44,7 @@ function Waiting({ mac }: { mac: NetworkMac | null }) {
     return (
       <>
         <h2 className={heading}>Wake up {name}</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
           It hasn’t been in touch {mac.checked_in_at ? `since ${ago(mac.checked_in_at)}` : 'yet'}, so it’s probably asleep or closed.
           Open it and leave it open. The scan starts by itself within 2 minutes.
         </p>
@@ -56,7 +56,7 @@ function Waiting({ mac }: { mac: NetworkMac | null }) {
   return (
     <>
       <h2 className={heading}>Waiting for {name}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
         It asks every 2 minutes whether there’s something to do, so the scan starts {inAbout(due)}. Leave it open, on your network.
       </p>
       <Moving />
@@ -69,7 +69,7 @@ function Running({ page, mac }: { page: NetworkPage; mac: NetworkMac | null }) {
     return (
       <>
         <h2 className={heading}>Click Allow on {mac?.name ?? 'your Mac'}</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
           It’s asking: “Python would like to find devices on your local network.” That’s the checker. Without a yes it
           can’t see anything. Don’t see the question? Give it permission here:
         </p>
@@ -82,7 +82,7 @@ function Running({ page, mac }: { page: NetworkPage; mac: NetworkMac | null }) {
   return (
     <>
       <h2 className={heading}>{found ? `${plural(found, 'device')} so far` : 'Looking around…'}</h2>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-body">
         {found
           ? 'Now asking each one what it is. This takes about half a minute.'
           : 'Seeing who’s there. The first devices show up in a few seconds.'}
@@ -103,12 +103,12 @@ function Done({ page, mac }: { page: NetworkPage; mac: NetworkMac | null }) {
         {plural(here.length, 'device')}.{' '}
         {toLookAt ? `${toLookAt} you haven’t looked at yet.` : 'You’ve looked at all of them.'}
       </h2>
-      <p className="mt-1 text-sm text-slate-400">
+      <p className="mt-1 text-sm text-quiet">
         Scanned {scan?.finished_at ? ago(scan.finished_at) : 'earlier'}{mac && <> by {mac.name}</>}.
       </p>
       {others.length === 0 && (
-        <div className="mt-3 max-w-2xl rounded-lg border border-slate-700 bg-slate-950/50 p-4 text-sm leading-6 text-slate-300">
-          <p className="font-medium text-white">Nothing else answered. That’s unusual, and there are two common reasons:</p>
+        <div className="mt-3 max-w-2xl rounded-lg border border-line bg-sunken p-4 text-sm leading-6 text-body">
+          <p className="font-medium text-ink">Nothing else answered. That’s unusual, and there are two common reasons:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Your Mac is on a guest network. Those keep devices apart. Connect it to your main Wi-Fi and scan again.</li>
             <li>Your router keeps devices apart. Look for a setting like “client isolation” or “AP isolation”.</li>
@@ -148,7 +148,7 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
       <p role="status" className="sr-only">{spoken}</p>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <span className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:flex ${
-          problem ? 'bg-amber-500/10 text-amber-300' : scanning ? 'bg-cyan-500/10 text-cyan-300' : 'bg-emerald-500/10 text-emerald-300'}`}
+          problem ? 'bg-warn-soft text-warn' : scanning ? 'bg-accent-soft text-link' : 'bg-good-soft text-good'}`}
         >
           {problem ? <AlertTriangle size={20} aria-hidden="true" />
             : scanning ? <Radar size={20} className="motion-safe:animate-pulse" aria-hidden="true" />
@@ -160,12 +160,12 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
           {problem && (
             <>
               <h2 className={heading}>{problem.title}</h2>
-              {problem.what && <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{problem.what}</p>}
+              {problem.what && <p className="mt-2 max-w-2xl text-sm leading-6 text-body">{problem.what}</p>}
               {scan?.problem === 'no_permission' && <PermissionSteps />}
               {scan?.problem === 'not_home' && (
-                <div className="mt-3 max-w-2xl rounded-lg border border-slate-700 bg-slate-950/50 p-4 text-sm leading-6 text-slate-300">
+                <div className="mt-3 max-w-2xl rounded-lg border border-line bg-sunken p-4 text-sm leading-6 text-body">
                   <p>
-                    <strong className="text-white">Is it there right now?</strong> A new router or an extender can look like
+                    <strong className="text-ink">Is it there right now?</strong> A new router or an extender can look like
                     another network. Then tell it that this one is yours too.
                   </p>
                   <button type="button" onClick={() => onScan(true)} disabled={busy || wait > 0 || !mac?.on} className={`mt-3 ${secondaryButton}`}>
@@ -174,7 +174,7 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
                 </div>
               )}
               {page.last_done && page.last_done.finished_at && (
-                <p className="mt-2 text-sm text-slate-400">What’s below is from the scan {ago(page.last_done.finished_at)}.</p>
+                <p className="mt-2 text-sm text-quiet">What’s below is from the scan {ago(page.last_done.finished_at)}.</p>
               )}
             </>
           )}
@@ -182,11 +182,11 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
           {!scanning && !problem && !page.last_done && <h2 className={heading}>Ready for the first scan</h2>}
 
           {mac === null && (
-            <div className="mt-4 text-sm text-slate-300">
+            <div className="mt-4 text-sm text-body">
               <p>The Mac that did the scanning isn’t paired any more.</p>
               {page.macs.length > 0 ? (
                 <label className="mt-2 block">
-                  <span className="mb-1 block font-medium text-slate-200">Choose another one</span>
+                  <span className="mb-1 block font-medium text-ink">Choose another one</span>
                   <select defaultValue="" onChange={(event) => onChooseMac(Number(event.target.value))} className={selectClass}>
                     <option value="" disabled>Choose a Mac</option>
                     {page.macs.map((item) => <option key={item.device_id} value={item.device_id}>{item.name}</option>)}
@@ -196,8 +196,8 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
             </div>
           )}
           {mac && !mac.on && (
-            <div className="mt-4 rounded-lg border border-slate-700 bg-slate-950/50 p-4">
-              <h3 className="text-sm font-semibold text-white">{mac.name} can’t scan yet</h3>
+            <div className="mt-4 rounded-lg border border-line bg-sunken p-4">
+              <h3 className="text-sm font-semibold text-ink">{mac.name} can’t scan yet</h3>
               <TurnOnSteps mac={mac} />
             </div>
           )}
@@ -208,7 +208,7 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
               Scan now
             </button>
             {wait > 0 && (
-              <p className="mt-1 text-xs text-slate-400">Again in {wait > 60 ? `${Math.ceil(wait / 60)} minutes` : 'a minute'}</p>
+              <p className="mt-1 text-xs text-quiet">Again in {wait > 60 ? `${Math.ceil(wait / 60)} minutes` : 'a minute'}</p>
             )}
           </div>
         )}

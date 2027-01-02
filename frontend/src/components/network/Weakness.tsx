@@ -20,9 +20,9 @@ export default function Weakness({ device, actions }: { device: NetworkDevice; a
   }
 
   return (
-    <section aria-labelledby={id} className="mt-3 rounded-lg border border-amber-700/50 bg-amber-500/5 p-3 text-sm leading-6 text-slate-200 md:ml-[3.25rem]">
-      <h4 id={id} tabIndex={-1} className="flex items-start gap-2 font-medium text-white focus:outline-none">
-        <Info size={16} className="mt-1 shrink-0 text-amber-300" aria-hidden="true" />
+    <section aria-labelledby={id} className="mt-3 rounded-lg border border-warn-line bg-warn-soft p-3 text-sm leading-6 text-ink md:ml-[3.25rem]">
+      <h4 id={id} tabIndex={-1} className="flex items-start gap-2 font-medium text-ink focus:outline-none">
+        <Info size={16} className="mt-1 shrink-0 text-warn" aria-hidden="true" />
         This model may be affected by a known weakness
       </h4>
       <p className="mt-1">
@@ -45,8 +45,8 @@ export default function Weakness({ device, actions }: { device: NetworkDevice; a
               <li>Install what’s there, and turn on automatic updates if it offers them.</li>
               <li>No updates for years? Then its maker has probably stopped making them. Plan to replace it.</li>
             </ol>
-            <h5 className="mt-3 font-medium text-white">On the list</h5>
-            <ul className="mt-1 space-y-1 text-slate-300">
+            <h5 className="mt-3 font-medium text-ink">On the list</h5>
+            <ul className="mt-1 space-y-1 text-body">
               {known.found.map((item) => (
                 <li key={item.id}>
                   {item.name}, listed {day(`${item.added}T12:00:00`)} {item.added.slice(0, 4)}{' '}
@@ -56,8 +56,8 @@ export default function Weakness({ device, actions }: { device: NetworkDevice; a
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-slate-400">CISA, a US government agency, publishes this list for everyone. It isn’t involved in Security Hub and doesn’t endorse it.</p>
-            {known.count > known.found.length && <p className="mt-1 text-slate-400">And {known.count - known.found.length} older.</p>}
+            <p className="mt-2 text-quiet">CISA, a US government agency, publishes this list for everyone. It isn’t involved in Security Hub and doesn’t endorse it.</p>
+            {known.count > known.found.length && <p className="mt-1 text-quiet">And {known.count - known.found.length} older.</p>}
           </>
         )}
       </div>

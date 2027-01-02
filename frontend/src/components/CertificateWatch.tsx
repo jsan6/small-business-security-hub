@@ -34,21 +34,21 @@ export default function CertificateWatch({ domain, onChanged }: { domain: Domain
   }
 
   return (
-    <section aria-labelledby="certificate-watch" className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-6 text-slate-300">
-      <h2 id="certificate-watch" className="flex items-center gap-2 text-lg font-semibold text-white">
-        <BadgeCheck size={18} className="text-cyan-300" aria-hidden="true" /> Watch the certificate
+    <section aria-labelledby="certificate-watch" className="space-y-3 card p-5 text-sm leading-6 text-body">
+      <h2 id="certificate-watch" className="flex items-center gap-2 text-lg font-semibold text-ink">
+        <BadgeCheck size={18} className="text-link" aria-hidden="true" /> Watch the certificate
       </h2>
       <p className="max-w-3xl">
         A certificate lets browsers show your website as secure, and it runs out. When this is on, Security Hub looks at it once a week, and every
         day in its last month. The bell tells owners three weeks before it runs out.
       </p>
-      <p role="status" className={watch ? 'text-white' : 'sr-only'}>{watch && said(watch)}</p>
-      {error && <p role="alert" className="text-red-200">{error}</p>}
+      <p role="status" className={watch ? 'text-ink' : 'sr-only'}>{watch && said(watch)}</p>
+      {error && <p role="alert" className="text-bad">{error}</p>}
       <button type="button" disabled={busy} onClick={() => void turn(!watch)}
-        className="min-h-11 rounded-lg border border-slate-600 px-4 py-2.5 font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60">
+        className="btn btn-quiet">
         {watch ? 'Stop watching' : 'Watch it'}
       </button>
-      <p className="text-slate-400">It connects to {domain.name} and hangs up, without opening a page. It stops by itself if your verification record is gone.</p>
+      <p className="text-quiet">It connects to {domain.name} and hangs up, without opening a page. It stops by itself if your verification record is gone.</p>
     </section>
   )
 }

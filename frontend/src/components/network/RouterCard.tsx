@@ -7,7 +7,7 @@ import { card, heading, linkButton, primaryButton, secondaryButton, selectClass 
 
 export function StepList({ steps }: { steps: string[] }) {
   return (
-    <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-200 marker:text-slate-400">
+    <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-ink marker:text-quiet">
       {steps.map((step) => <li key={step}>{step}</li>)}
     </ol>
   )
@@ -17,12 +17,12 @@ export function StepList({ steps }: { steps: string[] }) {
 export function RouterHelp({ brand }: { brand: string | undefined }) {
   const help = ROUTERS[brand ?? '']?.help
   return (
-    <p className="mt-2 text-xs text-slate-400">
+    <p className="mt-2 text-xs text-quiet">
       {hasOwnSteps(brand) ? 'Names in the menus can differ a little by model.' : 'These steps fit most routers. Names in the menus differ by brand.'}
       {help && (
         <>
           {' '}
-          <a href={help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-cyan-300 underline">
+          <a href={help.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-link underline">
             {help.label} <ExternalLink size={12} aria-hidden="true" /><span className="sr-only">(opens a new tab)</span>
           </a>
         </>
@@ -57,16 +57,16 @@ function Task({ task, steps, brand, said, busy, onSay }: {
 }) {
   return (
     <details id={`router-${task.answer ?? task.key}`} className="group p-3">
-      <summary className="cursor-pointer text-sm font-medium text-white">
+      <summary className="cursor-pointer text-sm font-medium text-ink">
         {task.title}
-        {said && <span className={`ml-2 text-xs font-normal ${said === 'yes' ? 'text-emerald-300' : 'text-slate-400'}`}>{SAYS[said]}</span>}
+        {said && <span className={`ml-2 text-xs font-normal ${said === 'yes' ? 'text-good' : 'text-quiet'}`}>{SAYS[said]}</span>}
       </summary>
-      <p className="mt-2 text-sm leading-6 text-slate-300">{task.why}</p>
+      <p className="mt-2 text-sm leading-6 text-body">{task.why}</p>
       <StepList steps={steps} />
       <RouterHelp brand={brand} />
       {task.answer && (
         <div role="group" aria-label={`${task.title}: ${task.ask}`} className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="mr-1 text-sm text-slate-200">{task.ask}</p>
+          <p className="mr-1 text-sm text-ink">{task.ask}</p>
           {CHOICES.map(([value, label]) => (
             <button
               key={value}
@@ -74,7 +74,7 @@ function Task({ task, steps, brand, said, busy, onSay }: {
               aria-pressed={said === value}
               disabled={busy}
               onClick={() => onSay(value)}
-              className={said === value ? `${secondaryButton} border-cyan-400 bg-cyan-500/10` : secondaryButton}
+              className={said === value ? `${secondaryButton} border-accent-line bg-accent-soft` : secondaryButton}
             >
               {label}
             </button>
@@ -93,7 +93,7 @@ function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: 
     <div className="mt-3">
       {guess && !choosing ? (
         <>
-          <p className="text-sm text-slate-200">Looks like your router is a {ROUTERS[guess].name}. Is that right?</p>
+          <p className="text-sm text-ink">Looks like your router is a {ROUTERS[guess].name}. Is that right?</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" disabled={busy} onClick={() => onSave(guess)} className={primaryButton}>Yes</button>
             <button type="button" disabled={busy} onClick={() => setChoosing(true)} className={secondaryButton}>No, it’s something else</button>
@@ -102,7 +102,7 @@ function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: 
         </>
       ) : (
         <>
-          <label htmlFor={id} className="block text-sm text-slate-200">
+          <label htmlFor={id} className="block text-sm text-ink">
             What brand is your router? It’s usually on the front or on the sticker underneath.
           </label>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -141,12 +141,12 @@ export default function RouterCard({ router, answers, asking, onBrand, onSay, bu
   return (
     <section aria-labelledby="network-router" className={card}>
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-300">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-link">
           <RouterIcon size={20} aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1">
           <h2 id="network-router" tabIndex={-1} className={heading}>Your router{known && `: ${known}`}</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
             Everything here connects to the internet through it, so it’s the best place to start.
           </p>
           {ask && (
@@ -160,8 +160,8 @@ export default function RouterCard({ router, answers, asking, onBrand, onSay, bu
             />
           )}
           {/* Said again after each answer, as something changed. */}
-          <p role="status" className="mt-3 text-sm font-medium text-slate-200">{done} of {asked.length} done</p>
-          <div className="mt-2 divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <p role="status" className="mt-3 text-sm font-medium text-ink">{done} of {asked.length} done</p>
+          <div className="mt-2 divide-y divide-line rounded-lg border border-line">
             {TASKS.map((task) => (
               <Task
                 key={task.key}

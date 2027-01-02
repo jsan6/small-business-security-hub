@@ -1,12 +1,264 @@
-
 @import "tailwindcss";
+
+/* The colours, by what they're for. docs/design-system.md says when to use which.
+   Tailwind's own palette is switched off, so "text-slate-400" does nothing: use "text-quiet". */
+@theme inline {
+  --color-*: initial;
+  --color-black: #000;
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-sunken: var(--sunken);
+  --color-raised: var(--raised);
+  --color-raised-strong: var(--raised-strong);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-quiet: var(--quiet);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-link: var(--link);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-good-line: var(--good-line);
+  --color-good-fill: var(--good-fill);
+  --color-good-hover: var(--good-hover);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-warn-fill: var(--warn-fill);
+  --color-warn-hover: var(--warn-hover);
+  --color-on-warn: var(--on-warn);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-bad-line: var(--bad-line);
+  --color-bad-fill: var(--bad-fill);
+  --color-bad-hover: var(--bad-hover);
+  --color-on-bad: var(--on-bad);
+  --color-risk-critical: var(--risk-critical);
+  --color-risk-high: var(--risk-high);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-low: var(--risk-low);
+  --color-on-risk: var(--on-risk);
+  --color-chart: var(--chart);
+  /* Sheets of paper: what's printed is white, whatever the screen is. */
+  --color-paper: #fff;
+  --color-paper-sunken: #f3f6f8;
+  --color-paper-ink: #13212b;
+  --color-paper-quiet: #4d5d67;
+  --color-paper-line: #dde4e8;
+  --color-paper-bad: #ad2525;
+  --color-paper-warn: #855100;
+  --color-paper-good: #17693f;
+  --color-paper-accent: #0a6276;
+}
+
+/* Light, and dark when the computer or phone is set to dark. ".stay-dark" is for pictures that are
+   always dark, such as Security Wrapped. The two dark lists are the same (tests/colors.test.ts). */
+:root {
+  color-scheme: light;
+  --page: #f5f7f8;
+  --card: #ffffff;
+  --sunken: #f8fafb;
+  --raised: #edf1f3;
+  --raised-strong: #dfe6ea;
+  --line: #dde4e8;
+  --line-strong: #869aa5;
+  --ink: #13212b;
+  --body: #33454f;
+  --quiet: #55656f;
+  --accent: #0b6b7f;
+  --accent-hover: #08566a;
+  --on-accent: #ffffff;
+  --accent-soft: #e4f2f5;
+  --accent-line: #5fa5b3;
+  --link: #0a6276;
+  --good: #17693f;
+  --good-soft: #e6f4ec;
+  --good-line: #8cc5a4;
+  --good-fill: #1d7f4d;
+  --good-hover: #17693f;
+  --warn: #855100;
+  --warn-soft: #fdf3df;
+  --warn-line: #dfb566;
+  --warn-fill: #f7c95c;
+  --warn-hover: #eebb42;
+  --on-warn: #2c1d00;
+  --bad: #ad2525;
+  --bad-soft: #fcecea;
+  --bad-line: #e3a19b;
+  --bad-fill: #b92c2c;
+  --bad-hover: #9a2222;
+  --on-bad: #ffffff;
+  --risk-critical: #a8204a;
+  --risk-high: #c2530a;
+  --risk-medium: #8f6500;
+  --risk-low: #1d7f4d;
+  --on-risk: #ffffff;
+  --chart: #0b7d94;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b1116;
+    --card: #121a21;
+    --sunken: #0d141a;
+    --raised: #1b262f;
+    --raised-strong: #283641;
+    --line: #22303a;
+    --line-strong: #526673;
+    --ink: #eff4f6;
+    --body: #c8d3d9;
+    --quiet: #98a8b2;
+    --accent: #5cc4d6;
+    --accent-hover: #7ad3e2;
+    --on-accent: #06212a;
+    --accent-soft: #11303a;
+    --accent-line: #2f7685;
+    --link: #7dd3e1;
+    --good: #7bd3a0;
+    --good-soft: #11291d;
+    --good-line: #2d6a49;
+    --good-fill: #3fae74;
+    --good-hover: #55bd86;
+    --warn: #eec169;
+    --warn-soft: #2b2211;
+    --warn-line: #7a5f26;
+    --warn-fill: #f0c25b;
+    --warn-hover: #f6d07c;
+    --on-warn: #2c1d00;
+    --bad: #f39a93;
+    --bad-soft: #321819;
+    --bad-line: #854241;
+    --bad-fill: #c23a3a;
+    --bad-hover: #d04848;
+    --on-bad: #ffffff;
+    --risk-critical: #d92d5b;
+    --risk-high: #ee7d3b;
+    --risk-medium: #fbbf24;
+    --risk-low: #22ad5c;
+    --on-risk: #0b0b0b;
+    --chart: #2aa3ba;
+  }
+}
+
+.stay-dark {
+  color-scheme: dark;
+  --page: #0b1116;
+  --card: #121a21;
+  --sunken: #0d141a;
+  --raised: #1b262f;
+  --raised-strong: #283641;
+  --line: #22303a;
+  --line-strong: #526673;
+  --ink: #eff4f6;
+  --body: #c8d3d9;
+  --quiet: #98a8b2;
+  --accent: #5cc4d6;
+  --accent-hover: #7ad3e2;
+  --on-accent: #06212a;
+  --accent-soft: #11303a;
+  --accent-line: #2f7685;
+  --link: #7dd3e1;
+  --good: #7bd3a0;
+  --good-soft: #11291d;
+  --good-line: #2d6a49;
+  --good-fill: #3fae74;
+  --good-hover: #55bd86;
+  --warn: #eec169;
+  --warn-soft: #2b2211;
+  --warn-line: #7a5f26;
+  --warn-fill: #f0c25b;
+  --warn-hover: #f6d07c;
+  --on-warn: #2c1d00;
+  --bad: #f39a93;
+  --bad-soft: #321819;
+  --bad-line: #854241;
+  --bad-fill: #c23a3a;
+  --bad-hover: #d04848;
+  --on-bad: #ffffff;
+  --risk-critical: #d92d5b;
+  --risk-high: #ee7d3b;
+  --risk-medium: #fbbf24;
+  --risk-low: #22ad5c;
+  --on-risk: #0b0b0b;
+  --chart: #2aa3ba;
+}
 
 :root {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  color: #e5e7eb;
-  background: #080d18;
+  color: var(--ink);
+  background: var(--page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+/* ---- Building blocks ---- */
+
+/* A button: "btn btn-main" once on a page, "btn btn-quiet" for the rest. */
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+@utility btn-main {
+  background: var(--accent);
+  color: var(--on-accent);
+  &:hover:not(:disabled) { background: var(--accent-hover); }
+}
+
+@utility btn-quiet {
+  border-color: var(--line-strong);
+  color: var(--ink);
+  &:hover:not(:disabled) { background: var(--raised); }
+}
+
+/* Only for what can't be undone. */
+@utility btn-bad {
+  background: var(--bad-fill);
+  color: var(--on-bad);
+  &:hover:not(:disabled) { background: var(--bad-hover); }
+}
+
+/* Inside a row or a card. */
+@utility btn-small {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  gap: 0.375rem;
+  @media (pointer: coarse), (max-width: 40rem) { min-height: 2.75rem; }
+}
+
+@utility card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(16 33 43 / 0.04);
+}
+
+@utility field {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--sunken);
+  color: var(--ink);
 }
 
 * {
@@ -28,7 +280,7 @@ a:focus-visible,
 summary:focus-visible,
 select:focus-visible,
 input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid var(--link);
   outline-offset: 3px;
 }
 
@@ -70,8 +322,8 @@ input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
 }
 
 ::selection {
-  background: #164e63;
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* The Fortress (components/Fortress.tsx) */
@@ -164,7 +416,6 @@ input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
 
   :root {
     background: #fff;
-    color: #1e293b;
   }
 
   body {
@@ -225,5 +476,5 @@ input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
   & tr { display: block; padding-block: 0.75rem; }
   & td, & th { display: block; max-width: none; padding-block: 0.375rem; text-align: start; overflow-wrap: anywhere; }
   & td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 1rem; text-align: end; }
-  & td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; font-weight: 400; color: var(--stacked-label, #94a3b8); text-transform: none; }
+  & td[data-label]::before { content: attr(data-label); flex: none; font-size: 0.75rem; font-weight: 400; color: var(--stacked-label, var(--quiet)); text-transform: none; }
 }

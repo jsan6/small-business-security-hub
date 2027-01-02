@@ -36,21 +36,21 @@ export default function Steps({ device, steps, actions, headingId }: {
       {steps.map(({ key, title, why, body }, index) => {
         const done = device.steps.includes(key)
         return (
-          <li key={key} className="rounded-lg border border-slate-800 p-3">
+          <li key={key} className="rounded-lg border border-line p-3">
             <button
               type="button"
               aria-expanded={shown === key}
               onClick={() => setOpen(shown === key ? '' : key)}
-              className="flex w-full items-center gap-3 text-left text-sm font-medium text-white"
+              className="flex w-full items-center gap-3 text-left text-sm font-medium text-ink"
             >
               {done
-                ? <CheckCircle2 size={20} className="shrink-0 text-emerald-400" aria-label="Done" />
-                : <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-500 text-xs">{index + 1}</span>}
+                ? <CheckCircle2 size={20} className="shrink-0 text-good" aria-label="Done" />
+                : <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-line-strong text-xs">{index + 1}</span>}
               {title}
             </button>
             {shown === key && (
               <div className="mt-2 pl-8">
-                <p className="text-sm leading-6 text-slate-300">{why}</p>
+                <p className="text-sm leading-6 text-body">{why}</p>
                 {body}
                 <button type="button" onClick={() => void mark(key, !done)} className={`mt-3 ${done ? secondaryButton : primaryButton}`}>
                   {done ? 'Not done after all' : 'I’ve done this'}

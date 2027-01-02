@@ -19,8 +19,8 @@ const PAGES: Record<Place, string> = { asset: 'in Asset Inventory', computer: 'o
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-0.5 sm:grid-cols-[11rem_1fr] sm:gap-3">
-      <dt className="text-slate-400">{label}</dt>
-      <dd className="min-w-0 break-words text-slate-200">{children}</dd>
+      <dt className="text-quiet">{label}</dt>
+      <dd className="min-w-0 break-words text-ink">{children}</dd>
     </div>
   )
 }
@@ -55,7 +55,7 @@ function Details({ device, devices, people, actions, giving }: {
   }
 
   return (
-    <div className="mt-4 space-y-4 border-t border-slate-800 pt-4 text-sm">
+    <div className="mt-4 space-y-4 border-t border-line pt-4 text-sm">
       <dl className="space-y-2">
         <Fact label="Why we think so">{device.reason}.</Fact>
         <Fact label="Maker">
@@ -75,7 +75,7 @@ function Details({ device, devices, people, actions, giving }: {
             <>
               <span className="font-mono">{device.hardware.toUpperCase()}</span>
               {device.private_address && (
-                <span className="block text-slate-400">
+                <span className="block text-quiet">
                   A private one. Phones and computers make these up so they can’t be followed around. It’s a good thing, but it can
                   change, and then the device shows up here again.
                 </span>
@@ -90,7 +90,7 @@ function Details({ device, devices, people, actions, giving }: {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <form onSubmit={rename}>
-          <label htmlFor={nameId} className="mb-1 block font-medium text-slate-200">Your name for it</label>
+          <label htmlFor={nameId} className="mb-1 block font-medium text-ink">Your name for it</label>
           <div className="flex gap-2">
             <input
               id={nameId}
@@ -98,13 +98,13 @@ function Details({ device, devices, people, actions, giving }: {
               maxLength={80}
               onChange={(event) => setName(event.target.value)}
               placeholder={device.called}
-              className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500"
+              className="min-w-0 flex-1 field px-3 py-2 text-ink placeholder:text-quiet"
             />
             <button type="submit" className={secondaryButton}>Save</button>
           </div>
         </form>
         <div>
-          <label htmlFor={kindId} className="mb-1 block font-medium text-slate-200">What is it?</label>
+          <label htmlFor={kindId} className="mb-1 block font-medium text-ink">What is it?</label>
           <select
             id={kindId}
             value={device.kind}
@@ -120,7 +120,7 @@ function Details({ device, devices, people, actions, giving }: {
         {!giving && device.answer !== 'not_mine' && <Whose device={device} people={people} actions={actions} />}
         {devices.length > 1 && !device.is_router && (
           <div>
-            <label htmlFor={sameId} className="mb-1 block font-medium text-slate-200">Same device as…</label>
+            <label htmlFor={sameId} className="mb-1 block font-medium text-ink">Same device as…</label>
             <select id={sameId} value="" onChange={(event) => void join(Number(event.target.value))} className={`w-full ${selectClass}`}>
               <option value="" disabled>Listed twice? Choose the other</option>
               {devices.filter((item) => item.id !== device.id && !item.unreadable).map((item) => (
@@ -194,19 +194,19 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
               checked={chosen}
               onChange={() => onChoose(device.id)}
               aria-label={`Choose ${device.called}`}
-              className="mt-2.5 h-5 w-5 shrink-0 accent-cyan-500"
+              className="mt-2.5 h-5 w-5 shrink-0 accent-accent"
             />
           )}
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-800/70 text-slate-200">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-raised text-ink">
             <Icon size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h3 id={`device-${device.id}`} tabIndex={-1} className="break-words font-medium text-white focus:outline-none">{device.called}</h3>
+            <h3 id={`device-${device.id}`} tabIndex={-1} className="break-words font-medium text-ink focus:outline-none">{device.called}</h3>
             {device.unreadable
-              ? <p className="text-sm text-amber-200">Its details can’t be read here, because the key they were saved with is missing.</p>
-              : <p className="break-words text-sm text-slate-400">{detail}</p>}
+              ? <p className="text-sm text-warn">Its details can’t be read here, because the key they were saved with is missing.</p>
+              : <p className="break-words text-sm text-quiet">{detail}</p>}
             {link && (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
+              <p className="mt-1 flex items-center gap-1.5 text-xs text-quiet">
                 <Link2 size={13} className="shrink-0" aria-hidden="true" /> {link.name === device.called ? page.replace(/^[io]n/, (word) => (word === 'in' ? 'In' : 'On')) : `“${link.name}” ${page}`}
               </p>
             )}
@@ -245,14 +245,14 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
           aria-controls={panelId}
           aria-label={`Details of ${device.called}`}
           onClick={() => setOpen(!open)}
-          className="inline-flex items-center shrink-0 gap-1 self-start rounded-lg px-2 py-2 md:self-auto text-sm text-slate-300 hover:text-white"
+          className="inline-flex items-center shrink-0 gap-1 self-start rounded-lg px-2 py-2 md:self-auto text-sm text-body hover:text-ink"
         >
           <span className="hidden sm:inline">Details</span> {open ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
         </button>
       </div>
 
       {(device.maybe_same || device.maybe) && !onChoose && (
-        <div className="mt-3 rounded-lg border border-cyan-800/60 bg-cyan-500/5 p-3 text-sm text-slate-200 md:ml-[3.25rem]">
+        <div className="mt-3 rounded-lg border border-accent-line bg-accent-soft p-3 text-sm text-ink md:ml-[3.25rem]">
           {device.maybe_same ? (
             <>
               Is this “{device.maybe_same.name}” with a new address? That one isn’t here now, and it had the same name.{' '}
@@ -287,7 +287,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
       )}
 
       {!onChoose && !giving && justBought(device) && (
-        <p className="mt-2 text-sm text-slate-300 md:ml-[3.25rem]">
+        <p className="mt-2 text-sm text-body md:ml-[3.25rem]">
           New here. Did you just buy it?{' '}
           <button type="button" aria-label={`Set up ${device.called} safely`} onClick={() => actions.setUp(device)} className={linkButton}>Set it up safely</button>
         </p>
@@ -316,7 +316,7 @@ function DeviceRow({ device, devices, people, actions, onAnswer, chosen, onChoos
           <>
             <Details device={device} devices={devices} people={people} actions={actions} giving={giving} />
             {device.answer && !device.is_router && (
-              <p className="mt-4 text-sm text-slate-400">
+              <p className="mt-4 text-sm text-quiet">
                 You said: {{ mine: 'mine', not_mine: 'not mine', not_sure: 'not sure' }[device.answer]}.{' '}
                 <button type="button" className={linkButton} onClick={() => onAnswer([device], null)}>Ask me again</button>
               </p>

@@ -40,7 +40,7 @@ export default function Modal({ onClose, error = '', children }: { onClose: () =
         event.preventDefault()
         onClose()
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl outline-none backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-card p-0 text-ink shadow-2xl outline-none backdrop:bg-black/70 backdrop:backdrop-blur-sm"
     >
       {error && <div className="p-5 pb-0"><FormError message={error} /></div>}
       {children}

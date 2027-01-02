@@ -14,11 +14,11 @@ const UNTIL_DELETED = 'Until you delete it, or the workspace'
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="border-t border-slate-800 pt-6">
-      <h2 id={id} className="text-lg font-semibold text-white">
+    <section aria-labelledby={id} className="border-t border-line pt-6">
+      <h2 id={id} className="text-lg font-semibold text-ink">
         {title}
       </h2>
-      <div className="mt-3 space-y-3 text-sm leading-6 text-slate-300">{children}</div>
+      <div className="mt-3 space-y-3 text-sm leading-6 text-body">{children}</div>
     </section>
   )
 }
@@ -197,11 +197,11 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           role="region"
           aria-label="What Security Hub stores (scrolls sideways on small screens)"
           tabIndex={0}
-          className="overflow-x-auto rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          className="overflow-x-auto rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-line"
         >
           <table className="w-full min-w-[40rem] text-left text-sm">
             <caption className="sr-only">What Security Hub stores</caption>
-            <thead className="text-xs uppercase tracking-wide text-slate-400">
+            <thead className="text-xs uppercase tracking-wide text-quiet">
               <tr>
                 <th scope="col" className="py-2 pr-4 font-semibold">What</th>
                 <th scope="col" className="py-2 pr-4 font-semibold">What it holds</th>
@@ -209,10 +209,10 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
                 <th scope="col" className="py-2 font-semibold">How long</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 align-top">
+            <tbody className="divide-y divide-line align-top">
               {rows(facts).map((row) => (
                 <tr key={row.what}>
-                  <th scope="row" className="py-3 pr-4 font-medium text-white">{row.what}</th>
+                  <th scope="row" className="py-3 pr-4 font-medium text-ink">{row.what}</th>
                   <td className="py-3 pr-4">{row.holds}</td>
                   <td className="py-3 pr-4">{row.why}</td>
                   <td className="py-3">{row.kept}</td>
@@ -246,7 +246,7 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           {facts.password_breach_check && (
             <li>
               When you set a password, and when you sign in, we check it against{' '}
-              <a href="https://haveibeenpwned.com/Passwords" className="text-cyan-300 underline">
+              <a href="https://haveibeenpwned.com/Passwords" className="text-link underline">
                 Have I Been Pwned
               </a>
               ’s list of leaked passwords. Only the first 5 characters of a scrambled version of your password are
@@ -256,7 +256,7 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
           {facts.breach_alerts && (
             <li>
               If you ask for breach alerts, the email address you choose is sent to{' '}
-              <a href="https://haveibeenpwned.com/Privacy" className="text-cyan-300 underline">Have I Been Pwned</a> (servers in the
+              <a href="https://haveibeenpwned.com/Privacy" className="text-link underline">Have I Been Pwned</a> (servers in the
               United States), at most once a day, until you stop it. Nothing says whose it is. Without your yes, no address is sent.
             </li>
           )}
@@ -319,15 +319,15 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
       <Section id="privacy-delete" title="Getting or deleting your data">
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong className="text-white">Download:</strong> on the Account page, “Download my data” gives you a
+            <strong className="text-ink">Download:</strong> on the Account page, “Download my data” gives you a
             file (JSON) with your data. Owners get the whole workspace.
           </li>
           <li>
-            <strong className="text-white">Delete the workspace:</strong> owners can delete it on the Account page.
+            <strong className="text-ink">Delete the workspace:</strong> owners can delete it on the Account page.
             This deletes everything in it, including every account in it, and signs everyone out straight away.
           </li>
           <li>
-            <strong className="text-white">Leave:</strong> anyone else can leave on the Account page. That deletes
+            <strong className="text-ink">Leave:</strong> anyone else can leave on the Account page. That deletes
             their account, sign-in records and feedback. The workspace keeps its audit log, which still shows what
             they changed.
           </li>
@@ -342,11 +342,11 @@ function Facts({ facts }: { facts: PrivacyFacts }) {
         <p>
           Email{' '}
           {facts.contact_email ? (
-            <a href={`mailto:${facts.contact_email}`} className="text-cyan-300 underline underline-offset-2">
+            <a href={`mailto:${facts.contact_email}`} className="text-link underline underline-offset-2">
               {facts.contact_email}
             </a>
           ) : (
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-100">[contact email to be added]</span>
+            <span className="rounded bg-warn-soft px-1.5 py-0.5 text-ink">[contact email to be added]</span>
           )}{' '}
           with any question about your data, or if you can’t delete something yourself.
         </p>
@@ -372,20 +372,20 @@ export default function PrivacyPage() {
   }, [attempt])
 
   return (
-    <div className="min-h-screen bg-[#080d18] px-4 py-10 text-slate-200">
+    <div className="min-h-screen bg-page px-4 py-10 text-ink">
       <main className="mx-auto max-w-4xl">
-        <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-cyan-300 underline-offset-2 hover:underline">
+        <a href="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-link underline-offset-2 hover:underline">
           <ArrowLeft size={16} aria-hidden="true" />
           Back to Security Hub
         </a>
 
         <div className="mt-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-link">
             <Shield size={24} aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">Privacy</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Privacy</h1>
         </div>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-body">
           What Security Hub keeps about you, why, for how long, and how to delete it. In plain English.
         </p>
 
@@ -401,14 +401,14 @@ export default function PrivacyPage() {
                   setError('')
                   setAttempt((n) => n + 1)
                 }}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-slate-200 hover:bg-slate-800"
+                className="btn btn-quiet btn-small"
               >
                 <RefreshCw size={15} aria-hidden="true" />
                 Try again
               </button>
             </div>
           ) : (
-            <p className="text-sm text-slate-400">Loading…</p>
+            <p className="text-sm text-quiet">Loading…</p>
           )}
         </div>
       </main>

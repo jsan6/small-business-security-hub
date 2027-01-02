@@ -12,6 +12,7 @@ import { saveHunt, savedHunt, startHunt, stillGoing, type Hunt } from '../utils/
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import { LoadingState } from './States'
 import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
 import Changes from './network/Changes'
 import Expected from './network/Expected'
@@ -39,9 +40,9 @@ function LiveList({ devices }: { devices: NetworkDevice[] }) {
         {devices.map((device) => {
           const { Icon } = kindOf(device.kind)
           return (
-            <li key={device.id} className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#0d1524] p-4">
-              <Icon size={20} className="shrink-0 text-cyan-300" aria-hidden="true" />
-              <span className={`min-w-0 break-words text-sm ${device.kind === 'unknown' && !device.name ? 'text-slate-400' : 'text-slate-200'}`}>
+            <li key={device.id} className="flex items-center gap-3 card p-4">
+              <Icon size={20} className="shrink-0 text-link" aria-hidden="true" />
+              <span className={`min-w-0 break-words text-sm ${device.kind === 'unknown' && !device.name ? 'text-quiet' : 'text-ink'}`}>
                 {device.kind === 'unknown' && !device.name ? 'Asking what it is…' : device.called}
               </span>
             </li>
@@ -54,13 +55,13 @@ function LiveList({ devices }: { devices: NetworkDevice[] }) {
 
 function Missing({ onEdit }: { onEdit: () => void }) {
   return (
-    <details className={`${card} text-sm text-slate-300`}>
-      <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">Something missing, or listed twice?</summary>
+    <details className={`${card} text-sm text-body`}>
+      <summary className="cursor-pointer font-medium text-link hover:underline">Something missing, or listed twice?</summary>
       <ul className="mt-3 max-w-2xl list-disc space-y-2 pl-5 leading-6">
-        <li><strong className="text-white">Asleep or off.</strong> A device that’s asleep often doesn’t answer. Wake it up and scan again.</li>
-        <li><strong className="text-white">On another Wi-Fi.</strong> A guest network is separate, so its devices aren’t here.</li>
-        <li><strong className="text-white">Listed twice.</strong> Phones change their address now and then, and look new. Open Details and choose “Same device as…”.</li>
-        <li><strong className="text-white">No connection of its own.</strong> Bluetooth headphones and many sensors talk to a hub, not to your Wi-Fi.</li>
+        <li><strong className="text-ink">Asleep or off.</strong> A device that’s asleep often doesn’t answer. Wake it up and scan again.</li>
+        <li><strong className="text-ink">On another Wi-Fi.</strong> A guest network is separate, so its devices aren’t here.</li>
+        <li><strong className="text-ink">Listed twice.</strong> Phones change their address now and then, and look new. Open Details and choose “Same device as…”.</li>
+        <li><strong className="text-ink">No connection of its own.</strong> Bluetooth headphones and many sensors talk to a hub, not to your Wi-Fi.</li>
       </ul>
       <p className="mt-3 max-w-2xl leading-6">Your router’s own list is the best second opinion. A scan can’t promise to find everything.</p>
       <button type="button" onClick={onEdit} className={`mt-3 ${linkButton}`}>Change what you told us about your network</button>
@@ -73,10 +74,10 @@ function TurnOff({ onOff }: { onOff: () => Promise<void> }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   return (
-    <section aria-label="Turn off scanning" className="border-t border-slate-800 pt-5 text-sm text-slate-400">
+    <section aria-label="Turn off scanning" className="border-t border-line pt-5 text-sm text-quiet">
       {sure ? (
         <>
-          <p className="max-w-2xl text-slate-200">
+          <p className="max-w-2xl text-ink">
             {named('This deletes everything the scans found and all your answers here, and tells your Mac to stop. What you added to Asset Inventory stays.')}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -95,7 +96,7 @@ function TurnOff({ onOff }: { onOff: () => Promise<void> }) {
           </div>
         </>
       ) : (
-        <button type="button" onClick={() => setSure(true)} className="hover:text-slate-200 hover:underline">Turn off network scanning</button>
+        <button type="button" onClick={() => setSure(true)} className="hover:text-ink hover:underline">Turn off network scanning</button>
       )}
     </section>
   )
@@ -273,13 +274,13 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
   return (
     <div className="space-y-6 wrap-anywhere">
       <section>
-        <h1 id="network-heading" tabIndex={-1} className="text-2xl font-bold text-white focus:outline-none">Network</h1>
-        <p className="mt-2 text-sm text-slate-400">{words.intro}</p>
+        <h1 id="network-heading" tabIndex={-1} className="text-2xl font-bold text-ink focus:outline-none">Network</h1>
+        <p className="mt-2 text-sm text-quiet">{words.intro}</p>
       </section>
 
       <LoadError loading={loading} />
       <FormError message={error} />
-      {!page && !loading.error && <p role="status" className="py-16 text-center text-sm text-slate-400">Loading your network…</p>}
+      {!page && !loading.error && <LoadingState>Loading your network…</LoadingState>}
 
       {page && !page.agreed_at && (
         <Start
@@ -409,14 +410,14 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
       )}
 
       {/* Always there, so a screen reader hears each new text. */}
-      <div className={notice ? 'sticky bottom-3 z-20 mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-slate-600 bg-slate-900 px-4 py-3 shadow-xl' : 'sr-only'}>
-        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-slate-100">{notice && named(notice.text)}</p>
+      <div className={notice ? 'sticky bottom-3 z-20 mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line-strong bg-card px-4 py-3 shadow-xl' : 'sr-only'}>
+        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-ink">{notice && named(notice.text)}</p>
         {notice?.add && (
           <button type="button" onClick={() => actions.addAsset(notice.add!)} className={linkButton}>Add to my devices</button>
         )}
         {notice?.undo && <button type="button" onClick={notice.undo} className={linkButton}>Undo</button>}
         {notice && (
-          <button type="button" onClick={() => setNotice(null)} className="text-sm text-slate-400 hover:text-white">Close</button>
+          <button type="button" onClick={() => setNotice(null)} className="text-sm text-quiet hover:text-ink">Close</button>
         )}
       </div>
     </div>

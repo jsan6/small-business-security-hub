@@ -12,14 +12,14 @@ import { PASSWORD_HINT, newPasswordProblem } from '../../utils/passwords'
 import { AuthLayout, SubmitButton } from './AuthScreens'
 import { CodeField, FormError, PasswordField, TextField } from './fields'
 
-const link = 'text-left text-sm font-medium text-cyan-300 underline-offset-2 hover:underline'
+const link = 'text-left text-sm font-medium text-link underline-offset-2 hover:underline'
 
 /** What to do without an email: the only way when this copy can't send any. */
 function WithoutEmail() {
   return (
     <>
       Ask the workspace owner to reset it. If you run this copy yourself, use{' '}
-      <code className="rounded bg-slate-950 px-1 py-0.5 text-xs text-slate-300">
+      <code className="rounded bg-sunken px-1 py-0.5 text-xs text-body">
         python -m app.manage reset-password
       </code>{' '}
       from the backend folder.
@@ -123,7 +123,7 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
   if (delivery === 'unavailable') {
     return (
       <AuthLayout title="Forgot your password?" intro="This Security Hub can’t send email, so it can’t send you a code.">
-        <p className="mb-5 text-sm leading-6 text-slate-300"><WithoutEmail /></p>
+        <p className="mb-5 text-sm leading-6 text-body"><WithoutEmail /></p>
         {back}
       </AuthLayout>
     )
@@ -158,16 +158,16 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
         intro={progress.reference ? (
           <>
             If there’s an account with that email, and the address was confirmed, a code is on its way. Look for the email
-            marked <strong className="text-white">{progress.reference}</strong>. The code works for 15 minutes, only in this browser.
+            marked <strong className="text-ink">{progress.reference}</strong>. The code works for 15 minutes, only in this browser.
           </>
         ) : 'Type the code from the email here.'}
       >
         <form onSubmit={submitCode} className="space-y-5" noValidate>
           <FormError message={error} />
           {delivery === 'caught' && (
-            <p className="rounded-lg border border-slate-700 bg-slate-950/60 p-3 text-sm text-slate-300">
+            <p className="rounded-lg border border-line bg-sunken p-3 text-sm text-body">
               Email isn’t set up on this Security Hub yet, so nothing is really sent. Whoever runs it can see the code
-              with <code className="text-slate-100">python -m app.manage show-emails</code> on that computer.
+              with <code className="text-ink">python -m app.manage show-emails</code> on that computer.
             </p>
           )}
           <CodeField
@@ -175,8 +175,8 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
             value={code} onChange={(event) => setCode(event.target.value)}
           />
           <SubmitButton busy={busy} label="Continue" busyLabel="Checking…" />
-          <details className="text-sm leading-6 text-slate-400">
-            <summary className="cursor-pointer font-medium text-cyan-300">Nothing arrived?</summary>
+          <details className="text-sm leading-6 text-quiet">
+            <summary className="cursor-pointer font-medium text-link">Nothing arrived?</summary>
             <p className="mt-2">
               Look in your junk or spam folder, and check that you typed the right address. If your address was never
               confirmed in Security Hub, no code is sent. Then: <WithoutEmail />
@@ -200,7 +200,7 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
           value={email} onChange={(event) => setEmail(event.target.value)}
         />
         <SubmitButton busy={busy} label="Email me a code" busyLabel="Sending…" />
-        <p className="text-sm leading-6 text-slate-400">
+        <p className="text-sm leading-6 text-quiet">
           If you use two-step sign-in, it stays on. You’ll still need a code from your app, or a recovery code, to sign in.
         </p>
         <div className="flex flex-wrap gap-x-6 gap-y-3">

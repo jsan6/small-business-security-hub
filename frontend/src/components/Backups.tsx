@@ -82,14 +82,14 @@ function useBackupStatus(reload: number) {
 /** Shown instead of Backups on a shared server, which doesn't offer them (GET /backups is 404 there). */
 export function HostedBackupsNote() {
   return (
-    <section aria-labelledby="backups-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="backups-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
+    <section aria-labelledby="backups-heading" className="card p-5 sm:p-6">
+      <h2 id="backups-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-ink">
         <DatabaseBackup size={19} aria-hidden="true" />
         Backups
       </h2>
-      <p className="mt-1 max-w-2xl text-sm text-slate-400">
+      <p className="mt-1 max-w-2xl text-sm text-quiet">
         This Security Hub is run for you, and whoever runs it backs up everything on it. To keep a copy of your
-        own, use <strong className="font-medium text-slate-200">Download my data</strong> at the bottom of this page.
+        own, use <strong className="font-medium text-ink">Download my data</strong> at the bottom of this page.
       </p>
     </section>
   )
@@ -109,8 +109,8 @@ export function BackupReminder({ onOpenBackups }: { onOpenBackups: () => void })
 
   if (!stale && last) {
     return (
-      <p className="flex items-center gap-2 text-sm text-slate-400">
-        <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+      <p className="flex items-center gap-2 text-sm text-quiet">
+        <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
         Last backup: {formatDateTime(last)}
         {status.automatic ? ' · automatic backups are on' : ''}
       </p>
@@ -118,9 +118,9 @@ export function BackupReminder({ onOpenBackups }: { onOpenBackups: () => void })
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-50 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 rounded-xl border border-warn-line bg-warn-soft p-4 text-sm text-ink sm:flex-row sm:items-center sm:justify-between">
       <p className="flex items-start gap-2">
-        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
+        <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
         <span>
           {last
             ? `Your last backup was ${Math.floor(daysSince(last))} days ago.`
@@ -131,7 +131,7 @@ export function BackupReminder({ onOpenBackups }: { onOpenBackups: () => void })
       <button
         type="button"
         onClick={onOpenBackups}
-        className="shrink-0 rounded-lg border border-amber-300/50 px-4 py-2 font-medium text-amber-50 hover:bg-amber-500/10"
+        className="btn btn-quiet shrink-0"
       >
         Go to backups
       </button>
@@ -202,14 +202,14 @@ function RestoreForm({ twoStep }: { twoStep: boolean }) {
       onSubmit={handleSubmit}
       noValidate
       aria-labelledby="restore-heading"
-      className="space-y-4 rounded-lg border border-slate-700 bg-slate-950/40 p-4"
+      className="space-y-4 rounded-lg border border-line bg-sunken p-4"
     >
-      <h3 id="restore-heading" className="flex items-center gap-2 font-semibold text-white">
+      <h3 id="restore-heading" className="flex items-center gap-2 font-semibold text-ink">
         <RotateCcw size={16} aria-hidden="true" />
         Restore from a backup
       </h3>
-      <p className="text-sm text-slate-400">
-        This replaces <strong className="font-semibold text-slate-200">all</strong> current data
+      <p className="text-sm text-quiet">
+        This replaces <strong className="font-semibold text-ink">all</strong> current data
         with the backup and signs everyone out. Your current data is backed up first, so this can
         be undone by restoring that backup.
       </p>
@@ -217,7 +217,7 @@ function RestoreForm({ twoStep }: { twoStep: boolean }) {
       <FormError message={error} />
 
       <div>
-        <label htmlFor="restore-file" className="mb-2 block text-sm font-medium text-slate-200">
+        <label htmlFor="restore-file" className="mb-2 block text-sm font-medium text-ink">
           Backup file
         </label>
         <input
@@ -231,9 +231,9 @@ function RestoreForm({ twoStep }: { twoStep: boolean }) {
             setConfirmed(false)
             setError('')
           }}
-          className="block w-full text-sm text-slate-300 file:mr-4 file:rounded-lg file:border file:border-slate-600 file:bg-slate-900 file:px-4 file:py-2 file:text-sm file:font-medium file:text-slate-100 hover:file:bg-slate-800"
+          className="block w-full text-sm text-body file:mr-4 file:rounded-lg file:border file:border-line-strong file:bg-card file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink hover:file:bg-raised"
         />
-        <p id={fileHintId} className="mt-2 text-sm text-slate-400">
+        <p id={fileHintId} className="mt-2 text-sm text-quiet">
           A file downloaded from this page, such as security-hub-manual-20261218-093000.db.
           Backups from older versions are updated automatically. If it was made before encryption, your
           restored data will be encrypted. The backup file itself won’t be.
@@ -241,13 +241,13 @@ function RestoreForm({ twoStep }: { twoStep: boolean }) {
       </div>
 
       {file && (
-        <label className="flex items-start gap-3 text-sm text-slate-200">
+        <label className="flex items-start gap-3 text-sm text-ink">
           <input
             type="checkbox"
             checked={confirmed}
             disabled={busy}
             onChange={(event) => setConfirmed(event.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-red-500"
+            className="mt-0.5 h-4 w-4 shrink-0 accent-accent"
           />
           <span>I understand that all current data will be replaced with {file.name}.</span>
         </label>
@@ -270,13 +270,13 @@ function RestoreForm({ twoStep }: { twoStep: boolean }) {
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+          className="btn btn-bad"
         >
           <RotateCcw size={15} aria-hidden="true" />
           {busy ? 'Restoring…' : 'Replace all data with this backup'}
         </button>
         {busy && (
-          <p role="status" className="text-sm text-slate-300">
+          <p role="status" className="text-sm text-body">
             Restoring. Keep this page open.
           </p>
         )}
@@ -321,14 +321,14 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
   if (unavailable) return null
 
   return (
-    <section aria-labelledby="backups-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+    <section aria-labelledby="backups-heading" className="card p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <h2 id="backups-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
+          <h2 id="backups-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-ink">
             <DatabaseBackup size={19} aria-hidden="true" />
             Backups
           </h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-quiet">
             A backup is a complete copy of everything in Security Hub. Keep one somewhere other than
             this computer, such as a USB drive or cloud storage. Backups include everyone’s
             details and their scrambled passwords, so keep them as safe as the data itself.
@@ -340,7 +340,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
             type="button"
             onClick={() => void backUpNow()}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            className="btn btn-main"
           >
             <Download size={16} aria-hidden="true" />
             {busy ? 'Backing up…' : 'Back up now and download'}
@@ -356,20 +356,20 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
 
         <div role="status">
           {message && (
-            <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+            <p className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink">
               {message}
             </p>
           )}
         </div>
 
-        {loading && !status && !loadError && <p className="text-sm text-slate-400">Loading backups…</p>}
+        {loading && !status && !loadError && <p className="text-sm text-quiet">Loading backups…</p>}
 
         {status && (
           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-            <dt className="text-slate-400">Encryption</dt>
-            <dd className="text-white">
+            <dt className="text-quiet">Encryption</dt>
+            <dd className="text-ink">
               {status.encryption_fingerprint ? 'On' : 'Off'}
-              <span className="mt-0.5 block text-xs text-slate-400">
+              <span className="mt-0.5 block text-xs text-quiet">
                 {status.encryption_fingerprint
                   ? `Two-step sign-in secrets and check results are stored encrypted. Key fingerprint: ${status.encryption_fingerprint}. This is not your key. It’s safe to share.`
                   : 'This shouldn’t happen. Stop Security Hub and start it again: it says what to do.'}
@@ -379,7 +379,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
         )}
 
         {status && !status.supported && (
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-body">
             Built-in backups work with the standard SQLite database file. This installation uses a
             database server, so use that server's own backup tools.
           </p>
@@ -388,35 +388,35 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
         {status?.supported && (
           <>
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-              <dt className="text-slate-400">Automatic backups</dt>
-              <dd className="text-white">
+              <dt className="text-quiet">Automatic backups</dt>
+              <dd className="text-ink">
                 {status.automatic
                   ? `On: one a day, keeping the last ${status.keep_automatic}`
                   : 'Off. They run when Security Hub is started with start.py or python -m app.serve.'}
               </dd>
-              <dt className="text-slate-400">Last backup</dt>
-              <dd className="text-white">
+              <dt className="text-quiet">Last backup</dt>
+              <dd className="text-ink">
                 {status.last_backup_at ? formatDateTime(status.last_backup_at) : 'None yet'}
               </dd>
-              <dt className="text-slate-400">Saved on the server in</dt>
-              <dd className="break-all font-mono text-xs leading-5 text-slate-200">{status.directory}</dd>
+              <dt className="text-quiet">Saved on the server in</dt>
+              <dd className="break-all font-mono text-xs leading-5 text-ink">{status.directory}</dd>
             </dl>
 
             {backups.length > 0 && (
               <div>
                 <h3 className="sr-only">Saved backups</h3>
-                <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+                <ul className="divide-y divide-line rounded-lg border border-line">
                   {shown.map((item) => (
                     <li key={item.name} className="p-4">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-white">{formatDateTime(item.created_at)}</p>
-                        <p className="mt-0.5 text-xs text-slate-400">
+                        <p className="text-sm font-medium text-ink">{formatDateTime(item.created_at)}</p>
+                        <p className="mt-0.5 text-xs text-quiet">
                           {KIND_LABELS[item.kind]} · {formatSize(item.size_bytes)} ·{' '}
                           <span className="break-all">{item.name}</span>
                         </p>
                         {item.before_encryption && (
-                          <p className="mt-1 text-xs font-medium text-amber-200">Made before encryption</p>
+                          <p className="mt-1 text-xs font-medium text-warn">Made before encryption</p>
                         )}
                       </div>
                       <button
@@ -428,7 +428,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
                           setDownloading(item.name)
                         }}
                         aria-label={`Download backup from ${formatDateTime(item.created_at)} (${KIND_LABELS[item.kind]})`}
-                        className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-200 hover:bg-slate-800 sm:self-auto"
+                        className="btn btn-quiet btn-small self-start sm:self-auto"
                       >
                         <Download size={14} aria-hidden="true" />
                         Download
@@ -457,7 +457,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
                     type="button"
                     aria-expanded={showAll}
                     onClick={() => setShowAll((value) => !value)}
-                    className="mt-3 text-sm font-medium text-cyan-300 underline-offset-2 hover:underline"
+                    className="mt-3 text-sm font-medium text-link underline-offset-2 hover:underline"
                   >
                     {showAll ? 'Show fewer backups' : `Show all ${backups.length} backups`}
                   </button>

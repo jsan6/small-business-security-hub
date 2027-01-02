@@ -40,7 +40,7 @@ function Starting() {
   return (
     <div
       role="status"
-      className="flex min-h-screen items-center justify-center bg-[#080d18] text-sm text-slate-300"
+      className="flex min-h-screen items-center justify-center bg-page text-sm text-body"
     >
       Loading Security Hub…
     </div>
@@ -50,7 +50,7 @@ function Starting() {
 /** For what fills the window, so the wait and any problem do too. */
 export function WholePage({ children }: { children: ReactNode }) {
   const problem = (
-    <main className="flex min-h-screen items-center justify-center bg-[#080d18] px-4">
+    <main className="flex min-h-screen items-center justify-center bg-page px-4">
       <PageProblem />
     </main>
   )
@@ -208,10 +208,10 @@ export default function AuthGate() {
 
     case 'unreachable':
       return (
-        <main className="flex min-h-screen items-center justify-center bg-[#080d18] px-4 text-slate-200">
+        <main className="flex min-h-screen items-center justify-center bg-page px-4 text-ink">
           <div className="max-w-md text-center">
-            <h1 className="text-xl font-semibold text-white">Can't reach Security Hub</h1>
-            <p role="alert" className="mt-3 text-sm leading-6 text-slate-300">
+            <h1 className="text-xl font-semibold text-ink">Can't reach Security Hub</h1>
+            <p role="alert" className="mt-3 text-sm leading-6 text-body">
               {state.message}
             </p>
             <button
@@ -220,7 +220,7 @@ export default function AuthGate() {
                 setState({ phase: 'loading' })
                 setAttempt((count) => count + 1)
               }}
-              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+              className="btn btn-main mt-6"
             >
               <RefreshCw size={16} aria-hidden="true" />
               Try again

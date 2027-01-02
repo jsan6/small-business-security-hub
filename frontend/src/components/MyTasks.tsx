@@ -10,7 +10,7 @@ import {
 import { formatDate, type Report } from '../utils/report'
 import { pageName, useWorkspace } from '../workspace'
 
-const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+const card = 'card p-5'
 const SHOWN = 6
 
 const STATUS_LABELS: Record<RemediationAction['status'], string> = {
@@ -21,9 +21,9 @@ const STATUS_LABELS: Record<RemediationAction['status'], string> = {
 }
 
 const PRIORITY_STYLES: Record<RemediationAction['priority'], string> = {
-  high: 'bg-red-500/10 text-red-300 ring-red-500/30',
-  medium: 'bg-amber-500/10 text-amber-200 ring-amber-500/30',
-  low: 'bg-slate-700/40 text-slate-300 ring-slate-600/40',
+  high: 'bg-bad-soft text-bad ring-bad-line',
+  medium: 'bg-warn-soft text-warn ring-warn-line',
+  low: 'bg-raised-strong text-body ring-line-strong',
 }
 
 function normalise(value: string | null | undefined) {
@@ -101,12 +101,12 @@ export default function MyTasks({
           id="tasks-heading"
           ref={headingRef}
           tabIndex={-1}
-          className="flex items-center gap-2 font-semibold text-white focus:outline-none"
+          className="flex items-center gap-2 font-semibold text-ink focus:outline-none"
         >
-          <ClipboardList size={18} className="text-cyan-400" aria-hidden="true" />
+          <ClipboardList size={18} className="text-link" aria-hidden="true" />
           My tasks
           {tasks.length > 0 && (
-            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
+            <span className="rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-ink">
               {tasks.length}
             </span>
           )}
@@ -114,54 +114,54 @@ export default function MyTasks({
         <button
           type="button"
           onClick={onOpenRemediation}
-          className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
+          className="inline-flex items-center gap-1 text-sm text-link hover:underline"
         >
           {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
-      <p className="mt-1 text-sm text-slate-400">
+      <p className="mt-1 text-sm text-quiet">
         Open actions with you as the owner ({user.name}), then any without an owner.
       </p>
 
       <p role="status" className="sr-only">{message}</p>
       {justDone && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-good-line bg-good-soft px-3 py-2 text-sm text-ink">
           <p className="min-w-0 break-words" aria-hidden="true">{message}</p>
           <button
             type="button"
             onClick={() => undo(justDone)}
             disabled={busyId !== null}
             aria-label={`Undo: put "${justDone.title}" back on the list`}
-            className="font-semibold underline underline-offset-2 hover:text-white disabled:opacity-50"
+            className="font-semibold underline underline-offset-2 hover:text-ink disabled:opacity-50"
           >
             Undo
           </button>
         </div>
       )}
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>
+        <p role="alert" className="mt-3 text-sm text-bad">{error}</p>
       )}
 
       {report.actions.open.length + report.actions.done === 0 ? (
-        <p className="mt-4 text-sm text-slate-300">No tasks yet. They appear here when you plan a fix.</p>
+        <p className="mt-4 text-sm text-body">No tasks yet. They appear here when you plan a fix.</p>
       ) : tasks.length === 0 ? (
-        <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
-          <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+        <p className="mt-4 flex items-center gap-2 text-sm text-body">
+          <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
           {report.actions.open.length
             ? 'Nothing assigned to you. Other open actions have their own owners.'
             : 'No open tasks.'}
         </p>
       ) : (
         <>
-          <ul className="mt-4 divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
             {shown.map((action) => {
               const overdue = !!action.due_date && action.due_date < report.today
               return (
                 <li key={action.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-medium text-white">{action.title}</p>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                    <p className="break-words text-sm font-medium text-ink">{action.title}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-quiet">
                       <span
                         className={`rounded-full px-2 py-0.5 font-semibold ring-1 ring-inset ${PRIORITY_STYLES[action.priority]}`}
                       >
@@ -169,7 +169,7 @@ export default function MyTasks({
                       </span>
                       <span>{STATUS_LABELS[action.status]}</span>
                       {overdue ? (
-                        <span className="inline-flex items-center gap-1 font-medium text-red-300">
+                        <span className="inline-flex items-center gap-1 font-medium text-bad">
                           <AlertTriangle size={13} aria-hidden="true" />
                           Overdue since {formatDate(action.due_date!)}
                         </span>
@@ -178,7 +178,7 @@ export default function MyTasks({
                       ) : (
                         <span>No due date</span>
                       )}
-                      {!normalise(action.owner) && <span className="text-amber-200">No owner</span>}
+                      {!normalise(action.owner) && <span className="text-warn">No owner</span>}
                     </p>
                   </div>
                   <button
@@ -186,7 +186,7 @@ export default function MyTasks({
                     onClick={() => markDone(action)}
                     disabled={busyId !== null}
                     aria-label={`Mark "${action.title}" as done`}
-                    className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-100 hover:border-emerald-400 hover:text-emerald-200 disabled:opacity-50 sm:self-center"
+                    className="btn btn-quiet btn-small shrink-0 self-start sm:self-center"
                   >
                     <Check size={15} aria-hidden="true" />
                     {busyId === action.id ? 'Saving…' : 'Done'}
@@ -196,7 +196,7 @@ export default function MyTasks({
             })}
           </ul>
           {tasks.length > SHOWN && (
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-3 text-xs text-quiet">
               And {tasks.length - SHOWN} more on the {pageName('Remediation', profile)} page.
             </p>
           )}

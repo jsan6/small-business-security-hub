@@ -43,6 +43,7 @@ import { latestForProfile } from '../utils/assessments'
 import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
 import LoadError from './LoadError'
+import { LoadingState } from './States'
 import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
@@ -64,16 +65,16 @@ const PRIORITY_OPTIONS: { value: RemediationPriority; label: string }[] = [
 ]
 
 const STATUS_STYLES: Record<RemediationStatus, string> = {
-  todo: 'text-slate-200',
-  in_progress: 'text-blue-300',
-  blocked: 'text-red-300',
-  done: 'text-emerald-300',
+  todo: 'text-ink',
+  in_progress: 'text-link',
+  blocked: 'text-bad',
+  done: 'text-good',
 }
 
 const PRIORITY_STYLES: Record<RemediationPriority, string> = {
-  high: 'bg-red-500/10 text-red-400 ring-red-500/20',
-  medium: 'bg-amber-500/10 text-amber-400 ring-amber-500/20',
-  low: 'bg-slate-700/40 text-slate-300 ring-slate-600/40',
+  high: 'bg-bad-soft text-bad ring-bad-line',
+  medium: 'bg-warn-soft text-warn ring-warn-line',
+  low: 'bg-raised-strong text-body ring-line-strong',
 }
 
 const PRIORITY_RANK: Record<RemediationPriority, number> = {
@@ -145,25 +146,25 @@ function SummaryCard({
 
   return (
     <div
-      className={`rounded-xl border bg-slate-900/70 p-5 ${
-        alert ? 'border-red-500/30' : 'border-slate-800'
+      className={`rounded-xl border bg-card p-5 ${
+        alert ? 'border-bad-line' : 'border-line'
       }`}
     >
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-sm text-slate-400">{label}</p>
+          <p className="text-sm text-quiet">{label}</p>
           <p
             className={`mt-3 text-3xl font-semibold tracking-tight ${
-              alert ? 'text-red-400' : 'text-white'
+              alert ? 'text-bad' : 'text-ink'
             }`}
           >
             {value}
           </p>
-          <p className="mt-2 text-xs text-slate-400">{description}</p>
+          <p className="mt-2 text-xs text-quiet">{description}</p>
         </div>
 
-        <div className="rounded-lg bg-slate-800 p-3">
-          <Icon size={20} className={alert ? 'text-red-400' : 'text-slate-300'} />
+        <div className="rounded-lg bg-raised p-3">
+          <Icon size={20} className={alert ? 'text-bad' : 'text-body'} />
         </div>
       </div>
     </div>
@@ -188,12 +189,12 @@ function DueDate({
   today: string
 }) {
   if (!action.due_date) {
-    return <span className="text-sm text-slate-400">No due date</span>
+    return <span className="text-sm text-quiet">No due date</span>
   }
 
   if (isOverdue(action, today)) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-red-400">
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-bad">
         <AlertTriangle size={14} />
         {formatDueDate(action.due_date)}
       </span>
@@ -203,7 +204,7 @@ function DueDate({
   return (
     <span
       className={`text-sm ${
-        action.status === 'done' ? 'text-slate-400' : 'text-slate-300'
+        action.status === 'done' ? 'text-quiet' : 'text-body'
       }`}
     >
       {formatDueDate(action.due_date)}
@@ -225,14 +226,14 @@ function LinkChips({
   return (
     <div className="mt-2 flex flex-wrap gap-1.5">
       {risk && (
-        <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">
+        <span className="inline-flex max-w-full items-center gap-1 truncate rounded bg-raised px-2 py-0.5 text-xs text-body">
           <ShieldAlert size={12} className="shrink-0" />
           <span className="truncate">{risk.title}</span>
         </span>
       )}
       {controlKey && (
         <span
-          className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300"
+          className="inline-flex items-center gap-1 rounded bg-raised px-2 py-0.5 text-xs text-body"
           title={controlTitle(controlKey, latest)}
         >
           <ShieldCheck size={12} />
@@ -255,7 +256,7 @@ function StatusSelect({
       value={action.status}
       onChange={(event) => onChange(event.target.value as RemediationStatus)}
       aria-label={`Status for ${action.title}`}
-      className={`rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-medium outline-none focus:border-blue-500 ${STATUS_STYLES[action.status]}`}
+      className={`rounded-lg border border-line bg-sunken px-3 py-2 text-xs font-medium outline-none focus:border-accent-line ${STATUS_STYLES[action.status]}`}
     >
       {STATUS_OPTIONS.map((option) => (
         <option key={option.value} value={option.value}>
@@ -272,7 +273,7 @@ function EditButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       title="Edit action"
       aria-label="Edit action"
-      className="rounded-lg border border-slate-700 p-2 text-slate-400 hover:border-blue-500/50 hover:text-blue-400"
+      className="rounded-lg border border-line p-2 text-quiet hover:border-accent-line hover:text-link"
     >
       <Pencil size={15} />
     </button>
@@ -336,7 +337,7 @@ type Editing =
   | { mode: 'edit'; action: RemediationAction }
 
 const inputClass =
-  'w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500'
+  'w-full rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line'
 
 function ActionModal({
   editing,
@@ -380,19 +381,19 @@ function ActionModal({
 
   return (
     <Modal onClose={onClose} error={error}>
-        <div className="flex items-center justify-between border-b border-slate-800 p-6">
+        <div className="flex items-center justify-between border-b border-line p-6">
           <div>
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="text-xl font-semibold text-ink">
               {editing.mode === 'edit' ? say('Edit Remediation Action', 'Edit this task') : say('New Remediation Action', 'New task')}
             </h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-quiet">
               A concrete step, who owns it, and when it should be done.
             </p>
           </div>
 
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-2 text-quiet transition hover:bg-raised hover:text-ink"
             aria-label="Close form"
           >
             <X size={20} />
@@ -401,7 +402,7 @@ function ActionModal({
 
         <form onSubmit={handleSubmit} className="space-y-5 p-6">
           <div>
-            <label htmlFor="action-action" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="action-action" className="mb-2 block text-sm font-medium text-body">
               Action
             </label>
             <input
@@ -416,7 +417,7 @@ function ActionModal({
           </div>
 
           <div>
-            <label htmlFor="action-details" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="action-details" className="mb-2 block text-sm font-medium text-body">
               Details
             </label>
             <textarea
@@ -431,7 +432,7 @@ function ActionModal({
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label htmlFor="action-owner" className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-owner" className="mb-2 block text-sm font-medium text-body">
                 Owner
               </label>
               <input
@@ -445,7 +446,7 @@ function ActionModal({
             </div>
 
             <div>
-              <label htmlFor="action-due-date" className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-due-date" className="mb-2 block text-sm font-medium text-body">
                 Due date
               </label>
               <input
@@ -462,7 +463,7 @@ function ActionModal({
                     key={days}
                     type="button"
                     onClick={() => update('due_date', daysAheadISO(days))}
-                    className="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                    className="rounded-md border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-raised"
                   >
                     {label}
                   </button>
@@ -471,7 +472,7 @@ function ActionModal({
             </div>
 
             <div>
-              <label htmlFor="action-priority" className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-priority" className="mb-2 block text-sm font-medium text-body">
                 Priority
               </label>
               <select
@@ -491,7 +492,7 @@ function ActionModal({
             </div>
 
             <div>
-              <label htmlFor="action-status" className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-status" className="mb-2 block text-sm font-medium text-body">
                 Status
               </label>
               <select
@@ -511,7 +512,7 @@ function ActionModal({
             </div>
 
             <div>
-              <label htmlFor="action-linked-risk" className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-linked-risk" className="mb-2 block text-sm font-medium text-body">
                 Linked risk
               </label>
               <select
@@ -530,7 +531,7 @@ function ActionModal({
             </div>
 
             <div>
-              <label htmlFor="action-linked-control" className="mb-2 block text-sm font-medium text-slate-300">
+              <label htmlFor="action-linked-control" className="mb-2 block text-sm font-medium text-body">
                 {say('Linked control', 'Linked checklist item')}
               </label>
               <select
@@ -549,14 +550,14 @@ function ActionModal({
             </div>
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               {editing.mode === 'edit' && (
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => onDelete(editing.action)}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-quiet transition hover:bg-bad-soft hover:text-bad disabled:opacity-50"
                 >
                   <Trash2 size={15} />
                   Delete action
@@ -568,7 +569,7 @@ function ActionModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-700 px-5 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+                className="btn btn-quiet"
               >
                 Cancel
               </button>
@@ -576,7 +577,7 @@ function ActionModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-main"
               >
                 {saving ? 'Saving...' : 'Save Action'}
               </button>
@@ -851,16 +852,16 @@ export default function Remediation() {
     : suggestions.slice(0, SUGGESTIONS_SHOWN)
 
   return (
-    <div className="space-y-8 text-slate-100">
+    <div className="space-y-8 text-ink">
 
       {/* Page heading */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
+          <h1 className="text-3xl font-semibold tracking-tight text-ink">
             {say('Remediation', 'To do')}
           </h1>
 
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
             {say('Turn risks and control gaps into concrete actions with an owner and a due date, and track them to done.', 'Everything you’ve decided to do, who’s doing it and by when.')}
           </p>
         </div>
@@ -868,7 +869,7 @@ export default function Remediation() {
         {loading.ready && (
           <button
             onClick={() => setEditing({ mode: 'new', initial: emptyForm })}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+            className="btn btn-main"
           >
             <Plus size={17} />
             {say('New Action', 'New task')}
@@ -878,7 +879,7 @@ export default function Remediation() {
 
       {/* Error message */}
       {error && !editing && (
-        <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="flex items-center gap-3 rounded-lg border border-bad-line bg-bad-soft p-4 text-sm text-bad">
           <AlertTriangle size={18} />
           {error}
         </div>
@@ -887,9 +888,7 @@ export default function Remediation() {
       <LoadError loading={loading} />
 
       {!loading.ready && !loading.error && (
-        <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          {say('Loading remediation actions...', 'Loading your tasks...')}
-        </p>
+        <LoadingState>{say('Loading remediation actions…', 'Loading your tasks…')}</LoadingState>
       )}
 
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
@@ -929,11 +928,11 @@ export default function Remediation() {
 
       {/* Suggestions */}
       {suggestions.length > 0 && (
-        <section className="rounded-xl border border-amber-500/20 bg-amber-500/[0.03]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/10 px-5 py-4">
+        <section className="rounded-xl border border-warn-line bg-warn-fill/[0.03]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warn-line px-5 py-4">
             <div>
-              <h2 className="font-semibold text-white">Needs a plan</h2>
-              <p className="mt-1 text-sm text-slate-400">
+              <h2 className="font-semibold text-ink">Needs a plan</h2>
+              <p className="mt-1 text-sm text-quiet">
                 {suggestions.length} open{' '}
                 {suggestions.length === 1 ? 'item has' : 'items have'} no{' '}
                 {say('remediation action yet.', 'plan yet.')}
@@ -941,13 +940,13 @@ export default function Remediation() {
             </div>
           </div>
 
-          <ul className="divide-y divide-slate-800/70">
+          <ul className="divide-y divide-line">
             {shownSuggestions.map((suggestion) => (
               <li
                 key={suggestion.id}
                 className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center"
               >
-                <div className="self-start rounded-lg bg-slate-800 p-2 text-slate-400 sm:self-center">
+                <div className="self-start rounded-lg bg-raised p-2 text-quiet sm:self-center">
                   {suggestion.kind === 'risk' ? (
                     <ShieldAlert size={17} />
                   ) : (
@@ -956,11 +955,11 @@ export default function Remediation() {
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-amber-400">{suggestion.label}</p>
-                  <p className="mt-0.5 font-medium text-white">
+                  <p className="text-xs text-warn">{suggestion.label}</p>
+                  <p className="mt-0.5 font-medium text-ink">
                     {suggestion.title}
                   </p>
-                  <p className="mt-0.5 line-clamp-1 text-sm text-slate-400">
+                  <p className="mt-0.5 line-clamp-1 text-sm text-quiet">
                     {suggestion.detail}
                   </p>
                 </div>
@@ -969,7 +968,7 @@ export default function Remediation() {
                   onClick={() =>
                     setEditing({ mode: 'new', initial: suggestion.initial })
                   }
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
+                  className="btn btn-quiet shrink-0"
                 >
                   <Plus size={15} />
                   Create action
@@ -981,7 +980,7 @@ export default function Remediation() {
           {suggestions.length > SUGGESTIONS_SHOWN && (
             <button
               onClick={() => setShowAllSuggestions((current) => !current)}
-              className="w-full border-t border-slate-800/70 px-5 py-3 text-left text-sm font-medium text-blue-400 hover:text-blue-300"
+              className="w-full border-t border-line px-5 py-3 text-left text-sm font-medium text-link hover:text-link"
             >
               {showAllSuggestions
                 ? 'Show fewer'
@@ -992,12 +991,12 @@ export default function Remediation() {
       )}
 
       {/* Actions */}
-      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
+      <section className="overflow-hidden card">
 
-        <div className="flex flex-col gap-4 border-b border-slate-800 p-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-semibold text-white">Actions</h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <h2 className="font-semibold text-ink">Actions</h2>
+            <p className="mt-1 text-sm text-quiet">
               {visibleActions.length} of {actions.length} actions displayed
             </p>
           </div>
@@ -1006,14 +1005,14 @@ export default function Remediation() {
             <div className="relative">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-quiet"
               />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search actions or owners..."
                 aria-label="Search actions or owners"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-64"
+                className="w-full rounded-lg border border-line bg-sunken py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line sm:w-64"
               />
             </div>
 
@@ -1023,7 +1022,7 @@ export default function Remediation() {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
+              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="open">Open</option>
               <option value="overdue">Overdue</option>
@@ -1039,7 +1038,7 @@ export default function Remediation() {
               onClick={loading.reload}
               disabled={loading.busy}
               title="Refresh actions"
-              className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+              className="btn btn-quiet btn-small"
             >
               <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>
@@ -1048,15 +1047,15 @@ export default function Remediation() {
 
         {visibleActions.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="rounded-full bg-slate-800 p-4">
-              <Wrench size={25} className="text-slate-400" />
+            <div className="rounded-full bg-raised p-4">
+              <Wrench size={25} className="text-quiet" />
             </div>
 
-            <h3 className="mt-4 font-semibold text-white">
+            <h3 className="mt-4 font-semibold text-ink">
               {actions.length === 0 ? say('No remediation actions yet', 'No tasks yet') : 'No actions match'}
             </h3>
 
-            <p className="mt-2 max-w-sm text-sm text-slate-400">
+            <p className="mt-2 max-w-sm text-sm text-quiet">
               {actions.length === 0
                 ? say('Create an action', 'Add a task') + ', or start from an item under "Needs a plan".'
                 : 'Adjust your search or status filter.'}
@@ -1065,7 +1064,7 @@ export default function Remediation() {
         ) : (
           <>
           {/* Phone layout */}
-          <ul className="divide-y divide-slate-800 md:hidden">
+          <ul className="divide-y divide-line md:hidden">
             {visibleActions.map((action) => {
               const risk =
                 action.risk_id !== null ? risksById.get(action.risk_id) : undefined
@@ -1076,7 +1075,7 @@ export default function Remediation() {
                   <div>
                     <p
                       className={`font-medium ${
-                        done ? 'text-slate-300 line-through decoration-slate-600' : 'text-white'
+                        done ? 'text-body line-through decoration-line-strong' : 'text-ink'
                       }`}
                     >
                       {action.title}
@@ -1085,9 +1084,9 @@ export default function Remediation() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="text-slate-300">
+                    <span className="text-body">
                       {action.owner || (
-                        <span className="text-amber-400/80">Unassigned</span>
+                        <span className="text-warn">Unassigned</span>
                       )}
                     </span>
                     <DueDate action={action} today={today} />
@@ -1109,7 +1108,7 @@ export default function Remediation() {
           {/* Table layout */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[860px] text-left">
-              <thead className="bg-slate-950/70 text-xs uppercase tracking-wider text-slate-400">
+              <thead className="bg-sunken text-xs uppercase tracking-wider text-quiet">
                 <tr>
                   <th className="px-5 py-4 font-medium">Action</th>
                   <th className="px-5 py-4 font-medium">Owner</th>
@@ -1120,7 +1119,7 @@ export default function Remediation() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {visibleActions.map((action) => {
                   const risk =
                     action.risk_id !== null ? risksById.get(action.risk_id) : undefined
@@ -1129,21 +1128,21 @@ export default function Remediation() {
                   return (
                     <tr
                       key={action.id}
-                      className={`transition hover:bg-slate-800/30 ${
+                      className={`transition hover:bg-raised ${
                         done ? 'opacity-60' : ''
                       }`}
                     >
                       <td className="max-w-md px-5 py-4">
                         <p
                           className={`font-medium ${
-                            done ? 'text-slate-300 line-through decoration-slate-600' : 'text-white'
+                            done ? 'text-body line-through decoration-line-strong' : 'text-ink'
                           }`}
                         >
                           {action.title}
                         </p>
 
                         {action.description && (
-                          <p className="mt-1 line-clamp-1 text-sm text-slate-400">
+                          <p className="mt-1 line-clamp-1 text-sm text-quiet">
                             {action.description}
                           </p>
                         )}
@@ -1155,9 +1154,9 @@ export default function Remediation() {
                         />
                       </td>
 
-                      <td className="px-5 py-4 text-sm text-slate-300">
+                      <td className="px-5 py-4 text-sm text-body">
                         {action.owner || (
-                          <span className="text-amber-400/80">Unassigned</span>
+                          <span className="text-warn">Unassigned</span>
                         )}
                       </td>
 

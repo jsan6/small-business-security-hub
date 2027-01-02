@@ -38,25 +38,6 @@ const CATEGORY_LABELS: Record<AuditCategory, string> = {
   workspace: 'Security calendar',
 }
 
-const CATEGORY_BADGES: Record<string, string> = {
-  auth: 'bg-sky-500/10 text-sky-300',
-  user: 'bg-violet-500/10 text-violet-300',
-  online_account: 'bg-pink-500/10 text-pink-300',
-  leaving: 'bg-violet-500/10 text-violet-300',
-  asset: 'bg-cyan-500/10 text-cyan-300',
-  assessment: 'bg-emerald-500/10 text-emerald-300',
-  risk: 'bg-amber-500/10 text-amber-300',
-  remediation: 'bg-blue-500/10 text-blue-300',
-  network: 'bg-lime-500/10 text-lime-300',
-  device: 'bg-teal-500/10 text-teal-300',
-  domain: 'bg-indigo-500/10 text-indigo-300',
-  backup: 'bg-rose-500/10 text-rose-300',
-  audit: 'bg-slate-700 text-slate-200',
-  email: 'bg-fuchsia-500/10 text-fuchsia-300',
-  admin: 'bg-orange-500/10 text-orange-300',
-  workspace: 'bg-slate-700 text-slate-200',
-}
-
 const SHORT_CATEGORY: Record<string, string> = {
   auth: 'Sign-in',
   user: 'People',
@@ -80,7 +61,7 @@ const SHORT_CATEGORY: Record<string, string> = {
 const HOME_LABELS: Record<string, string> = { asset: 'Things you own', assessment: 'Checklist', remediation: 'To do' }
 
 const inputClass =
-  'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500'
+  'w-full field px-3 py-2.5 text-sm text-ink placeholder:text-quiet'
 
 function formatDateTime(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -132,21 +113,21 @@ function ChangesTable({ event }: { event: AuditEvent }) {
   return (
     <table className="w-full text-left text-sm">
       <caption className="sr-only">Field changes for: {event.summary}</caption>
-      <thead className="text-xs uppercase tracking-wide text-slate-400">
+      <thead className="text-xs uppercase tracking-wide text-quiet">
         <tr>
           <th scope="col" className="py-2 pr-4 font-semibold">Field</th>
           {!isCreate && <th scope="col" className="py-2 pr-4 font-semibold">Before</th>}
           {!isDelete && <th scope="col" className="py-2 font-semibold">After</th>}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-800">
+      <tbody className="divide-y divide-line">
         {entries.map(([field, [before, after]]) => (
           <tr key={field} className="align-top">
-            <th scope="row" className="py-2 pr-4 font-medium text-slate-300">{fieldLabel(field)}</th>
+            <th scope="row" className="py-2 pr-4 font-medium text-body">{fieldLabel(field)}</th>
             {!isCreate && (
-              <td className="break-words py-2 pr-4 text-slate-300">{formatValue(before)}</td>
+              <td className="break-words py-2 pr-4 text-body">{formatValue(before)}</td>
             )}
-            {!isDelete && <td className="break-words py-2 text-white">{formatValue(after)}</td>}
+            {!isDelete && <td className="break-words py-2 text-ink">{formatValue(after)}</td>}
           </tr>
         ))}
       </tbody>
@@ -168,16 +149,16 @@ function EventRow({ event }: { event: AuditEvent }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${CATEGORY_BADGES[category] ?? CATEGORY_BADGES.audit}`}
+              className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-medium text-body"
             >
               {say(SHORT_CATEGORY[category] ?? category, HOME_LABELS[category] ?? SHORT_CATEGORY[category] ?? category)}
             </span>
-            <time dateTime={event.occurred_at} className="text-xs text-slate-400">
+            <time dateTime={event.occurred_at} className="text-xs text-quiet">
               {formatDateTime(event.occurred_at)}
             </time>
           </div>
-          <p className="mt-2 break-words text-sm text-white">{event.summary}</p>
-          <p className="mt-1 break-all text-xs text-slate-400">
+          <p className="mt-2 break-words text-sm text-ink">{event.summary}</p>
+          <p className="mt-1 break-all text-xs text-quiet">
             {whoDid(event)}
           </p>
         </div>
@@ -188,7 +169,7 @@ function EventRow({ event }: { event: AuditEvent }) {
             aria-expanded={open}
             aria-controls={detailsId}
             onClick={() => setOpen((value) => !value)}
-            className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+            className="btn btn-quiet btn-small shrink-0 self-start"
           >
             {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
             {changeCount > 0
@@ -200,13 +181,13 @@ function EventRow({ event }: { event: AuditEvent }) {
       </div>
 
       {hasDetails && (
-        <div id={detailsId} hidden={!open} className="mt-3 space-y-3 rounded-lg border border-slate-800 bg-slate-950/50 p-3">
+        <div id={detailsId} hidden={!open} className="mt-3 space-y-3 rounded-lg border border-line bg-sunken p-3">
           {changeCount > 0 && <ChangesTable event={event} />}
           <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
-            <dt className="text-slate-400">IP address</dt>
-            <dd className="break-all text-slate-300">{event.ip_address ?? '—'}</dd>
-            <dt className="text-slate-400">Device</dt>
-            <dd className="break-all text-slate-300">{event.user_agent ?? '—'}</dd>
+            <dt className="text-quiet">IP address</dt>
+            <dd className="break-all text-body">{event.ip_address ?? '—'}</dd>
+            <dt className="text-quiet">Device</dt>
+            <dd className="break-all text-body">{event.user_agent ?? '—'}</dd>
           </dl>
         </div>
       )}
@@ -337,13 +318,13 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
 
   return (
     <section aria-labelledby="audit-heading" className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+      <div className="flex flex-col gap-4 card p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div>
-          <h2 id="audit-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+          <h2 id="audit-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
             <History size={19} aria-hidden="true" />
             Audit log
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">
+          <p className="mt-1 max-w-2xl text-sm text-quiet">
             A record of who signed in and who added, changed or removed what, and when.
             Entries can't be edited or deleted here. Only owners can see this page.
           </p>
@@ -352,7 +333,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
           type="button"
           onClick={() => setExporting(true)}
           disabled={exporting || Boolean(rangeError)}
-          className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+          className="btn btn-main shrink-0 self-start"
         >
           <Download size={16} aria-hidden="true" />
           {exportLabel}
@@ -360,7 +341,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
       </div>
 
       {exporting && !rangeError && (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+        <div className="card p-5 sm:p-6">
           <PasswordToDownload
             name="the audit log"
             hint="The log holds everyone’s emails and addresses, so your password is needed to export it."
@@ -378,11 +359,11 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+      <div className="card p-5 sm:p-6">
         <h3 className="sr-only">Filters</h3>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div>
-            <label htmlFor="audit-category" className="mb-2 block text-sm font-medium text-slate-200">
+            <label htmlFor="audit-category" className="mb-2 block text-sm font-medium text-ink">
               Type of activity
             </label>
             <select
@@ -399,7 +380,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
           </div>
 
           <div>
-            <label htmlFor="audit-person" className="mb-2 block text-sm font-medium text-slate-200">
+            <label htmlFor="audit-person" className="mb-2 block text-sm font-medium text-ink">
               Person
             </label>
             <select
@@ -418,7 +399,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
           </div>
 
           <div>
-            <label htmlFor="audit-from" className="mb-2 block text-sm font-medium text-slate-200">
+            <label htmlFor="audit-from" className="mb-2 block text-sm font-medium text-ink">
               From
             </label>
             <input
@@ -434,7 +415,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
           </div>
 
           <div>
-            <label htmlFor="audit-to" className="mb-2 block text-sm font-medium text-slate-200">
+            <label htmlFor="audit-to" className="mb-2 block text-sm font-medium text-ink">
               To
             </label>
             <input
@@ -451,14 +432,14 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
         </div>
 
         {rangeError && (
-          <p id="audit-range-error" role="alert" className="mt-3 text-sm text-red-300">
+          <p id="audit-range-error" role="alert" className="mt-3 text-sm text-bad">
             {rangeError}
           </p>
         )}
 
         <form role="search" onSubmit={search} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
-            <label htmlFor="audit-search" className="mb-2 block text-sm font-medium text-slate-200">
+            <label htmlFor="audit-search" className="mb-2 block text-sm font-medium text-ink">
               Search descriptions and emails
             </label>
             <input
@@ -474,7 +455,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
           <div className="flex gap-2">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800"
+              className="btn btn-quiet"
             >
               <Search size={15} aria-hidden="true" />
               Search
@@ -483,7 +464,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-300 underline-offset-2 hover:text-white hover:underline"
+                className="rounded-lg px-4 py-2.5 text-sm font-medium text-body underline-offset-2 hover:text-ink hover:underline"
               >
                 Clear filters
               </button>
@@ -492,9 +473,9 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
         </form>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70">
+      <div className="card">
         <h3 className="sr-only">Events</h3>
-        <p role="status" className="border-b border-slate-800 px-4 py-3 text-sm text-slate-400">
+        <p role="status" className="border-b border-line px-4 py-3 text-sm text-quiet">
           {statusText}
         </p>
 
@@ -505,7 +486,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
         )}
 
         {items.length > 0 && (
-          <ul className="divide-y divide-slate-800">
+          <ul className="divide-y divide-line">
             {items.map((event) => (
               <EventRow key={event.id} event={event} />
             ))}
@@ -513,13 +494,13 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
         )}
 
         {!loading && loaded?.nextBeforeId != null && (
-          <div className="space-y-3 border-t border-slate-800 p-4">
+          <div className="space-y-3 border-t border-line p-4">
             <FormError message={moreError} />
             <button
               type="button"
               onClick={() => void loadMore()}
               disabled={loadingMore}
-              className="w-full rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-60"
+              className="btn btn-quiet w-full"
             >
               {loadingMore ? 'Loading…' : `Load ${PAGE_SIZE} older events`}
             </button>

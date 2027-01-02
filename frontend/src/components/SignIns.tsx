@@ -63,13 +63,13 @@ function SignInRow({ event, who }: { event: LoginEvent; who?: ReactNode }) {
 
   return (
     <li className="flex gap-3 p-4">
-      <DeviceIcon size={18} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+      <DeviceIcon size={18} className="mt-0.5 shrink-0 text-quiet" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {who}
-        <p className="text-sm text-white">
+        <p className="text-sm text-ink">
           {deviceText(event)}
-          {place && <span className="text-slate-300">, {place}</span>}
-          <span className="text-slate-400">
+          {place && <span className="text-body">, {place}</span>}
+          <span className="text-quiet">
             {' · '}
             <time dateTime={event.occurred_at} title={exactTime(event.occurred_at)}>
               {ago(event.occurred_at)}
@@ -77,17 +77,17 @@ function SignInRow({ event, who }: { event: LoginEvent; who?: ReactNode }) {
           </span>
         </p>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span className={`inline-flex items-center gap-1 ${outcome.failed ? 'text-red-300' : 'text-emerald-300'}`}>
+          <span className={`inline-flex items-center gap-1 ${outcome.failed ? 'text-bad' : 'text-good'}`}>
             {outcome.failed ? <XCircle size={13} aria-hidden="true" /> : <CheckCircle2 size={13} aria-hidden="true" />}
             {outcome.label}
           </span>
           {event.new_device && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-400/10 px-2 py-0.5 font-medium text-amber-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-warn-line bg-warn-soft px-2 py-0.5 font-medium text-warn">
               <Sparkles size={12} aria-hidden="true" />
               New device
             </span>
           )}
-          {event.ip_address && <span className="font-mono text-slate-400">{event.ip_address}</span>}
+          {event.ip_address && <span className="font-mono text-quiet">{event.ip_address}</span>}
         </p>
       </div>
     </li>
@@ -124,26 +124,26 @@ export function RecentSignIns() {
   const newDevices = events?.filter((event) => event.new_device).length ?? 0
 
   return (
-    <section aria-labelledby="sign-ins-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="sign-ins-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+    <section aria-labelledby="sign-ins-heading" className="card p-5 sm:p-6">
+      <h2 id="sign-ins-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
         <LogIn size={19} aria-hidden="true" />
         Recent sign-ins
       </h2>
-      <p className="mt-1 text-sm text-slate-400">
+      <p className="mt-1 text-sm text-quiet">
         Where your account was signed in, and attempts that failed.
         {newDevices > 0 && ' If a new device wasn\u2019t you, change your password and tell an owner.'}
       </p>
 
       <div className="mt-4 space-y-4">
         <LoadError loading={loading} />
-        {events === null && !loading.error && <p role="status" className="text-sm text-slate-400">Loading sign-ins…</p>}
-        {events !== null && events.length === 0 && <p className="text-sm text-slate-400">No sign-ins recorded yet.</p>}
+        {events === null && !loading.error && <p role="status" className="text-sm text-quiet">Loading sign-ins…</p>}
+        {events !== null && events.length === 0 && <p className="text-sm text-quiet">No sign-ins recorded yet.</p>}
         {events !== null && events.length > 0 && (
-          <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <ul className="divide-y divide-line rounded-lg border border-line">
             {events.map((event) => <SignInRow key={event.id} event={event} />)}
           </ul>
         )}
-        <p className="text-xs text-slate-400">{SIGN_IN_PRIVACY_NOTE}</p>
+        <p className="text-xs text-quiet">{SIGN_IN_PRIVACY_NOTE}</p>
       </div>
     </section>
   )
@@ -212,12 +212,12 @@ function WorkspaceSignIns() {
 
   return (
     <section aria-labelledby="workspace-sign-ins-heading" className="space-y-6">
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-        <h2 id="workspace-sign-ins-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+      <div className="card p-5 sm:p-6">
+        <h2 id="workspace-sign-ins-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
           <LogIn size={19} aria-hidden="true" />
           Sign-ins
         </h2>
-        <p className="mt-1 max-w-2xl text-sm text-slate-400">
+        <p className="mt-1 max-w-2xl text-sm text-quiet">
           Every sign-in to this workspace, and attempts that failed. Only owners can see this. {SIGN_IN_PRIVACY_NOTE}
         </p>
       </div>
@@ -225,21 +225,21 @@ function WorkspaceSignIns() {
       <LoadError loading={loading} showsOlderData={data !== null} />
 
       {data && data.repeated_failures.length > 0 && (
-        <div role="region" aria-labelledby="repeated-heading" className="rounded-xl border border-red-400/40 bg-red-500/10 p-5">
-          <h3 id="repeated-heading" className="flex items-center gap-2 font-semibold text-red-100">
+        <div role="region" aria-labelledby="repeated-heading" className="rounded-xl border border-bad-line bg-bad-soft p-5">
+          <h3 id="repeated-heading" className="flex items-center gap-2 font-semibold text-ink">
             <AlertTriangle size={18} aria-hidden="true" />
             Repeated failed attempts in the last 24 hours
           </h3>
-          <p className="mt-1 text-sm text-red-100/90">
+          <p className="mt-1 text-sm text-ink">
             Someone may be guessing these passwords. Check with each person, and reset the password if it wasn't them.
           </p>
           <ul className="mt-3 space-y-2">
             {data.repeated_failures.map((account) => (
-              <li key={account.user_id} className="rounded-lg bg-slate-950/50 p-3 text-sm">
-                <p className="font-medium text-white">
-                  {account.name} <span className="font-normal text-slate-300">({account.email})</span>
+              <li key={account.user_id} className="rounded-lg bg-sunken p-3 text-sm">
+                <p className="font-medium text-ink">
+                  {account.name} <span className="font-normal text-body">({account.email})</span>
                 </p>
-                <p className="mt-1 text-red-100">
+                <p className="mt-1 text-ink">
                   {account.failures} failed attempt{account.failures === 1 ? '' : 's'} from{' '}
                   {account.addresses} address{account.addresses === 1 ? '' : 'es'}
                   {lockText(account.locked_for_seconds) && ` · ${lockText(account.locked_for_seconds)}`}
@@ -250,16 +250,16 @@ function WorkspaceSignIns() {
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+      <div className="card p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor={filterId} className="text-sm font-medium text-slate-200">
+          <label htmlFor={filterId} className="text-sm font-medium text-ink">
             Show
           </label>
           <select
             id={filterId}
             value={outcome}
             onChange={(event) => setOutcome(event.target.value as typeof outcome)}
-            className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+            className="field px-3 py-2 text-sm text-ink"
           >
             <option value="">All sign-ins</option>
             <option value="failed">Failed attempts</option>
@@ -272,18 +272,18 @@ function WorkspaceSignIns() {
           </select>
         </div>
 
-        {data === null && !loading.error && <p role="status" className="mt-4 text-sm text-slate-400">Loading sign-ins…</p>}
-        {data !== null && items.length === 0 && <p className="mt-4 text-sm text-slate-400">No sign-ins match.</p>}
+        {data === null && !loading.error && <p role="status" className="mt-4 text-sm text-quiet">Loading sign-ins…</p>}
+        {data !== null && items.length === 0 && <p className="mt-4 text-sm text-quiet">No sign-ins match.</p>}
         {items.length > 0 && (
-          <ul className="mt-4 divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
             {items.map((event) => (
               <SignInRow
                 key={event.id}
                 event={event}
                 who={
-                  <p className="mb-0.5 text-sm font-medium text-white">
+                  <p className="mb-0.5 text-sm font-medium text-ink">
                     {event.user_name ?? 'Removed account'}{' '}
-                    {event.user_email && <span className="font-normal text-slate-400">({event.user_email})</span>}
+                    {event.user_email && <span className="font-normal text-quiet">({event.user_email})</span>}
                   </p>
                 }
               />
@@ -296,7 +296,7 @@ function WorkspaceSignIns() {
             type="button"
             onClick={() => void loadMore()}
             disabled={loadingMore}
-            className="mt-4 rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800 disabled:opacity-60"
+            className="btn btn-quiet mt-4"
           >
             {loadingMore ? 'Loading…' : 'Show older sign-ins'}
           </button>
@@ -325,7 +325,7 @@ export function ActivityPage({ twoStep }: { twoStep: boolean }) {
 
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Audit log views" onKeyDown={onKeyDown} className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-1">
+      <div role="tablist" aria-label="Audit log views" onKeyDown={onKeyDown} className="inline-flex rounded-lg border border-line bg-card p-1">
         {tabs.map(({ value, label, Icon }) => (
           <button
             key={value}
@@ -337,7 +337,7 @@ export function ActivityPage({ twoStep }: { twoStep: boolean }) {
             tabIndex={tab === value ? 0 : -1}
             onClick={() => setTab(value)}
             className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium ${
-              tab === value ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
+              tab === value ? 'bg-raised-strong text-ink' : 'text-body hover:text-ink'
             }`}
           >
             <Icon size={15} aria-hidden="true" />
