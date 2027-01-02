@@ -110,11 +110,11 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="mt-10 break-inside-avoid-page">
+    <section className="mt-10 break-inside-avoid-page print:mt-6">
       <h2 className="border-b border-paper-line pb-2 text-lg font-semibold text-paper-ink">
         {title}
       </h2>
-      <div className="mt-4">{children}</div>
+      <div className="mt-4 print:mt-3">{children}</div>
     </section>
   )
 }
@@ -131,8 +131,8 @@ function Stat({
   alert?: boolean
 }) {
   return (
-    <div className="rounded-lg border border-paper-line p-4 break-inside-avoid">
-      <p className="text-xs font-medium uppercase tracking-wide text-paper-quiet">
+    <div className="rounded-lg border border-paper-line p-4 break-inside-avoid print:px-2.5 print:py-2">
+      <p className="text-xs font-medium uppercase tracking-wide text-paper-quiet print:normal-case print:tracking-normal">
         {label}
       </p>
       <p
@@ -381,7 +381,7 @@ export default function Reports() {
       {report && (
         <article className="mx-auto max-w-4xl rounded-xl bg-paper px-6 py-10 text-paper-ink shadow-2xl sm:px-12 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
 
-          <header className="border-b-2 border-paper-line pb-6">
+          <header className="border-b-2 border-paper-line pb-6 print:pb-3">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-paper-quiet">
               Security report
             </p>
@@ -394,13 +394,13 @@ export default function Reports() {
             </p>
           </header>
 
-          <p className="mt-6 rounded-lg bg-paper-sunken p-4 text-xs leading-5 text-paper-quiet ring-1 ring-inset ring-paper-line">
+          <p className="mt-6 rounded-lg bg-paper-sunken p-4 print:mt-3 print:p-3 text-xs leading-5 text-paper-quiet ring-1 ring-inset ring-paper-line">
             {aboutReport()}
           </p>
 
           {/* Summary */}
           <Section title="Summary">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-5 print:gap-2">
               <Stat
                 label="Checklist answered"
                 value={`${report.controls.assessed}/${report.controls.total}`}
@@ -426,7 +426,7 @@ export default function Reports() {
               <Stat
                 label="Things you own"
                 value={report.assets.total}
-                detail={`${report.assets.high.length} matter most`}
+                detail={`${report.assets.high.length} ${report.assets.high.length === 1 ? 'matters' : 'matter'} most`}
               />
             </div>
           </Section>
@@ -442,18 +442,18 @@ export default function Reports() {
             {report.nextActions.length === 0 ? (
               <Muted>{noNextActions(report.controls)}</Muted>
             ) : (
-              <ol className="space-y-3">
+              <ol className="space-y-3 print:space-y-2">
                 {report.nextActions.map((item, index) => (
                   <li
                     key={`${item.title}-${index}`}
-                    className="flex gap-4 rounded-lg border border-paper-line p-4 break-inside-avoid"
+                    className="flex gap-4 rounded-lg border border-paper-line p-4 break-inside-avoid print:px-3 print:py-2"
                   >
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-ink text-sm font-semibold text-paper print:border print:border-paper-ink print:bg-paper print:text-paper-ink">
                       {index + 1}
                     </span>
                     <div>
-                      <p className="font-semibold text-paper-ink">{item.title}</p>
-                      <p className="mt-1 text-sm text-paper-quiet">{item.reason}</p>
+                      <p className="font-semibold text-paper-ink print:line-clamp-2">{item.title}</p>
+                      <p className="mt-1 text-sm text-paper-quiet print:line-clamp-1">{item.reason}</p>
                       <p className="mt-1 text-xs text-paper-quiet">
                         {item.owner
                           ? `Who: ${item.owner}`
@@ -462,7 +462,7 @@ export default function Reports() {
                             : 'Not yet planned'}
                         {item.dueDate && (
                           <>
-                             · 
+                            {' · '}
                             <span className={item.overdue ? 'font-semibold text-paper-bad' : ''}>
                               Due {formatDate(item.dueDate)}
                               {item.overdue && ' (overdue)'}
@@ -477,7 +477,7 @@ export default function Reports() {
             )}
           </Section>
 
-          <p className="mt-8 border-t border-paper-line pt-4 text-xs text-paper-quiet">
+          <p className="mt-8 border-t border-paper-line pt-4 text-xs text-paper-quiet print:mt-4 print:pt-2">
             Made with Security Hub on {formatDate(report.today)}.
           </p>
 
