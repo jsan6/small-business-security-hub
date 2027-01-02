@@ -19,5 +19,4 @@ After that, come back when you have ten minutes, and do the next step. That's al
 - A good score means that the things on the list are done. It isn't a promise that nothing can happen.
 - Think someone got in? Press **I think I got hacked**, in the menu. It works without signing in, too.
 - Not ready for an account? The **2-minute check** on the sign-in page asks eight questions. Your answers never leave your device.
-- Want to look around first? If the sign-in page says **See the demo**, it opens the whole app with made-up people. Nothing you do there is saved.
 - Who can read what you write here? **What we can see**, at the bottom of every page, says it in a few minutes.
