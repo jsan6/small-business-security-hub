@@ -395,7 +395,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
               onChange={(event) => setFrom(event.target.value)}
               aria-invalid={Boolean(rangeError)}
               aria-describedby={rangeError ? 'audit-range-error' : undefined}
-              className={`${inputClass} [color-scheme:dark]`}
+              className={inputClass}
             />
           </div>
 
@@ -411,7 +411,7 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
               onChange={(event) => setTo(event.target.value)}
               aria-invalid={Boolean(rangeError)}
               aria-describedby={rangeError ? 'audit-range-error' : undefined}
-              className={`${inputClass} [color-scheme:dark]`}
+              className={inputClass}
             />
           </div>
         </div>
