@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from .database import NullCharacterError, contains, get_db
-from . import backup, db_lock, models, outbox, schemas, score, score_up, sealing, usage
+from . import backup, db_lock, models, outbox, schemas, score, score_story, score_up, sealing, usage
 from .audit import Audit, snapshot
 from .audit_api import router as audit_router
 from .backup_api import router as backup_router
@@ -626,10 +626,12 @@ def overview(
     # Overdue actions change with the date, not only when data is edited.
     current = score.record(db)
     db.commit()
+    points = score.history(db, days)
+    why = score_story.reasons(db, points)
 
     return {
         "score": current.as_dict() if current else None,
-        "history": score.history(db, days),
+        "history": [{"recorded_at": point.recorded_at, "score": point.score, "why": why.get(point.id, [])} for point in points],
         "up": score_up.best(db, user, score.facts(db)),
     }
 

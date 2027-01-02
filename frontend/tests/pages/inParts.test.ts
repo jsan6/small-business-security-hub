@@ -138,7 +138,7 @@ describe('The app comes in parts', { concurrency: 4 }, () => {
   }))
 
   test('without its chart, the Overview keeps everything else', () => visit((site) => site.files.set('AgingChart-', 'missing'), async (_site, page) => {
-    await page.shows('The chart couldn’t be drawn. The same numbers are in the table below.')
+    await page.shows('The chart couldn’t be drawn. The same numbers are written below.')
     await page.shows('Show open risks as a table')
     await page.shows('Security score')
   }))
