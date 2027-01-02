@@ -400,7 +400,7 @@ function PhoneCard({
           <p className="text-sm text-body">
             {notDone.length === 0
               ? `All ${checks.length} done.`
-              : `${done.length} of ${checks.length} done. ${notDone.length} to fix:`}
+              : `${done.length} of ${checks.length} done. ${notDone.length} to fix.`}
             {latest.checked_by && <span className="text-quiet"> Answered by {latest.checked_by}.</span>}
           </p>
           {notDone.length > 0 && (

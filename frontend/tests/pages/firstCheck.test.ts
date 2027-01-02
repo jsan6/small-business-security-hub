@@ -61,7 +61,7 @@ describe('The first check', { concurrency: 4 }, () => {
     await page.shows('2 of 3 done')
     site.answers['/mobile-devices'] = [checked]
     await page.click('Save this check')
-    await page.shows('2 of 3 done. 1 to fix:')
+    await page.shows('2 of 3 done. 1 to fix.')
     await page.shows('How to fix: Settings, step 1.') // open already
     assert.deepEqual(sent(site, 'POST /mobile-devices'), [{ name: 'Sam’s iPhone', kind: 'iphone' }])
     assert.deepEqual(sent(site, 'POST /mobile-devices/7/checks').map((body) => (body as { answers: object }).answers), [{ c0: 'done', c1: 'not_yet', c2: 'done' }])
@@ -98,7 +98,7 @@ describe('The first check', { concurrency: 4 }, () => {
     site.answers['POST /mobile-devices/7/checks'] = checked
     site.answers['/mobile-devices'] = [checked]
     await page.click('Save this check')
-    await page.shows('1 to fix:')
+    await page.shows('1 to fix.')
     assert.equal(sent(site, 'POST /mobile-devices').length, 1)
   }))
 
