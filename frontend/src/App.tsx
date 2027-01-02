@@ -294,16 +294,18 @@ function Arrive({ at, onArrived }: { at: string; onArrived: (next: '') => void }
 
 interface AppProps {
   user: User
+  /** Start with checking this device: chosen at the end of the welcome. */
+  firstDevice?: DeviceStart
   onUserChange: (user: User) => void
   onSignedOut: () => void
 }
 
-function App({ user, onUserChange, onSignedOut }: AppProps) {
+function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
   const mainRef = useRef<HTMLElement>(null)
   const { open: mobileMenuOpen, setOpen: setMobileMenuOpen, closeButton: closeMenuButton, away: menuAway } = useSideMenu()
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
-  const [activePage, setPage] = useState('Overview')
+  const [activePage, setPage] = useState(firstDevice ? 'Devices' : 'Overview')
   // `opened` counts up, so choosing it again from an alert starts from that alert.
   const [badDay, setBadDay] = useState<{ opened: number; startWith?: Answers }>({ opened: 0 })
   // Null until it has loaded: the wrong wording or checklist would be worse than waiting.
@@ -388,7 +390,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
   /** For the bell and the next step. Some go straight to their section of the Account page; Wrapped opens over the page. */
   /** "Check this iPhone" on the Overview: the Device checks page starts with that. Any other way there starts nothing. */
-  const [deviceStart, setDeviceStart] = useState<DeviceStart | null>(null)
+  const [deviceStart, setDeviceStart] = useState<DeviceStart | null>(firstDevice ?? null)
 
   function openFromReminder(page: ReminderPage) {
     if (page === 'Account') openBackups()

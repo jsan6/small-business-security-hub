@@ -20,7 +20,7 @@ function inAWeek() {
 }
 
 /** The device in their hand comes first: one press, and the check starts. */
-function FirstDevice({ owner, onCheck }: { owner: boolean; onCheck: (start: DeviceStart) => void }) {
+export function FirstDevice({ owner, onCheck }: { owner: boolean; onCheck: (start: DeviceStart) => void }) {
   const mine = thisDevice()
   const handheld = isHandheld(mine)
   const computer = <button key="computer" type="button" onClick={() => onCheck('computer')} className={handheld ? secondary : primary}>
