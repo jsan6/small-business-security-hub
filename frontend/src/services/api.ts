@@ -77,6 +77,8 @@ export interface AuthStatus {
   signup_open: boolean
   // closed, invite (only with a sign-up link from the admin) or open.
   signup_mode: SignupMode
+  /** This server shows the demo at /demo. */
+  demo?: boolean
   /** Whether "Forgot your password?" can email a code. */
   reset_by_email: EmailDelivery
   user: User | null
@@ -97,6 +99,7 @@ export async function setupOwner(data: {
   email: string
   password: string
   profile: 'personal' | 'business'
+  country: string | null
 }): Promise<User> {
   const response = await api.post('/auth/setup', data)
   return response.data
@@ -1021,6 +1024,9 @@ export type WorkspaceProfile = 'personal' | 'business'
 export interface WorkspaceSettings {
   profile: WorkspaceProfile
   name: string | null
+  country: string | null
+  /** Count how often pages are used, for the owners. */
+  count_pages: boolean
 }
 
 export async function getWorkspace(): Promise<WorkspaceSettings> {
@@ -1641,6 +1647,21 @@ export function recordUsage(event: BrowserUsageEvent): void {
   api.post('/usage', { event }).catch(() => undefined)
 }
 
+/** One more for a page or button, by its name in utils/pageCounts.ts. Fire and forget, too. */
+export function sendPageUse(name: string): void {
+  api.post('/usage/pages', { name }).catch(() => undefined)
+}
+
+export interface PageTimes {
+  counting: boolean
+  pages: { name: string; this_week: number; last_4_weeks: number }[]
+}
+
+/** Owners only. */
+export async function getPageTimes(): Promise<PageTimes> {
+  return (await api.get<PageTimes>('/usage/pages')).data
+}
+
 export interface UsageEventTotals {
   event: string
   total: number
@@ -1741,3 +1762,7 @@ export async function getPrivacyFacts(): Promise<PrivacyFacts> {
 export const PRIVACY_PATH = '/privacy'
 export const HELP_PATH = '/help'
 export const BAD_DAY_PATH = '/hacked'
+export const CHECK_PATH = '/check'
+export const TRUST_PATH = '/trust'
+/** Only there when the server's owner switched it on (AuthStatus.demo). */
+export const DEMO_PATH = '/demo'

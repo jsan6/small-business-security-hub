@@ -27,7 +27,7 @@ ENTITY_FIELDS: dict[str, tuple[str, ...]] = {
         "risk_id", "control_key",
     ),
     "user": ("email", "name", "role", "is_active"),
-    "workspace": ("profile", "name"),
+    "workspace": ("profile", "name", "country", "count_pages"),
     "device": ("name", "platform", "model", "os_name", "os_version"),
 }
 

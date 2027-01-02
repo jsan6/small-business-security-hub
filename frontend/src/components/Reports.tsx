@@ -30,6 +30,7 @@ import {
   buildReport,
   capitalize,
   formatDate,
+  nextHeading,
   noGaps,
   noNextActions,
   reportToMarkdown,
@@ -37,6 +38,7 @@ import {
 import { CHANGES_NOTE, changesInShort, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
 import LoadError from './LoadError'
 import { LoadingState } from './States'
+import { countUse } from '../utils/pageCounts'
 import PageHeader from './PageHeader'
 import { useLoading } from '../utils/useLoading'
 
@@ -312,6 +314,7 @@ export default function Reports() {
             <button
               onClick={() => {
                 rememberReport(today)
+                countUse('button:print_report')
                 window.print()
               }}
               disabled={!report}
@@ -437,8 +440,7 @@ export default function Reports() {
             </p>
           )}
 
-          {/* The next three things to do */}
-          <Section title="The next three things to do">
+          <Section title={nextHeading(report)}>
             {report.nextActions.length === 0 ? (
               <Muted>{noNextActions(report.controls)}</Muted>
             ) : (

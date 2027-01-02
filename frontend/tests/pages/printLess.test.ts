@@ -51,6 +51,23 @@ describe('Print less', () => {
     for (const there of ['What changed since', 'Your checklist', 'Gaps', 'Open risks', 'To do', 'Things you own']) assert.ok(parts[1].includes(there), there)
   }))
 
+  test('it only promises three things when there are three', async () => {
+    const site = await startSite(), page = await browser.newPage()
+    Object.assign(site.answers, { '/risks': [], '/assessments': [], '/remediation': [{ ...site.answers['/remediation'][0], title: 'Only this', control_key: 'PA-01', risk_id: null, status: 'todo', priority: 'low' }] })
+    try {
+      await page.open(site.url)
+      await page.click('Reports', 'aside')
+      await page.shows('Only this')
+      const text = await page.text()
+      assert.match(text, /What to do next\n/)
+      assert.doesNotMatch(text, /next three things to do\n|PA-01/)
+      assert.match(text, /From your checklist/)
+    } finally {
+      await page.close()
+      site.stop()
+    }
+  })
+
   test('the text file follows the same choice', () => onFullReport(async (page) => {
     await page.run(`URL.createObjectURL = (blob) => { blob.text().then((text) => { window.file = text }); return 'blob:x' }`)
     await page.click('Text file')

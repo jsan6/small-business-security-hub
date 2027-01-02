@@ -41,6 +41,7 @@ def _seed_the_rest(Session, workspace_id: int, user_id: int, domain_id: int, pho
         tenancy.use_workspace(db, workspace_id)
         db.add_all([
             models.ReminderState(user_id=user_id, key="review:1", dismissed=True),
+            models.PageCount(week=now.date(), name="reports", times=3),
             models.ScoreSnapshot(score=50, controls_points=10, risks_points=10, actions_points=10),
             models.EmailPreference(user_id=user_id, weekly_summary=True, time_zone="UTC", unsubscribe_hashes=["x"]),
             models.DomainScan(domain_id=domain_id, kind="verified", results={"checks": []}),

@@ -48,12 +48,12 @@ import {
   type DashboardData,
   type User,
   HELP_PATH,
-  PRIVACY_PATH,
   requestErrorMessage,
   type ReminderPage,
 } from './services/api'
 import type { Answers } from './data/badDay'
 import SendFeedback from './components/SendFeedback'
+import { countPage, countUse, setCounting } from './utils/pageCounts'
 import Modal from './components/Modal'
 import { useSideMenu } from './utils/useSideMenu'
 import { BackupReminder } from './components/Backups'
@@ -61,6 +61,7 @@ import PasswordBreachBanner from './components/PasswordBreachBanner'
 import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
+import SiteLinks from './components/SiteLinks'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, sayFor, useWorkspace, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
@@ -294,16 +295,18 @@ function Arrive({ at, onArrived }: { at: string; onArrived: (next: '') => void }
 
 interface AppProps {
   user: User
+  /** Start with checking this device: chosen at the end of the welcome. */
+  firstDevice?: DeviceStart
   onUserChange: (user: User) => void
   onSignedOut: () => void
 }
 
-function App({ user, onUserChange, onSignedOut }: AppProps) {
+function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
   const mainRef = useRef<HTMLElement>(null)
   const { open: mobileMenuOpen, setOpen: setMobileMenuOpen, closeButton: closeMenuButton, away: menuAway } = useSideMenu()
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [assets, setAssets] = useState<Asset[]>([])
-  const [activePage, setPage] = useState('Overview')
+  const [activePage, setPage] = useState(firstDevice ? 'Devices' : 'Overview')
   // `opened` counts up, so choosing it again from an alert starts from that alert.
   const [badDay, setBadDay] = useState<{ opened: number; startWith?: Answers }>({ opened: 0 })
   // Null until it has loaded: the wrong wording or checklist would be worse than waiting.
@@ -318,6 +321,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     document.title = `${copy}${pageName(activePage)} · Security Hub`
   }, [activePage, workspace.profile])
   const workspaceName = workspace.name || wording.defaultName
+
+  // How often pages are opened, for the owners. Never who (utils/pageCounts.ts).
+  const counting = savedWorkspace?.count_pages ?? false
+  useEffect(() => {
+    setCounting(counting)
+    countPage(activePage)
+    return () => setCounting(false)
+  }, [counting, activePage])
 
   // Who this copy is for: picks the checklist and wording everywhere.
   useEffect(() => {
@@ -358,6 +369,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const [refreshKey, setRefreshKey] = useState(0)
   // Security Wrapped, a month in review, opens over any page.
   const [wrappedOpen, setWrappedOpen] = useState(false)
+  function openWrapped() {
+    countUse('button:month_in_review')
+    setWrappedOpen(true)
+  }
   const [spreadsheetOpen, setSpreadsheetOpen] = useState(false)
 
   // "Just bought something": what was added a moment ago, and the steps when they're open.
@@ -388,7 +403,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
   /** For the bell and the next step. Some go straight to their section of the Account page; Wrapped opens over the page. */
   /** "Check this iPhone" on the Overview: the Device checks page starts with that. Any other way there starts nothing. */
-  const [deviceStart, setDeviceStart] = useState<DeviceStart | null>(null)
+  const [deviceStart, setDeviceStart] = useState<DeviceStart | null>(firstDevice ?? null)
 
   function openFromReminder(page: ReminderPage) {
     if (page === 'Account') openBackups()
@@ -396,7 +411,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     else if (page === 'Family helper') openAccountSection('helpers-heading')
     else if (page === 'Your email address') openAccountSection('email-address-heading')
     else if (page === 'Change password') openPasswordForm()
-    else if (page === 'Wrapped') setWrappedOpen(true)
+    else if (page === 'Wrapped') openWrapped()
     else setActivePage(page)
   }
   const loading = useLoading(LOAD_FAILED)
@@ -466,7 +481,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     setModalOpen(true)
   }
 
-  const openNewAsset = () => openAssetForm()
+  const openNewAsset = () => {
+    countUse('button:add')
+    openAssetForm()
+  }
 
   function openEditAsset(asset: Asset) {
     setEditingAsset(asset)
@@ -705,6 +723,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               href={`${HELP_PATH}#${HELP_FOR[activePage] ?? 'start'}`}
               target="_blank"
               rel="noopener"
+              onClick={() => countUse('button:help')}
               className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-quiet hover:bg-raised hover:text-ink"
             >
               <CircleHelp size={18} aria-hidden="true" />
@@ -849,7 +868,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   onNavigate={setActivePage}
                   user={user}
                   onChanged={loadData}
-                  onOpenWrapped={() => setWrappedOpen(true)}
+                  onOpenWrapped={openWrapped}
                   onOpenStep={openFromReminder}
                   onCheck={(start) => {
                     setActivePage('Devices')
@@ -1056,10 +1075,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <footer className="flex flex-col justify-between gap-2 border-t border-line pt-5 text-xs text-quiet sm:flex-row print:hidden">
               <p>
                 Security Hub ·{' '}
-                <a href={PRIVACY_PATH} className="underline-offset-2 hover:text-ink hover:underline">
-                  Privacy
-                </a>
+                <SiteLinks />
               </p>
+              <p>Something confusing or missing here? <SendFeedback page={activePage} words="Tell us" /></p>
             </footer>
           </div>
         </main>

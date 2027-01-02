@@ -15,5 +15,6 @@ Longer things that are worth doing once, and lists for a special day. What you t
 ## Good to know
 
 - Every guide is folded, so the page stays short. Press **Open** to see its steps.
+- Two guides only work in the US: freezing your credit, and getting off people-search sites. If your country on the Account page is another one, they're hidden, and the page says so.
 - Security Hub never contacts anyone for you.
 - There's no place to type your Social Security number. Only give it on the official page.

@@ -32,6 +32,7 @@ import TwoStepSettings from './TwoStepSettings'
 import WhoSeesWhat from './WhoSeesWhat'
 import EmailSummary from './EmailSummary'
 import WorkspaceSettings from './WorkspaceSettings'
+import PageTimes from './PageTimes'
 import { RecentSignIns } from './SignIns'
 import { CodeField, FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
@@ -923,6 +924,8 @@ export default function Account({
 
       <Part id="account-data" name="Your data">
       {user.role === 'owner' && (user.server_hosted ? <HostedBackupsNote /> : <Backups twoStep={Boolean(user.two_step_enabled_at)} />)}
+
+      <PageTimes user={user} onChange={onWorkspaceChange} />
 
       <DeleteWorkspace user={user} />
       </Part>

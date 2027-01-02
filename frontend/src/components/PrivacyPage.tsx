@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, RefreshCw, Shield } from 'lucide-react'
 
+import SiteLinks from './SiteLinks'
 import { apiErrorMessage, getPrivacyFacts, type PrivacyFacts } from '../services/api'
 
 /*
@@ -52,7 +53,7 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Your workspace',
       holds:
-        'Its name and type, and what you enter: things you own, checklist answers, risks, tasks, domains and settings, plus score history and reminder settings.',
+        'Its name and type, the country if you said it, and what you enter: things you own, checklist answers, risks, tasks, domains and settings, plus score history and reminder settings.',
       why: 'This is the product: it’s how Security Hub tracks your security.',
       kept: UNTIL_DELETED,
     },
@@ -177,6 +178,12 @@ function rows(facts: PrivacyFacts): Row[] {
         'A count of a few actions, such as “a guide was started”: the action and the time, per workspace. Not who did it.',
       why: 'So we know which parts of the product are used.',
       kept: UNTIL_DELETED,
+    },
+    {
+      what: 'How often pages are opened',
+      holds: 'The page’s name, the week, and how many times. Not who opened it. “I think I got hacked” and the guides are never counted. Only the owners of your workspace see it.',
+      why: 'So an owner sees what gets used at home or at work.',
+      kept: '13 weeks, or until an owner switches it off',
     },
     {
       what: 'Email settings',
@@ -411,6 +418,7 @@ export default function PrivacyPage() {
             <p className="text-sm text-quiet">Loading…</p>
           )}
         </div>
+        <p className="mt-10 border-t border-line pt-4 text-sm"><SiteLinks /></p>
       </main>
     </div>
   )

@@ -86,7 +86,7 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | POST | `/email/test` | Send your summary now to your own address, marked "Test:". 3 an hour per person; 409 if email isn't set up or your address isn't confirmed, 502 if the mail server refuses |
 | POST | `/email/unsubscribe` | For an email's unsubscribe link: `{token}` turns that person's summary off (public). Unknown tokens get 404 and are rate-limited |
 | GET | `/wrapped?month=YYYY-MM&utc_offset_minutes=N` | Security Wrapped: one month's summary figures for the current workspace (any member). `utc_offset_minutes` is how far the browser's clock is ahead of UTC, so months follow your own calendar. A month that hasn't started is rejected |
-| GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) and its display `name`. Anyone signed in can read it; only owners can change it |
+| GET / PATCH | `/workspace` | Who this copy is for (`profile`: `personal` or `business`) its display `name`, `country` (two letters, or nothing) and `count_pages`. Switching that off deletes the counts. Anyone signed in can read it; only owners can change it |
 | GET / POST | `/users` | List or add people (owners only) |
 | PATCH / DELETE | `/users/{id}` | Change name, role or active status, or remove (owners only). A new name also goes on the tasks that had the old one, unless someone else has the same name |
 | POST | `/users/{id}/reset-password` | Set a temporary password and end their sessions (owners only) |
@@ -117,6 +117,8 @@ Security Hub's HTTP API. While the app runs, the interactive docs are at `/docs`
 | DELETE | `/admin/feedback/{id}` | Delete it. The admin's audit log records `admin.feedback_deleted`, without the message |
 | GET | `/admin/usage` | The admin only: usage counts across every workspace. For each event: `total`, `workspaces` (how many did it at least once), `last_7_days`, `last_30_days` and `weekly` (8 weeks, oldest first, matching `week_starts`). Counts only, never a workspace's events |
 | POST | `/usage` | Anyone signed in: `{event}`, one of `guide_started`, `guide_finished` (each counted once per workspace) or `phone_check_started`. Everything else is counted by the server itself. 60 an hour per person. Returns 204 |
+| POST | `/usage/pages` | Anyone signed in: `{name}`, a page or button from a fixed list (`PAGE_USES` in usage.py). One more this week, unless an owner switched it off. 600 an hour per person. Returns 204 |
+| GET | `/usage/pages` | Owners: `{counting, pages: [{name, this_week, last_4_weeks}]}`, the most used first. Never who |
 | POST | `/feedback` | Anyone signed in: `{message, page}`. The message is trimmed, must not be empty and is at most 2,000 characters (422 otherwise). The page is kept without anything after `?` or `#`, so link tokens are never saved. 10 messages an hour per person (429 after). Returns `{received: true}` |
 | GET | `/privacy` | Public, no sign-in: the facts the privacy page shows. Retention in days (`sign_in_records_days`, `session_days`, `invite_days`, `signup_link_days`), reports and checks kept per device, `backups` (whether built in, and how many of each kind are kept), `email_sending`, `sign_in_location`, `hosted`, and `contact_email` (from `PRIVACY_CONTACT_EMAIL`, or null) |
 | GET | `/workspace/deletion` | Owners only: what deleting would remove. `{confirm_name, you_are_admin, members: [{name, email, role}], counts: [{key, label, count}]}` |

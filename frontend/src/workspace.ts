@@ -12,6 +12,9 @@ export interface Workspace {
   profile: WorkspaceProfile
   /** Optional display name, e.g. "Rivera household" or "Acme Ltd". */
   name: string | null
+  /** Two letters, or null when nobody said (utils/country.ts). */
+  country: string | null
+  count_pages?: boolean
 }
 
 export interface Wording {
@@ -78,7 +81,7 @@ export const WORDING: Record<WorkspaceProfile, Wording> = {
   },
 }
 
-export const DEFAULT_WORKSPACE: Workspace = { profile: 'business', name: null }
+export const DEFAULT_WORKSPACE: Workspace = { profile: 'business', name: null, country: null }
 
 export const WorkspaceContext = createContext<Workspace>(DEFAULT_WORKSPACE)
 

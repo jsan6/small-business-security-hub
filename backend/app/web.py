@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import backup, bad_day, breach_watch, caught_emails, email_codes, email_summaries, login_events, outbox, score, signup_links, two_step
+from .demo import demo_on
 from .main import app as api_app
 from .guards import ONE_ADDRESS
 from . import app_watch, certificate_watch, makers, network, weaknesses
@@ -193,12 +194,19 @@ def create_app(
         index_page = frontend_dir / "index.html"
 
         # The app shows these pages by their address, signed in or not:
-        # privacy, help, and "I think I got hacked".
+        # privacy, what we can see, help, the 2-minute check, and "I think I got hacked".
         @web.get("/privacy", include_in_schema=False)
         @web.get("/help", include_in_schema=False)
         @web.get("/hacked", include_in_schema=False)
+        @web.get("/check", include_in_schema=False)
+        @web.get("/trust", include_in_schema=False)
         def public_page():
             return FileResponse(index_page)
+
+        # The demo is all in the browser: made-up answers that come with the page, no
+        # requests to this server (frontend/src/demo/). Off unless it's switched on here.
+        if demo_on():
+            web.get("/demo", include_in_schema=False)(public_page)
 
         web.mount("/", StaticFiles(directory=frontend_dir, html=True), name="frontend")
 

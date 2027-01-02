@@ -8,6 +8,7 @@ import { apiErrorMessage } from '../services/api'
 import { forgetGuide, getGuides, saveGuide, type GuideKey, type GuideProgress } from '../services/guides'
 import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
+import { usAdvice } from '../utils/country'
 import { useWorkspace } from '../workspace'
 import ClientQuestionnaire from './ClientQuestionnaire'
 import PageHeader from './PageHeader'
@@ -206,7 +207,8 @@ function Footprint(props: GuideProps) {
 
 /** Longer things to do once. What you tick is saved, and only you see it. */
 export default function Guides({ owner, userId }: { owner: boolean; userId: number }) {
-  const { profile } = useWorkspace()
+  const { profile, country } = useWorkspace()
+  const [anyway, setAnyway] = useState(false)
   const [kit, setKit] = useState(false)
   const [answers, setAnswers] = useState(false)
   const [all, setAll] = useState<GuideProgress[]>([])
@@ -258,8 +260,18 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
       {ready && (
         <>
           {MOMENTS.map((moment) => <Moment key={moment.key} moment={moment} {...guide(moment.key)} />)}
-          <CreditFreeze {...guide('credit_freeze')} />
-          <Footprint {...guide('footprint')} />
+          {/* Someone who started one before they moved keeps it. */}
+          {usAdvice(country) || anyway || all.some((one) => one.guide === 'credit_freeze' || one.guide === 'footprint') ? (
+            <>
+              <CreditFreeze {...guide('credit_freeze')} />
+              <Footprint {...guide('footprint')} />
+            </>
+          ) : (
+            <p className="flex flex-wrap items-center gap-x-4 text-sm leading-6 text-quiet">
+              Two more guides only work in the US, so they’re hidden: freezing your credit, and getting off people-search sites.
+              <button type="button" onClick={() => setAnyway(true)} className="min-h-11 font-medium text-link hover:underline">Show them anyway</button>
+            </p>
+          )}
         </>
       )}
     </div>

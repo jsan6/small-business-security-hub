@@ -6,6 +6,8 @@ import {
   acceptInvite,
   apiErrorMessage,
   BAD_DAY_PATH,
+  CHECK_PATH,
+  DEMO_PATH,
   changePassword,
   checkInvite,
   checkSignupLink,
@@ -13,19 +15,22 @@ import {
   login,
   logout,
   needsTwoStep,
-  HELP_PATH,
-  PRIVACY_PATH,
+  TRUST_PATH,
   setupOwner,
   signUp,
   unsubscribeEmail,
   type User,
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
+import type { Carried } from '../../data/freeCheck'
+import { guessCountry } from '../../utils/country'
+import CountryField from '../CountryField'
 
 import { CodeField, FormError, PasswordField, TextField } from './fields'
 import { wasRefused } from '../../utils/apiError'
 import { useLoading } from '../../utils/useLoading'
 import LoadError from '../LoadError'
+import SiteLinks from '../SiteLinks'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
 
 export function AuthLayout({
@@ -48,18 +53,12 @@ export function AuthLayout({
         </div>
 
         <div className="rounded-2xl border border-line bg-card p-6 shadow-2xl sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight text-ink focus:outline-none">{title}</h1>
           <div className="mt-2 text-sm leading-6 text-body">{intro}</div>
           <div className="mt-6">{children}</div>
         </div>
         <p className="mt-6 text-center text-xs">
-          <a href={PRIVACY_PATH} className="text-quiet underline-offset-2 hover:text-ink hover:underline">
-            Privacy
-          </a>
-          <span aria-hidden="true" className="mx-2 text-quiet">·</span>
-          <a href={HELP_PATH} className="text-quiet underline-offset-2 hover:text-ink hover:underline">
-            Help
-          </a>
+          <SiteLinks />
         </p>
       </main>
     </div>
@@ -93,6 +92,7 @@ export function SetupScreen({
   mode = 'setup',
   onSignIn,
   signupToken,
+  carried = null,
 }: {
   /** This server can send email. */
   emails: boolean
@@ -101,9 +101,12 @@ export function SetupScreen({
   onSignIn?: () => void
   /** From the admin's sign-up link, when sign-up is invite-only. */
   signupToken?: string
+  /** Answers from the free check, to go on the new checklist. */
+  carried?: Carried | null
 }) {
-  const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
+  const [profile, setProfile] = useState<WorkspaceProfile | null>(carried?.about ?? null)
   const [name, setName] = useState('')
+  const [country, setCountry] = useState(() => guessCountry(navigator.languages))
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -127,7 +130,7 @@ export function SetupScreen({
     try {
       setBusy(true)
       setError('')
-      const details = { name: name.trim(), email: email.trim(), password, profile }
+      const details = { name: name.trim(), email: email.trim(), password, profile, country }
       onDone(await (mode === 'signup' ? signUp({ ...details, signup_token: signupToken }) : setupOwner(details)))
     } catch (err) {
       setError(apiErrorMessage(err, 'We couldn’t create the account.'))
@@ -192,6 +195,16 @@ export function SetupScreen({
           </div>
         </fieldset>
 
+        {carried && (
+          <p role="status" className="text-sm leading-6 text-body">
+            {profile === carried.about
+              ? 'Your answers from the check go on your checklist once your account is there.'
+              : 'Your answers from the check were about something else, so they won’t come along.'}
+          </p>
+        )}
+
+        <CountryField value={country} onChange={setCountry} />
+
         <TextField
           label="Your name"
           required
@@ -239,6 +252,10 @@ export function SetupScreen({
           </p>
         </details>
 
+        <p className="text-sm text-body">
+          <a href={TRUST_PATH} target="_blank" rel="noreferrer" className="font-medium text-link underline-offset-2 hover:underline">What Security Hub can and can’t see<span className="sr-only"> (opens a new tab)</span></a>
+        </p>
+
         <SubmitButton busy={busy} label="Create account" busyLabel="Creating account…" />
 
         {onSignIn && (
@@ -260,11 +277,14 @@ export function SetupScreen({
 
 export function LoginScreen({
   notice,
+  demo = false,
   onDone,
   onSignUp,
   onForgot,
 }: {
   notice?: string
+  /** This server shows the demo. */
+  demo?: boolean
   onDone: (user: User) => void
   onSignUp?: () => void
   /** With what's in the email box so far. */
@@ -413,6 +433,10 @@ export function LoginScreen({
         </button>
 
         <p className="border-t border-line pt-4 text-sm text-body">
+          Just curious how you’re doing?{' '}
+          <a href={CHECK_PATH} className="font-medium text-link underline-offset-2 hover:underline">Take the 2-minute check</a>
+          <br />
+          {demo && <>Want to look around first?{' '}<a href={DEMO_PATH} className="font-medium text-link underline-offset-2 hover:underline">See the demo</a><br /></>}
           Think you’ve been hacked?{' '}
           <a href={BAD_DAY_PATH} className="font-medium text-link underline-offset-2 hover:underline">
             Start here
