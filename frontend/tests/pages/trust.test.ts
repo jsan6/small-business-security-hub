@@ -50,7 +50,7 @@ describe('What we can see', { concurrency: 4 }, () => {
 
   test('it’s linked from signing up, the check, and the bottom of every page', async () => {
     const links = (page: Page) => page.run<number>(`document.querySelectorAll('a[href="/trust"]').length`)
-    for (const [address, words] of [['', 'Forgot your password?'], ['check', 'How well are you protected?'], ['hacked', 'step by step'], ['help', 'All help pages'], ['privacy', 'What we don’t do']]) {
+    for (const [address, words] of [['', 'Forgot your password?'], ['check', 'How well are you protected?'], ['hacked', 'step by step'], ['help', 'All help pages'], ['privacy', 'how to delete it']]) {
       await visit(address, async (page) => {
         await page.shows(words)
         assert.equal(await links(page), 1, address || 'sign in')
