@@ -284,7 +284,7 @@ export function buildReport({
     const risk = action.risk_id !== null ? risksById.get(action.risk_id) : undefined
     const overdue = isOverdue(action, today)
     const reasons = [
-      risk && `Addresses risk: ${risk.title}`,
+      risk && `For the risk: ${risk.title}`,
       action.control_key && `Control ${action.control_key}`,
     ].filter(Boolean)
 
