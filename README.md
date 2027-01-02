@@ -11,7 +11,10 @@
 
 It's for households and small businesses, and runs on your own computer: one command, and your data is kept there, not in a cloud.
 
-![The Overview: one next step, turn on two-step sign-in, with why it comes first and a button. Below it, a score of 84 out of 100 in one line](docs/images/overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img src="docs/images/overview.png" alt="The Overview: one next step, two things to fix on the delivery phone, with why it comes first and a button. Below it, a score of 69 out of 100 in one line, and what changed this week">
+</picture>
 
 **What it isn't:** a virus scanner, a vulnerability scanner or a certificate. It guides and checks. Every number comes from what was recorded, and the app says so.
 
@@ -29,7 +32,7 @@ Three rules follow from that:
 
 | | |
 |---|---|
-| **Checks computers.** A small read-only program looks at disk encryption, firewall, updates, backups, screen lock and more: 14 checks on a Mac, and a version for Windows | ![The Devices page: one Mac has no backup, with the steps to fix it. Another passes every check, and is folded to one line](docs/images/devices.png) |
+| **Checks computers.** A small read-only program looks at disk encryption, firewall, updates, backups, screen lock and more: 14 checks on a Mac, and a version for Windows | ![The Device checks page: a Mac that passes every check is folded to one line. Below it, a phone with two things to fix and a tablet with one](docs/images/devices.png) |
 | **Shows you how.** A 19- or 21-item checklist, each with short steps and links to Apple's, Google's or Microsoft's own help pages | ![A checklist item opened to show four short steps and three links to official help](docs/images/show-me-how.png) |
 | **Helps on a bad day.** "I think I got hacked" works without signing in. A few questions, then one step at a time, most urgent first | ![Three phone screens: a calm start, "What happened?", and the first step with a link to Google's own recovery page](docs/images/hacked.png) |
 
@@ -37,12 +40,15 @@ Three rules follow from that:
 
 Also:
 
+- **A 2-minute check** anyone can take without an account: eight questions, and the three things to do first
+- **A demo** with made-up people, if whoever runs the server switches it on. It runs in the browser and asks the server nothing
 - **Your network:** a Mac of yours looks for the devices on your Wi-Fi. You say which ones you know, and get one step at a time for them. There's a walk through the house for the ones you don't recognize
 - **Online accounts:** which ones matter most, and the next step for each. There's no place to type a password, on purpose
-- **Guides:** freezing your credit, making yourself harder to find, an emergency kit to print, a yearly calendar, someone leaving a business, and answers for a client who asks about your security
+- **Guides:** freezing your credit, making yourself harder to find, an emergency kit to print, a new phone, moving house, a yearly calendar, someone leaving a business, and answers for a client who asks about your security
 - **Phones and tablets** by guided self-check, and **email and website checks** for a domain (SPF, DMARC, HTTPS, and a warning before the certificate runs out)
 - **Risks and to-dos** with owners and dates, **reports** to print, **reminders,** and an optional weekly email that contains only counts
 - **Other people:** owners, members, viewers who can only look, and invites, a page that says who sees what, and a helper from outside who can look but not touch
+- **What we can see:** a page that says plainly what whoever runs the server can and can't read
 - **Help** for every page, in the app and in [docs/help](docs/help/start.md)
 - An optional shared server, where each sign-up is separate
 
