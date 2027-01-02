@@ -25,6 +25,7 @@ export const App = part(() => import('../App'))
 export const PrivacyPage = part(() => import('../components/PrivacyPage'))
 export const Welcome = part(() => import('../components/Welcome'))
 export const FreeCheck = part(() => import('../components/FreeCheck'))
+export const TrustPage = part(() => import('../components/TrustPage'))
 export const HelpPage = part(() => import('../components/HelpPage'))
 export const BadDayPage = part(() => import('../components/badDay/BadDayPage'))
 

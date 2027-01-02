@@ -14,8 +14,7 @@ import {
   login,
   logout,
   needsTwoStep,
-  HELP_PATH,
-  PRIVACY_PATH,
+  TRUST_PATH,
   setupOwner,
   signUp,
   unsubscribeEmail,
@@ -30,6 +29,7 @@ import { CodeField, FormError, PasswordField, TextField } from './fields'
 import { wasRefused } from '../../utils/apiError'
 import { useLoading } from '../../utils/useLoading'
 import LoadError from '../LoadError'
+import SiteLinks from '../SiteLinks'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, newPasswordProblem } from '../../utils/passwords'
 
 export function AuthLayout({
@@ -57,13 +57,7 @@ export function AuthLayout({
           <div className="mt-6">{children}</div>
         </div>
         <p className="mt-6 text-center text-xs">
-          <a href={PRIVACY_PATH} className="text-quiet underline-offset-2 hover:text-ink hover:underline">
-            Privacy
-          </a>
-          <span aria-hidden="true" className="mx-2 text-quiet">·</span>
-          <a href={HELP_PATH} className="text-quiet underline-offset-2 hover:text-ink hover:underline">
-            Help
-          </a>
+          <SiteLinks />
         </p>
       </main>
     </div>
@@ -256,6 +250,10 @@ export function SetupScreen({
             work, ask whoever runs this Security Hub for help.
           </p>
         </details>
+
+        <p className="text-sm text-body">
+          <a href={TRUST_PATH} target="_blank" rel="noreferrer" className="font-medium text-link underline-offset-2 hover:underline">What Security Hub can and can’t see<span className="sr-only"> (opens a new tab)</span></a>
+        </p>
 
         <SubmitButton busy={busy} label="Create account" busyLabel="Creating account…" />
 

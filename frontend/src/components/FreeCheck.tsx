@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight, Check, CircleHelp, Minus, Share2, Shield, X } fr
 
 import { CHECK, forChecklist, inGoodShape, topFixes, type Carried, type Replies, type Reply } from '../data/freeCheck'
 import type { WorkspaceProfile } from '../data/controls'
-import { CHECK_PATH, HELP_PATH, PRIVACY_PATH } from '../services/api'
+import { CHECK_PATH, HELP_PATH } from '../services/api'
+import SiteLinks from './SiteLinks'
 
 const SAID: Record<Reply, { words: string; Icon: typeof Check; className: string }> = {
   yes: { words: 'In good shape', Icon: Check, className: 'text-good' },
@@ -164,8 +165,8 @@ export default function FreeCheck({ onCreateAccount }: { onCreateAccount: (carri
         <p className="mt-4 mb-6 flex items-center gap-3 text-sm font-bold tracking-wide text-ink"><Shield size={22} aria-hidden="true" className="text-link" /> THE 2-MINUTE CHECK</p>
         <main>{page}</main>
         <footer className="mt-10 border-t border-line pt-4 text-sm leading-6 text-quiet">
-          Nothing you choose here is saved or sent. Close the page, and it’s gone.{' '}
-          <a href={PRIVACY_PATH} className="text-link underline-offset-2 hover:underline">Privacy</a>
+          Nothing you choose here is saved or sent. Close the page, and it’s gone.
+          <p className="mt-2"><SiteLinks /></p>
         </footer>
       </div>
     </div>

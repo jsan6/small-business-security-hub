@@ -48,7 +48,6 @@ import {
   type DashboardData,
   type User,
   HELP_PATH,
-  PRIVACY_PATH,
   requestErrorMessage,
   type ReminderPage,
 } from './services/api'
@@ -61,6 +60,7 @@ import PasswordBreachBanner from './components/PasswordBreachBanner'
 import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
+import SiteLinks from './components/SiteLinks'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, sayFor, useWorkspace, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
@@ -1058,9 +1058,7 @@ function App({ user, firstDevice, onUserChange, onSignedOut }: AppProps) {
             <footer className="flex flex-col justify-between gap-2 border-t border-line pt-5 text-xs text-quiet sm:flex-row print:hidden">
               <p>
                 Security Hub ·{' '}
-                <a href={PRIVACY_PATH} className="underline-offset-2 hover:text-ink hover:underline">
-                  Privacy
-                </a>
+                <SiteLinks />
               </p>
             </footer>
           </div>
