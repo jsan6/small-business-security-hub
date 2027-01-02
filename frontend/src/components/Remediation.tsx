@@ -410,7 +410,7 @@ function ActionModal({
                 type="date"
                 value={form.due_date}
                 onChange={(event) => update('due_date', event.target.value)}
-                className={`${inputClass} [color-scheme:dark]`}
+                className={inputClass}
               />
               {/* Offered, never filled in: a date nobody chose would soon be overdue. */}
               <div className="mt-2 flex flex-wrap gap-2">
