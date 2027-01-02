@@ -17,7 +17,7 @@ export default function Expected({ page, onEdit }: { page: NetworkPage; onEdit: 
         {fewer > 0 ? `Found ${yours.length} of about ${count}` : 'Something you have didn’t show up'}
       </h2>
       {fewer > 0 && (
-        <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
           That’s normal for a first look. The rest are probably asleep, switched off{guest === 'yes' ? ', on your guest network' : ''} or out of the house.
           Wake up what you can and scan again.{' '}
           {page.looking_again && 'Your Mac also looks again every 2 hours today, by itself.'}
@@ -27,14 +27,14 @@ export default function Expected({ page, onEdit }: { page: NetworkPage; onEdit: 
         <ul className="mt-3 max-w-2xl space-y-3 text-sm leading-6">
           {missing.map((item) => (
             <li key={item.key}>
-              <p className="font-medium text-white">{item.text}</p>
-              <p className="text-slate-300">{item.hint}</p>
+              <p className="font-medium text-ink">{item.text}</p>
+              <p className="text-body">{item.hint}</p>
             </li>
           ))}
         </ul>
       )}
       {missing.length > 0 && unknown > 0 && (
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-body">
           It could also be {unknown === 1 ? 'the device' : `one of the ${unknown} devices`} we don’t know the type of. If you recognize {unknown === 1 ? 'it' : 'one'},
           choose its type under Details.
         </p>

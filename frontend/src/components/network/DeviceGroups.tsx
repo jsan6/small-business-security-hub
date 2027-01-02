@@ -24,13 +24,13 @@ interface Lists {
 /** Cameras and doorbells get a question of their own: one that isn't yours matters most. */
 export function Cameras({ waiting, devices, people, actions, onAnswer }: Lists) {
   return (
-    <section aria-labelledby="network-cameras" className={`${card} border-cyan-800`}>
+    <section aria-labelledby="network-cameras" className={`${card} border-accent-line`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="network-cameras" tabIndex={-1} className={heading}>
             Do you recognize {waiting.length === 1 ? 'this camera' : `all of these ${waiting.length} cameras`}?
           </h2>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
             Check these first, because a camera sees into your home or office. This list can miss some: a camera that doesn’t say what it
             is shows up as an unknown device, and one with its own mobile connection doesn’t show up at all.
           </p>
@@ -92,7 +92,7 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others, 
           <h2 id="network-questions" tabIndex={-1} className={heading}>
             Do you recognize {waiting.length === 1 ? `this ${others ? 'other ' : ''}device` : `these ${waiting.length} ${others ? 'other ' : ''}devices`}?
           </h2>
-          <p className="mt-1 text-sm text-slate-400">Strange names are normal. A TV or a plug often calls itself something odd.</p>
+          <p className="mt-1 text-sm text-quiet">Strange names are normal. A TV or a plug often calls itself something odd.</p>
         </div>
         {waiting.length > 1 && !several && (
           <button type="button" onClick={() => setSeveral(true)} className={secondaryButton}>Choose several</button>
@@ -100,8 +100,8 @@ export function ToLookAt({ waiting, devices, people, actions, onAnswer, others, 
       </div>
       <FindOut unknown={waiting.filter((device) => device.kind === 'unknown' && !device.unreadable)} onGuide={onGuide} />
       {several && (
-        <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-cyan-800 bg-[#0d1524] p-3">
-          <p role="status" className="text-sm text-slate-200">{chosen.length} chosen</p>
+        <div className="sticky top-2 z-10 mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-accent-line bg-card p-3">
+          <p role="status" className="text-sm text-ink">{chosen.length} chosen</p>
           <button
             type="button"
             onClick={() => setPicked(new Set(chosen.length === sorted.length ? [] : sorted.map((device) => device.id)))}
@@ -164,7 +164,7 @@ export function Group({ id, title, note, onGuide, devices, all, people, actions,
     <section aria-labelledby={id}>
       <div className="mb-3">
         <h2 id={id} tabIndex={-1} className={heading}>{title} ({devices.length})</h2>
-        {note && <p className="mt-1 max-w-2xl text-sm text-slate-400">{note}</p>}
+        {note && <p className="mt-1 max-w-2xl text-sm text-quiet">{note}</p>}
         {onGuide && <button type="button" onClick={onGuide} className={`mt-2 ${linkButton}`}>Find out which is which, step by step</button>}
       </div>
       <ul className={listClass}>

@@ -55,13 +55,13 @@ const RANGES = [
 const DELTA_DAYS = 30
 
 const BAND_STYLES: Record<ScoreBand, { className: string; Icon: typeof ShieldCheck }> = {
-  strong: { className: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200', Icon: ShieldCheck },
-  good: { className: 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200', Icon: CheckCircle2 },
-  fair: { className: 'border-amber-400/40 bg-amber-500/10 text-amber-200', Icon: AlertTriangle },
-  weak: { className: 'border-red-400/40 bg-red-500/10 text-red-200', Icon: AlertTriangle },
+  strong: { className: 'border-good-line bg-good-soft text-good', Icon: ShieldCheck },
+  good: { className: 'border-good-line bg-good-soft text-good', Icon: CheckCircle2 },
+  fair: { className: 'border-warn-line bg-warn-soft text-warn', Icon: AlertTriangle },
+  weak: { className: 'border-bad-line bg-bad-soft text-bad', Icon: AlertTriangle },
 }
 
-const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+const card = 'card p-5'
 
 type Page = 'Asset Inventory' | 'Security Assessments' | 'Risk Register' | 'Remediation' | 'Devices' | 'Online accounts'
 
@@ -135,9 +135,9 @@ function useOverviewData(refreshKey: number) {
 
 function Meter({ value, max }: { value: number; max: number }) {
   return (
-    <div className="h-2 w-full rounded-full bg-cyan-950" aria-hidden="true">
+    <div className="h-2 w-full rounded-full bg-accent" aria-hidden="true">
       <div
-        className="h-2 rounded-full bg-cyan-600"
+        className="h-2 rounded-full bg-accent"
         style={{ width: `${Math.max(0, Math.min(100, (value / max) * 100))}%` }}
       />
     </div>
@@ -159,15 +159,15 @@ function ScoreTile({
   if (!score) {
     return (
       <section aria-labelledby="score-heading" className={card}>
-        <h2 id="score-heading" className="font-semibold text-white">Security score</h2>
-        <p className="mt-4 text-sm leading-6 text-slate-300">
+        <h2 id="score-heading" className="font-semibold text-ink">Security score</h2>
+        <p className="mt-4 text-sm leading-6 text-body">
           {say('No score yet. Assess at least one control and Security Hub will score how well the', 'No score yet. Answer one question on the checklist and Security Hub will score how well the')}
           {' '}basics are covered, and track it over time.
         </p>
         <button
           type="button"
           onClick={() => onNavigate('Security Assessments')}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          className="btn btn-main mt-5"
         >
           {say('Start the assessment', 'Start the checklist')} <ArrowRight size={16} aria-hidden="true" />
         </button>
@@ -262,12 +262,12 @@ function ScoreTile({
 
   return (
     <section aria-labelledby="score-heading" className={card}>
-      <h2 id="score-heading" className="font-semibold text-white">Security score</h2>
+      <h2 id="score-heading" className="font-semibold text-ink">Security score</h2>
 
       <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-2">
-        <p className="text-white">
+        <p className="text-ink">
           <span className="text-6xl font-bold tracking-tight">{score.score}</span>
-          <span className="ml-1 text-lg text-slate-400">/ 100</span>
+          <span className="ml-1 text-lg text-quiet">/ 100</span>
         </p>
         <span className={`mb-2 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium ${bandClass}`}>
           <BandIcon size={15} aria-hidden="true" />
@@ -277,7 +277,7 @@ function ScoreTile({
 
       <p
         className={`mt-2 flex items-center gap-1.5 text-sm ${
-          delta > 0 ? 'text-emerald-300' : delta < 0 ? 'text-amber-300' : 'text-slate-400'
+          delta > 0 ? 'text-good' : delta < 0 ? 'text-warn' : 'text-quiet'
         }`}
       >
         <DeltaIcon size={16} aria-hidden="true" />
@@ -290,63 +290,63 @@ function ScoreTile({
         {parts.map((part) => (
           <li key={part.name}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-              <span className="font-medium text-slate-200">{part.name}</span>
-              <span className="text-slate-300">
-                {part.value} <span className="text-slate-400">of {part.max}</span>
+              <span className="font-medium text-ink">{part.name}</span>
+              <span className="text-body">
+                {part.value} <span className="text-quiet">of {part.max}</span>
               </span>
             </div>
             <Meter value={part.value} max={part.max} />
-            <p className="mt-1.5 text-xs text-slate-400">{part.detail}</p>
+            <p className="mt-1.5 text-xs text-quiet">{part.detail}</p>
           </li>
         ))}
       </ul>
 
-      <details className="mt-5 text-sm text-slate-300">
-        <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">
+      <details className="mt-5 text-sm text-body">
+        <summary className="cursor-pointer font-medium text-link hover:underline">
           How is the score worked out?
         </summary>
-        <div className="mt-3 space-y-2 leading-6 text-slate-300">
+        <div className="mt-3 space-y-2 leading-6 text-body">
           <p>
-            <strong className="font-semibold text-white">{say('Controls', 'Checklist')} (up to {score.controls_max}):</strong>{' '}
+            <strong className="font-semibold text-ink">{say('Controls', 'Checklist')} (up to {score.controls_max}):</strong>{' '}
             {say("each baseline control, plus any custom control you've assessed.", "each item on it, plus any you've added yourself.")} In
             place earns full credit, needs improvement earns half. {say("Not applicable controls aren't counted.", "Items that don't apply aren't counted.")}
           </p>
           {score.devices_points === null ? (
             <p>
-              <strong className="font-semibold text-white">Devices:</strong> once a computer is paired on the{' '}
+              <strong className="font-semibold text-ink">Devices:</strong> once a computer is paired on the{' '}
               {pageName('Devices', profile)} page, its checks become a part of their own, worth up to 20 points, and the other parts make
               room for it ({say('Controls', 'Checklist')} {45 - score.network_max - score.accounts_max}, Open risks 20).
             </p>
           ) : (
             <p>
-              <strong className="font-semibold text-white">Devices (up to {score.devices_max}):</strong> the
+              <strong className="font-semibold text-ink">Devices (up to {score.devices_max}):</strong> the
               share of checks that pass in each paired device's latest report. Checks that couldn't run
               don't count either way.
             </p>
           )}
           {score.network_points !== null && (
             <p>
-              <strong className="font-semibold text-white">Network (up to {score.network_max}):</strong> a tenth of
+              <strong className="font-semibold text-ink">Network (up to {score.network_max}):</strong> a tenth of
               the score on the Network page. Controls makes room for it.
             </p>
           )}
           {score.accounts_points !== null && (
             <p>
-              <strong className="font-semibold text-white">Online accounts (up to {score.accounts_max}):</strong> mostly
+              <strong className="font-semibold text-ink">Online accounts (up to {score.accounts_max}):</strong> mostly
               two-step sign-in, then recovery details and saved codes. Important accounts weigh more, and what you haven’t
               checked yet doesn’t count either way. {say('Controls', 'Checklist')} makes room for it.
             </p>
           )}
           <p>
-            <strong className="font-semibold text-white">Open risks (up to {score.risks_max}):</strong> each open or
+            <strong className="font-semibold text-ink">Open risks (up to {score.risks_max}):</strong> each open or
             in-progress risk costs points: critical or high 10, medium 5, low 2. Mitigated and accepted risks
             cost nothing.
           </p>
           <p>
-            <strong className="font-semibold text-white">Follow-through (up to {score.actions_max}):</strong> each
+            <strong className="font-semibold text-ink">Follow-through (up to {score.actions_max}):</strong> each
             overdue {say('remediation action', 'task')} costs 5.
           </p>
-          <p className="text-slate-400">
+          <p className="text-quiet">
             It's a rough guide to direction, not a certification or a guarantee of security.
           </p>
         </div>
@@ -372,7 +372,7 @@ function readScoreView(): ScoreView {
 
 function ScoreViewSwitch({ view, onChange }: { view: ScoreView; onChange: (view: ScoreView) => void }) {
   return (
-    <div role="group" aria-label="Show the score as" className="flex rounded-lg border border-slate-700 p-0.5">
+    <div role="group" aria-label="Show the score as" className="flex rounded-lg border border-line p-0.5">
       {(['fortress', 'chart'] as const).map((item) => (
         <button
           key={item}
@@ -380,7 +380,7 @@ function ScoreViewSwitch({ view, onChange }: { view: ScoreView; onChange: (view:
           aria-pressed={view === item}
           onClick={() => onChange(item)}
           className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-            view === item ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
+            view === item ? 'bg-raised-strong text-ink' : 'text-body hover:text-ink'
           }`}
         >
           {item === 'fortress' ? 'Fortress' : 'Chart'}
@@ -442,10 +442,10 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
   return (
     <section aria-labelledby="history-heading" className={card}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="history-heading" className="font-semibold text-white">Score over time</h2>
+        <h2 id="history-heading" className="font-semibold text-ink">Score over time</h2>
         <div className="flex flex-wrap items-center gap-2">
           {headerAction}
-          <div role="group" aria-label="Time range" className="flex rounded-lg border border-slate-700 p-0.5">
+          <div role="group" aria-label="Time range" className="flex rounded-lg border border-line p-0.5">
             {RANGES.map((item) => (
               <button
                 key={item.days}
@@ -453,7 +453,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
                 aria-pressed={days === item.days}
                 onClick={() => setDays(item.days)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                  days === item.days ? 'bg-slate-700 text-white' : 'text-slate-300 hover:text-white'
+                  days === item.days ? 'bg-raised-strong text-ink' : 'text-body hover:text-ink'
                 }`}
               >
                 {item.label}
@@ -463,7 +463,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
         </div>
       </div>
 
-      <p id={summaryId} className="mt-2 text-sm text-slate-400">{summary}</p>
+      <p id={summaryId} className="mt-2 text-sm text-quiet">{summary}</p>
 
       {known.length > 0 && (
         <figure aria-describedby={summaryId} className="mt-4 h-64">
@@ -475,7 +475,7 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 
       {changes.length > 0 && (
         <details className="mt-4 text-sm">
-          <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">
+          <summary className="cursor-pointer font-medium text-link hover:underline">
             Show score changes as a table
           </summary>
           <div
@@ -483,23 +483,23 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
             tabIndex={0}
             role="region"
             aria-label="Score changes"
-            className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-800"
+            className="mt-3 max-h-64 overflow-auto rounded-lg border border-line"
           >
             <table className="w-full text-left">
               <caption className="sr-only">Security score changes, last {range.label}</caption>
-              <thead className="sticky top-0 bg-slate-900 text-xs uppercase tracking-wide text-slate-400">
+              <thead className="sticky top-0 bg-card text-xs uppercase tracking-wide text-quiet">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-semibold">When</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">Score</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">Change</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 tabular-nums">
+              <tbody className="divide-y divide-line tabular-nums">
                 {[...changes].reverse().map((point) => (
                   <tr key={point.recorded_at}>
-                    <td className="px-3 py-2 text-slate-300">{dateTime(point.recorded_at)}</td>
-                    <td className="px-3 py-2 text-right text-white">{point.score}</td>
-                    <td className="px-3 py-2 text-right text-slate-300">
+                    <td className="px-3 py-2 text-body">{dateTime(point.recorded_at)}</td>
+                    <td className="px-3 py-2 text-right text-ink">{point.score}</td>
+                    <td className="px-3 py-2 text-right text-body">
                       {point.change === null ? '—' : point.change > 0 ? `+${point.change}` : point.change}
                     </td>
                   </tr>
@@ -525,69 +525,69 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
   return (
     <section aria-labelledby="next-heading" className={card}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="next-heading" className="flex items-center gap-2 font-semibold text-white">
-          <ListChecks size={18} className="text-cyan-400" aria-hidden="true" />
+        <h2 id="next-heading" className="flex items-center gap-2 font-semibold text-ink">
+          <ListChecks size={18} className="text-link" aria-hidden="true" />
           What to do next
         </h2>
         <button
           type="button"
           onClick={() => onNavigate('Remediation')}
-          className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
+          className="inline-flex items-center gap-1 text-sm text-link hover:underline"
         >
           {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
       {report.nextActions.length === 0 && unanswered > 0 ? (
-        <div className="mt-4 text-sm text-slate-300">
+        <div className="mt-4 text-sm text-body">
           <p className="flex items-start gap-2">
-            <Circle size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+            <Circle size={16} className="mt-0.5 shrink-0 text-quiet" aria-hidden="true" />
             {assessed ? 'Finish' : 'Start with'} the checklist: {unanswered} of {total} items have no answer yet, so we
             can't tell what needs doing.
           </p>
           <button
             type="button"
             onClick={() => onNavigate('Security Assessments')}
-            className="mt-2 inline-flex items-center gap-1 pl-6 font-medium text-cyan-300 hover:underline"
+            className="mt-2 inline-flex items-center gap-1 pl-6 font-medium text-link hover:underline"
           >
             Open the checklist <ArrowRight size={14} aria-hidden="true" />
           </button>
         </div>
       ) : report.nextActions.length === 0 ? (
-        <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
-          <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+        <p className="mt-4 flex items-center gap-2 text-sm text-body">
+          <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
           Nothing urgent. Keep your assessments up to date.
         </p>
       ) : (
         <ol className="mt-4 space-y-3">
           {report.nextActions.map((item, index) => (
-            <li key={`${item.title}-${index}`} className="flex gap-3 rounded-lg border border-slate-800 p-3">
+            <li key={`${item.title}-${index}`} className="flex gap-3 rounded-lg border border-line p-3">
               <span
                 aria-hidden="true"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-slate-200"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-raised text-xs font-semibold text-ink"
               >
                 {index + 1}
               </span>
               <div className="min-w-0">
-                <p className="break-words text-sm font-medium text-white">{item.title}</p>
-                <p className="mt-0.5 break-words text-xs text-slate-400">{item.reason}</p>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
+                <p className="break-words text-sm font-medium text-ink">{item.title}</p>
+                <p className="mt-0.5 break-words text-xs text-quiet">{item.reason}</p>
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-body">
                   {item.overdue && item.dueDate && (
-                    <span className="inline-flex items-center gap-1 font-medium text-red-300">
+                    <span className="inline-flex items-center gap-1 font-medium text-bad">
                       <AlertTriangle size={13} aria-hidden="true" />
                       Overdue since {formatDate(item.dueDate)}
                     </span>
                   )}
                   {!item.overdue && item.dueDate && <span>Due {formatDate(item.dueDate)}</span>}
                   {item.owner && <span>Owner: {item.owner}</span>}
-                  {!item.planned && <span className="text-amber-200">Not planned yet</span>}
+                  {!item.planned && <span className="text-warn">Not planned yet</span>}
                 </p>
               </div>
             </li>
           ))}
         </ol>
       )}
-      <p className="mt-3 text-xs text-slate-400">
+      <p className="mt-3 text-xs text-quiet">
         Ranked the same way as the Reports page, as of {formatDate(today)}.
       </p>
     </section>
@@ -606,11 +606,11 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
   return (
     <section aria-labelledby="overdue-heading" className={card}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="overdue-heading" className="flex items-center gap-2 font-semibold text-white">
-          <CalendarClock size={18} className="text-amber-400" aria-hidden="true" />
+        <h2 id="overdue-heading" className="flex items-center gap-2 font-semibold text-ink">
+          <CalendarClock size={18} className="text-warn" aria-hidden="true" />
           Overdue actions
           {overdue.length > 0 && (
-            <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-200">
+            <span className="rounded-full bg-bad-soft px-2 py-0.5 text-xs font-semibold text-bad">
               {overdue.length}
             </span>
           )}
@@ -619,7 +619,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
           <button
             type="button"
             onClick={() => onNavigate('Remediation')}
-            className="inline-flex items-center gap-1 text-sm text-cyan-300 hover:underline"
+            className="inline-flex items-center gap-1 text-sm text-link hover:underline"
           >
             {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
           </button>
@@ -627,27 +627,27 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
       </div>
 
       {nothingPlanned ? (
-        <p className="mt-4 text-sm text-slate-300">No actions planned yet.</p>
+        <p className="mt-4 text-sm text-body">No actions planned yet.</p>
       ) : overdue.length === 0 ? (
-        <p className="mt-4 flex items-center gap-2 text-sm text-slate-300">
-          <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+        <p className="mt-4 flex items-center gap-2 text-sm text-body">
+          <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
           Nothing overdue.
         </p>
       ) : (
         <>
-          <ul className="mt-4 divide-y divide-slate-800 rounded-lg border border-slate-800">
+          <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
             {overdue.slice(0, OVERDUE_SHOWN).map((action) => {
               const late = daysBetween(action.due_date!, report.today)
               return (
                 <li key={action.id} className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-medium text-white">{action.title}</p>
-                    <p className="text-xs text-slate-400">
+                    <p className="break-words text-sm font-medium text-ink">{action.title}</p>
+                    <p className="text-xs text-quiet">
                       {action.owner ? `Owner: ${action.owner} · ` : 'No owner · '}
                       Due {formatDate(action.due_date!)}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs font-medium text-red-300">
+                  <span className="shrink-0 text-xs font-medium text-bad">
                     {plural(late, 'day')} overdue
                   </span>
                 </li>
@@ -655,7 +655,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
             })}
           </ul>
           {overdue.length > OVERDUE_SHOWN && (
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-3 text-xs text-quiet">
               And {overdue.length - OVERDUE_SHOWN} more on the {pageName('Remediation', profile)} page.
             </p>
           )}
@@ -749,8 +749,8 @@ function GettingStarted({
 
   return (
     <section aria-labelledby="start-heading" className={card}>
-      <h2 id="start-heading" className="font-semibold text-white">Getting started</h2>
-      <p className="mt-1 text-sm text-slate-400">
+      <h2 id="start-heading" className="font-semibold text-ink">Getting started</h2>
+      <p className="mt-1 text-sm text-quiet">
         {3 - remaining} of 3 steps done. This disappears once they're all done.
       </p>
       <ol className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -758,26 +758,26 @@ function GettingStarted({
           <li
             key={step.title}
             className={`flex flex-col rounded-lg border p-4 ${
-              step.done ? 'border-emerald-400/30 bg-emerald-500/5' : 'border-slate-700'
+              step.done ? 'border-good-line bg-good-soft' : 'border-line'
             }`}
           >
-            <p className="flex items-start gap-2 text-sm font-medium text-white">
+            <p className="flex items-start gap-2 text-sm font-medium text-ink">
               {step.done ? (
-                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
               ) : (
-                <Circle size={18} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+                <Circle size={18} className="mt-0.5 shrink-0 text-quiet" aria-hidden="true" />
               )}
               <span>
                 <span className="sr-only">Step {index + 1}, {step.done ? 'done' : 'to do'}: </span>
                 {step.title}
               </span>
             </p>
-            <p className="mt-1.5 flex-1 pl-[26px] text-xs leading-5 text-slate-400">{step.detail}</p>
+            <p className="mt-1.5 flex-1 pl-[26px] text-xs leading-5 text-quiet">{step.detail}</p>
             {!step.done && (
               <button
                 type="button"
                 onClick={() => onNavigate(step.page)}
-                className="mt-3 inline-flex items-center gap-1 self-start pl-[26px] text-sm font-medium text-cyan-300 hover:underline"
+                className="mt-3 inline-flex items-center gap-1 self-start pl-[26px] text-sm font-medium text-link hover:underline"
               >
                 {step.action} <ArrowRight size={14} aria-hidden="true" />
               </button>
@@ -855,7 +855,7 @@ export default function OverviewInsights({
     <div className="space-y-5">
       <NextStep refreshKey={refreshKey} owner={user.role === 'owner'} onOpen={onOpenStep} onCheck={onCheck} onHacked={onHacked} onChanged={onChanged} />
       <LoadError loading={loading} />
-      {!result && !loading.error && <p role="status" className="text-sm text-slate-400">Loading your security score…</p>}
+      {!result && !loading.error && <p role="status" className="text-sm text-quiet">Loading your security score…</p>}
 
       {(result || loading.error) && (
         <button
@@ -863,16 +863,16 @@ export default function OverviewInsights({
           aria-expanded={open}
           aria-controls={restId}
           onClick={toggle}
-          className="group flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0d1524] px-5 py-3 text-left"
+          className="group flex min-h-14 w-full items-center justify-between gap-3 card px-5 py-3 text-left"
         >
-          <span className="text-sm text-slate-200">
+          <span className="text-sm text-ink">
             {result && (score
-              ? <>Security score <strong className="ml-1 text-lg text-white">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}.{result.overview.up && result.overview.up.things.length > 0
-                && <span className="text-slate-400"> {result.overview.up.things.length === 1 ? 'One thing' : `${result.overview.up.things.length} things`} would bring it to {result.overview.up.score}.</span>}</>
+              ? <>Security score <strong className="ml-1 text-lg text-ink">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}.{result.overview.up && result.overview.up.things.length > 0
+                && <span className="text-quiet"> {result.overview.up.things.length === 1 ? 'One thing' : `${result.overview.up.things.length} things`} would bring it to {result.overview.up.score}.</span>}</>
               : `No security score yet. ${say('Assess one control', 'Answer one question on the checklist')} to get one.`)}
             {!result && 'Your security score couldn’t be loaded'}
           </span>
-          <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-cyan-300 group-hover:underline">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-link group-hover:underline">
             {open ? 'Show less' : 'Show everything'}
             <ChevronDown size={18} className={`transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           </span>
@@ -890,9 +890,9 @@ export default function OverviewInsights({
                 <button
                   type="button"
                   onClick={onOpenWrapped}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800"
+                  className="btn btn-quiet"
                 >
-                  <Sparkles size={16} className="text-cyan-300" aria-hidden="true" /> Your month in security
+                  <Sparkles size={16} className="text-link" aria-hidden="true" /> Your month in security
                 </button>
               </div>
             )}

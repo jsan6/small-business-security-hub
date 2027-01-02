@@ -2,7 +2,7 @@
 // still saying how old its report is. Anything else stays open, at the top.
 import assert from 'node:assert/strict'
 import { after, before, describe, test } from 'node:test'
-import { AUDIT } from './audit.ts'
+import { look } from './audit.ts'
 import { startBrowser, startSite, type Page, type Site } from './browser.ts'
 
 let browser: Awaited<ReturnType<typeof startBrowser>>
@@ -75,7 +75,7 @@ describe('Devices where everything passes', { concurrency: 4 }, () => {
       await page.click(name, 'main')
       await page.until('it open', async () => !(await folded(page, name)))
     }
-    assert.deepEqual(await page.run(AUDIT), [])
+    assert.deepEqual(await look(page), [])
   }, 375))
 
   const COMPUTERS: [string, (one: Any) => void][] = [

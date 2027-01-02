@@ -6,7 +6,7 @@ import { result, type Hunt } from '../../utils/whichDevice'
 import { card, heading, linkButton, primaryButton, secondaryButton } from './ui'
 import { useWait } from './useWait'
 
-const text = 'mt-2 max-w-2xl text-sm leading-6 text-slate-300'
+const text = 'mt-2 max-w-2xl text-sm leading-6 text-body'
 
 function NameIt({ device, busy, onSave }: { device: NetworkDevice; busy: boolean; onSave: (name: string) => void }) {
   const [name, setName] = useState(device.named_by_you ? device.name ?? '' : '')
@@ -18,7 +18,7 @@ function NameIt({ device, busy, onSave }: { device: NetworkDevice; busy: boolean
         if (name.trim()) onSave(name.trim())
       }}
     >
-      <label className="min-w-0 flex-1 basis-56 text-sm font-medium text-slate-200">
+      <label className="min-w-0 flex-1 basis-56 text-sm font-medium text-ink">
         What did you turn off?
         <input
           value={name}
@@ -26,7 +26,7 @@ function NameIt({ device, busy, onSave }: { device: NetworkDevice; busy: boolean
           maxLength={100}
           required
           placeholder="Living room lamp"
-          className="mt-1 w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+          className="mt-1 w-full field px-3 py-2 text-sm text-ink placeholder:text-quiet"
         />
       </label>
       <button type="submit" disabled={busy || !name.trim()} className={primaryButton}>It’s mine, save the name</button>
@@ -68,10 +68,10 @@ export default function WhichDevice({ hunt, page, receivedAt, busy, onScan, onSt
   const scanButton = (words: string) => (
     <div className="mt-4">
       <button type="button" onClick={onScan} disabled={busy || scanning || wait > 0 || !mac?.on} className={primaryButton}>{words}</button>
-      {!mac?.on ? <p className="mt-2 text-sm text-slate-400">Your Mac can’t scan right now. See above.</p>
-        : scanning ? <p className="mt-2 text-sm text-slate-400">Another scan is still going. Wait until it’s done.</p>
+      {!mac?.on ? <p className="mt-2 text-sm text-quiet">Your Mac can’t scan right now. See above.</p>
+        : scanning ? <p className="mt-2 text-sm text-quiet">Another scan is still going. Wait until it’s done.</p>
           : wait > 0 && (
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-quiet">
               You can scan again in {wait > 60 ? `${Math.ceil(wait / 60)} minutes` : 'a minute'}. {on ? 'Time for it to start up.' : 'Leave it off until then.'}
             </p>
           )}
@@ -90,8 +90,8 @@ export default function WhichDevice({ hunt, page, receivedAt, busy, onScan, onSt
       return (
         <>
           {h2('Unplug or turn off one device, then scan again')}
-          <ol className="mt-3 max-w-2xl list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-200 marker:text-slate-400">
-            <li>Pick one thing you can see, like a lamp, a TV or a speaker. <strong className="text-white">Not</strong> an alarm, a medical device, your router, a Wi-Fi extender or {mac?.name ?? 'the Mac that scans'}.</li>
+          <ol className="mt-3 max-w-2xl list-decimal space-y-2 pl-5 text-sm leading-6 text-ink marker:text-quiet">
+            <li>Pick one thing you can see, like a lamp, a TV or a speaker. <strong className="text-ink">Not</strong> an alarm, a medical device, your router, a Wi-Fi extender or {mac?.name ?? 'the Mac that scans'}.</li>
             <li>Unplug it, or turn it all the way off. Standby isn’t off.</li>
             <li>Leave it off, and scan. We’ll tell you what went away.</li>
           </ol>
@@ -133,11 +133,11 @@ export default function WhichDevice({ hunt, page, receivedAt, busy, onScan, onSt
       return (
         <>
           {h2(on ? 'This one came back' : 'This one went away')}
-          <p className="mt-3 flex items-center gap-3 text-sm text-slate-200">
-            <Icon size={20} className="shrink-0 text-cyan-300" aria-hidden="true" />
+          <p className="mt-3 flex items-center gap-3 text-sm text-ink">
+            <Icon size={20} className="shrink-0 text-link" aria-hidden="true" />
             <span className="min-w-0">
-              <strong className="text-white">{device.called}</strong>
-              <span className="block text-slate-400">{[label, device.maker, device.addresses[0]].filter(Boolean).join(' · ')}</span>
+              <strong className="text-ink">{device.called}</strong>
+              <span className="block text-quiet">{[label, device.maker, device.addresses[0]].filter(Boolean).join(' · ')}</span>
             </span>
           </p>
           <p className={text}>
@@ -154,8 +154,8 @@ export default function WhichDevice({ hunt, page, receivedAt, busy, onScan, onSt
       return (
         <>
           {h2(on ? `${went.length} devices came back` : `${went.length} devices went away`)}
-          <ul className="mt-3 max-w-2xl list-disc space-y-1 pl-5 text-sm leading-6 text-slate-200">
-            {went.map((device) => <li key={device.id}>{device.called}{device.addresses[0] && <span className="text-slate-400"> · {device.addresses[0]}</span>}</li>)}
+          <ul className="mt-3 max-w-2xl list-disc space-y-1 pl-5 text-sm leading-6 text-ink">
+            {went.map((device) => <li key={device.id}>{device.called}{device.addresses[0] && <span className="text-quiet"> · {device.addresses[0]}</span>}</li>)}
           </ul>
           <p className={text}>
             {on ? 'Still more than one, so we can’t tell which it is. Try again, when less is being turned on and off.'
@@ -184,11 +184,11 @@ export default function WhichDevice({ hunt, page, receivedAt, busy, onScan, onSt
   }
 
   return (
-    <section aria-labelledby="which-heading" className={`${card} border-cyan-800`}>
-      <p className="mb-1 text-sm font-medium text-cyan-300">Which device is this?</p>
+    <section aria-labelledby="which-heading" className={`${card} border-accent-line`}>
+      <p className="mb-1 text-sm font-medium text-link">Which device is this?</p>
       {body()}
-      <div className="mt-5 border-t border-slate-800 pt-3">
-        <button type="button" onClick={onStop} className="text-sm text-slate-400 hover:text-white">Stop looking</button>
+      <div className="mt-5 border-t border-line pt-3">
+        <button type="button" onClick={onStop} className="text-sm text-quiet hover:text-ink">Stop looking</button>
       </div>
     </section>
   )

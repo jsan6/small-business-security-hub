@@ -23,18 +23,18 @@ export default function LoadError({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-3 rounded-lg border border-red-400/40 bg-red-500/10 p-4 text-sm text-red-200 sm:flex-row sm:items-center print:hidden"
+      className="flex flex-col gap-3 rounded-lg border border-bad-line bg-bad-soft p-4 text-sm text-bad sm:flex-row sm:items-center print:hidden"
     >
       <AlertTriangle size={18} className="shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p>{loading.error}</p>
-        {showsOlderData && <p className="mt-1 text-red-200/80">What you see below is from the last time it loaded.</p>}
+        {showsOlderData && <p className="mt-1 text-bad">What you see below is from the last time it loaded.</p>}
       </div>
       <button
         type="button"
         onClick={onRetry}
         disabled={loading.busy}
-        className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg border border-red-300/50 px-4 py-2 font-medium text-red-50 hover:bg-red-500/10 disabled:opacity-60 sm:self-auto"
+        className="btn btn-quiet shrink-0 self-start sm:self-auto"
       >
         <RefreshCw size={15} className={loading.busy ? 'animate-spin' : ''} aria-hidden="true" />
         {loading.busy ? 'Trying…' : 'Try again'}

@@ -32,11 +32,11 @@ export default function NotMine({ device, answers, actions, onUndo }: {
       body: (
         <>
           {device.hardware ? (
-            <p className="mt-2 text-sm text-slate-200">
-              Its hardware address is <code className="whitespace-nowrap rounded bg-slate-950 px-1.5 py-0.5 font-mono text-cyan-100">{device.hardware.toUpperCase()}</code>
+            <p className="mt-2 text-sm text-ink">
+              Its hardware address is <code className="whitespace-nowrap rounded bg-sunken px-1.5 py-0.5 font-mono text-link">{device.hardware.toUpperCase()}</code>
             </p>
           ) : (
-            <p className="mt-2 text-sm text-slate-200">
+            <p className="mt-2 text-sm text-ink">
               It’s behind a Wi-Fi extender that hides its hardware address, so look for its name or its
               address {device.addresses[0]} in your router’s list.
             </p>
@@ -66,21 +66,21 @@ export default function NotMine({ device, answers, actions, onUndo }: {
   }
 
   return (
-    <section aria-labelledby={id} className={`${card} border-amber-400/30`}>
+    <section aria-labelledby={id} className={`${card} border-warn-line`}>
       <div className="flex items-start gap-3">
-        <ShieldQuestionMark size={22} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
+        <ShieldQuestionMark size={22} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h2 id={id} tabIndex={-1} className={`${heading} break-words`}>
             {next ? `Get ${which} off your network` : `Done with ${which}`}
           </h2>
           {next ? (
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
               Take it one step at a time. Many unknown devices turn out to be a guest’s phone, or something you forgot
               you own. Not sure after all?{' '}
               <button type="button" onClick={onUndo} className={linkButton}>Put it back on the list</button>
             </p>
           ) : (
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
               {device.here
                 ? 'It was still there in the latest scan. Scan again to see whether it’s gone.'
                 : `It’s gone from the latest scan. It was last seen on ${day(device.last_seen_at)}.`}
@@ -88,7 +88,7 @@ export default function NotMine({ device, answers, actions, onUndo }: {
           )}
 
           <Steps device={device} steps={NOT_MINE_STEPS.map((key) => ({ key, ...what[key] }))} actions={actions} headingId={id} />
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-quiet">
             Are other things strange too, like passwords that stopped working? Start with your email account: change its
             password and turn on two-step sign-in. It’s the key to the others.
           </p>

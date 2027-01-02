@@ -18,10 +18,8 @@ import CopyButton from './CopyButton'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
-const primary =
-  'rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
-const secondary =
-  'inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60'
+const primary = 'btn btn-main'
+const secondary = 'btn btn-quiet'
 
 type Stage =
   | { name: 'idle' }
@@ -154,18 +152,18 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
   }
 
   return (
-    <section aria-labelledby="two-step-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="two-step-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
-        <ShieldCheck size={20} className="text-cyan-400" aria-hidden="true" />
+    <section aria-labelledby="two-step-heading" className="card p-5 sm:p-6">
+      <h2 id="two-step-heading" tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-ink">
+        <ShieldCheck size={20} className="text-link" aria-hidden="true" />
         Two-step sign-in
       </h2>
-      <p className="mt-1 text-sm text-slate-400">
+      <p className="mt-1 text-sm text-quiet">
         A code from an app on your phone as well as your password, so someone who learns your password still can’t sign in.
       </p>
 
       <div className="mt-5 space-y-4">
         {notice && (
-          <p role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+          <p role="status" className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink">
             {notice}
           </p>
         )}
@@ -173,15 +171,15 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
 
         {stage.name === 'idle' && <LoadError loading={loading} showsOlderData={false} />}
         {stage.name === 'idle' && !status && !loading.error && (
-          <p role="status" className="text-sm text-slate-400">Loading…</p>
+          <p role="status" className="text-sm text-quiet">Loading…</p>
         )}
 
         {/* Only what the server said: never a guess about whether it's on. */}
         {stage.name === 'idle' && status && (
           status.enabled ? (
             <>
-              <p className="text-sm text-slate-200">
-                <span className="font-semibold text-emerald-300">On</span>
+              <p className="text-sm text-ink">
+                <span className="font-semibold text-good">On</span>
                 {status.enabled_at && <> since {new Date(status.enabled_at).toLocaleDateString()}</>}.{' '}
                 {status.recovery_codes_left} of 10 recovery codes left
                 {status.recovery_codes_left <= 3 && ': make new ones soon'}.
@@ -197,8 +195,8 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
             </>
           ) : status.setup_pending ? (
             <>
-              <p className="text-sm text-slate-200">
-                <span className="font-semibold text-amber-300">Setup in progress:</span> finish turning on two-step
+              <p className="text-sm text-ink">
+                <span className="font-semibold text-warn">Setup in progress:</span> finish turning on two-step
                 sign-in. You’ll see the same key as before, so the entry already in your authenticator app still works.
               </p>
               <button type="button" className={primary} onClick={() => reset({ name: 'password' })}>
@@ -207,8 +205,8 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
             </>
           ) : (
             <>
-              <p className="text-sm text-slate-200">
-                <span className="font-semibold text-amber-300">Off.</span> You’ll need an authenticator app, such as
+              <p className="text-sm text-ink">
+                <span className="font-semibold text-warn">Off.</span> You’ll need an authenticator app, such as
                 Apple Passwords, Google Authenticator, Microsoft Authenticator, 1Password or Authy.
               </p>
               <button type="button" className={primary} onClick={() => reset({ name: 'password' })}>
@@ -240,7 +238,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
 
         {stage.name === 'scan' && (
           <form onSubmit={submitFirstCode} className="space-y-4" noValidate>
-            <ol className="list-decimal space-y-3 pl-5 text-sm text-slate-200">
+            <ol className="list-decimal space-y-3 pl-5 text-sm text-ink">
               <li>
                 Add Security Hub to your authenticator app.
                 <div className="mt-3 flex flex-col gap-4">
@@ -249,29 +247,29 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
                     <p>
                       <a
                         href={stage.setup.setup_link}
-                        className="inline-flex items-center rounded-lg border border-cyan-400/50 px-4 py-3 font-medium text-cyan-200 underline-offset-2 hover:bg-cyan-500/10"
+                        className="btn btn-quiet"
                       >
                         On this phone? Open in authenticator app
                       </a>
                     </p>
-                    <p className="text-slate-400">Or type or paste this key into the app (tap it to select it all):</p>
+                    <p className="text-quiet">Or type or paste this key into the app (tap it to select it all):</p>
                     <SelectableText
                       text={stage.setup.key}
                       label="Setup key"
-                      className="block w-full max-w-sm select-all rounded-lg bg-slate-950 px-4 py-3 text-left font-mono text-base tracking-wider text-white"
+                      className="block w-full max-w-sm select-all rounded-lg bg-sunken px-4 py-3 text-left font-mono text-base tracking-wider text-ink"
                     />
                     <CopyButton text={stage.setup.key.replace(/ /g, '')} label="Copy key" className={secondary} iconSize={16} />
-                    <p className="text-slate-400">
+                    <p className="text-quiet">
                       Came back and the page reloaded? Choose Continue and enter your password. You’ll get the same
                       key for 15 minutes.
                     </p>
                   </div>
                   <div className="order-2 sm:order-1">
-                    <p className="text-slate-400">On a computer: scan this QR code with the app on your phone.</p>
+                    <p className="text-quiet">On a computer: scan this QR code with the app on your phone.</p>
                     <img
                       src={stage.setup.qr_image}
                       alt="QR code for setting up two-step sign-in in an authenticator app"
-                      className="mt-3 h-48 w-48 rounded-lg bg-white p-1"
+                      className="mt-3 h-48 w-48 rounded-lg bg-paper p-1"
                     />
                   </div>
                 </div>
@@ -307,7 +305,7 @@ export default function TwoStepSettings({ user, onUserChange }: { user: User; on
 
         {(stage.name === 'turn-off' || stage.name === 'new-codes') && (
           <form onSubmit={stage.name === 'turn-off' ? submitTurnOff : submitNewCodes} className="space-y-4" noValidate>
-            <p className="text-sm text-slate-300">
+            <p className="text-sm text-body">
               {stage.name === 'turn-off'
                 ? 'To turn it off, enter your password and a code.'
                 : 'New codes replace your old ones, which stop working. Enter your password and a code.'}
@@ -377,15 +375,15 @@ function RecoveryCodeList({
 
   return (
     <div className="space-y-4">
-      <div role="alert" className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-50">
+      <div role="alert" className="rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-ink">
         Save these recovery codes now, for example in your password manager. They’re shown only once. Each one signs
         you in once if you lose your phone.
       </div>
-      <p className="text-sm text-slate-400">Tap the list to select all the codes.</p>
+      <p className="text-sm text-quiet">Tap the list to select all the codes.</p>
       <SelectableText
         text={codes.join('\n')}
         label="Recovery codes"
-        className="grid w-full grid-cols-1 gap-2 rounded-lg bg-slate-950 p-4 text-left font-mono text-lg tracking-wider text-white select-all sm:grid-cols-2"
+        className="grid w-full grid-cols-1 gap-2 rounded-lg bg-sunken p-4 text-left font-mono text-lg tracking-wider text-ink select-all sm:grid-cols-2"
       >
         {codes.map((code) => (
           <span key={code} className="block">{code}</span>
@@ -400,7 +398,7 @@ function RecoveryCodeList({
           <Printer size={16} aria-hidden="true" /> Print
         </button>
       </div>
-      <label className="flex items-start gap-3 text-sm text-slate-200">
+      <label className="flex items-start gap-3 text-sm text-ink">
         <input
           type="checkbox"
           checked={saved}

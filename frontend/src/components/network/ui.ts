@@ -3,15 +3,13 @@
 import type { AssetPayload } from '../../services/api'
 import type { NetworkDevice, NetworkPage } from '../../services/network'
 
-export const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
-export const primaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60'
-export const secondaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-sm font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
-export const linkButton = 'text-sm font-medium text-cyan-300 hover:underline disabled:opacity-60'
-export const selectClass = 'max-w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100'
-export const listClass = 'divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-800 bg-[#0d1524]'
-export const heading = 'text-lg font-semibold text-white focus:outline-none'
+export const card = 'card p-5'
+export const primaryButton = 'btn btn-main'
+export const secondaryButton = 'btn btn-quiet btn-small'
+export const linkButton = 'text-sm font-medium text-link hover:underline disabled:opacity-60'
+export const selectClass = 'max-w-full field px-3 py-2 text-sm text-ink'
+export const listClass = 'divide-y divide-line overflow-hidden card'
+export const heading = 'text-lg font-semibold text-ink focus:outline-none'
 
 export function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? '' : 's'}`

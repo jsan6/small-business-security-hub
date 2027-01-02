@@ -27,9 +27,9 @@ export default function DeviceApps({ list, device }: { list: DeviceAppList; devi
   return (
     <section aria-label={`Apps on ${device}`} className="mt-4 text-sm">
       {affected.length > 0 && (
-        <div className="rounded-lg border border-amber-700/50 bg-amber-500/5 p-3 leading-6 text-slate-200">
-          <h4 className="flex items-start gap-2 font-medium text-white">
-            <Info size={16} className="mt-1 shrink-0 text-amber-300" aria-hidden="true" />
+        <div className="rounded-lg border border-warn-line bg-warn-soft p-3 leading-6 text-ink">
+          <h4 className="flex items-start gap-2 font-medium text-ink">
+            <Info size={16} className="mt-1 shrink-0 text-warn" aria-hidden="true" />
             {affected.length === 1 ? 'One app may need an update' : `${affected.length} apps may need an update`}
           </h4>
           <p className="mt-1">
@@ -39,37 +39,37 @@ export default function DeviceApps({ list, device }: { list: DeviceAppList; devi
           <ul className="mt-3 space-y-3">
             {affected.map((app) => (
               <li key={app.key}>
-                <p className="font-medium text-white">{app.name} <span className="font-normal text-slate-400">{app.version}</span></p>
+                <p className="font-medium text-ink">{app.name} <span className="font-normal text-quiet">{app.version}</span></p>
                 <p>{howTo(app)}</p>
-                <p className="text-slate-400">
+                <p className="text-quiet">
                   On the list since {formatDate(app.may!.added)}: {app.may!.name}{' '}
-                  <a href={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(app.may!.id)}`} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
+                  <a href={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(app.may!.id)}`} target="_blank" rel="noopener noreferrer" className="text-link underline">
                     {app.may!.id}<span className="sr-only"> (opens the public database in a new tab)</span>
                   </a>
                 </p>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-slate-400">This goes away after the next report with a newer version.</p>
+          <p className="mt-3 text-quiet">This goes away after the next report with a newer version.</p>
         </div>
       )}
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className={`${affected.length > 0 ? 'mt-3 ' : ''}inline-flex items-center gap-1.5 font-medium text-cyan-300 hover:underline`}>
+        className={`${affected.length > 0 ? 'mt-3 ' : ''}inline-flex items-center gap-1.5 font-medium text-link hover:underline`}>
         <AppWindow size={15} aria-hidden="true" />
         {open ? 'Hide the app versions' : `App versions (${list.apps.length})`}
       </button>
       <div id={id}>
         {open && (
           <>
-            <ul className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
+            <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
               {list.apps.map((app) => (
                 <li key={app.key} className="flex flex-wrap justify-between gap-x-4 p-3">
-                  <span className="text-slate-100">{app.name} {app.version}</span>
-                  <span className="text-slate-400">{app.may ? 'May need an update' : `This version since ${formatDate(app.since)}`}</span>
+                  <span className="text-ink">{app.name} {app.version}</span>
+                  <span className="text-quiet">{app.may ? 'May need an update' : `This version since ${formatDate(app.since)}`}</span>
                 </li>
               ))}
             </ul>
-            <p className="mt-2 leading-5 text-slate-400">
+            <p className="mt-2 leading-5 text-quiet">
               {list.list_date
                 ? 'We compare these with CISA’s public list of weaknesses that attackers have used. We only notice what’s listed after the date shown, so this can’t tell you that an app is up to date. Turn on automatic updates in each app. CISA isn’t involved in Security Hub and doesn’t endorse it.'
                 : 'This Security Hub doesn’t have the public list of known weaknesses yet, so nothing was compared.'}{' '}

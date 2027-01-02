@@ -83,7 +83,7 @@ function NameActions({ person, count, actions }: { person: NetworkPerson; count:
     return (
       <form onSubmit={(event) => void rename(event)} className="flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="sr-only">New name for {called}</label>
-        <input id={id} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="w-40 rounded-lg border border-slate-600 bg-slate-950 px-3 py-1.5 text-sm text-slate-100" />
+        <input id={id} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} className="w-40 field px-3 py-1.5 text-sm text-ink" />
         <button type="submit" className={secondaryButton}>Save</button>
         <button type="button" className={linkButton} onClick={() => setDoing(null)}>Cancel</button>
       </form>
@@ -91,7 +91,7 @@ function NameActions({ person, count, actions }: { person: NetworkPerson; count:
   }
   if (doing === 'remove') {
     return (
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-300">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-body">
         Remove {called}? {count > 0 && `${plural(count, 'device')} will belong to nobody in particular.`}
         <button type="button" id={id} className={secondaryButton} onClick={() => void remove()}>Remove</button>
         <button type="button" className={linkButton} onClick={() => setDoing(null)}>Cancel</button>
@@ -147,12 +147,12 @@ export default function Yours({ here, away, all, people, actions, onAnswer, prot
     <section aria-labelledby="network-yours">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 id="network-yours" tabIndex={-1} className={heading}>Yours ({view === 'all' ? here.length : both.length})</h2>
-        <fieldset className="flex flex-wrap rounded-lg border border-slate-700 p-0.5">
+        <fieldset className="flex flex-wrap rounded-lg border border-line p-0.5">
           <legend className="sr-only">Show your devices</legend>
           {VIEWS.map(([key, label]) => (
             <label
               key={key}
-              className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-slate-300 hover:text-white has-[:checked]:bg-slate-700 has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-400"
+              className="cursor-pointer rounded-md px-3 py-1.5 text-sm text-body hover:text-ink has-[:checked]:bg-raised-strong has-[:checked]:text-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-line"
             >
               <input type="radio" name={name} value={key} checked={view === key} onChange={() => {
                 if (key === 'person') actions.protect(null)
@@ -175,7 +175,7 @@ export default function Yours({ here, away, all, people, actions, onAnswer, prot
               </h3>
               {showAway && (
                 <>
-                  <p className="mb-3 max-w-2xl text-sm text-slate-400">Asleep, switched off or out of the house. What isn’t seen for 90 days is removed.</p>
+                  <p className="mb-3 max-w-2xl text-sm text-quiet">Asleep, switched off or out of the house. What isn’t seen for 90 days is removed.</p>
                   {rows(away)}
                 </>
               )}
@@ -187,11 +187,11 @@ export default function Yours({ here, away, all, people, actions, onAnswer, prot
           {parts.map((part) => (
             <div key={part.id}>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <h3 id={`part-${part.id}`} tabIndex={-1} className="font-semibold text-slate-100 focus:outline-none">{part.title} ({part.devices.length})</h3>
+                <h3 id={`part-${part.id}`} tabIndex={-1} className="font-semibold text-ink focus:outline-none">{part.title} ({part.devices.length})</h3>
                 {part.name && <NameActions key={part.name.name} person={part.name} count={part.devices.length} actions={actions} />}
               </div>
-              {part.note && <p className="mb-2 max-w-2xl text-sm text-slate-400">{part.note}</p>}
-              {part.devices.length > 0 ? rows(part.devices) : <p className="text-sm text-slate-400">Nothing yet.</p>}
+              {part.note && <p className="mb-2 max-w-2xl text-sm text-quiet">{part.note}</p>}
+              {part.devices.length > 0 ? rows(part.devices) : <p className="text-sm text-quiet">Nothing yet.</p>}
             </div>
           ))}
         </div>

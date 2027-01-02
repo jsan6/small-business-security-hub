@@ -44,6 +44,7 @@ import {
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Say, type Wording } from '../workspace'
 import LoadError from './LoadError'
+import { LoadingState } from './States'
 import Modal from './Modal'
 import AskSomeone from './AskSomeone'
 import CheckUp from './CheckUp'
@@ -109,17 +110,17 @@ const EVIDENCE_OPTIONS: {
 ]
 
 const STATUS_STYLES: Record<AssessmentStatus, string> = {
-  in_place: 'bg-emerald-500/10 text-emerald-400',
-  needs_improvement: 'bg-amber-500/10 text-amber-400',
-  not_in_place: 'bg-red-500/10 text-red-400',
-  not_applicable: 'bg-slate-700/60 text-slate-300',
-  not_assessed: 'bg-slate-800 text-slate-400',
+  in_place: 'bg-good-soft text-good',
+  needs_improvement: 'bg-warn-soft text-warn',
+  not_in_place: 'bg-bad-soft text-bad',
+  not_applicable: 'bg-raised-strong text-body',
+  not_assessed: 'bg-raised text-quiet',
 }
 
 const EVIDENCE_STYLES: Record<EvidenceStatus, string> = {
-  reviewed: 'bg-blue-500/10 text-blue-400 ring-blue-500/20',
-  customer_reported: 'bg-slate-700/40 text-slate-300 ring-slate-600/40',
-  not_provided: 'bg-transparent text-slate-400 ring-slate-700',
+  reviewed: 'bg-accent-soft text-link ring-accent-line',
+  customer_reported: 'bg-raised-strong text-body ring-line-strong',
+  not_provided: 'bg-transparent text-quiet ring-line',
 }
 
 function statusLabel(status: AssessmentStatus, say: Say) {
@@ -255,18 +256,18 @@ function SummaryCard({
   description: string
 }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+    <div className="card p-5">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-sm text-slate-400">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-white">
+          <p className="text-sm text-quiet">{label}</p>
+          <p className="mt-3 text-3xl font-semibold tracking-tight text-ink">
             {value}
           </p>
-          <p className="mt-2 text-xs text-slate-400">{description}</p>
+          <p className="mt-2 text-xs text-quiet">{description}</p>
         </div>
 
-        <div className="rounded-lg bg-slate-800 p-3">
-          <Icon size={20} className="text-slate-300" />
+        <div className="rounded-lg bg-raised p-3">
+          <Icon size={20} className="text-body" />
         </div>
       </div>
     </div>
@@ -377,28 +378,28 @@ function AssessmentModal({
 
   return (
     <Modal onClose={onClose} error={error}>
-        <div className="flex items-start justify-between gap-4 border-b border-slate-800 p-6">
+        <div className="flex items-start justify-between gap-4 border-b border-line p-6">
           <div>
             {row ? (
               <>
-                <p className="font-mono text-xs text-slate-400">
+                <p className="font-mono text-xs text-quiet">
                   {row.key} · {categoryLabel(row.category, say)}
                 </p>
-                <h2 className="mt-1 text-xl font-semibold text-white">
+                <h2 className="mt-1 text-xl font-semibold text-ink">
                   {row.title}
                 </h2>
                 {row.guidance && (
-                  <p className="mt-2 text-sm leading-6 text-slate-400">
+                  <p className="mt-2 text-sm leading-6 text-quiet">
                     {row.guidance}
                   </p>
                 )}
               </>
             ) : (
               <>
-                <h2 className="text-xl font-semibold text-white">
+                <h2 className="text-xl font-semibold text-ink">
                   {say('Add a Custom Control', 'Add your own item')}
                 </h2>
-                <p className="mt-1 text-sm text-slate-400">
+                <p className="mt-1 text-sm text-quiet">
                   Track a practice that isn't in the baseline questionnaire.
                 </p>
               </>
@@ -407,7 +408,7 @@ function AssessmentModal({
 
           <button
             onClick={onClose}
-            className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-2 text-quiet transition hover:bg-raised hover:text-ink"
             aria-label="Close form"
           >
             <X size={20} />
@@ -417,7 +418,7 @@ function AssessmentModal({
         <form onSubmit={handleSubmit} className="space-y-6 p-6">
 
           {formError && (
-            <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+            <div className="flex items-center gap-3 rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad">
               <AlertTriangle size={16} />
               {formError}
             </div>
@@ -426,7 +427,7 @@ function AssessmentModal({
           {isCustomNew && (
             <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
               <div>
-                <label htmlFor="assessment-control-id" className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="assessment-control-id" className="mb-2 block text-sm font-medium text-body">
                   {say('Control ID', 'A short code for it')}
                 </label>
                 <input
@@ -438,12 +439,12 @@ function AssessmentModal({
                     update('control_key', event.target.value.toUpperCase())
                   }
                   placeholder="HR-01"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 font-mono text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
+                  className="w-full rounded-lg border border-line bg-sunken px-4 py-3 font-mono text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
               </div>
 
               <div>
-                <label htmlFor="assessment-control-title" className="mb-2 block text-sm font-medium text-slate-300">
+                <label htmlFor="assessment-control-title" className="mb-2 block text-sm font-medium text-body">
                   {say('Control title', 'What should be true?')}
                 </label>
                 <input
@@ -453,14 +454,14 @@ function AssessmentModal({
                   value={form.title}
                   onChange={(event) => update('title', event.target.value)}
                   placeholder={wording.customControlPlaceholder}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
+                  className="w-full rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
               </div>
             </div>
           )}
 
           <fieldset>
-            <legend className="mb-3 text-sm font-medium text-slate-300">
+            <legend className="mb-3 text-sm font-medium text-body">
               {say('Is this control in place?', 'Is this done?')}
             </legend>
 
@@ -473,8 +474,8 @@ function AssessmentModal({
                     key={option.value}
                     className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${
                       selected
-                        ? 'border-blue-500 bg-blue-500/10'
-                        : 'border-slate-700 hover:border-slate-600 hover:bg-slate-800/50'
+                        ? 'border-accent-line bg-accent-soft'
+                        : 'border-line hover:border-line-strong hover:bg-raised'
                     }`}
                   >
                     <input
@@ -484,13 +485,13 @@ function AssessmentModal({
                       value={option.value}
                       checked={selected}
                       onChange={() => update('status', option.value)}
-                      className="mt-1 accent-blue-500"
+                      className="mt-1 accent-accent"
                     />
                     <span>
-                      <span className="block text-sm font-medium text-white">
+                      <span className="block text-sm font-medium text-ink">
                         {statusLabel(option.value, say)}
                       </span>
-                      <span className="block text-xs text-slate-400">
+                      <span className="block text-xs text-quiet">
                         {describe(option.value, option.description, wording)}
                       </span>
                     </span>
@@ -501,7 +502,7 @@ function AssessmentModal({
           </fieldset>
 
           <div>
-            <label htmlFor="assessment-evidence-status" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="assessment-evidence-status" className="mb-2 block text-sm font-medium text-body">
               {say('Evidence status', 'How do you know?')}
             </label>
 
@@ -511,7 +512,7 @@ function AssessmentModal({
               onChange={(event) =>
                 update('evidence_status', event.target.value as EvidenceStatus)
               }
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none focus:border-accent-line"
             >
               {EVIDENCE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -522,7 +523,7 @@ function AssessmentModal({
           </div>
 
           <div>
-            <label htmlFor="assessment-notes" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="assessment-notes" className="mb-2 block text-sm font-medium text-body">
               Notes
             </label>
 
@@ -532,18 +533,18 @@ function AssessmentModal({
               value={form.notes}
               onChange={(event) => update('notes', event.target.value)}
               placeholder={say("What was checked, where the evidence lives, or what still needs to happen. Don't paste passwords or secrets.", "What you checked, or what still needs to happen. Don't paste passwords or secrets.")}
-              className="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500"
+              className="w-full resize-y rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
             />
           </div>
 
-          <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col-reverse gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               {row?.assessment && (
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => onClear(row)}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-slate-400 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-quiet transition hover:bg-bad-soft hover:text-bad disabled:opacity-50"
                 >
                   <Trash2 size={15} />
                   {row.custom ? say('Delete control', 'Delete item') : say('Clear assessment', 'Clear answer')}
@@ -555,7 +556,7 @@ function AssessmentModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-slate-700 px-5 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800"
+                className="btn btn-quiet"
               >
                 Cancel
               </button>
@@ -563,7 +564,7 @@ function AssessmentModal({
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn btn-main"
               >
                 {saving ? 'Saving...' : say('Save Assessment', 'Save answer')}
               </button>
@@ -777,16 +778,16 @@ export default function SecurityAssessments({ user }: { user: User }) {
   }
 
   return (
-    <div className="space-y-8 text-slate-100">
+    <div className="space-y-8 text-ink">
 
       {/* Page heading */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">
+          <h1 className="text-3xl font-semibold tracking-tight text-ink">
             {say('Security Assessments', 'Checklist')}
           </h1>
 
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
             {say('Work through the baseline controls, record whether each one is in place, and note what evidence supports the answer.', 'Go through the list at your own pace, and say which of these you already do.')}
           </p>
         </div>
@@ -794,7 +795,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
         {loading.ready && (
           <button
             onClick={() => setEditing({ mode: 'custom' })}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
+            className="btn btn-quiet"
           >
             <Plus size={17} />
             {say('Custom Control', 'Add your own item')}
@@ -810,14 +811,14 @@ export default function SecurityAssessments({ user }: { user: User }) {
           onClose={() => setCheckingUp(false)}
         />
       ) : due.length > 0 && (
-        <div className="flex flex-col gap-4 rounded-xl border border-cyan-300/30 bg-cyan-500/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-xl border border-accent-line bg-accent-soft p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-semibold text-white">Time for a 10-minute check-up</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-300">
+            <h2 className="font-semibold text-ink">Time for a 10-minute check-up</h2>
+            <p className="mt-1 text-sm leading-6 text-body">
               {due.length === 1 ? 'One answer is' : `${due.length} answers are`} over 3 months old and may have changed. One question at a time, and you can stop at any point.
             </p>
           </div>
-          <button type="button" onClick={() => setCheckingUp(true)} className="min-h-11 shrink-0 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700">
+          <button type="button" onClick={() => setCheckingUp(true)} className="btn btn-main shrink-0">
             Start the check-up
           </button>
         </div>
@@ -825,7 +826,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
       {/* Error message */}
       {error && !editing && (
-        <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+        <div className="flex items-center gap-3 rounded-lg border border-bad-line bg-bad-soft p-4 text-sm text-bad">
           <AlertTriangle size={18} />
           {error}
         </div>
@@ -834,30 +835,28 @@ export default function SecurityAssessments({ user }: { user: User }) {
       <LoadError loading={loading} />
 
       {!loading.ready && !loading.error && (
-        <p role="status" className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
-          {say('Loading assessments...', 'Loading your checklist...')}
-        </p>
+        <LoadingState>{say('Loading assessments…', 'Loading your checklist…')}</LoadingState>
       )}
 
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
       {loading.ready && (
       <>
       {/* Progress */}
-      <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+      <section className="card p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-sm text-slate-400">{say('Assessment progress', 'How far you are')}</p>
-            <p className="mt-1 text-lg font-semibold text-white">
+            <p className="text-sm text-quiet">{say('Assessment progress', 'How far you are')}</p>
+            <p className="mt-1 text-lg font-semibold text-ink">
               {summary.assessed} of {summary.total} {say('controls assessed', 'answered')}
             </p>
           </div>
-          <p className="text-2xl font-semibold tabular-nums text-white">
+          <p className="text-2xl font-semibold tabular-nums text-ink">
             {summary.percent}%
           </p>
         </div>
 
         <div
-          className="mt-4 h-2 overflow-hidden rounded-full bg-slate-800"
+          className="mt-4 h-2 overflow-hidden rounded-full bg-raised"
           role="progressbar"
           aria-valuenow={summary.percent}
           aria-valuemin={0}
@@ -865,7 +864,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
           aria-label={say('Controls assessed', 'Questions answered')}
         >
           <div
-            className="h-full rounded-full bg-blue-500 transition-all"
+            className="h-full rounded-full bg-accent transition-all"
             style={{ width: `${summary.percent}%` }}
           />
         </div>
@@ -903,12 +902,12 @@ export default function SecurityAssessments({ user }: { user: User }) {
       </div>
 
       {/* Controls */}
-      <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70">
+      <section className="overflow-hidden card">
 
-        <div className="flex flex-col gap-4 border-b border-slate-800 p-5 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-4 border-b border-line p-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <h2 className="font-semibold text-white">{say('Controls', 'Your checklist')}</h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <h2 className="font-semibold text-ink">{say('Controls', 'Your checklist')}</h2>
+            <p className="mt-1 text-sm text-quiet">
               {visibleCount} of {rows.length} {say('controls displayed', 'shown')}
             </p>
           </div>
@@ -917,7 +916,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
             <div className="relative">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-quiet"
               />
 
               <input
@@ -925,7 +924,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={say('Search controls...', 'Search the checklist...')}
                 aria-label={say('Search controls', 'Search the checklist')}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500 sm:w-56"
+                className="w-full rounded-lg border border-line bg-sunken py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line sm:w-56"
               />
             </div>
 
@@ -933,7 +932,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
+              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All categories</option>
               {categories.map((category) => (
@@ -949,7 +948,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-slate-200 outline-none focus:border-blue-500"
+              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All statuses</option>
               <option value="attention">Needs attention</option>
@@ -964,7 +963,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
               onClick={loading.reload}
               disabled={loading.busy}
               title={say('Refresh assessments', 'Refresh')}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+              className="btn btn-quiet btn-small"
             >
               <RefreshCw
                 size={17}
@@ -976,62 +975,62 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
         {groups.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="rounded-full bg-slate-800 p-4">
-              <ShieldCheck size={25} className="text-slate-400" />
+            <div className="rounded-full bg-raised p-4">
+              <ShieldCheck size={25} className="text-quiet" />
             </div>
 
-            <h3 className="mt-4 font-semibold text-white">
+            <h3 className="mt-4 font-semibold text-ink">
               {say('No controls match', 'Nothing matches')}
             </h3>
 
-            <p className="mt-2 max-w-sm text-sm text-slate-400">
+            <p className="mt-2 max-w-sm text-sm text-quiet">
               {say('Adjust your search or filters to see more controls.', 'Change your search or filters to see more.')}
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-line">
             {groups.map((group) => (
               <div key={group.category}>
-                <div className="flex items-center justify-between bg-slate-950/50 px-5 py-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <div className="flex items-center justify-between bg-sunken px-5 py-3">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-quiet">
                     {categoryLabel(group.category, say)}
                   </h3>
-                  <span className="text-xs tabular-nums text-slate-400">
+                  <span className="text-xs tabular-nums text-quiet">
                     {group.assessed}/{group.total} {say('assessed', 'answered')}
                   </span>
                 </div>
 
-                <ul className="divide-y divide-slate-800/70">
+                <ul className="divide-y divide-line">
                   {group.rows.map((row) => {
                     const status = currentStatus(row)
 
                     return (
                       <li
                         key={row.key}
-                        className="flex flex-col gap-4 px-5 py-4 transition hover:bg-slate-800/30 lg:flex-row lg:items-center"
+                        className="flex flex-col gap-4 px-5 py-4 transition hover:bg-raised lg:flex-row lg:items-center"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-slate-400">
+                            <span className="font-mono text-xs text-quiet">
                               {row.key}
                             </span>
                             {row.custom && (
-                              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs uppercase tracking-wide text-slate-400">
+                              <span className="rounded bg-raised px-1.5 py-0.5 text-xs uppercase tracking-wide text-quiet">
                                 Custom
                               </span>
                             )}
                           </div>
 
-                          <p className="mt-1 font-medium text-white">
+                          <p className="mt-1 font-medium text-ink">
                             {row.title}
                           </p>
 
                           {row.assessment?.notes ? (
-                            <p className="mt-1 line-clamp-2 text-sm text-slate-400">
+                            <p className="mt-1 line-clamp-2 text-sm text-quiet">
                               {row.assessment.notes}
                             </p>
                           ) : row.guidance ? (
-                            <p className="mt-1 line-clamp-2 text-sm text-slate-400">
+                            <p className="mt-1 line-clamp-2 text-sm text-quiet">
                               {row.guidance}
                             </p>
                           ) : null}
@@ -1049,7 +1048,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
                           )}
 
                           {row.assessment && (
-                            <span className="whitespace-nowrap text-xs text-slate-400">
+                            <span className="whitespace-nowrap text-xs text-quiet">
                               {formatDate(row.assessment.assessed_at)}
                             </span>
                           )}
@@ -1059,8 +1058,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
                           onClick={() => setEditing({ mode: 'catalog', row })}
                           className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition lg:w-24 ${
                             status === 'not_assessed'
-                              ? 'bg-blue-600 text-white hover:bg-blue-700'
-                              : 'border border-slate-700 text-slate-300 hover:bg-slate-800'
+                              ? 'bg-accent text-on-accent hover:bg-accent-hover'
+                              : 'border border-line text-body hover:bg-raised'
                           }`}
                         >
                           {status === 'not_assessed' ? say('Assess', 'Answer') : 'Update'}
@@ -1074,8 +1073,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
           </div>
         )}
 
-        <div className="border-t border-slate-800 px-5 py-4">
-          <p className="text-xs leading-5 text-slate-400">
+        <div className="border-t border-line px-5 py-4">
+          <p className="text-xs leading-5 text-quiet">
             {say('Statuses are recorded answers, not verified test results. "Reviewed" means someone looked at supporting evidence; it is not an audit or a compliance certification.', 'These are your own answers. Security Hub hasn’t checked them.')}
           </p>
         </div>

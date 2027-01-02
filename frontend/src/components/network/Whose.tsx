@@ -43,14 +43,14 @@ export default function Whose({ device, people, actions, inRow = false }: {
   if (adding) {
     return (
       <form onSubmit={(event) => void add(event)}>
-        <label htmlFor={nameId} className="mb-1 block text-sm font-medium text-slate-200">A name, like “Kids” or “Guests”</label>
+        <label htmlFor={nameId} className="mb-1 block text-sm font-medium text-ink">A name, like “Kids” or “Guests”</label>
         <div className="flex flex-wrap items-center gap-2">
           <input
             id={nameId}
             value={name}
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
-            className="w-40 min-w-0 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+            className="w-40 min-w-0 field px-3 py-2 text-sm text-ink"
           />
           <button type="submit" className={secondaryButton}>Save</button>
           <button
@@ -70,7 +70,7 @@ export default function Whose({ device, people, actions, inRow = false }: {
 
   return (
     <div>
-      <label htmlFor={selectId} className={inRow ? 'sr-only' : 'mb-1 block text-sm font-medium text-slate-200'}>
+      <label htmlFor={selectId} className={inRow ? 'sr-only' : 'mb-1 block text-sm font-medium text-ink'}>
         Whose is {inRow ? device.called : 'it'}?
       </label>
       <select

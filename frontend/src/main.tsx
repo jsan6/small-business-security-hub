@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')!).render(
     {testCopy && (
       <p
         role="note"
-        className="sticky top-0 z-[100] bg-amber-300 px-4 py-1.5 text-center text-sm font-bold tracking-wide text-slate-950 print:hidden"
+        className="sticky top-0 z-[100] bg-warn-fill px-4 py-1.5 text-center text-sm font-bold tracking-wide text-on-warn print:hidden"
       >
         TEST COPY · fake data only · not your real Security Hub
       </p>

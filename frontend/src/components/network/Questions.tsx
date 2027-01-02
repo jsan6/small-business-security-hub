@@ -18,14 +18,14 @@ function Choice({ name, options, value, onChange }: {
       {options.map((option) => (
         <label
           key={option.value}
-          className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm text-slate-100 hover:border-cyan-400 has-[:checked]:border-cyan-400 has-[:checked]:bg-cyan-500/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-400"
+          className="flex cursor-pointer items-center gap-2 rounded-lg border border-line-strong px-4 py-2.5 text-sm text-ink hover:border-accent-line has-[:checked]:border-accent-line has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent-line"
         >
           <input
             type="radio"
             name={name}
             checked={value === option.value}
             onChange={() => onChange(option.value)}
-            className="h-4 w-4 accent-cyan-500"
+            className="h-4 w-4 accent-accent"
           />
           {option.label}
         </label>
@@ -115,14 +115,14 @@ export default function Questions({ answers, onDone, busy }: {
       body: (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {OWNED.map((kind) => (
-            <label key={kind.key} className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-700 px-3 py-2.5 text-sm text-slate-100 hover:border-cyan-400">
+            <label key={kind.key} className="btn btn-quiet btn-small cursor-pointer">
               <input
                 type="checkbox"
                 checked={given.types?.includes(kind.key) ?? false}
                 onChange={(event) => set({
                   types: event.target.checked ? [...(given.types ?? []), kind.key] : given.types?.filter((key) => key !== kind.key),
                 })}
-                className="h-5 w-5 accent-cyan-500"
+                className="h-5 w-5 accent-accent"
               />
               {kind.label}
             </label>
@@ -142,9 +142,9 @@ export default function Questions({ answers, onDone, busy }: {
   return (
     <section aria-labelledby="network-question" className={card}>
       <form onSubmit={submit}>
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Question {at + 1} of {TOTAL}, all optional</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-quiet">Question {at + 1} of {TOTAL}, all optional</p>
         <h2 id="network-question" ref={headingRef} tabIndex={-1} className={`mt-1 ${heading}`}>{title}</h2>
-        <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">{why}</p>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-body">{why}</p>
         {body}
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy} className={primaryButton}>{at < TOTAL - 1 ? 'Next' : busy ? 'Saving…' : 'Done'}</button>

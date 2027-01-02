@@ -83,9 +83,9 @@ const ANSWERS: Partial<Record<Reminder['kind'], { label: string; done: (title: s
 }
 
 const SEVERITY_STYLES: Record<Reminder['severity'], { label: string; icon: string; bar: string }> = {
-  urgent: { label: 'Urgent', icon: 'text-red-300', bar: 'bg-red-400' },
-  warning: { label: 'Soon', icon: 'text-amber-300', bar: 'bg-amber-300' },
-  info: { label: 'For review', icon: 'text-cyan-300', bar: 'bg-cyan-400' },
+  urgent: { label: 'Urgent', icon: 'text-bad', bar: 'bg-bad-fill' },
+  warning: { label: 'Soon', icon: 'text-warn', bar: 'bg-warn-fill' },
+  info: { label: 'For review', icon: 'text-link', bar: 'bg-accent' },
 }
 
 function addDaysISO(days: number) {
@@ -252,14 +252,14 @@ export default function ReminderBell({
         aria-controls={panelId}
         aria-label={label}
         title="Reminders"
-        className="relative flex size-11 items-center justify-center rounded-lg border border-slate-700 text-slate-300 lg:size-9 hover:bg-slate-800 hover:text-white"
+        className="relative flex size-11 items-center justify-center rounded-lg border border-line text-body lg:size-9 hover:bg-raised hover:text-ink"
       >
         <Bell size={17} aria-hidden="true" />
         {count > 0 && (
           <span
             aria-hidden="true"
             className={`absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none ${
-              urgent ? 'bg-red-500 text-white' : 'bg-amber-300 text-slate-950'
+              urgent ? 'bg-bad-fill text-on-bad' : 'bg-warn-fill text-on-warn'
             }`}
           >
             {count > 9 ? '9+' : count}
@@ -274,36 +274,36 @@ export default function ReminderBell({
         <section
           id={panelId}
           aria-labelledby={headingId}
-          className="absolute right-0 top-full z-40 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-xl border border-slate-700 bg-slate-950 shadow-2xl"
+          className="absolute right-0 top-full z-40 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-sunken shadow-2xl"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
             <h2
               id={headingId}
               ref={headingRef}
               tabIndex={-1}
-              className="font-semibold text-white focus:outline-none"
+              className="font-semibold text-ink focus:outline-none"
             >
               Reminders
-              {count > 0 && <span className="ml-1.5 text-sm font-normal text-slate-400">({count})</span>}
+              {count > 0 && <span className="ml-1.5 text-sm font-normal text-quiet">({count})</span>}
             </h2>
             <button
               type="button"
               onClick={() => close(true)}
               aria-label="Close reminders"
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="rounded-md p-1 text-quiet hover:bg-raised hover:text-ink"
             >
               <X size={16} aria-hidden="true" />
             </button>
           </div>
 
           {undo && (
-            <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-4 py-2 text-sm text-slate-200">
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-card px-4 py-2 text-sm text-ink">
               <span>{undo.message}</span>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => run(() => restoreReminder(undo.key), 'Reminder restored.', null)}
-                className="font-medium text-cyan-300 hover:underline disabled:opacity-50"
+                className="font-medium text-link hover:underline disabled:opacity-50"
               >
                 Undo
               </button>
@@ -311,25 +311,25 @@ export default function ReminderBell({
           )}
 
           {actionError && (
-            <p role="alert" className="border-b border-slate-800 px-4 py-2 text-sm text-red-300">
+            <p role="alert" className="border-b border-line px-4 py-2 text-sm text-bad">
               {actionError}
             </p>
           )}
           {loading.error && (
-            <div className="border-b border-slate-800 p-3">
+            <div className="border-b border-line p-3">
               <LoadError loading={loading} />
             </div>
           )}
 
           {!data ? (
-            !loading.error && <p role="status" className="px-4 py-6 text-sm text-slate-300">Loading…</p>
+            !loading.error && <p role="status" className="px-4 py-6 text-sm text-body">Loading…</p>
           ) : count === 0 ? (
-            <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-300">
-              <CheckCircle2 size={16} className="text-emerald-400" aria-hidden="true" />
+            <p className="flex items-center gap-2 px-4 py-6 text-sm text-body">
+              <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
               No reminders right now.
             </p>
           ) : (
-            <ul className="max-h-[60vh] divide-y divide-slate-800 overflow-y-auto">
+            <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto">
               {items.map((item) => {
                 const Icon = KIND_ICONS[item.kind]
                 const severity = SEVERITY_STYLES[item.severity]
@@ -340,17 +340,17 @@ export default function ReminderBell({
                     <div className="flex gap-3">
                       <Icon size={17} className={`mt-0.5 shrink-0 ${severity.icon}`} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-medium text-white">
+                        <p className="break-words text-sm font-medium text-ink">
                           <span className="sr-only">{severity.label}: </span>
                           {item.title}
                         </p>
-                        <p className="mt-0.5 break-words text-xs leading-5 text-slate-400">{named(item.detail)}</p>
+                        <p className="mt-0.5 break-words text-xs leading-5 text-quiet">{named(item.detail)}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                           {/* There's nothing to open about someone else's bad day: it's private. */}
                           {item.kind !== 'bad_day' && <button
                             type="button"
                             onClick={() => go(item)}
-                            className="inline-flex items-center gap-1 font-medium text-cyan-300 hover:underline"
+                            className="inline-flex items-center gap-1 font-medium text-link hover:underline"
                           >
                             {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${pageName(PAGE_LABELS[item.page], profile)}`}{' '}
                             <ArrowRight size={13} aria-hidden="true" />
@@ -361,7 +361,7 @@ export default function ReminderBell({
                               setOpen(false)
                               onHacked()
                             }}
-                            className="font-medium text-cyan-300 hover:underline"
+                            className="font-medium text-link hover:underline"
                           >
                             No, show me what to do
                           </button>}
@@ -376,7 +376,7 @@ export default function ReminderBell({
                               )
                             }
                             aria-label={`Snooze for a week: ${item.title}`}
-                            className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
+                            className="inline-flex items-center gap-1 text-body hover:text-ink hover:underline disabled:opacity-50"
                           >
                             <AlarmClock size={13} aria-hidden="true" /> Snooze a week
                           </button>}
@@ -385,7 +385,7 @@ export default function ReminderBell({
                             disabled={busy}
                             onClick={() => run(() => dismissReminder(item.key), answer ? answer.done(item.title) : `Dismissed: ${item.title}`, item.key)}
                             aria-label={`${answer?.label ?? 'Dismiss'}: ${item.title}`}
-                            className="inline-flex items-center gap-1 text-slate-300 hover:text-white hover:underline disabled:opacity-50"
+                            className="inline-flex items-center gap-1 text-body hover:text-ink hover:underline disabled:opacity-50"
                           >
                             {answer ? <Check size={13} aria-hidden="true" /> : <X size={13} aria-hidden="true" />} {answer?.label ?? 'Dismiss'}
                           </button>
@@ -399,13 +399,13 @@ export default function ReminderBell({
           )}
 
           {(data?.hidden ?? 0) > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 px-4 py-2.5 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2.5 text-xs text-quiet">
               <span>{data!.hidden} dismissed or snoozed</span>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => run(restoreAllReminders, 'All reminders are showing again.', null)}
-                className="font-medium text-cyan-300 hover:underline disabled:opacity-50"
+                className="font-medium text-link hover:underline disabled:opacity-50"
               >
                 Show them again
               </button>

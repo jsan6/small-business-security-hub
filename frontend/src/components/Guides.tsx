@@ -14,12 +14,12 @@ import LeavingChecklist from './LeavingChecklist'
 import LoadError from './LoadError'
 import SecurityCalendar from './SecurityCalendar'
 
-const card = 'space-y-5 rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-6 text-slate-300 sm:p-6'
-const quiet = 'min-h-11 rounded-lg border border-slate-600 px-4 py-2.5 font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
+const card = 'space-y-5 card p-5 text-sm leading-6 text-body sm:p-6'
+const quiet = 'btn btn-quiet'
 
 function Official({ url, children }: { url: string; children: ReactNode }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-cyan-300 hover:underline">
+    <a href={url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-link hover:underline">
       {children} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only">(opens a new tab)</span>
     </a>
   )
@@ -64,18 +64,18 @@ function CreditFreeze(props: GuideProps) {
   return (
     <section aria-labelledby="freeze-heading" className={card}>
       <div>
-        <h2 id="freeze-heading" className="text-lg font-semibold text-white">Freeze your credit (US)</h2>
+        <h2 id="freeze-heading" className="text-lg font-semibold text-ink">Freeze your credit (US)</h2>
         <p className="mt-1 max-w-3xl">Three companies keep credit reports about you. Freeze all three, so nobody can easily borrow money in your name. It’s free, and about 10 minutes each.</p>
       </div>
-      {props.progress?.unreadable && <p role="alert" className="text-amber-100">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
-      {error && <p role="alert" className="text-red-200">{error}</p>}
-      <p role="status" className="font-medium text-white">{count === 3 ? 'All three frozen. Well done.' : `${count} of 3 frozen`}</p>
-      <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+      {props.progress?.unreadable && <p role="alert" className="text-ink">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
+      {error && <p role="alert" className="text-bad">{error}</p>}
+      <p role="status" className="font-medium text-ink">{count === 3 ? 'All three frozen. Well done.' : `${count} of 3 frozen`}</p>
+      <ul className="divide-y divide-line rounded-lg border border-line">
         {BUREAUS.map((bureau) => (
           <li key={bureau.key} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 p-4">
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-white">
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-ink">
               <input type="checkbox" disabled={busy} checked={Boolean(done[bureau.key])} onChange={(event) => tick(bureau.key, event.target.checked)} className="h-5 w-5" />
-              <span>{bureau.name} is frozen{done[bureau.key] && <span className="font-normal text-slate-400"> · ticked {shortDate(done[bureau.key])}</span>}</span>
+              <span>{bureau.name} is frozen{done[bureau.key] && <span className="font-normal text-quiet"> · ticked {shortDate(done[bureau.key])}</span>}</span>
             </label>
             <span className="flex flex-wrap items-center gap-x-4">
               <Official url={bureau.url}>Open {bureau.name}’s freeze page</Official>
@@ -86,26 +86,26 @@ function CreditFreeze(props: GuideProps) {
       </ul>
       <p>They’ll ask for things like your Social Security number. Type it only on their own pages, never here. Keep the password for each in your password manager: you need it to lift the freeze.</p>
       <dl className="grid gap-4 sm:grid-cols-2">
-        {GOOD_TO_KNOW.map(([name, text]) => <div key={name}><dt className="font-semibold text-white">{name}</dt><dd>{text}</dd></div>)}
+        {GOOD_TO_KNOW.map(([name, text]) => <div key={name}><dt className="font-semibold text-ink">{name}</dt><dd>{text}</dd></div>)}
       </dl>
-      <div className="space-y-3 rounded-lg border border-slate-800 p-4">
-        <h3 className="font-semibold text-white">Going to apply for a loan, a card or an apartment?</h3>
+      <div className="space-y-3 rounded-lg border border-line p-4">
+        <h3 className="font-semibold text-ink">Going to apply for a loan, a card or an apartment?</h3>
         <p>{LIFTING}</p>
         {remindOn ? (
           <p className="flex flex-wrap items-center gap-x-4">We’ll remind you in the bell on {shortDate(remindOn)}, {remindOn.slice(0, 4)}.
-            <button type="button" disabled={busy} onClick={() => remind(null)} className="min-h-11 font-medium text-cyan-300 hover:underline">Don’t remind me</button>
+            <button type="button" disabled={busy} onClick={() => remind(null)} className="min-h-11 font-medium text-link hover:underline">Don’t remind me</button>
           </p>
         ) : (
           <form className="flex flex-wrap items-end gap-3" aria-label="Remind me to lift the freeze" onSubmit={(event) => { event.preventDefault(); if (day) remind(day) }}>
-            <label className="block"><span className="mb-1 block font-medium text-slate-200">Remind me to lift it on</span>
-              <input type="date" required min={todayISO()} value={day} onChange={(event) => setDay(event.target.value)} className="min-h-11 rounded-lg border border-slate-600 bg-slate-950 px-3 text-base text-slate-100" />
+            <label className="block"><span className="mb-1 block font-medium text-ink">Remind me to lift it on</span>
+              <input type="date" required min={todayISO()} value={day} onChange={(event) => setDay(event.target.value)} className="min-h-11 field px-3 text-base text-ink" />
             </label>
             <button type="submit" disabled={busy || !day} className={quiet}>Remind me</button>
           </form>
         )}
       </div>
       <p className="flex flex-wrap gap-x-6">{MORE.map((page) => <Official key={page.url} url={page.url}>{page.name}</Official>)}</p>
-      {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-slate-400 hover:underline">Clear my ticks and reminder</button>}
+      {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-quiet hover:underline">Clear my ticks and reminder</button>}
     </section>
   )
 }
@@ -114,23 +114,23 @@ function Footprint(props: GuideProps) {
   const { done, remindOn, error, busy, tick, remind, forget } = useProgress('footprint', props)
   const count = SITES.filter((one) => done[one.key]).length
   const box = (key: string, words: ReactNode) => (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-white">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 font-medium text-ink">
       <input type="checkbox" disabled={busy} checked={Boolean(done[key])} onChange={(event) => tick(key, event.target.checked)} className="h-5 w-5 shrink-0" />
-      <span>{words}{done[key] && <span className="font-normal text-slate-400"> · {shortDate(done[key])}</span>}</span>
+      <span>{words}{done[key] && <span className="font-normal text-quiet"> · {shortDate(done[key])}</span>}</span>
     </label>
   )
 
   return (
     <section aria-labelledby="footprint-heading" className={card}>
       <div>
-        <h2 id="footprint-heading" className="text-lg font-semibold text-white">Make yourself harder to find (US)</h2>
+        <h2 id="footprint-heading" className="text-lg font-semibold text-ink">Make yourself harder to find (US)</h2>
         <p className="mt-1 max-w-3xl">People-search sites sell your address, phone number and relatives’ names. Scammers use them to sound like they know you. You can ask each site to stop, for free.</p>
       </div>
-      {props.progress?.unreadable && <p role="alert" className="text-amber-100">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
-      {error && <p role="alert" className="text-red-200">{error}</p>}
+      {props.progress?.unreadable && <p role="alert" className="text-ink">What you ticked before can’t be read, because its data key isn’t here. Ticking a step starts a new list.</p>}
+      {error && <p role="alert" className="text-bad">{error}</p>}
       <div>
-        <h3 className="font-semibold text-white">Start here</h3>
-        <ul className="mt-2 divide-y divide-slate-800 rounded-lg border border-slate-800">
+        <h3 className="font-semibold text-ink">Start here</h3>
+        <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
           {FIRST.map((step) => (
             <li key={step.key} className="p-4">
               {box(step.key, step.name)}
@@ -141,22 +141,22 @@ function Footprint(props: GuideProps) {
         </ul>
       </div>
       <div>
-        <h3 className="font-semibold text-white">Then the sites themselves</h3>
+        <h3 className="font-semibold text-ink">Then the sites themselves</h3>
         <ol className="mt-1 list-decimal space-y-1 pl-5">{HOW.map((line) => <li key={line}>{line}</li>)}</ol>
-        <p role="status" className="mt-3 font-medium text-white">{count} of {SITES.length} sites done</p>
-        <ul className="mt-2 grid gap-x-6 rounded-lg border border-slate-800 p-4 sm:grid-cols-2 xl:grid-cols-3">{SITES.map((one) => <li key={one.key}>{box(one.key, one.name)}</li>)}</ul>
+        <p role="status" className="mt-3 font-medium text-ink">{count} of {SITES.length} sites done</p>
+        <ul className="mt-2 grid gap-x-6 rounded-lg border border-line p-4 sm:grid-cols-2 xl:grid-cols-3">{SITES.map((one) => <li key={one.key}>{box(one.key, one.name)}</li>)}</ul>
       </div>
       <p>{HONEST}</p>
       <p className="flex flex-wrap items-center gap-x-6">
         {remindOn ? (
           <>
             <span>We’ll remind you in the bell on {shortDate(remindOn)}, {remindOn.slice(0, 4)}.</span>
-            <button type="button" disabled={busy} onClick={() => remind(null)} className="min-h-11 font-medium text-cyan-300 hover:underline">Don’t remind me to look again</button>
+            <button type="button" disabled={busy} onClick={() => remind(null)} className="min-h-11 font-medium text-link hover:underline">Don’t remind me to look again</button>
           </>
         ) : <button type="button" disabled={busy} onClick={() => remind(daysAheadISO(183))} className={quiet}>Remind me in six months</button>}
         <Official url={ABOUT.url}>{ABOUT.name}</Official>
       </p>
-      {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-slate-400 hover:underline">Clear these ticks and the reminder</button>}
+      {props.progress && <button type="button" disabled={busy} onClick={forget} className="min-h-11 text-quiet hover:underline">Clear these ticks and the reminder</button>}
     </section>
   )
 }
@@ -190,16 +190,16 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
   if (answers) return <ClientQuestionnaire onBack={() => setAnswers(false)} />
   if (kit) return <EmergencyKit userId={userId} onBack={() => setKit(false)} />
   return (
-    <div className="space-y-8 text-slate-100">
+    <div className="space-y-8 text-ink">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-white">Guides</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-ink">Guides</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
       </div>
       {owner && <SecurityCalendar />}
       {owner && profile === 'business' && (
         <section aria-labelledby="client-heading" className={card}>
           <div>
-            <h2 id="client-heading" className="text-lg font-semibold text-white">Answers for a client</h2>
+            <h2 id="client-heading" className="text-lg font-semibold text-ink">Answers for a client</h2>
             <p className="mt-1 max-w-3xl">A client sent you security questions? See honest answers to the usual ones, from what Security Hub knows. Copy, download or print them.</p>
           </div>
           <button type="button" onClick={() => setAnswers(true)} className={quiet}>See the answers</button>
@@ -208,7 +208,7 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
       {owner && profile === 'business' && <LeavingChecklist />}
       <section aria-labelledby="kit-heading" className={card}>
         <div>
-          <h2 id="kit-heading" className="text-lg font-semibold text-white">Emergency kit to print</h2>
+          <h2 id="kit-heading" className="text-lg font-semibold text-ink">Emergency kit to print</h2>
           <p className="mt-1 max-w-3xl">One page that says where things are and who to call, for a day without your phone. Never the passwords themselves.</p>
         </div>
         <button type="button" onClick={() => setKit(true)} className={quiet}>Make the page</button>

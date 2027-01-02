@@ -40,15 +40,15 @@ import { useLoading } from '../utils/useLoading'
 import { hasWords } from '../utils/find'
 import type { DeviceStart } from '../utils/thisDevice'
 
-const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+const card = 'card p-5'
 const POLL_WHILE_PAIRING_MS = 4000
 // Matches the server's reminder (reminders.DEVICE_QUIET_DAYS): a daily schedule, plus a long weekend.
 const STALE_AFTER_DAYS = 3
 
 const STATUS: Record<DeviceCheckStatus, { label: string; Icon: typeof CheckCircle2; className: string }> = {
-  pass: { label: 'Passed', Icon: CheckCircle2, className: 'text-emerald-400' },
-  fail: { label: 'Needs fixing', Icon: XCircle, className: 'text-red-400' },
-  unknown: { label: "Couldn't check", Icon: HelpCircle, className: 'text-slate-400' },
+  pass: { label: 'Passed', Icon: CheckCircle2, className: 'text-good' },
+  fail: { label: 'Needs fixing', Icon: XCircle, className: 'text-bad' },
+  unknown: { label: "Couldn't check", Icon: HelpCircle, className: 'text-quiet' },
 }
 
 function plural(count: number, word: string) {
@@ -108,8 +108,8 @@ function scheduleCommandFor(platform: string) {
 
 function CommandBox({ command }: { command: string }) {
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <code className="break-all font-mono text-xs text-cyan-100">{command}</code>
+    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-line bg-sunken p-3 sm:flex-row sm:items-center sm:justify-between">
+      <code className="break-all font-mono text-xs text-link">{command}</code>
       <CopyButton text={command} label="Copy command" />
     </div>
   )
@@ -121,12 +121,12 @@ function WhatItFound({ report }: { report: DeviceReport }) {
   const failing = report.checks.filter((check) => check.status === 'fail')
   return (
     <div className="mt-4 text-sm">
-      <p className="font-medium text-white">
+      <p className="font-medium text-ink">
         {report.passed} of {plural(report.checks.length, 'check')} passed{failing.length > 0 && `, ${failing.length} to fix`}
         {report.unknown > 0 && `, ${report.unknown} couldn’t be checked`}.
       </p>
       {failing.length > 0 && (
-        <p className="mt-2 text-slate-200">
+        <p className="mt-2 text-ink">
           <strong className="font-semibold">Start here: {failing[0].title}.</strong> {failing[0].fix ?? failing[0].evidence}
           {failing.length > 1 && ' The rest is below.'}
         </p>
@@ -177,22 +177,22 @@ export function PairingPanel({
   }, [platform, pairing.code, server, daily])
 
   return (
-    <section aria-labelledby="pair-heading" className={`${card} border-cyan-800`}>
-      <h2 id="pair-heading" ref={headingRef} tabIndex={-1} className="font-semibold text-white focus:outline-none">
+    <section aria-labelledby="pair-heading" className={`${card} border-accent-line`}>
+      <h2 id="pair-heading" ref={headingRef} tabIndex={-1} className="font-semibold text-ink focus:outline-none">
         Add a device
       </h2>
 
       {paired ? (
         <>
-        <div role="status" className="mt-3 flex items-start gap-2 text-sm text-emerald-200">
-          <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+        <div role="status" className="mt-3 flex items-start gap-2 text-sm text-good">
+          <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
           <p>
             <strong className="font-semibold">{paired.name}</strong> is paired and has sent its first report.
             {daily
               ? ' If you used the command above, it also set it to send a report every day at 12:30.'
               : ' To have it send results every day, run this on it: '}
             {!daily && (
-              <code className="break-all rounded bg-slate-900 px-1.5 py-0.5">{scheduleCommandFor(paired.platform)}</code>
+              <code className="break-all rounded bg-card px-1.5 py-0.5">{scheduleCommandFor(paired.platform)}</code>
             )}
           </p>
         </div>
@@ -200,11 +200,11 @@ export function PairingPanel({
         </>
       ) : (
         <>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-quiet">
             The checker runs on the device and only reads its settings{platform === 'macos' && ' and the versions of a few well-known apps'}. It never changes anything.
           </p>
 
-          <div role="group" aria-label="Kind of device" className="mt-3 inline-flex rounded-lg border border-slate-700 p-0.5">
+          <div role="group" aria-label="Kind of device" className="mt-3 inline-flex rounded-lg border border-line p-0.5">
             {(Object.keys(CHECKERS) as Platform[]).map((option) => (
               <button
                 key={option}
@@ -212,7 +212,7 @@ export function PairingPanel({
                 aria-pressed={platform === option}
                 onClick={() => setPlatform(option)}
                 className={`rounded-md px-3 py-1.5 text-xs font-medium ${
-                  platform === option ? 'bg-cyan-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                  platform === option ? 'bg-accent text-on-accent' : 'text-body hover:text-ink'
                 }`}
               >
                 {CHECKERS[option].label}
@@ -221,14 +221,14 @@ export function PairingPanel({
           </div>
 
           {insecure && (
-            <p role="alert" className="mt-3 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+            <p role="alert" className="mt-3 rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-ink">
               This page is open over http://, so the checker will refuse to send its token here. Open Security Hub
               over https:// (see the README) before pairing a device from another computer.
             </p>
           )}
 
-          <div className="mt-4 rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs leading-5 text-slate-300">
-            <p className="font-medium text-slate-100">Pasting a command is also what scammers ask for. Before you do:</p>
+          <div className="mt-4 rounded-lg border border-line bg-card p-3 text-xs leading-5 text-body">
+            <p className="font-medium text-ink">Pasting a command is also what scammers ask for. Before you do:</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               <li>You opened this page yourself. Nobody called, wrote or sent you here.</li>
               <li>The command only mentions this address: <span className="font-mono">{window.location.origin}</span></li>
@@ -236,27 +236,27 @@ export function PairingPanel({
             </ul>
           </div>
 
-          <ol className="mt-4 space-y-4 text-sm text-slate-200">
+          <ol className="mt-4 space-y-4 text-sm text-ink">
             <li>
-              <p className="font-medium text-white">1. {checker.open}</p>
-              <p className="mt-1 text-xs text-slate-400">{checker.hint}</p>
+              <p className="font-medium text-ink">1. {checker.open}</p>
+              <p className="mt-1 text-xs text-quiet">{checker.hint}</p>
             </li>
             <li>
-              <p className="font-medium text-white">2. Paste this command and press {platform === 'windows' ? 'Enter' : 'Return'}:</p>
-              <label htmlFor={dailyId} className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+              <p className="font-medium text-ink">2. Paste this command and press {platform === 'windows' ? 'Enter' : 'Return'}:</p>
+              <label htmlFor={dailyId} className="mt-2 flex items-center gap-2 text-xs text-body">
                 <input
                   id={dailyId}
                   type="checkbox"
                   checked={daily}
                   onChange={(event) => setDaily(event.target.checked)}
-                  className="h-4 w-4 accent-cyan-500"
+                  className="h-4 w-4 accent-accent"
                 />
                 Also send a report every day (at 12:30)
               </label>
               {install ? (
                 <>
                   <CommandBox command={install.command} />
-                  <p className="mt-2 text-xs text-slate-400">
+                  <p className="mt-2 text-xs text-quiet">
                     It downloads checker {install.version} from this Security Hub, makes sure the download is complete
                     and is exactly the one shown here (fingerprint{' '}
                     <span className="font-mono">{install.sha256.slice(0, 12)}…</span>), then pairs and sends a first
@@ -266,27 +266,27 @@ export function PairingPanel({
               ) : installError ? (
                 <FormError message={installError} />
               ) : (
-                <p className="mt-2 text-xs text-slate-400" aria-live="polite">Preparing the command…</p>
+                <p className="mt-2 text-xs text-quiet" aria-live="polite">Preparing the command…</p>
               )}
               {/* On its own, so nobody has to pick it out of the long command. */}
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-slate-700 px-4 py-3">
-                <p className="min-w-0 flex-1 basis-48 text-xs text-slate-400">
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line px-4 py-3">
+                <p className="min-w-0 flex-1 basis-48 text-xs text-quiet">
                   Pairing code:{' '}
-                  <strong className="block select-all font-mono text-lg tracking-widest text-white">{pairing.code}</strong>
+                  <strong className="block select-all font-mono text-lg tracking-widest text-ink">{pairing.code}</strong>
                   Already in the command above. Use it alone only if a program on your own computer asks for it, and don’t give it to anyone. It works once, until {expires}.
                 </p>
                 <CopyButton text={pairing.code} label="Copy only the code" />
               </div>
-              <details className="mt-3 text-xs text-slate-400" open={!!installError}>
-                <summary className="cursor-pointer hover:text-slate-200">This computer already has the Security Hub folder?</summary>
+              <details className="mt-3 text-xs text-quiet" open={!!installError}>
+                <summary className="cursor-pointer hover:text-ink">This computer already has the Security Hub folder?</summary>
                 <p className="mt-2">Open {platform === 'windows' ? 'PowerShell' : 'Terminal'} in that folder and run:</p>
                 <CommandBox command={folderCommand} />
               </details>
             </li>
             <li>
-              <p className="font-medium text-white">3. Keep this page open.</p>
-              {checker.once && <p className="mt-1 text-xs text-slate-400">{checker.once}</p>}
-              <p className="mt-1 text-xs text-slate-400" aria-live="polite">
+              <p className="font-medium text-ink">3. Keep this page open.</p>
+              {checker.once && <p className="mt-1 text-xs text-quiet">{checker.once}</p>}
+              <p className="mt-1 text-xs text-quiet" aria-live="polite">
                 Waiting for the device… It appears here once it pairs.
               </p>
             </li>
@@ -297,7 +297,7 @@ export function PairingPanel({
       <button
         type="button"
         onClick={onClose}
-        className="mt-4 rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-100 hover:border-slate-400"
+        className="btn btn-quiet mt-4"
       >
         {paired ? 'Done' : 'Cancel'}
       </button>
@@ -340,10 +340,10 @@ function CheckerUpdate({ device, canManage }: { device: Device; canManage: boole
   const terminal = device.platform === 'windows' ? 'PowerShell' : 'Terminal'
 
   return (
-    <div className="mt-4 rounded-lg border border-cyan-800/60 bg-cyan-500/5 p-3 text-sm">
+    <div className="mt-4 rounded-lg border border-accent-line bg-accent-soft p-3 text-sm">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="flex items-start gap-2 text-cyan-100">
-          <RefreshCw size={16} className="mt-0.5 shrink-0 text-cyan-300" aria-hidden="true" />
+        <p className="flex items-start gap-2 text-link">
+          <RefreshCw size={16} className="mt-0.5 shrink-0 text-link" aria-hidden="true" />
           <span>
             A newer checker is available: this device has {have}, and {device.checker_update} is ready. Newer checkers
             know about newer system versions, so results stay accurate.
@@ -355,29 +355,29 @@ function CheckerUpdate({ device, canManage }: { device: Device; canManage: boole
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((shown) => !shown)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-cyan-700 px-3 py-1.5 text-xs font-medium text-cyan-100 hover:border-cyan-400"
+            className="btn btn-quiet btn-small shrink-0"
           >
             Update the checker
           </button>
         )}
       </div>
-      {!canManage && <p className="mt-1 text-xs text-slate-400">An owner can update it from this page.</p>}
+      {!canManage && <p className="mt-1 text-xs text-quiet">An owner can update it from this page.</p>}
       {canManage && open && (
-        <div id={panelId} className="mt-3 border-t border-cyan-900/60 pt-3">
-          <p className="text-slate-200">
+        <div id={panelId} className="mt-3 border-t border-accent-line pt-3">
+          <p className="text-ink">
             On {device.name}, open {terminal}, paste this and press {device.platform === 'windows' ? 'Enter' : 'Return'}.
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-quiet">
             It keeps the device's pairing (nothing is paired again), checks the download's fingerprint, replaces the
             checker's files and sends a fresh report. Reload this page to see it.
           </p>
-          <label htmlFor={dailyId} className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+          <label htmlFor={dailyId} className="mt-2 flex items-center gap-2 text-xs text-body">
             <input
               id={dailyId}
               type="checkbox"
               checked={daily}
               onChange={(event) => setDaily(event.target.checked)}
-              className="h-4 w-4 accent-cyan-500"
+              className="h-4 w-4 accent-accent"
             />
             Also set the daily report to use the updated checker (at 12:30)
           </label>
@@ -386,7 +386,7 @@ function CheckerUpdate({ device, canManage }: { device: Device; canManage: boole
           ) : error ? (
             <FormError message={error} />
           ) : (
-            <p className="mt-2 text-xs text-slate-400" aria-live="polite">Preparing the command…</p>
+            <p className="mt-2 text-xs text-quiet" aria-live="polite">Preparing the command…</p>
           )}
         </div>
       )}
@@ -485,7 +485,7 @@ function DeviceCard({
   if (passes && !open) {
     return (
       <PassingDevice
-        icon={<Laptop size={20} className="shrink-0 text-slate-400" aria-hidden="true" />}
+        icon={<Laptop size={20} className="shrink-0 text-quiet" aria-hidden="true" />}
         name={device.name}
         what={report!.passed === 1 ? 'The only check passed' : `All ${report!.passed} checks passed`}
         when={`Last report ${ago(device.last_report_at!)}`}
@@ -502,7 +502,7 @@ function DeviceCard({
       {passes && <BackToOneLine name={device.name} onClose={() => setOpen(false)} />}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 gap-3">
-          <Laptop size={22} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <Laptop size={22} className="mt-0.5 shrink-0 text-quiet" aria-hidden="true" />
           <div className="min-w-0">
             {editing ? (
               <form onSubmit={save} className="flex flex-wrap items-center gap-2">
@@ -514,22 +514,22 @@ function DeviceCard({
                   maxLength={120}
                   required
                   autoFocus
-                  className="rounded-lg border border-slate-600 bg-slate-950 px-3 py-1.5 text-sm text-white"
+                  className="field px-3 py-1.5 text-sm text-ink"
                 />
-                <button type="submit" disabled={busy || !name.trim()} className="rounded-lg bg-cyan-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-cyan-500 disabled:opacity-50">
+                <button type="submit" disabled={busy || !name.trim()} className="btn btn-main btn-small">
                   Save
                 </button>
-                <button type="button" onClick={() => { setEditing(false); setName(device.name) }} className="text-sm text-slate-300 hover:underline">
+                <button type="button" onClick={() => { setEditing(false); setName(device.name) }} className="text-sm text-body hover:underline">
                   Cancel
                 </button>
               </form>
             ) : (
-              <h3 className="break-words font-semibold text-white">{device.name}</h3>
+              <h3 className="break-words font-semibold text-ink">{device.name}</h3>
             )}
-            <p className="mt-0.5 text-sm text-slate-400">
+            <p className="mt-0.5 text-sm text-quiet">
               {device.model} · {device.os_name} {device.os_version}
             </p>
-            <p className={`mt-0.5 text-xs ${stale ? 'font-medium text-amber-200' : 'text-slate-400'}`}>
+            <p className={`mt-0.5 text-xs ${stale ? 'font-medium text-warn' : 'text-quiet'}`}>
               {!device.last_report_at
                 ? 'No report yet'
                 : stale
@@ -542,15 +542,15 @@ function DeviceCard({
                 onClick={() => void list()}
                 disabled={busy}
                 aria-label={`Add ${device.name} to the inventory`}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500 disabled:opacity-60"
+                className="btn btn-quiet btn-small mt-2"
               >
                 <Plus size={13} aria-hidden="true" /> Add to the inventory
               </button>
             )}
             {stale && (
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-xs text-body">
                 It may be switched off, or not scheduled. To send a report every day, run{' '}
-                <code className="break-all rounded bg-slate-900 px-1 py-0.5">{scheduleCommandFor(device.platform)}</code> on it.
+                <code className="break-all rounded bg-card px-1 py-0.5">{scheduleCommandFor(device.platform)}</code> on it.
               </p>
             )}
           </div>
@@ -562,7 +562,7 @@ function DeviceCard({
               type="button"
               onClick={() => setEditing(true)}
               aria-label={`Rename ${device.name}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-slate-500"
+              className="btn btn-quiet btn-small"
             >
               <Pencil size={13} aria-hidden="true" /> Rename
             </button>
@@ -570,7 +570,7 @@ function DeviceCard({
               type="button"
               onClick={() => setConfirming(true)}
               aria-label={`Remove ${device.name}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-red-400 hover:text-red-200"
+              className="btn btn-quiet btn-small"
             >
               <Trash2 size={13} aria-hidden="true" /> Remove
             </button>
@@ -579,15 +579,15 @@ function DeviceCard({
       </div>
 
       {confirming && (
-        <div role="alertdialog" aria-labelledby={`remove-${device.id}`} className="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-100">
+        <div role="alertdialog" aria-labelledby={`remove-${device.id}`} className="mt-4 rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-ink">
           <p id={`remove-${device.id}`}>
             Remove {device.name}? Its reports are deleted and it can't send more until it's paired again.
           </p>
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={remove} disabled={busy} autoFocus className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">
+            <button type="button" onClick={remove} disabled={busy} autoFocus className="btn btn-bad btn-small">
               Remove
             </button>
-            <button type="button" onClick={() => setConfirming(false)} className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm text-slate-100">
+            <button type="button" onClick={() => setConfirming(false)} className="rounded-lg border border-line-strong px-3 py-1.5 text-sm text-ink">
               Cancel
             </button>
           </div>
@@ -606,7 +606,7 @@ function DeviceCard({
               const { label, Icon, className } = STATUS[status]
               if (status === 'unknown' && count === 0) return null
               return (
-                <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 px-2.5 py-1 text-slate-200">
+                <li key={status} className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-ink">
                   <Icon size={14} className={className} aria-hidden="true" />
                   {count} {status === 'fail' && count !== 1 ? 'need fixing' : label.toLowerCase()}
                 </li>
@@ -615,23 +615,23 @@ function DeviceCard({
           </ul>
 
           {report.unreadable && (
-            <p className="mt-4 text-sm text-amber-200">
+            <p className="mt-4 text-sm text-warn">
               The details of this report can’t be read. Run the checker on this device again to replace them.
             </p>
           )}
 
           {failing.length > 0 && (
             <div className="mt-4">
-              <h4 className="text-sm font-medium text-white">To fix</h4>
+              <h4 className="text-sm font-medium text-ink">To fix</h4>
               <ul className="mt-2 space-y-2">
                 {failing.map((check) => (
-                  <li key={check.id} className="rounded-lg border border-red-400/30 bg-red-500/5 p-3 text-sm">
-                    <p className="flex items-center gap-2 font-medium text-white">
-                      <XCircle size={15} className="shrink-0 text-red-400" aria-hidden="true" />
+                  <li key={check.id} className="rounded-lg border border-bad-line bg-bad-soft p-3 text-sm">
+                    <p className="flex items-center gap-2 font-medium text-ink">
+                      <XCircle size={15} className="shrink-0 text-bad" aria-hidden="true" />
                       {check.title}
                     </p>
-                    <p className="mt-1 text-xs text-slate-400">{check.evidence}</p>
-                    {check.fix && <p className="mt-1.5 text-slate-200">{check.fix}</p>}
+                    <p className="mt-1 text-xs text-quiet">{check.evidence}</p>
+                    {check.fix && <p className="mt-1.5 text-ink">{check.fix}</p>}
                   </li>
                 ))}
               </ul>
@@ -641,31 +641,31 @@ function DeviceCard({
           {device.apps && <DeviceApps list={device.apps} device={device.name} />}
 
           <details className="group mt-4 text-sm" hidden={report.unreadable}>
-            <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-cyan-300 hover:underline">
+            <summary className="inline-flex cursor-pointer items-center gap-1 font-medium text-link hover:underline">
               <ChevronDown size={15} className="transition group-open:rotate-180" aria-hidden="true" />
               All {report.checks.length} checks
             </summary>
-            <ul className="mt-3 divide-y divide-slate-800 rounded-lg border border-slate-800">
+            <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
               {report.checks.map((check) => {
                 const { label, Icon, className } = STATUS[check.status]
                 return (
                   <li key={check.id} className="flex gap-3 p-3">
                     <Icon size={16} className={`mt-0.5 shrink-0 ${className}`} aria-hidden="true" />
                     <div className="min-w-0">
-                      <p className="text-slate-100">
+                      <p className="text-ink">
                         <span className="sr-only">{label}: </span>
                         {check.title}
                       </p>
-                      <p className="break-words text-xs text-slate-400">{check.evidence}</p>
+                      <p className="break-words text-xs text-quiet">{check.evidence}</p>
                       {check.status === 'unknown' && check.fix && (
-                        <p className="mt-1 text-xs text-slate-300">{check.fix}</p>
+                        <p className="mt-1 text-xs text-body">{check.fix}</p>
                       )}
                     </div>
                   </li>
                 )
               })}
             </ul>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-quiet">
               Checked {new Date(report.collected_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} by
               checker {report.checker_version}.
             </p>
@@ -784,18 +784,18 @@ export default function Devices({ user, start = null, listed, onListed }: {
     <div className="space-y-5">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
-          <p className="text-sm leading-6 text-slate-300">
+          <p className="text-sm leading-6 text-body">
             A small checker on each computer looks at its security settings and tells you here what to fix. It only looks: it never changes anything.
           </p>
-          <details className="mt-1 text-sm leading-6 text-slate-300">
-            <summary className="cursor-pointer text-cyan-300">What it reads, and what it doesn’t</summary>
+          <details className="mt-1 text-sm leading-6 text-body">
+            <summary className="cursor-pointer text-link">What it reads, and what it doesn’t</summary>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               <li>It reads settings such as disk encryption, firewall, antivirus, updates and screen lock. On a Mac also the versions of a few well-known apps, such as Chrome and Word.</li>
               <li>It doesn’t look at files, browsing, messages or location.</li>
               <li>If you turn on network scanning, the Network page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.</li>
             </ul>
           </details>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-quiet">
             The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
           </p>
         </div>
@@ -805,7 +805,7 @@ export default function Devices({ user, start = null, listed, onListed }: {
             type="button"
             onClick={startPairing}
             disabled={creating}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60"
+            className="btn btn-main shrink-0"
           >
             <Plus size={17} aria-hidden="true" /> Add a device
           </button>
@@ -819,12 +819,12 @@ export default function Devices({ user, start = null, listed, onListed }: {
       {pairing && <PairingPanel pairing={pairing} paired={paired} onClose={closePairing} />}
 
       {devices === null ? (
-        !loading.error && <p role="status" className="text-sm text-slate-400">Loading devices…</p>
+        !loading.error && <p role="status" className="text-sm text-quiet">Loading devices…</p>
       ) : devices.length === 0 ? (
         <section className={`${card} text-center`}>
-          <ShieldCheck size={28} className="mx-auto text-slate-500" aria-hidden="true" />
-          <h2 className="mt-3 font-semibold text-white">No computers paired yet</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <ShieldCheck size={28} className="mx-auto text-quiet" aria-hidden="true" />
+          <h2 className="mt-3 font-semibold text-ink">No computers paired yet</h2>
+          <p className="mt-1 text-sm text-quiet">
             {canManage
               ? 'Add a Mac or Windows PC to see whether it is protected, and what to fix if it isn’t.'
               : 'An owner can pair Macs and Windows PCs from this page.'}
@@ -833,14 +833,14 @@ export default function Devices({ user, start = null, listed, onListed }: {
       ) : (
         <section aria-labelledby="devices-heading" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4">
-            <h2 id="devices-heading" className="font-semibold text-white">
+            <h2 id="devices-heading" className="font-semibold text-ink">
               {plural(devices.length, 'device')}
             </h2>
             {devices.length >= MANY && (
               <button
                 type="button"
                 onClick={() => document.getElementById('phones-heading')?.focus()}
-                className="min-h-11 text-sm font-medium text-cyan-300 hover:underline"
+                className="min-h-11 text-sm font-medium text-link hover:underline"
               >
                 Go to phones and tablets
               </button>

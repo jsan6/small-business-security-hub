@@ -38,7 +38,7 @@ describe('The next step', { concurrency: 4 }, () => {
       assert.ok(!text.includes(folded), folded)
     }
     // One thing to press in the card that looks like the main one.
-    assert.equal(await page.run(`document.querySelectorAll('main .bg-cyan-500').length`), 2)  // and "Add Asset"
+    assert.equal(await page.run(`document.querySelectorAll('main .btn-main').length`), 2)  // and "Add Asset"
   }))
 
   test('“Show everything” opens the rest, and it stays open on this browser', () => onOverview(() => {}, async (site, page) => {

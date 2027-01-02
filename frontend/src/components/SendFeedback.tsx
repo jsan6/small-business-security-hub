@@ -4,10 +4,8 @@ import { CheckCircle2, MessageSquare, X } from 'lucide-react'
 import { apiErrorMessage, FEEDBACK_MAX_LENGTH, sendFeedback } from '../services/api'
 import { FormError } from './auth/fields'
 
-const primaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
-const secondaryButton =
-  'inline-flex items-center justify-center rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800'
+const primaryButton = 'btn btn-main'
+const secondaryButton = 'btn btn-quiet'
 
 /** The form, in a dialog. `page` is the name of the page it was opened from. */
 function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }) {
@@ -71,17 +69,17 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
         event.preventDefault()
         close()
       }}
-      className="m-auto w-[min(34rem,calc(100vw-1.5rem))] rounded-xl border border-slate-700 bg-[#0d1524] p-0 text-slate-100 backdrop:bg-slate-950/80"
+      className="m-auto w-[min(34rem,calc(100vw-1.5rem))] card p-0 text-ink backdrop:bg-sunken"
     >
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
-          <h2 id={headingId} className="text-lg font-semibold text-white">
+          <h2 id={headingId} className="text-lg font-semibold text-ink">
             Send feedback
           </h2>
           <button
             type="button"
             onClick={close}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-white"
+            className="rounded-lg p-1.5 text-quiet hover:text-ink"
             aria-label="Close"
           >
             <X size={18} aria-hidden="true" />
@@ -90,11 +88,11 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
 
         {sent ? (
           <div role="status" className="mt-4">
-            <p className="flex items-center gap-2 text-base font-medium text-emerald-200">
+            <p className="flex items-center gap-2 text-base font-medium text-good">
               <CheckCircle2 size={20} aria-hidden="true" />
               Thanks, we got it.
             </p>
-            <p className="mt-2 text-sm leading-6 text-slate-300">
+            <p className="mt-2 text-sm leading-6 text-body">
               Your message helps decide what to fix and build next.
             </p>
             <div className="mt-5 flex justify-end">
@@ -105,13 +103,13 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
           </div>
         ) : (
           <form onSubmit={submit} noValidate className="mt-3">
-            <p id={noteId} className="text-sm leading-6 text-slate-300">
-              What’s working, what’s confusing, what’s missing? <strong className="text-white">Don’t include passwords
+            <p id={noteId} className="text-sm leading-6 text-body">
+              What’s working, what’s confusing, what’s missing? <strong className="text-ink">Don’t include passwords
               or other private information.</strong> Your message is saved with your name, email, workspace and the page
               you’re on ({page}), so whoever runs this Security Hub can reply.
             </p>
 
-            <label htmlFor={messageId} className="mt-4 mb-2 block text-sm font-medium text-slate-200">
+            <label htmlFor={messageId} className="mt-4 mb-2 block text-sm font-medium text-ink">
               Your message
             </label>
             <textarea
@@ -121,9 +119,9 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
               onChange={(event) => setMessage(event.target.value)}
               aria-describedby={`${noteId} ${countId}`}
               aria-invalid={tooLong || undefined}
-              className="w-full resize-y rounded-lg border border-slate-600 bg-slate-950 px-4 py-3 text-base text-white outline-none placeholder:text-slate-500 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/40 aria-[invalid=true]:border-red-400"
+              className="w-full resize-y field px-4 py-3 text-base text-ink outline-none placeholder:text-quiet focus:border-accent-line focus:ring-2 focus:ring-accent-line aria-[invalid=true]:border-bad-line"
             />
-            <p id={countId} className={`mt-1 text-right text-xs ${tooLong ? 'text-red-300' : 'text-slate-400'}`}>
+            <p id={countId} className={`mt-1 text-right text-xs ${tooLong ? 'text-bad' : 'text-quiet'}`}>
               {trimmed.length.toLocaleString()} / {FEEDBACK_MAX_LENGTH.toLocaleString()} characters
             </p>
 
@@ -162,7 +160,7 @@ export default function SendFeedback({ page }: { page: string }) {
         ref={buttonRef}
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-lg border border-slate-700 p-2 text-sm text-slate-300 hover:bg-slate-800 hover:text-white sm:px-3"
+        className="inline-flex items-center gap-2 rounded-lg border border-line p-2 text-sm text-body hover:bg-raised hover:text-ink sm:px-3"
         aria-label="Send feedback"
       >
         <MessageSquare size={17} aria-hidden="true" />

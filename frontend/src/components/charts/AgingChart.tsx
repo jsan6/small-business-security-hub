@@ -17,9 +17,9 @@ function AgingTooltip({ active, payload }: AgingTooltipProps) {
   const row = payload?.[0]?.payload
   if (!active || !row) return null
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm shadow-lg">
-      <p className="font-semibold text-white">Last updated {row.bucket} ago</p>
-      <ul className="mt-1 space-y-0.5 text-xs text-slate-300">
+    <div className="rounded-lg border border-line bg-sunken px-3 py-2 text-sm shadow-lg">
+      <p className="font-semibold text-ink">Last updated {row.bucket} ago</p>
+      <ul className="mt-1 space-y-0.5 text-xs text-body">
         {RISK_LEVELS.filter((level) => row[level]).map((level) => (
           <li key={level} className="flex items-center gap-1.5">
             <Swatch level={level} />
@@ -27,7 +27,7 @@ function AgingTooltip({ active, payload }: AgingTooltipProps) {
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs text-slate-400">
+      <p className="mt-1 text-xs text-quiet">
         {plural(row.total, 'risk')}
         {row.avgScore !== null && ` · avg. score ${formatScore(row.avgScore)} of 9`}
       </p>

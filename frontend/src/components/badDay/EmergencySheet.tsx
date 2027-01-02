@@ -18,34 +18,34 @@ export default function EmergencySheet({ onBack }: { onBack: () => void }) {
   useLayoutEffect(() => heading.current?.focus(), [])
   return (
     <div className="space-y-6">
-      <div className="space-y-4 text-sm leading-6 text-slate-300 print:hidden">
+      <div className="space-y-4 text-sm leading-6 text-body print:hidden">
         <p>Print it, fill it in by hand and keep it where you’d find it without your phone. Security Hub doesn’t store any of it.</p>
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-5 py-2.5 text-slate-100 hover:bg-slate-800">
+          <button type="button" onClick={onBack} className="btn btn-quiet">
             <ArrowLeft size={16} aria-hidden="true" />
             Back
           </button>
-          <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700">
+          <button type="button" onClick={() => window.print()} className="btn btn-main">
             <Printer size={16} aria-hidden="true" />
             Print or save as PDF
           </button>
         </div>
       </div>
 
-      <article className="space-y-4 rounded-xl bg-white p-6 text-sm leading-6 text-slate-800 sm:p-8 print:rounded-none print:p-0">
+      <article className="space-y-4 rounded-xl bg-paper p-6 text-sm leading-6 text-paper-ink sm:p-8 print:rounded-none print:p-0">
         <header>
-          <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold text-slate-950 outline-none">If I get hacked or scammed</h1>
+          <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold text-paper-ink outline-none">If I get hacked or scammed</h1>
           <p>Money first, then email, then the phone number, then everything else.</p>
-          <p className="mt-2 border-l-4 border-slate-400 pl-3 font-medium">Never write a password, a PIN or a code on this page.</p>
+          <p className="mt-2 border-l-4 border-line-strong pl-3 font-medium">Never write a password, a PIN or a code on this page.</p>
         </header>
         {TO_FILL_IN.map(([title, hint]) => (
           <div key={title} className="break-inside-avoid">
-            <p><span className="font-semibold text-slate-950">{title}</span> · {hint}</p>
-            <div aria-hidden="true" className="h-8 border-b border-slate-500" />
+            <p><span className="font-semibold text-paper-ink">{title}</span> · {hint}</p>
+            <div aria-hidden="true" className="h-8 border-b border-line-strong" />
           </div>
         ))}
         <section className="break-inside-avoid">
-          <h2 className="font-semibold text-slate-950">Pages for getting an account back</h2>
+          <h2 className="font-semibold text-paper-ink">Pages for getting an account back</h2>
           <ul className="mt-1 space-y-1">
             {RECOVERY_PAGES.map((page) => (
               <li key={page.url}>{page.label}<br /><span className="break-all text-xs">{page.url}</span></li>

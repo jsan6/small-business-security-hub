@@ -17,10 +17,10 @@ import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
 const STATUS: Record<SignupLinkStatus, { label: string; className: string }> = {
-  unused: { label: 'Unused', className: 'bg-cyan-500/10 text-cyan-200' },
-  used: { label: 'Used', className: 'bg-emerald-500/10 text-emerald-200' },
-  expired: { label: 'Expired', className: 'bg-slate-700 text-slate-200' },
-  cancelled: { label: 'Cancelled', className: 'bg-slate-700 text-slate-200' },
+  unused: { label: 'Unused', className: 'bg-accent-soft text-link' },
+  used: { label: 'Used', className: 'bg-good-soft text-good' },
+  expired: { label: 'Expired', className: 'bg-raised-strong text-ink' },
+  cancelled: { label: 'Cancelled', className: 'bg-raised-strong text-ink' },
 }
 
 const MODE_TEXT = {
@@ -45,18 +45,18 @@ function NewLinkNotice({ link, onDismiss }: { link: SignupLink & { token: string
   const url = signupLinkUrl(link.token)
 
   return (
-    <div role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-sm text-emerald-50">
+    <div role="status" className="rounded-lg border border-good-line bg-good-soft p-4 text-sm text-ink">
       <p>
         Send this link to {link.label || 'the person you’re inviting'}. It works once, for 14 days, and gives them an
         account with a workspace of their own. It won’t be shown again, so copy it now.
       </p>
-      <code className="mt-3 block break-all rounded-md bg-slate-950 px-3 py-2 font-mono text-sm text-white">{url}</code>
+      <code className="mt-3 block break-all rounded-md bg-sunken px-3 py-2 font-mono text-sm text-ink">{url}</code>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <CopyButton text={url} label="Copy link" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300/40 px-3 py-2 font-medium hover:bg-emerald-500/10" />
+        <CopyButton text={url} label="Copy link" className="btn btn-quiet btn-small" />
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-lg px-3 py-2 font-medium text-emerald-100 underline-offset-2 hover:underline"
+          className="rounded-lg px-3 py-2 font-medium text-ink underline-offset-2 hover:underline"
         >
           Done
         </button>
@@ -125,11 +125,11 @@ export default function SignupLinks() {
   return (
     <section aria-labelledby="signup-links-heading" className="space-y-4">
       <div>
-        <h2 id="signup-links-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+        <h2 id="signup-links-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
           <Link2 size={19} aria-hidden="true" />
           Sign-up links
         </h2>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-quiet">
           Each link lets one person create an account with a new workspace of their own. To add someone to your own
           workspace instead, use an invite on the Account page.
         </p>
@@ -139,8 +139,8 @@ export default function SignupLinks() {
         <p
           className={`flex max-w-3xl items-start gap-2 rounded-lg border p-3 text-sm ${
             page.mode === 'invite'
-              ? 'border-slate-700 bg-slate-900/70 text-slate-300'
-              : 'border-amber-400/30 bg-amber-500/10 text-amber-50'
+              ? 'border-line bg-card text-body'
+              : 'border-warn-line bg-warn-soft text-ink'
           }`}
         >
           {page.mode !== 'invite' && <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />}
@@ -170,27 +170,27 @@ export default function SignupLinks() {
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 sm:mb-6"
+          className="btn btn-main sm:mb-6"
         >
           <Link2 size={16} aria-hidden="true" />
           {busy ? 'Creating…' : 'Create sign-up link'}
         </button>
       </form>
 
-      {page && page.links.length === 0 && <p className="text-sm text-slate-400">No sign-up links yet.</p>}
+      {page && page.links.length === 0 && <p className="text-sm text-quiet">No sign-up links yet.</p>}
 
       {page && page.links.length > 0 && (
-        <ul className="divide-y divide-slate-800 rounded-lg border border-slate-800">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {page.links.map((link) => (
             <li key={link.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 font-medium text-white">
+                <p className="flex flex-wrap items-center gap-2 font-medium text-ink">
                   {link.label || `Link #${link.id}`}
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[link.status].className}`}>
                     {STATUS[link.status].label}
                   </span>
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
+                <p className="mt-1 text-xs text-quiet">
                   Created {formatDate(link.created_at)} · {when(link)}
                 </p>
               </div>
@@ -199,7 +199,7 @@ export default function SignupLinks() {
                   type="button"
                   onClick={() => void cancel(link)}
                   aria-label={`Cancel the sign-up link${link.label ? ` for ${link.label}` : ''}`}
-                  className="self-start rounded-lg px-3 py-2 text-sm text-red-300 hover:bg-red-500/10 sm:self-auto"
+                  className="self-start rounded-lg px-3 py-2 text-sm text-bad hover:bg-bad-soft sm:self-auto"
                 >
                   Cancel link
                 </button>

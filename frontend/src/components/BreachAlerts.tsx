@@ -7,17 +7,17 @@ import { ago } from '../utils/dates'
 import { EmailedCode } from './EmailAddress'
 
 const SITE = 'https://haveibeenpwned.com'
-const link = 'text-sm font-medium text-cyan-300 hover:underline disabled:opacity-60'
-const secondary = 'rounded-lg border border-slate-600 px-3 py-2 text-sm font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
-const Source = () => <a href={SITE} target="_blank" rel="noreferrer" className="text-cyan-300 underline">Have I Been Pwned<span className="sr-only"> (opens a new tab)</span></a>
+const link = 'text-sm font-medium text-link hover:underline disabled:opacity-60'
+const secondary = 'btn btn-quiet btn-small'
+const Source = () => <a href={SITE} target="_blank" rel="noreferrer" className="text-link underline">Have I Been Pwned<span className="sr-only"> (opens a new tab)</span></a>
 
 function OneBreach({ breach }: { breach: Breach }) {
   return (
     <li>
-      <strong className="font-medium text-white">{breach.title}</strong>
+      <strong className="font-medium text-ink">{breach.title}</strong>
       {breach.domain && breach.domain.toLowerCase() !== breach.title.toLowerCase() && ` (${breach.domain})`}
       {breach.date && `, ${breach.date.slice(0, 4)}`}
-      {breach.leaked.length > 0 && <span className="block text-slate-400">Leaked: {breach.leaked.join(', ')}</span>}
+      {breach.leaked.length > 0 && <span className="block text-quiet">Leaked: {breach.leaked.join(', ')}</span>}
     </li>
   )
 }
@@ -29,16 +29,16 @@ function Watched({ watch, on, onSeen, onStop }: { watch: BreachWatch; on: boolea
     <li className="space-y-2 p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0 flex-1 basis-60">
-          <h3 className="font-medium text-white">{watch.address ?? 'An address that can’t be read here'}</h3>
-          <p className="text-slate-400">
+          <h3 className="font-medium text-ink">{watch.address ?? 'An address that can’t be read here'}</h3>
+          <p className="text-quiet">
             {!on ? 'Paused: breach alerts are switched off here.' : watch.checked_at ? `Last checked ${ago(watch.checked_at)}.` : 'Not checked yet. The first answer can take an hour.'}
           </p>
         </div>
         <button type="button" onClick={onStop} aria-label={`Stop watching ${watch.address ?? 'it'}`} className={link}>Stop watching</button>
       </div>
       {fresh.length > 0 && (
-        <div className="space-y-2 rounded-lg border border-amber-300/40 bg-amber-400/10 p-3">
-          <p className="font-semibold text-amber-100">New since you’ve been watching</p>
+        <div className="space-y-2 rounded-lg border border-warn-line bg-warn-soft p-3">
+          <p className="font-semibold text-ink">New since you’ve been watching</p>
           <ul className="list-disc space-y-1 pl-5">{fresh.map((breach) => <OneBreach key={breach.name} breach={breach} />)}</ul>
           <p>What to do:</p>
           <ol className="list-decimal space-y-1 pl-5">
@@ -52,7 +52,7 @@ function Watched({ watch, on, onSeen, onStop }: { watch: BreachWatch; on: boolea
       )}
       {older.length > 0 && (
         <details>
-          <summary className="cursor-pointer font-medium text-cyan-300">{older.length} {older.length === 1 ? 'earlier breach' : 'earlier breaches'}</summary>
+          <summary className="cursor-pointer font-medium text-link">{older.length} {older.length === 1 ? 'earlier breach' : 'earlier breaches'}</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">{older.map((breach) => <OneBreach key={breach.name} breach={breach} />)}</ul>
         </details>
       )}
@@ -110,15 +110,15 @@ export default function BreachAlerts({ email }: { email: string }) {
   }
 
   return (
-    <section aria-labelledby="breach-heading" className="space-y-3 text-sm leading-6 text-slate-300">
+    <section aria-labelledby="breach-heading" className="space-y-3 text-sm leading-6 text-body">
       <div>
-        <h2 id="breach-heading" className="flex items-center gap-2 text-lg font-semibold text-white"><ShieldAlert size={18} className="text-cyan-300" aria-hidden="true" /> Breach alerts</h2>
+        <h2 id="breach-heading" className="flex items-center gap-2 text-lg font-semibold text-ink"><ShieldAlert size={18} className="text-link" aria-hidden="true" /> Breach alerts</h2>
         <p>When a company is hacked, lists of its customers often end up online. We can tell you when your email address is in a new one.</p>
       </div>
-      {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-red-200">{error}</p>}
-      <p role="status" className={said ? 'text-emerald-200' : 'sr-only'}>{said}</p>
+      {error && <p role="alert" className="rounded-lg border border-bad-line bg-bad-soft p-3 text-bad">{error}</p>}
+      <p role="status" className={said ? 'text-good' : 'sr-only'}>{said}</p>
       {watches.length > 0 && (
-        <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800 bg-[#0d1524]">
+        <ul className="divide-y divide-line card">
           {watches.map((watch) => (
             <Watched key={watch.id} watch={watch} on={page.on}
               onSeen={() => void trying(async () => {
@@ -133,7 +133,7 @@ export default function BreachAlerts({ email }: { email: string }) {
         </ul>
       )}
       {page.on && waiting && (
-        <div className="rounded-xl border border-slate-800 bg-[#0d1524] p-4">
+        <div className="card p-4">
           <EmailedCode key={waiting.reference} waiting={waiting} caught={false} where={waiting.address} label="Watch this address" busy={busy}
             onCode={(code) => void trying(() => finishWatching(code), WATCHING)}>
             <button type="button" disabled={busy} onClick={() => void trying(stopWaiting, 'OK, that address isn’t watched.')} className={secondary}>Never mind</button>
@@ -144,12 +144,12 @@ export default function BreachAlerts({ email }: { email: string }) {
         <p>Only an address that’s confirmed can be watched, and this Security Hub can’t send email yet. Whoever runs it can set that up.</p>
       )}
       {page.on && !waiting && watches.length < page.most && (page.can_send || page.proven) && (
-        <form onSubmit={add} aria-label="Watch an email address" className="space-y-3 rounded-xl border border-slate-800 bg-[#0d1524] p-4">
+        <form onSubmit={add} aria-label="Watch an email address" className="space-y-3 card p-4">
           <div>
-            <label htmlFor={addressId} className="block font-medium text-slate-200">Your email address</label>
+            <label htmlFor={addressId} className="block font-medium text-ink">Your email address</label>
             <input id={addressId} type="email" required maxLength={254} value={address} onChange={(event) => setAddress(event.target.value)}
-              aria-describedby={`${addressId}-how`} className="mt-1 block w-full max-w-md rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100" />
-            <p id={`${addressId}-how`} className="mt-1 text-slate-400">
+              aria-describedby={`${addressId}-how`} className="mt-1 block w-full max-w-md field px-3 py-2.5 text-sm text-ink" />
+            <p id={`${addressId}-how`} className="mt-1 text-quiet">
               {page.can_send ? 'We email a code there first, to make sure that it’s yours. Your own confirmed address needs none.' : 'Only your own confirmed address, because this Security Hub can’t send email to others yet.'}
             </p>
           </div>
@@ -160,7 +160,7 @@ export default function BreachAlerts({ email }: { email: string }) {
           <button type="submit" disabled={busy || !agreed || !address.trim()} className={secondary}>{other ? 'Email me a code' : 'Watch this address'}</button>
         </form>
       )}
-      <p className="text-xs leading-5 text-slate-400">
+      <p className="text-xs leading-5 text-quiet">
         Breach information comes from <Source />. They don’t show everything here: breaches on sensitive websites are only shown on their own site, to the address’s owner.
       </p>
     </section>

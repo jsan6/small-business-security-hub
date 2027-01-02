@@ -16,10 +16,8 @@ import { CodeField, FormError, PasswordField, TextField } from './auth/fields'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
-const primary =
-  'rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
-const secondary =
-  'inline-flex items-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-60'
+const primary = 'btn btn-main'
+const secondary = 'btn btn-quiet'
 
 /** Which email to look for, and the box for the code in it. */
 export function EmailedCode({ waiting, caught, where, label, busy, onCode, children }: {
@@ -42,13 +40,13 @@ export function EmailedCode({ waiting, caught, where, label, busy, onCode, child
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       {waiting.not_sent ? (
-        <p className="text-sm text-amber-200">
+        <p className="text-sm text-warn">
           The email with code {waiting.reference} couldn’t be sent. Try again in a few minutes.
         </p>
       ) : (
-        <p className="break-words text-sm text-slate-300">
-          {where && !caught && <>We sent an email to <strong className="text-white">{where}</strong>. </>}
-          Look for the email marked <strong className="text-white">{waiting.reference}</strong>. The code in it works
+        <p className="break-words text-sm text-body">
+          {where && !caught && <>We sent an email to <strong className="text-ink">{where}</strong>. </>}
+          Look for the email marked <strong className="text-ink">{waiting.reference}</strong>. The code in it works
           until {new Date(waiting.expires_at).toLocaleTimeString(undefined, { timeStyle: 'short' })}.
           {!caught && ' If it isn’t there in a minute or two, look in your junk or spam folder.'}
         </p>
@@ -162,46 +160,46 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
   const changing = state?.changing
 
   return (
-    <section aria-labelledby="email-address-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="email-address-heading" ref={heading} tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-white">
-        <AtSign size={20} className="text-cyan-400" aria-hidden="true" />
+    <section aria-labelledby="email-address-heading" className="card p-5 sm:p-6">
+      <h2 id="email-address-heading" ref={heading} tabIndex={-1} className="scroll-mt-24 flex items-center gap-2 text-lg font-semibold text-ink">
+        <AtSign size={20} className="text-link" aria-hidden="true" />
         Your email address
       </h2>
-      <p className="mt-1 break-words text-sm text-slate-400">
+      <p className="mt-1 break-words text-sm text-quiet">
         You sign in with {user.email}. Once it’s confirmed, we can email you a code if you ever
         forget your password.
       </p>
 
       <div className="mt-5 space-y-4">
         {notice && (
-          <p role="status" className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+          <p role="status" className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink">
             {notice}
           </p>
         )}
         <FormError message={error} />
         <LoadError loading={loading} showsOlderData={false} />
-        {!state && !loading.error && <p role="status" className="text-sm text-slate-400">Loading…</p>}
+        {!state && !loading.error && <p role="status" className="text-sm text-quiet">Loading…</p>}
 
         {/* Only what the server said: never a guess about whether it's confirmed. */}
         {state && (
-          <p className="text-sm text-slate-200">
+          <p className="text-sm text-ink">
             {state.confirmed ? (
-              <span className="font-semibold text-emerald-300">Confirmed.</span>
+              <span className="font-semibold text-good">Confirmed.</span>
             ) : (
-              <><span className="font-semibold text-amber-300">Not confirmed.</span> You can use everything meanwhile.</>
+              <><span className="font-semibold text-warn">Not confirmed.</span> You can use everything meanwhile.</>
             )}
           </p>
         )}
 
         {state?.delivery === 'caught' && (
-          <p className="rounded-lg border border-slate-700 bg-slate-950/60 p-3 text-sm text-slate-300">
+          <p className="rounded-lg border border-line bg-sunken p-3 text-sm text-body">
             Email isn’t set up on this Security Hub yet, so nothing is really sent. Codes are kept on the computer that
-            runs it, where <code className="text-slate-100">python -m app.manage show-emails</code> shows them. Once email
+            runs it, where <code className="text-ink">python -m app.manage show-emails</code> shows them. Once email
             is set up, you’ll confirm your address again.
           </p>
         )}
         {state?.delivery === 'unavailable' && (
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-quiet">
             This Security Hub can’t send email to your address, so it can’t be confirmed or changed here. Whoever runs
             this Security Hub can change it for you.
           </p>
@@ -249,8 +247,8 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
 
         {state && !changing && state.delivery !== 'unavailable' && (
           editing ? (
-            <form onSubmit={askToChange} aria-label="Change your email address" className="space-y-5 border-t border-slate-800 pt-5" noValidate>
-              <p className="text-sm text-slate-300">
+            <form onSubmit={askToChange} aria-label="Change your email address" className="space-y-5 border-t border-line pt-5" noValidate>
+              <p className="text-sm text-body">
                 We’ll email a code to the new address. Nothing changes until you type it in here.
               </p>
               <TextField

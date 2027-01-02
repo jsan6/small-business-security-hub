@@ -9,9 +9,9 @@ import {
 import { ago, shortDate } from '../utils/dates'
 import { CodeField, FormError, PasswordField, TextField } from './auth/fields'
 
-const card = 'rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-6 text-slate-300 sm:p-6'
-const primary = 'min-h-11 rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60'
-const secondary = 'min-h-11 rounded-lg border border-slate-600 px-4 py-2.5 font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
+const card = 'card p-5 text-sm leading-6 text-body sm:p-6'
+const primary = 'btn btn-main'
+const secondary = 'btn btn-quiet'
 const PARTS: Record<ScorePart, string> = {
   controls: 'Checklist', devices: 'Devices', network: 'Network', accounts: 'Online accounts', risks: 'Open risks', actions: 'Follow-through',
 }
@@ -53,7 +53,7 @@ function Outcome({ error, said }: { error: string; said: string }) {
   return (
     <>
       <FormError message={error} />
-      <p role="status" className={said ? 'text-emerald-200' : 'sr-only'}>{said}</p>
+      <p role="status" className={said ? 'text-good' : 'sr-only'}>{said}</p>
     </>
   )
 }
@@ -80,7 +80,7 @@ function NewCode({ twoStep, onMade, onCancel }: { twoStep: boolean; onMade: (cod
 
   return (
     <form onSubmit={submit} noValidate aria-label="Make a helper code" className="max-w-md space-y-4">
-      <p className="rounded-lg border border-amber-300/40 bg-amber-400/10 p-3 text-amber-100">
+      <p className="rounded-lg border border-warn-line bg-warn-soft p-3 text-ink">
         <strong>Did someone call, text or email you and ask for this?</strong> Then stop: it’s a scam. Security Hub never asks for a code.
       </p>
       <PasswordField label="Your password" hint="To be sure it’s you who decides." autoComplete="current-password" autoFocus value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -105,10 +105,10 @@ function OneHelper({ helper, busy, onYes, onEnd }: { helper: Helper; busy: boole
         </div>
       ) : (
         <>
-          <p><strong className="font-semibold text-white">{helper.name}</strong> <span className="break-all text-slate-400">{helper.email}</span></p>
+          <p><strong className="font-semibold text-ink">{helper.name}</strong> <span className="break-all text-quiet">{helper.email}</span></p>
           {helper.state === 'waiting' ? (
-            <div className="space-y-3 rounded-lg border border-amber-300/40 bg-amber-400/10 p-4">
-              <p className="text-amber-100"><strong>Is this the person you gave the code to?</strong> Anyone can type any name, so check the email address with them. They see nothing until you say yes.</p>
+            <div className="space-y-3 rounded-lg border border-warn-line bg-warn-soft p-4">
+              <p className="text-ink"><strong>Is this the person you gave the code to?</strong> Anyone can type any name, so check the email address with them. They see nothing until you say yes.</p>
               <div className="flex flex-wrap gap-3">
                 <button type="button" disabled={busy} onClick={onYes} className={primary}>Yes, let {who} look</button>
                 <button type="button" disabled={busy} onClick={() => onEnd('Good. They saw nothing.')} className={secondary}>No, stop this</button>
@@ -145,31 +145,31 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
   return (
     <section aria-labelledby="helpers-heading" className={`${card} space-y-4`}>
       <div>
-        <h2 id="helpers-heading" tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 text-lg font-semibold text-white"><HeartHandshake size={18} className="text-cyan-300" aria-hidden="true" /> Let someone you trust help</h2>
+        <h2 id="helpers-heading" tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 text-lg font-semibold text-ink"><HeartHandshake size={18} className="text-link" aria-hidden="true" /> Let someone you trust help</h2>
         <p className="mt-1 max-w-3xl">Your grown-up child, or a friend who’s good with computers, can see how you’re doing from their own Security Hub account. They can look, and tell you what to do next. They can’t change anything.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <h3 className="font-semibold text-white">They see</h3>
+          <h3 className="font-semibold text-ink">They see</h3>
           <ul className="list-disc pl-5"><li>The name of your home</li><li>Your score and its parts</li><li>Your open to-dos: the title as you wrote it, the date and the priority</li></ul>
         </div>
         <div>
-          <h3 className="font-semibold text-white">They never see</h3>
+          <h3 className="font-semibold text-ink">They never see</h3>
           <ul className="list-disc pl-5"><li>“I think I got hacked”</li><li>Which online accounts and devices you have</li><li>Passwords, settings, or who else is here</li></ul>
         </div>
       </div>
       <p>Each time they look, it’s written in your Audit Log. You can stop it here at any time, and it stops at once.</p>
       <Outcome error={error} said={said} />
       {shown && (
-        <div ref={notice} tabIndex={-1} className="space-y-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-4 text-emerald-50">
+        <div ref={notice} tabIndex={-1} className="space-y-2 rounded-lg border border-good-line bg-good-soft p-4 text-ink">
           <p>Call them, or tell them in person. They type this on their own Account page. It works once, for 2 days, and won’t be shown again.</p>
-          <p><code className="inline-block rounded-md bg-slate-950 px-3 py-2 font-mono text-lg tracking-wide text-white">{shown.code}</code></p>
+          <p><code className="inline-block rounded-md bg-sunken px-3 py-2 font-mono text-lg tracking-wide text-ink">{shown.code}</code></p>
           <p>Then the bell asks you if it’s really them.</p>
           <button type="button" onClick={() => setMade(null)} className={secondary}>Done</button>
         </div>
       )}
       {data.helpers.length > 0 && (
-        <ul aria-label="Who helps you" className="divide-y divide-slate-800">
+        <ul aria-label="Who helps you" className="divide-y divide-line">
           {data.helpers.map((helper) => (
             <OneHelper key={helper.id} helper={helper} busy={busy}
               onYes={() => void change(() => confirmHelper(helper.id), `${helper.name} can see your score and to-dos now.`)}
@@ -192,32 +192,32 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
 
 function WhatYouSee({ look }: { look: Look }) {
   return (
-    <div className="space-y-4 rounded-lg border border-slate-700 bg-slate-950/50 p-4">
-      <p className="text-white">{look.score === null ? 'No score yet: they haven’t answered enough.' : <>Score: <strong className="text-lg">{look.score}</strong> of 100</>}</p>
+    <div className="space-y-4 rounded-lg border border-line bg-sunken p-4">
+      <p className="text-ink">{look.score === null ? 'No score yet: they haven’t answered enough.' : <>Score: <strong className="text-lg">{look.score}</strong> of 100</>}</p>
       {look.parts.length > 0 && (
         <dl className="grid max-w-sm grid-cols-[1fr_auto] gap-x-6 gap-y-1">
           {look.parts.map((part) => <Row key={part.part} name={PARTS[part.part]}>{part.points} of {part.most}</Row>)}
         </dl>
       )}
       <div>
-        <h4 className="font-semibold text-white">To do</h4>
+        <h4 className="font-semibold text-ink">To do</h4>
         {look.tasks.length === 0 ? <p>Nothing open.</p> : (
           <ul className="list-disc space-y-1 pl-5">
             {look.tasks.map((task, index) => (
               <li key={index} className="break-words">
                 {task.title}
-                <span className="text-slate-400">{task.priority === 'high' && ' · High priority'}{task.due_date && ` · Due ${shortDate(task.due_date)}`}</span>
+                <span className="text-quiet">{task.priority === 'high' && ' · High priority'}{task.due_date && ` · Due ${shortDate(task.due_date)}`}</span>
               </li>
             ))}
           </ul>
         )}
         {look.more_tasks > 0 && <p>And {look.more_tasks} more.</p>}
       </div>
-      <p className="text-slate-400">You can only look. Call them and go through it together. Never ask for their password or a sign-in code: you don’t need it.</p>
+      <p className="text-quiet">You can only look. Call them and go through it together. Never ask for their password or a sign-in code: you don’t need it.</p>
     </div>
   )
 }
-const Row = ({ name, children }: { name: string; children: ReactNode }) => <><dt>{name}</dt><dd className="text-right text-white">{children}</dd></>
+const Row = ({ name, children }: { name: string; children: ReactNode }) => <><dt>{name}</dt><dd className="text-right text-ink">{children}</dd></>
 
 function WhomYouHelp() {
   const { data, busy, error, said, change } = useChanges<Helping>(getHelping)
@@ -229,16 +229,16 @@ function WhomYouHelp() {
   return (
     <section aria-labelledby="helping-heading" className={`${card} space-y-4`}>
       <div>
-        <h2 id="helping-heading" className="text-lg font-semibold text-white">People you help</h2>
+        <h2 id="helping-heading" className="text-lg font-semibold text-ink">People you help</h2>
         <p className="mt-1 max-w-3xl">Someone gave you a helper code? Type it here. They see your name and email address, and each time you look.</p>
       </div>
       <Outcome error={error} said={said} />
       {data.homes.length > 0 && (
-        <ul aria-label="People you help" className="divide-y divide-slate-800">
+        <ul aria-label="People you help" className="divide-y divide-line">
           {data.homes.map((home) => (
             <li key={home.id} className="space-y-3 py-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="break-words font-semibold text-white">{home.name ?? 'Waiting for their yes'}</h3>
+                <h3 className="break-words font-semibold text-ink">{home.name ?? 'Waiting for their yes'}</h3>
                 <div className="flex flex-wrap gap-3">
                   {home.state === 'active' && (open?.id === home.id
                     ? <button type="button" onClick={() => setOpen(null)} className={secondary}>Close</button>

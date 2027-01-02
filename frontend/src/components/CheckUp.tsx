@@ -10,7 +10,7 @@ export interface CheckUpItem {
   assessment: Assessment
 }
 
-const QUIET = 'min-h-12 rounded-lg border border-slate-600 px-5 py-2.5 text-left text-slate-100 hover:bg-slate-800 disabled:opacity-60'
+const QUIET = 'min-h-12 rounded-lg border border-line-strong px-5 py-2.5 text-left text-ink hover:bg-raised disabled:opacity-60'
 
 /** One answer per screen: is it still true? Each choice is saved as it's made, so stopping loses nothing. */
 export default function CheckUp({ items, label, onSaved, onClose }: {
@@ -55,25 +55,25 @@ export default function CheckUp({ items, label, onSaved, onClose }: {
   const others = (['in_place', 'needs_improvement', 'not_in_place', 'not_applicable'] as const)
     .filter((status) => status !== item?.assessment.status)
   return (
-    <section aria-label="Check-up" className="rounded-xl border border-cyan-300/30 bg-slate-900/70 p-5 sm:p-6">
+    <section aria-label="Check-up" className="rounded-xl border border-accent-line bg-card p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-cyan-200">{item ? `Check-up · ${at + 1} of ${list.length}` : 'Check-up'}</p>
-        <button type="button" onClick={onClose} aria-label="Close the check-up" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-slate-800">
+        <p className="text-sm text-link">{item ? `Check-up · ${at + 1} of ${list.length}` : 'Check-up'}</p>
+        <button type="button" onClick={onClose} aria-label="Close the check-up" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-body hover:bg-raised">
           <X size={18} aria-hidden="true" />
         </button>
       </div>
       {item ? (
         <>
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold text-white outline-none">
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold text-ink outline-none">
             {changing ? 'What’s true now?' : item.title}
           </h2>
-          <p className="mt-2 leading-7 text-slate-300">
+          <p className="mt-2 leading-7 text-body">
             {changing ? item.title : item.guidance}
           </p>
           {!changing && (
-            <p className="mt-3 text-slate-200">
+            <p className="mt-3 text-ink">
               On {new Date(item.assessment.assessed_at).toLocaleDateString(undefined, { dateStyle: 'medium' })} the answer was{' '}
-              <strong className="text-white">{label(item.assessment.status)}</strong>. Is that still true?
+              <strong className="text-ink">{label(item.assessment.status)}</strong>. Is that still true?
             </p>
           )}
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -82,25 +82,25 @@ export default function CheckUp({ items, label, onSaved, onClose }: {
                 {others.map((status) => (
                   <button key={status} type="button" disabled={saving} onClick={() => void save(status)} className={QUIET}>{label(status)}</button>
                 ))}
-                <button type="button" disabled={saving} onClick={() => setChanging(false)} className="min-h-12 px-3 text-slate-300 hover:underline">Back</button>
+                <button type="button" disabled={saving} onClick={() => setChanging(false)} className="min-h-12 px-3 text-body hover:underline">Back</button>
               </>
             ) : (
               <>
                 <button type="button" disabled={saving} onClick={() => void save(item.assessment.status)}
-                  className="min-h-12 rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                  className="btn btn-main">
                   Yes, still true
                 </button>
                 <button type="button" disabled={saving} onClick={() => setChanging(true)} className={QUIET}>No, it changed</button>
-                <button type="button" disabled={saving} onClick={() => next('skipped')} className="min-h-12 px-3 text-slate-300 hover:underline">Skip</button>
+                <button type="button" disabled={saving} onClick={() => next('skipped')} className="min-h-12 px-3 text-body hover:underline">Skip</button>
               </>
             )}
           </div>
-          {error && <p role="alert" className="mt-3 text-sm text-red-300">{error}</p>}
+          {error && <p role="alert" className="mt-3 text-sm text-bad">{error}</p>}
         </>
       ) : (
         <>
-          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold text-white outline-none">That’s all of it</h2>
-          <p className="mt-2 text-slate-300">
+          <h2 ref={heading} tabIndex={-1} className="text-xl font-semibold text-ink outline-none">That’s all of it</h2>
+          <p className="mt-2 text-body">
             Still true: {counts.same}. Changed: {counts.changed}. Skipped: {counts.skipped}.
             {counts.skipped > 0 && ' What you skipped stays on the check-up.'}
           </p>

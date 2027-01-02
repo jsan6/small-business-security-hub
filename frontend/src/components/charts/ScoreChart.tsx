@@ -15,9 +15,9 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || typeof value !== 'number') return null
 
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm shadow-lg">
-      <p className="font-semibold text-white">{value} / 100</p>
-      <p className="text-xs text-slate-400">{shortDate(String(label))}</p>
+    <div className="rounded-lg border border-line bg-sunken px-3 py-2 text-sm shadow-lg">
+      <p className="font-semibold text-ink">{value} / 100</p>
+      <p className="text-xs text-quiet">{shortDate(String(label))}</p>
     </div>
   )
 }
@@ -54,7 +54,7 @@ export default function ScoreChart({ series, title, summary }: { series: DailySc
           content={(props) => (
             <ChartTooltip active={props.active} payload={props.payload} label={props.label} />
           )}
-          cursor={{ stroke: '#64748b', strokeWidth: 1 }}
+          cursor={{ stroke: 'var(--line-strong)', strokeWidth: 1 }}
           isAnimationActive={false}
         />
         <Line
@@ -71,7 +71,7 @@ export default function ScoreChart({ series, title, summary }: { series: DailySc
           isAnimationActive={false}
           label={({ x, y, index, value }) =>
             index === series.length - 1 && value !== null && value !== undefined ? (
-              <text x={Number(x) + 8} y={Number(y)} dy={4} fill="#e2e8f0" fontSize={13} fontWeight={600}>
+              <text x={Number(x) + 8} y={Number(y)} dy={4} fill="var(--ink)" fontSize={13} fontWeight={600}>
                 {value}
               </text>
             ) : null

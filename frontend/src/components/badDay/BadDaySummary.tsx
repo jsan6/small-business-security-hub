@@ -37,11 +37,11 @@ export default function BadDaySummary({ name, progress, onBack }: { name: string
     <div className="space-y-6">
       <div className="space-y-4 print:hidden">
         <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-600 px-5 py-2.5 text-slate-100 hover:bg-slate-800">
+          <button type="button" onClick={onBack} className="btn btn-quiet">
             <ArrowLeft size={16} aria-hidden="true" />
             Back to the steps
           </button>
-          <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700">
+          <button type="button" onClick={() => window.print()} className="btn btn-main">
             <Printer size={16} aria-hidden="true" />
             Print or save as PDF
           </button>
@@ -49,19 +49,19 @@ export default function BadDaySummary({ name, progress, onBack }: { name: string
         <LoadError loading={loading} />
       </div>
 
-      <article className="space-y-5 rounded-xl bg-white p-6 text-sm leading-6 text-slate-800 sm:p-8 print:rounded-none print:p-0">
+      <article className="space-y-5 rounded-xl bg-paper p-6 text-sm leading-6 text-paper-ink sm:p-8 print:rounded-none print:p-0">
         <header>
-          <h1 className="text-2xl font-semibold text-slate-950">What I did and when</h1>
+          <h1 className="text-2xl font-semibold text-paper-ink">What I did and when</h1>
           <p className="mt-1">
             {name}. Started {when(progress.started_at)}, last changed {when(progress.changed_at)}.
           </p>
-          <p className="mt-2 border-l-4 border-slate-400 pl-3">
+          <p className="mt-2 border-l-4 border-line-strong pl-3">
             Written by the person named here. Security Hub didn’t investigate or confirm it.
           </p>
         </header>
 
         <section>
-          <h2 className="text-base font-semibold text-slate-950">What happened</h2>
+          <h2 className="text-base font-semibold text-paper-ink">What happened</h2>
           <ul className="mt-1 list-disc pl-5">
             {answers.happened.map((what) => <li key={what}>{HAPPENED[what]}</li>)}
           </ul>
@@ -69,8 +69,8 @@ export default function BadDaySummary({ name, progress, onBack }: { name: string
         </section>
 
         <section>
-          <h2 className="text-base font-semibold text-slate-950">Steps</h2>
-          <ul className="mt-1 divide-y divide-slate-300">
+          <h2 className="text-base font-semibold text-paper-ink">Steps</h2>
+          <ul className="mt-1 divide-y divide-paper-line">
             {steps.map((step) => {
               const mark = answers.marks[step.id]
               return (
@@ -87,7 +87,7 @@ export default function BadDaySummary({ name, progress, onBack }: { name: string
 
         {noticed && (
           <section>
-            <h2 className="text-base font-semibold text-slate-950">What Security Hub noticed in the last 30 days</h2>
+            <h2 className="text-base font-semibold text-paper-ink">What Security Hub noticed in the last 30 days</h2>
             {noticed.length > 0 ? (
               <ul className="mt-1 list-disc pl-5">
                 {noticed.map((line, index) => <li key={index}>{line}</li>)}
@@ -99,10 +99,10 @@ export default function BadDaySummary({ name, progress, onBack }: { name: string
         )}
 
         <section>
-          <h2 className="text-base font-semibold text-slate-950">Notes, by hand</h2>
+          <h2 className="text-base font-semibold text-paper-ink">Notes, by hand</h2>
           <p>Report numbers, names and amounts. Never write a password or code here.</p>
           <div aria-hidden="true">
-            {[1, 2, 3, 4].map((line) => <div key={line} className="h-9 border-b border-slate-400" />)}
+            {[1, 2, 3, 4].map((line) => <div key={line} className="h-9 border-b border-line-strong" />)}
           </div>
         </section>
       </article>

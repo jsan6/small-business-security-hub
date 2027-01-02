@@ -591,29 +591,28 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
   }
 
   const months = monthChoices(firstMonth, month)
-  const button =
-    'inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-100 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40'
+  const button = 'btn btn-quiet btn-small aria-disabled:cursor-not-allowed aria-disabled:opacity-40'
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={headingId}
       onClose={onClose}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-slate-950 p-0 text-slate-100 backdrop:bg-black/80"
+      className="stay-dark fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-sunken p-0 text-ink backdrop:bg-black/80"
     >
       <div className="mx-auto flex min-h-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id={headingId} className="text-lg font-semibold text-white">Security Wrapped</h2>
-            <p className="text-sm text-slate-400">A look back at one month, from what's recorded.</p>
+            <h2 id={headingId} className="text-lg font-semibold text-ink">Security Wrapped</h2>
+            <p className="text-sm text-quiet">A look back at one month, from what's recorded.</p>
           </div>
           <div className="flex min-w-0 max-w-full items-center gap-2">
-            <label htmlFor={monthId} className="text-sm text-slate-300">Month</label>
+            <label htmlFor={monthId} className="text-sm text-body">Month</label>
             <select
               id={monthId}
               value={month}
               onChange={(event) => pickMonth(event.target.value)}
-              className="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+              className="min-w-0 rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink"
             >
               {months.map((value) => (
                 <option key={value} value={value}>
@@ -625,7 +624,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Close Security Wrapped"
-              className="shrink-0 rounded-lg border border-slate-700 p-2 text-slate-300 hover:bg-slate-800 hover:text-white"
+              className="shrink-0 rounded-lg border border-line p-2 text-body hover:bg-raised hover:text-ink"
             >
               <X size={18} aria-hidden="true" />
             </button>
@@ -636,7 +635,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
 
         {!data ? (
           !loading.error && (
-          <p role="status" className="py-16 text-center text-sm text-slate-400">Loading your month…</p>
+          <p role="status" className="py-16 text-center text-sm text-quiet">Loading your month…</p>
           )
         ) : (
           card && (
@@ -681,7 +680,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
                       >
                         <span
                           aria-hidden="true"
-                          className={`h-2.5 rounded-full transition-all ${i === index ? 'w-5 bg-cyan-300' : 'w-2.5 bg-slate-600'}`}
+                          className={`h-2.5 rounded-full transition-all ${i === index ? 'w-5 bg-accent' : 'w-2.5 bg-raised-strong'}`}
                         />
                       </button>
                     </li>
@@ -700,7 +699,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
                   <Printer size={16} aria-hidden="true" /> Print or save as PDF
                 </button>
               </div>
-              <p role="status" className="min-h-5 text-center text-sm text-slate-300">{status}</p>
+              <p role="status" className="min-h-5 text-center text-sm text-body">{status}</p>
             </>
           )
         )}

@@ -14,7 +14,7 @@ const ANSWERS = { mine: 'Yours', not_mine: 'Not yours', not_sure: 'You weren’t
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-6 break-inside-avoid">
-      <h2 className="border-b border-slate-300 pb-1 text-lg font-semibold text-slate-900">{title}</h2>
+      <h2 className="border-b border-paper-line pb-1 text-lg font-semibold text-paper-ink">{title}</h2>
       <div className="mt-2 text-sm leading-6">{children}</div>
     </section>
   )
@@ -25,8 +25,8 @@ function Facts({ facts, className = '' }: { facts: [string, ReactNode][]; classN
     <dl className={className}>
       {facts.filter(([, value]) => value).map(([label, value]) => (
         <div key={label} className="grid gap-x-3 py-0.5 sm:grid-cols-[12rem_1fr] print:grid-cols-[12rem_1fr]">
-          <dt className="text-slate-600">{label}</dt>
-          <dd className="min-w-0 break-words font-medium text-slate-900">{value}</dd>
+          <dt className="text-paper-quiet">{label}</dt>
+          <dd className="min-w-0 break-words font-medium text-paper-ink">{value}</dd>
         </div>
       ))}
     </dl>
@@ -54,24 +54,24 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <button type="button" onClick={onBack} className={`inline-flex items-center gap-1.5 ${linkButton}`}><ArrowLeft size={16} aria-hidden="true" /> Back to Network</button>
         <div className="flex flex-wrap items-center gap-4">
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
-            <input type="checkbox" checked={addresses} onChange={(event) => setAddresses(event.target.checked)} className="h-4 w-4 accent-cyan-500" />
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+            <input type="checkbox" checked={addresses} onChange={(event) => setAddresses(event.target.checked)} className="h-4 w-4 accent-accent" />
             Print its addresses too
           </label>
           <button type="button" onClick={() => window.print()} className={primaryButton}><Printer size={16} aria-hidden="true" /> Print</button>
         </div>
       </div>
 
-      <article className="mx-auto max-w-3xl rounded-xl bg-white px-5 py-8 text-slate-800 wrap-anywhere sm:px-10 print:max-w-none print:rounded-none print:p-0">
-        <header className="border-b-2 border-slate-900 pb-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-slate-600">Device passport</p>
-          <h1 id="passport-heading" tabIndex={-1} className="mt-1 text-2xl font-bold text-slate-900 focus:outline-none">{device.called}</h1>
-          <p className="mt-1 text-sm text-slate-600">{kindText(device.kind, device.sure)} · as of {day(new Date().toISOString())} {new Date().getFullYear()}</p>
+      <article className="mx-auto max-w-3xl rounded-xl bg-paper px-5 py-8 text-paper-ink wrap-anywhere sm:px-10 print:max-w-none print:rounded-none print:p-0">
+        <header className="border-b-2 border-line pb-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-paper-quiet">Device passport</p>
+          <h1 id="passport-heading" tabIndex={-1} className="mt-1 text-2xl font-bold text-paper-ink focus:outline-none">{device.called}</h1>
+          <p className="mt-1 text-sm text-paper-quiet">{kindText(device.kind, device.sure)} · as of {day(new Date().toISOString())} {new Date().getFullYear()}</p>
         </header>
 
         <Part title="Next step">
-          <p className="font-medium text-slate-900">{nextStep(device, (door) => DOORS[door].title)}</p>
-          <button type="button" onClick={onShow} className="mt-1 font-medium text-blue-700 underline print:hidden">Go to it on the Network page</button>
+          <p className="font-medium text-paper-ink">{nextStep(device, (door) => DOORS[door].title)}</p>
+          <button type="button" onClick={onShow} className="mt-1 font-medium text-paper-accent underline print:hidden">Go to it on the Network page</button>
         </Part>
 
         <Part title="What it is">
@@ -106,7 +106,7 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
         </Part>
 
         <Part title="Checks">
-          <h3 className="font-semibold text-slate-900">Steps to protect it</h3>
+          <h3 className="font-semibold text-paper-ink">Steps to protect it</h3>
           {device.checklist.length ? (
             <ul>
               {device.checklist.map((step) => (
@@ -115,7 +115,7 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
             </ul>
           ) : <p>{device.is_router ? 'The router has steps of its own on the Network page.' : 'No list for this type of device.'}</p>}
 
-          <h3 className="mt-3 font-semibold text-slate-900">Open doors</h3>
+          <h3 className="mt-3 font-semibold text-paper-ink">Open doors</h3>
           {!found ? <p>Not checked.</p> : !found.answered
             ? <p>It didn’t answer on {day(found.at)}, so we don’t know whether anything is open.</p>
             : found.open.length === 0
@@ -134,7 +134,7 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
                 </>
               )}
 
-          <h3 className="mt-3 font-semibold text-slate-900">Known weaknesses</h3>
+          <h3 className="mt-3 font-semibold text-paper-ink">Known weaknesses</h3>
           <p>
             {!weaknesses ? 'Not compared. That needs its maker and model, and your word that it’s yours.'
               : !weaknesses.count ? 'The public list doesn’t name this model. Some of its entries don’t say which models they mean.'
@@ -143,7 +143,7 @@ export default function Passport({ device, devices, people, onBack, onShow }: {
           </p>
         </Part>
 
-        <p className="mt-8 border-t border-slate-300 pt-3 text-xs leading-5 text-slate-600">
+        <p className="mt-8 border-t border-paper-line pt-3 text-xs leading-5 text-paper-quiet">
           From what the scans saw and what you said. It isn’t a guarantee that this device is safe.
         </p>
       </article>

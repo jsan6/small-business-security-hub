@@ -14,31 +14,30 @@ export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
 }
 
 /**
- * Chart fills, checked with the dataviz palette validator on the card surface
- * (#0d1524): neighbouring levels stay apart for colour-blind readers and all
- * clear 3:1 against the surface. Each level is always labelled in words too.
+ * Chart fills, from index.css: 3:1 or better on a card, in light and in dark
+ * (tests/colors.test.ts). Each level is always labelled in words too.
  * Text on a fill uses RISK_LEVEL_INK (4.5:1 or better on each).
  */
 export const RISK_LEVEL_COLORS: Record<RiskLevel, string> = {
-  critical: '#d92d5b',
-  high: '#ee7d3b',
-  medium: '#fbbf24',
-  low: '#0aac23',
+  critical: 'var(--risk-critical)',
+  high: 'var(--risk-high)',
+  medium: 'var(--risk-medium)',
+  low: 'var(--risk-low)',
 }
 
 export const RISK_LEVEL_INK: Record<RiskLevel, string> = {
   critical: '#ffffff',
-  high: '#0b0b0b',
-  medium: '#0b0b0b',
-  low: '#0b0b0b',
+  high: 'var(--on-risk)',
+  medium: 'var(--on-risk)',
+  low: 'var(--on-risk)',
 }
 
 /** Badge styles for tables and lists (text on a tinted background). */
 export const RISK_LEVEL_BADGES: Record<RiskLevel, string> = {
-  critical: 'bg-rose-500/15 text-rose-200 ring-rose-400/40',
-  high: 'bg-orange-500/15 text-orange-200 ring-orange-400/40',
-  medium: 'bg-amber-500/15 text-amber-200 ring-amber-400/40',
-  low: 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/40',
+  critical: 'bg-bad-fill text-on-bad ring-bad-fill',
+  high: 'bg-bad-soft text-bad ring-bad-line',
+  medium: 'bg-warn-soft text-warn ring-warn-line',
+  low: 'bg-good-soft text-good ring-good-line',
 }
 
 const SCORE: Record<RiskRating, number> = { low: 1, medium: 2, high: 3 }

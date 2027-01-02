@@ -39,27 +39,27 @@ export default function WhoSeesWhat({ user }: { user: Pick<User, 'role' | 'serve
   }
 
   return (
-    <section aria-labelledby="who-sees-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="who-sees-heading" className="text-lg font-semibold text-white">Who can see what</h2>
-      <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">
+    <section aria-labelledby="who-sees-heading" className="card p-5 sm:p-6">
+      <h2 id="who-sees-heading" className="text-lg font-semibold text-ink">Who can see what</h2>
+      <p className="mt-1 max-w-2xl text-sm leading-6 text-quiet">
         You’re {user.role === 'owner' ? 'an owner' : 'a member'}. Nobody outside {say('this workspace', 'your home')} sees any of this{helpers && ', except a family helper you said yes to'}.
       </p>
-      <div className="@container mt-4 overflow-hidden rounded-lg border border-slate-800">
+      <div className="@container mt-4 overflow-hidden rounded-lg border border-line">
         <table className="@max-xl:stacked-table w-full text-left text-sm">
           <caption className="sr-only">Who can see and change what</caption>
-          <thead className="bg-slate-900/70 text-xs text-slate-400">
+          <thead className="bg-card text-xs text-quiet">
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">What</th>
               {roles.map(([role, name]) => <th key={role} scope="col" className="px-4 py-3 font-medium">{name}</th>)}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800">
+          <tbody className="divide-y divide-line">
             {ROWS.map((row) => (
               <tr key={row}>
-                <th scope="row" className="px-4 py-2.5 font-medium text-white">{names[row]}</th>
+                <th scope="row" className="px-4 py-2.5 font-medium text-ink">{names[row]}</th>
                 {roles.map(([role, name]) => {
                   const words = inWords(whoSeesWhat[row][role], row)
-                  return <td key={role} data-label={name} className={`px-4 py-2.5 ${words === 'Nothing' ? 'text-slate-400' : 'text-slate-200'}`}>{words}</td>
+                  return <td key={role} data-label={name} className={`px-4 py-2.5 ${words === 'Nothing' ? 'text-quiet' : 'text-ink'}`}>{words}</td>
                 })}
               </tr>
             ))}

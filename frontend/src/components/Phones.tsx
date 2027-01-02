@@ -42,13 +42,11 @@ import { hasWords } from '../utils/find'
 import { isHandheld, thisDevice, type DeviceStart } from '../utils/thisDevice'
 import Find from './network/Find'
 
-const card = 'rounded-xl border border-slate-800 bg-[#0d1524] p-5'
+const card = 'card p-5'
 const inputClass =
-  'w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500'
-const primaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-60'
-const secondaryButton =
-  'inline-flex items-center justify-center gap-2 rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-100 hover:border-cyan-400 disabled:cursor-not-allowed disabled:opacity-60'
+  'w-full field px-3 py-2.5 text-sm text-ink placeholder:text-quiet'
+const primaryButton = 'btn btn-main'
+const secondaryButton = 'btn btn-quiet'
 
 const KIND_LABELS: Record<MobileKind, string> = { iphone: 'iPhone', ipad: 'iPad', android: 'Android' }
 const ANSWER_LABELS: Record<MobileAnswer, string> = { done: 'Done', not_yet: 'Not yet', not_sure: 'Not sure' }
@@ -61,7 +59,7 @@ function longDate(iso: string) {
 
 function KindIcon({ kind }: { kind: MobileKind }) {
   const Icon = kind === 'ipad' ? Tablet : Smartphone
-  return <Icon size={18} className="shrink-0 text-cyan-300" aria-hidden="true" />
+  return <Icon size={18} className="shrink-0 text-link" aria-hidden="true" />
 }
 
 // -----------------------------------------
@@ -133,40 +131,40 @@ export function CheckWalkthrough({
         event.preventDefault()
         onClose()
       }}
-      className="m-auto w-[min(40rem,calc(100vw-1.5rem))] rounded-xl border border-slate-700 bg-[#0d1524] p-0 text-slate-100 backdrop:bg-slate-950/80"
+      className="m-auto w-[min(40rem,calc(100vw-1.5rem))] card p-0 text-ink backdrop:bg-sunken"
     >
       <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
-          <p className="text-sm text-slate-400">
-            Checking <span className="font-medium text-slate-200">{device.name}</span>
+          <p className="text-sm text-quiet">
+            Checking <span className="font-medium text-ink">{device.name}</span>
             {' · '}
             {onSummary ? 'Summary' : `Question ${step + 1} of ${total}`}
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-white"
+            className="rounded-lg p-1.5 text-quiet hover:text-ink"
             aria-label="Close without saving"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
-          <div className="h-full bg-cyan-500" style={{ width: `${(Math.min(step, total) / total) * 100}%` }} />
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden="true">
+          <div className="h-full bg-accent" style={{ width: `${(Math.min(step, total) / total) * 100}%` }} />
         </div>
 
         {!onSummary && current && (
           <div className="mt-5">
-            <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-white outline-none">
+            <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ink outline-none">
               {current.title}
             </h2>
-            <p className="mt-2 text-sm text-slate-300">{current.why}</p>
-            <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/60 p-4 text-sm text-slate-200">
-              <p className="font-semibold text-cyan-300">How to check</p>
+            <p className="mt-2 text-sm text-body">{current.why}</p>
+            <div className="mt-4 rounded-lg border border-line bg-sunken p-4 text-sm text-ink">
+              <p className="font-semibold text-link">How to check</p>
               <p className="mt-1">{current.how}</p>
             </div>
             <div role="group" aria-labelledby={questionId} className="mt-5">
-              <p id={questionId} className="text-sm font-medium text-slate-200">Is this done on {device.name}?</p>
+              <p id={questionId} className="text-sm font-medium text-ink">Is this done on {device.name}?</p>
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
                 {(Object.keys(ANSWER_LABELS) as MobileAnswer[]).map((answer) => (
                   // One press answers and goes on. Back is there for a slip.
@@ -180,40 +178,40 @@ export function CheckWalkthrough({
                     }}
                     className={`min-h-12 rounded-lg border px-3 py-2.5 text-sm font-medium ${
                       answers[current.id] === answer
-                        ? 'border-cyan-400 bg-cyan-500/10 text-white'
-                        : 'border-slate-600 text-slate-100 hover:border-cyan-400'
+                        ? 'border-accent-line bg-accent-soft text-ink'
+                        : 'border-line-strong text-ink hover:border-accent-line'
                     }`}
                   >
                     {ANSWER_LABELS[answer]}
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-slate-400">“Not sure” counts as not done; the steps above show how to find out.</p>
+              <p className="mt-2 text-xs text-quiet">“Not sure” counts as not done; the steps above show how to find out.</p>
             </div>
           </div>
         )}
 
         {onSummary && (
           <div className="mt-5">
-            <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-white outline-none">
+            <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-ink outline-none">
               {notDone.length === 0 ? 'Everything is done' : `${total - notDone.length} of ${total} done`}
             </h2>
             {notDone.length > 0 && (
               <>
-                <p className="mt-2 text-sm text-slate-300">Still to do. The steps stay on the device’s card after you save.</p>
-                <ul className="mt-2 space-y-1 text-sm text-slate-200">
+                <p className="mt-2 text-sm text-body">Still to do. The steps stay on the device’s card after you save.</p>
+                <ul className="mt-2 space-y-1 text-sm text-ink">
                   {notDone.map((item) => (
                     <li key={item.id} className="flex items-start gap-2">
-                      <XCircle size={16} className="mt-0.5 shrink-0 text-red-400" aria-hidden="true" />
+                      <XCircle size={16} className="mt-0.5 shrink-0 text-bad" aria-hidden="true" />
                       <span>
-                        {item.title} <span className="text-slate-400">({ANSWER_LABELS[answers[item.id] ?? 'not_sure'].toLowerCase()})</span>
+                        {item.title} <span className="text-quiet">({ANSWER_LABELS[answers[item.id] ?? 'not_sure'].toLowerCase()})</span>
                       </span>
                     </li>
                   ))}
                 </ul>
               </>
             )}
-            <label htmlFor={osId} className="mt-5 block text-sm font-medium text-slate-200">
+            <label htmlFor={osId} className="mt-5 block text-sm font-medium text-ink">
               {device.kind === 'android' ? 'Android' : device.kind === 'ipad' ? 'iPadOS' : 'iOS'} version (optional)
             </label>
             <input
@@ -224,7 +222,7 @@ export function CheckWalkthrough({
               placeholder={device.kind === 'android' ? 'e.g. 16' : 'e.g. 26.2'}
               className={`${inputClass} mt-1 max-w-48`}
             />
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-3 text-xs text-quiet">
               Saved as self-checked: your answers, not something Security Hub read from the device.
             </p>
             <div className="mt-3">
@@ -351,27 +349,27 @@ function PhoneCard({
           {renaming ? (
             <form onSubmit={rename} className="flex flex-wrap items-end gap-2">
               <div>
-                <label htmlFor={nameId} className="mb-1 block text-xs text-slate-400">Name</label>
+                <label htmlFor={nameId} className="mb-1 block text-xs text-quiet">Name</label>
                 <input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required className={inputClass} />
               </div>
               <button type="submit" disabled={busy || !name.trim()} className={secondaryButton}>Save</button>
-              <button type="button" onClick={() => { setRenaming(false); setName(device.name) }} className="px-2 py-2.5 text-sm text-slate-300 hover:text-white">
+              <button type="button" onClick={() => { setRenaming(false); setName(device.name) }} className="px-2 py-2.5 text-sm text-body hover:text-ink">
                 Cancel
               </button>
             </form>
           ) : (
-            <h3 ref={title} tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 font-semibold text-white focus:outline-none">
+            <h3 ref={title} tabIndex={-1} className="flex scroll-mt-24 items-center gap-2 font-semibold text-ink focus:outline-none">
               <KindIcon kind={device.kind} />
               <span className="truncate">{device.name}</span>
             </h3>
           )}
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-quiet">
             {KIND_LABELS[device.kind]} · {device.owner_name ? `${device.owner_name}’s` : 'Shared, nobody’s in particular'}
           </p>
         </div>
         <span
           className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-            latest ? 'border-violet-400/40 bg-violet-500/10 text-violet-200' : 'border-slate-600 text-slate-300'
+            latest ? 'border-line bg-raised text-body' : 'border-line-strong text-body'
           }`}
         >
           {latest ? `Self-checked ${longDate(latest.checked_at)}` : 'Not checked yet'}
@@ -379,50 +377,50 @@ function PhoneCard({
       </div>
 
       {device.stale ? (
-        <p className="mt-3 flex items-start gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-100">
+        <p className="mt-3 flex items-start gap-2 rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-ink">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           Last checked over 180 days ago, so it no longer counts towards the score. Check it again.
         </p>
       ) : device.recheck_due ? (
-        <p className="mt-3 flex items-start gap-2 text-sm text-amber-200">
+        <p className="mt-3 flex items-start gap-2 text-sm text-warn">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           Last checked over 90 days ago. Settings change with updates and new apps: time to check again.
         </p>
       ) : null}
 
       {latest?.unreadable && (
-        <p className="mt-4 text-sm text-amber-200">
+        <p className="mt-4 text-sm text-warn">
           {latest.done} of {latest.done + latest.not_done} done, but the answers can’t be read. Check it again to replace them.
         </p>
       )}
 
       {latest && !latest.unreadable && (
         <div className="mt-4">
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-body">
             {notDone.length === 0
               ? `All ${checks.length} done.`
               : `${done.length} of ${checks.length} done. ${notDone.length} to fix:`}
-            {latest.checked_by && <span className="text-slate-400"> Answered by {latest.checked_by}.</span>}
+            {latest.checked_by && <span className="text-quiet"> Answered by {latest.checked_by}.</span>}
           </p>
           {notDone.length > 0 && (
             <ul className="mt-3 space-y-2">
               {notDone.map((item, index) => (
                 <li key={item.id}>
-                  <details open={justChecked && index === 0 ? true : undefined} className="rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm">
-                    <summary className="flex cursor-pointer items-start gap-2 text-slate-100">
+                  <details open={justChecked && index === 0 ? true : undefined} className="rounded-lg border border-line bg-sunken px-3 py-2 text-sm">
+                    <summary className="flex cursor-pointer items-start gap-2 text-ink">
                       {latest.answers[item.id] === 'not_sure' ? (
-                        <HelpCircle size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
+                        <HelpCircle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
                       ) : (
-                        <XCircle size={16} className="mt-0.5 shrink-0 text-red-400" aria-hidden="true" />
+                        <XCircle size={16} className="mt-0.5 shrink-0 text-bad" aria-hidden="true" />
                       )}
                       <span>
                         {item.title}
-                        <span className="text-slate-400"> ({ANSWER_LABELS[latest.answers[item.id] ?? 'not_sure'].toLowerCase()})</span>
-                        {item.core && <span className="ml-2 rounded bg-red-500/15 px-1.5 py-0.5 text-xs text-red-200">Important</span>}
+                        <span className="text-quiet"> ({ANSWER_LABELS[latest.answers[item.id] ?? 'not_sure'].toLowerCase()})</span>
+                        {item.core && <span className="ml-2 rounded bg-bad-soft px-1.5 py-0.5 text-xs text-bad">Important</span>}
                       </span>
                     </summary>
-                    <p className="mt-2 text-slate-300">{item.why}</p>
-                    <p className="mt-2 text-slate-200"><span className="font-semibold text-cyan-300">How to fix: </span>{item.how}</p>
+                    <p className="mt-2 text-body">{item.why}</p>
+                    <p className="mt-2 text-ink"><span className="font-semibold text-link">How to fix: </span>{item.how}</p>
                   </details>
                 </li>
               ))}
@@ -430,11 +428,11 @@ function PhoneCard({
           )}
           {done.length > 0 && (
             <details className="mt-3 text-sm">
-              <summary className="cursor-pointer font-medium text-cyan-300 hover:underline">Show what’s done ({done.length})</summary>
+              <summary className="cursor-pointer font-medium text-link hover:underline">Show what’s done ({done.length})</summary>
               <ul className="mt-2 space-y-1">
                 {done.map((item) => (
-                  <li key={item.id} className="flex items-start gap-2 text-slate-300">
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden="true" />
+                  <li key={item.id} className="flex items-start gap-2 text-body">
+                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-good" aria-hidden="true" />
                     {item.title}
                   </li>
                 ))}
@@ -445,11 +443,11 @@ function PhoneCard({
       )}
 
       {lockNumber && device.can_manage && device.kind !== 'ipad' && (
-        <details className="mt-4 rounded-lg border border-slate-800 p-3 text-sm">
-          <summary className="cursor-pointer font-medium text-slate-200">To do: lock its number at the phone company</summary>
+        <details className="mt-4 rounded-lg border border-line p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-ink">To do: lock its number at the phone company</summary>
           <div className="mt-3">
             <PhoneLock />
-            <p className="mt-2 text-sm leading-6 text-slate-300">
+            <p className="mt-2 text-sm leading-6 text-body">
               Done? Say so under “Phone company” on the Online accounts page, and this goes away. Not your plan? Ask the person who pays for it.
             </p>
           </div>
@@ -463,7 +461,7 @@ function PhoneCard({
             {latest ? 'Check again' : 'Check now'}
           </button>
           {!renaming && (
-            <button type="button" onClick={() => setRenaming(true)} disabled={busy} className="inline-flex items-center gap-1.5 px-2 py-2.5 text-sm text-slate-300 hover:text-white">
+            <button type="button" onClick={() => setRenaming(true)} disabled={busy} className="inline-flex items-center gap-1.5 px-2 py-2.5 text-sm text-body hover:text-ink">
               <Pencil size={15} aria-hidden="true" /> Rename
             </button>
           )}
@@ -475,13 +473,13 @@ function PhoneCard({
               }
             }}
             disabled={busy}
-            className="inline-flex items-center gap-1.5 px-2 py-2.5 text-sm text-slate-300 hover:text-red-300"
+            className="inline-flex items-center gap-1.5 px-2 py-2.5 text-sm text-body hover:text-bad"
           >
             <Trash2 size={15} aria-hidden="true" /> Remove
           </button>
           {isOwner && people && (
             <div className="ml-auto flex items-center gap-2">
-              <label htmlFor={whoseId} className="text-xs text-slate-400">Whose</label>
+              <label htmlFor={whoseId} className="text-xs text-quiet">Whose</label>
               <select
                 id={whoseId}
                 value={device.owner_user_id ?? ''}
@@ -490,7 +488,7 @@ function PhoneCard({
                   const value = event.target.value === '' ? null : Number(event.target.value)
                   void act(() => updateMobileDevice(device.id, { owner_user_id: value }), 'Updated whose device it is.')
                 }}
-                className="rounded-lg border border-slate-600 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
+                className="field px-2 py-1.5 text-sm text-ink"
               >
                 <option value="">Shared</option>
                 {people.filter((person) => person.is_active || person.id === device.owner_user_id).map((person) => (
@@ -501,7 +499,7 @@ function PhoneCard({
           )}
         </div>
       ) : (
-        <p className="mt-4 text-xs text-slate-400">Only {device.owner_name ?? 'an owner'} or a workspace owner can check this device.</p>
+        <p className="mt-4 text-xs text-quiet">Only {device.owner_name ?? 'an owner'} or a workspace owner can check this device.</p>
       )}
     </li>
   )
@@ -550,11 +548,11 @@ function AddPhoneForm({
     <form onSubmit={submit} className={`${card} space-y-4`} aria-label="Add a phone or tablet">
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <label htmlFor={nameId} className="mb-1 block text-sm font-medium text-slate-200">Name</label>
+          <label htmlFor={nameId} className="mb-1 block text-sm font-medium text-ink">Name</label>
           <input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required placeholder="Sam’s iPhone" className={inputClass} />
         </div>
         <div>
-          <label htmlFor={kindId} className="mb-1 block text-sm font-medium text-slate-200">Type</label>
+          <label htmlFor={kindId} className="mb-1 block text-sm font-medium text-ink">Type</label>
           <select id={kindId} value={kind} onChange={(e) => setKind(e.target.value as MobileKind)} className={inputClass}>
             {(Object.keys(KIND_LABELS) as MobileKind[]).map((value) => (
               <option key={value} value={value}>{KIND_LABELS[value]}</option>
@@ -563,7 +561,7 @@ function AddPhoneForm({
         </div>
         {isOwner && people && (
           <div>
-            <label htmlFor={whoseId} className="mb-1 block text-sm font-medium text-slate-200">Whose is it?</label>
+            <label htmlFor={whoseId} className="mb-1 block text-sm font-medium text-ink">Whose is it?</label>
             <select id={whoseId} value={whose} onChange={(e) => setWhose(e.target.value)} className={inputClass}>
               {people.filter((person) => person.is_active).map((person) => (
                 <option key={person.id} value={person.id}>{person.id === me ? `${person.name} (you)` : person.name}</option>
@@ -658,10 +656,10 @@ export default function Phones({ user, start = null }: { user: Pick<User, 'id' |
     <section aria-labelledby="phones-heading" className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-2xl">
-          <h2 id="phones-heading" tabIndex={-1} className="scroll-mt-24 font-semibold text-white focus:outline-none">Phones and tablets</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-300">
+          <h2 id="phones-heading" tabIndex={-1} className="scroll-mt-24 font-semibold text-ink focus:outline-none">Phones and tablets</h2>
+          <p className="mt-1 text-sm leading-6 text-body">
             Phones and tablets can’t run the checker, so you check them yourself: about 5 minutes with the device in
-            hand, one setting at a time, with the steps for each. Results are marked <strong className="font-semibold text-violet-200">self-checked</strong>,
+            hand, one setting at a time, with the steps for each. Results are marked <strong className="font-semibold text-body">self-checked</strong>,
             count half as much as checked results in the score, and stop counting after 180 days.
           </p>
         </div>
@@ -676,7 +674,7 @@ export default function Phones({ user, start = null }: { user: Pick<User, 'id' |
             }}
             type="button"
             onClick={() => setAdding(true)}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-cyan-500 px-4 py-2.5 text-sm font-semibold text-cyan-200 hover:bg-cyan-500/10"
+            className="btn btn-quiet shrink-0"
           >
             <Plus size={17} aria-hidden="true" /> Add a phone or tablet
           </button>
@@ -708,10 +706,10 @@ export default function Phones({ user, start = null }: { user: Pick<User, 'id' |
       )}
 
       {devices === null || checks === null ? (
-        !loading.error && <p role="status" className="text-sm text-slate-400">Loading phones and tablets…</p>
+        !loading.error && <p role="status" className="text-sm text-quiet">Loading phones and tablets…</p>
       ) : devices.length === 0 ? (
         !adding && (
-          <p className={`${card} text-sm text-slate-400`}>
+          <p className={`${card} text-sm text-quiet`}>
             No phones or tablets yet. Add {isOwner ? 'one' : 'yours'} to check its screen lock, updates, Find My and more.
           </p>
         )

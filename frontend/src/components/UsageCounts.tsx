@@ -37,7 +37,7 @@ function Trend({ item, weekStarts }: { item: UsageEventTotals; weekStarts: strin
         {item.weekly.map((count, index) => (
           <span
             key={index}
-            className={`w-2 rounded-t-sm ${count ? 'bg-cyan-400' : 'bg-slate-700'}`}
+            className={`w-2 rounded-t-sm ${count ? 'bg-accent' : 'bg-raised-strong'}`}
             style={{ height: count ? `${Math.max(12, (count / highest) * 100)}%` : '2px' }}
           />
         ))}
@@ -80,11 +80,11 @@ export default function UsageCounts() {
   return (
     <section aria-labelledby="usage-heading" className="space-y-4">
       <div>
-        <h2 id="usage-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+        <h2 id="usage-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
           <BarChart3 size={19} aria-hidden="true" />
           Usage
         </h2>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-quiet">
           Counted in this server’s own database, with no outside trackers. Each count is only what happened and when,
           never who did it or what they entered. The Getting started guide counts once per workspace.
         </p>
@@ -93,14 +93,14 @@ export default function UsageCounts() {
       <LoadError loading={loading} />
 
       {!usage && !loading.error && (
-        <p role="status" className="text-sm text-slate-400">Loading…</p>
+        <p role="status" className="text-sm text-quiet">Loading…</p>
       )}
 
       {usage && (
-        <div className="@container relative overflow-x-auto rounded-lg border border-slate-800">
+        <div className="@container relative overflow-x-auto rounded-lg border border-line">
           <table className="@max-2xl:stacked-table w-full text-left text-sm">
             <caption className="sr-only">Usage counts across all workspaces</caption>
-            <thead className="bg-slate-900/70 text-xs text-slate-400">
+            <thead className="bg-card text-xs text-quiet">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">What</th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">Last 7 days</th>
@@ -115,19 +115,19 @@ export default function UsageCounts() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-line">
               {rows.map(({ label, item }) => (
                 <tr key={item.event}>
-                  <th scope="row" className="px-4 py-3 font-medium text-white">
+                  <th scope="row" className="px-4 py-3 font-medium text-ink">
                     {label}
                     {ONCE_PER_WORKSPACE.has(item.event) && (
-                      <span className="block text-xs font-normal text-slate-400">once per workspace</span>
+                      <span className="block text-xs font-normal text-quiet">once per workspace</span>
                     )}
                   </th>
-                  <td data-label="Last 7 days" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.last_7_days.toLocaleString()}</td>
-                  <td data-label="Last 30 days" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.last_30_days.toLocaleString()}</td>
-                  <td data-label="All time" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.total.toLocaleString()}</td>
-                  <td data-label="Workspaces" className="px-4 py-3 text-right tabular-nums text-slate-200">{item.workspaces.toLocaleString()}</td>
+                  <td data-label="Last 7 days" className="px-4 py-3 text-right tabular-nums text-ink">{item.last_7_days.toLocaleString()}</td>
+                  <td data-label="Last 30 days" className="px-4 py-3 text-right tabular-nums text-ink">{item.last_30_days.toLocaleString()}</td>
+                  <td data-label="All time" className="px-4 py-3 text-right tabular-nums text-ink">{item.total.toLocaleString()}</td>
+                  <td data-label="Workspaces" className="px-4 py-3 text-right tabular-nums text-ink">{item.workspaces.toLocaleString()}</td>
                   <td data-label="Last 8 weeks" className="px-4 py-3">
                     <Trend item={item} weekStarts={usage.week_starts} />
                   </td>

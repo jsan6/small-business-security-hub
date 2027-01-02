@@ -51,36 +51,36 @@ export default function WorkspaceSettings({
   }
 
   return (
-    <section aria-labelledby="workspace-heading" className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
-      <h2 id="workspace-heading" className="flex items-center gap-2 text-lg font-semibold text-white">
+    <section aria-labelledby="workspace-heading" className="card p-5 sm:p-6">
+      <h2 id="workspace-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
         <Home size={19} aria-hidden="true" />
         Who Security Hub is for
       </h2>
-      <p className="mt-1 max-w-2xl text-sm text-slate-400">
+      <p className="mt-1 max-w-2xl text-sm text-quiet">
         This picks the checklist, the wording and what the score measures.
       </p>
 
       {!isOwner ? (
         <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
-          <dt className="text-slate-400">Set up for</dt>
-          <dd className="text-white">{workspace.wording.profileLabel}</dd>
-          <dt className="text-slate-400">Name</dt>
-          <dd className="text-white">{workspace.displayName}</dd>
-          <dd className="col-span-2 text-slate-400">Only an owner can change these.</dd>
+          <dt className="text-quiet">Set up for</dt>
+          <dd className="text-ink">{workspace.wording.profileLabel}</dd>
+          <dt className="text-quiet">Name</dt>
+          <dd className="text-ink">{workspace.displayName}</dd>
+          <dd className="col-span-2 text-quiet">Only an owner can change these.</dd>
         </dl>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
           <FormError message={error} />
           <div role="status">
             {message && (
-              <p className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-100">
+              <p className="rounded-lg border border-good-line bg-good-soft p-3 text-sm text-ink">
                 {message}
               </p>
             )}
           </div>
 
           <fieldset>
-            <legend className="mb-3 text-sm font-medium text-slate-200">Set up for</legend>
+            <legend className="mb-3 text-sm font-medium text-ink">Set up for</legend>
             <div className="grid gap-3 lg:grid-cols-2">
               {PROFILE_CHOICES.map((choice) => {
                 const selected = profile === choice.value
@@ -88,7 +88,7 @@ export default function WorkspaceSettings({
                   <label
                     key={choice.value}
                     className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${
-                      selected ? 'border-blue-500 bg-blue-500/10' : 'border-slate-600 hover:bg-slate-800/50'
+                      selected ? 'border-accent-line bg-accent-soft' : 'border-line-strong hover:bg-raised'
                     }`}
                   >
                     <input
@@ -98,11 +98,11 @@ export default function WorkspaceSettings({
                       checked={selected}
                       disabled={busy}
                       onChange={() => setProfile(choice.value)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-blue-500"
+                      className="mt-1 h-4 w-4 shrink-0 accent-accent"
                     />
                     <span>
-                      <span className="block text-sm font-medium text-white">{choice.title}</span>
-                      <span className="block text-sm text-slate-400">{choice.description}</span>
+                      <span className="block text-sm font-medium text-ink">{choice.title}</span>
+                      <span className="block text-sm text-quiet">{choice.description}</span>
                     </span>
                   </label>
                 )
@@ -111,7 +111,7 @@ export default function WorkspaceSettings({
           </fieldset>
 
           {switching && (
-            <p className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-3 text-sm text-amber-50">
+            <p className="rounded-lg border border-warn-line bg-warn-soft p-3 text-sm text-ink">
               Switching shows the {profile === 'personal' ? 'personal' : 'business'} checklist instead, and
               your score will be worked out from it. Answers you've already given are kept: switch back
               and they return. Assets, risks and remediation actions don't change.
@@ -119,8 +119,8 @@ export default function WorkspaceSettings({
           )}
 
           <div className="max-w-md">
-            <label htmlFor="workspace-name" className="mb-2 block text-sm font-medium text-slate-200">
-              Name <span className="font-normal text-slate-400">(optional)</span>
+            <label htmlFor="workspace-name" className="mb-2 block text-sm font-medium text-ink">
+              Name <span className="font-normal text-quiet">(optional)</span>
             </label>
             <input
               id="workspace-name"
@@ -130,9 +130,9 @@ export default function WorkspaceSettings({
               aria-describedby={nameHintId}
               placeholder={WORDING[profile].reportForPlaceholder}
               onChange={(event) => setName(event.target.value)}
-              className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500"
+              className="w-full field px-3 py-2.5 text-sm text-ink placeholder:text-quiet"
             />
-            <p id={nameHintId} className="mt-2 text-sm text-slate-400">
+            <p id={nameHintId} className="mt-2 text-sm text-quiet">
               Shown at the top of every page. Leave it empty to show "{WORDING[profile].defaultName}".
             </p>
           </div>
@@ -140,7 +140,7 @@ export default function WorkspaceSettings({
           <button
             type="submit"
             disabled={busy || !changed}
-            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+            className="btn btn-main"
           >
             {busy ? 'Saving…' : switching ? 'Switch checklist and save' : 'Save'}
           </button>
@@ -148,9 +148,9 @@ export default function WorkspaceSettings({
       )}
 
       {workspace.profile === 'personal' && (
-        <p className="mt-5 border-t border-slate-800 pt-4 text-sm text-slate-300">
+        <p className="mt-5 border-t border-line pt-4 text-sm text-body">
           Do you have your own website or email domain?{' '}
-          <button type="button" onClick={onOpenDomains} className="font-medium text-cyan-300 underline-offset-2 hover:underline">
+          <button type="button" onClick={onOpenDomains} className="font-medium text-link underline-offset-2 hover:underline">
             Open the Domain check
           </button>
           . It’s in the menu once you’ve added one.

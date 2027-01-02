@@ -109,7 +109,7 @@ function Section({
 }) {
   return (
     <section className="mt-10 break-inside-avoid-page">
-      <h2 className="border-b border-slate-200 pb-2 text-lg font-semibold text-slate-900">
+      <h2 className="border-b border-paper-line pb-2 text-lg font-semibold text-paper-ink">
         {title}
       </h2>
       <div className="mt-4">{children}</div>
@@ -129,18 +129,18 @@ function Stat({
   alert?: boolean
 }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-4 break-inside-avoid">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+    <div className="rounded-lg border border-paper-line p-4 break-inside-avoid">
+      <p className="text-xs font-medium uppercase tracking-wide text-paper-quiet">
         {label}
       </p>
       <p
         className={`mt-1 text-2xl font-semibold tabular-nums ${
-          alert ? 'text-red-700' : 'text-slate-900'
+          alert ? 'text-paper-bad' : 'text-paper-ink'
         }`}
       >
         {value}
       </p>
-      <p className="mt-1 text-xs text-slate-500">{detail}</p>
+      <p className="mt-1 text-xs text-paper-quiet">{detail}</p>
     </div>
   )
 }
@@ -168,9 +168,9 @@ function Table({
 
   return (
     <div className="@container overflow-x-auto">
-      <table className="@max-lg:stacked-table @max-lg:[&_td]:pr-0 [--stacked-label:#475569] w-full border-collapse text-left text-sm">
+      <table className="@max-lg:stacked-table @max-lg:[&_td]:pr-0 [--stacked-label:var(--color-paper-quiet)] w-full border-collapse text-left text-sm">
         <thead>
-          <tr className="border-b border-slate-300 text-xs uppercase tracking-wide text-slate-500">
+          <tr className="border-b border-paper-line text-xs uppercase tracking-wide text-paper-quiet">
             {headers.map((header, index) => (
               <th
                 key={header}
@@ -185,7 +185,7 @@ function Table({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-200 text-slate-800">
+        <tbody className="divide-y divide-paper-line text-paper-ink">
           {rows}
         </tbody>
       </table>
@@ -197,7 +197,7 @@ const td = 'py-2.5 pr-4 align-top last:pr-0'
 const tdNum = `${td} text-right tabular-nums`
 
 function Muted({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-slate-500">{children}</p>
+  return <p className="text-sm text-paper-quiet">{children}</p>
 }
 
 // -----------------------------------------
@@ -280,20 +280,20 @@ export default function Reports() {
   }
 
   const inputClass =
-    'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-blue-500'
+    'w-full rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none placeholder:text-paper-quiet focus:border-accent-line'
 
   return (
-    <div className="space-y-6 text-slate-100">
+    <div className="space-y-6 text-ink">
 
       {/* Toolbar (not printed) */}
       <div className="space-y-6 print:hidden">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">
+            <h1 className="text-3xl font-semibold tracking-tight text-ink">
               Reports
             </h1>
 
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
               A findings summary built from your current records, with the next
               three actions to take. Print it, save it as a PDF, or download it
               as a text file.
@@ -305,7 +305,7 @@ export default function Reports() {
               onClick={loading.reload}
               disabled={loading.busy}
               title="Refresh report"
-              className="inline-flex items-center justify-center rounded-lg border border-slate-700 px-3 py-2.5 text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+              className="btn btn-quiet btn-small"
             >
               <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>
@@ -313,7 +313,7 @@ export default function Reports() {
             <button
               onClick={downloadMarkdown}
               disabled={!report}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 disabled:opacity-50"
+              className="btn btn-quiet"
             >
               <Download size={17} />
               Text file
@@ -325,7 +325,7 @@ export default function Reports() {
                 window.print()
               }}
               disabled={!report}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+              className="btn btn-main"
             >
               <Printer size={17} />
               Print / Save PDF
@@ -333,9 +333,9 @@ export default function Reports() {
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:grid-cols-2">
+        <div className="grid gap-4 card p-5 sm:grid-cols-2">
           <div>
-            <label htmlFor="report-for" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-for" className="mb-2 block text-sm font-medium text-body">
               Prepared for
             </label>
             <input
@@ -348,7 +348,7 @@ export default function Reports() {
             />
           </div>
           <div>
-            <label htmlFor="report-by" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-by" className="mb-2 block text-sm font-medium text-body">
               Prepared by
             </label>
             <input
@@ -361,7 +361,7 @@ export default function Reports() {
             />
           </div>
           <div>
-            <label htmlFor="report-since" className="mb-2 block text-sm font-medium text-slate-300">
+            <label htmlFor="report-since" className="mb-2 block text-sm font-medium text-body">
               Show what changed since (optional)
             </label>
             <input
@@ -372,7 +372,7 @@ export default function Reports() {
               onChange={(event) => setSince(event.target.value)}
               className={`${inputClass} [color-scheme:dark]`}
             />
-            <p className="mt-2 text-xs leading-5 text-slate-400">
+            <p className="mt-2 text-xs leading-5 text-quiet">
               Filled in with the day of your last report in this browser. Clear it to leave this out.
             </p>
           </div>
@@ -382,29 +382,29 @@ export default function Reports() {
       </div>
 
       {!report && !loading.error && (
-        <div className="rounded-xl border border-slate-800 p-12 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-line p-12 text-center text-sm text-quiet">
           Building report...
         </div>
       )}
 
       {/* The report document */}
       {report && (
-        <article className="mx-auto max-w-4xl rounded-xl bg-white px-6 py-10 text-slate-800 shadow-2xl sm:px-12 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
+        <article className="mx-auto max-w-4xl rounded-xl bg-paper px-6 py-10 text-paper-ink shadow-2xl sm:px-12 print:max-w-none print:rounded-none print:p-0 print:shadow-none">
 
-          <header className="border-b-2 border-slate-900 pb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+          <header className="border-b-2 border-line pb-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-paper-quiet">
               Security Findings Summary
             </p>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-paper-ink">
               {preparedFor.trim() || displayName}
             </h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-paper-quiet">
               Prepared {formatDate(report.today)}
               {preparedBy.trim() && <> by {preparedBy.trim()}</>}
             </p>
           </header>
 
-          <p className="mt-6 rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-600 ring-1 ring-inset ring-slate-200">
+          <p className="mt-6 rounded-lg bg-paper-sunken p-4 text-xs leading-5 text-paper-quiet ring-1 ring-inset ring-paper-line">
             {aboutReport(say)}
           </p>
 
@@ -443,17 +443,17 @@ export default function Reports() {
 
           {changes && (
             <Section title={`What changed since ${formatDate(changes.since)}`}>
-              {scoreLine(changes) && <p className="text-sm font-medium text-slate-900">{scoreLine(changes)}</p>}
+              {scoreLine(changes) && <p className="text-sm font-medium text-paper-ink">{scoreLine(changes)}</p>}
               {changes.groups.length === 0 && <Muted>Nothing was added, answered or finished.</Muted>}
               {changes.groups.map((group) => (
                 <div key={group.title} className="mt-4 text-sm break-inside-avoid">
-                  <h3 className="font-semibold text-slate-900">{group.title} ({group.items.length})</h3>
+                  <h3 className="font-semibold text-paper-ink">{group.title} ({group.items.length})</h3>
                   <ul className="mt-1 list-disc pl-5">
                     {group.items.map((item, index) => <li key={index}>{item}</li>)}
                   </ul>
                 </div>
               ))}
-              <p className="mt-4 text-xs text-slate-500">{CHANGES_NOTE}</p>
+              <p className="mt-4 text-xs text-paper-quiet">{CHANGES_NOTE}</p>
             </Section>
           )}
 
@@ -466,15 +466,15 @@ export default function Reports() {
                 {report.nextActions.map((item, index) => (
                   <li
                     key={`${item.title}-${index}`}
-                    className="flex gap-4 rounded-lg border border-slate-200 p-4 break-inside-avoid"
+                    className="flex gap-4 rounded-lg border border-paper-line p-4 break-inside-avoid"
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-semibold text-white print:border print:border-slate-900 print:bg-white print:text-slate-900">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper-ink text-sm font-semibold text-paper print:border print:border-paper-ink print:bg-paper print:text-paper-ink">
                       {index + 1}
                     </span>
                     <div>
-                      <p className="font-semibold text-slate-900">{item.title}</p>
-                      <p className="mt-1 text-sm text-slate-600">{item.reason}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="font-semibold text-paper-ink">{item.title}</p>
+                      <p className="mt-1 text-sm text-paper-quiet">{item.reason}</p>
+                      <p className="mt-1 text-xs text-paper-quiet">
                         {item.owner
                           ? `Owner: ${item.owner}`
                           : item.planned
@@ -483,7 +483,7 @@ export default function Reports() {
                         {item.dueDate && (
                           <>
                             {' · '}
-                            <span className={item.overdue ? 'font-semibold text-red-700' : ''}>
+                            <span className={item.overdue ? 'font-semibold text-paper-bad' : ''}>
                               Due {formatDate(item.dueDate)}
                               {item.overdue && ' (overdue)'}
                             </span>
@@ -508,16 +508,16 @@ export default function Reports() {
                   <td className={td}>{category.name}</td>
                   <td className={tdNum}>{category.inPlace}</td>
                   <td className={tdNum}>{category.needsImprovement}</td>
-                  <td className={`${tdNum} ${category.notInPlace ? 'font-semibold text-red-700' : ''}`}>
+                  <td className={`${tdNum} ${category.notInPlace ? 'font-semibold text-paper-bad' : ''}`}>
                     {category.notInPlace}
                   </td>
                   <td className={tdNum}>{category.notApplicable}</td>
-                  <td className={`${tdNum} text-slate-500`}>{category.notAssessed}</td>
+                  <td className={`${tdNum} text-paper-quiet`}>{category.notAssessed}</td>
                 </tr>
               ))}
             </Table>
 
-            <h3 className="mt-8 text-sm font-semibold text-slate-900">Gaps</h3>
+            <h3 className="mt-8 text-sm font-semibold text-paper-ink">Gaps</h3>
             <div className="mt-3">
               {report.controls.gaps.length === 0 ? (
                 <Muted>{noGaps(report.controls, say)}</Muted>
@@ -526,18 +526,18 @@ export default function Reports() {
                   {report.controls.gaps.map((gap) => (
                     <tr key={gap.key} className="break-inside-avoid">
                       <td className={td}>
-                        <span className="font-mono text-xs text-slate-500">{gap.key}</span>
+                        <span className="font-mono text-xs text-paper-quiet">{gap.key}</span>
                         <br />
                         {gap.title}
                       </td>
-                      <td className={`${td} whitespace-nowrap ${gap.status === 'not_in_place' ? 'font-semibold text-red-700' : 'text-amber-700'}`}>
+                      <td className={`${td} whitespace-nowrap ${gap.status === 'not_in_place' ? 'font-semibold text-paper-bad' : 'text-paper-warn'}`}>
                         {ASSESSMENT_LABELS[gap.status]}
                       </td>
                       <td className={`${td} whitespace-nowrap`}>{EVIDENCE_LABELS[gap.evidence]}</td>
-                      <td className={`${td} text-slate-600`}>{gap.notes || '—'}</td>
+                      <td className={`${td} text-paper-quiet`}>{gap.notes || '—'}</td>
                       <td className={td}>
                         {gap.plannedAction?.title ?? (
-                          <span className="text-slate-500">None</span>
+                          <span className="text-paper-quiet">None</span>
                         )}
                       </td>
                     </tr>
@@ -559,24 +559,24 @@ export default function Reports() {
                 {report.risks.open.map((entry) => (
                   <tr key={entry.risk.id} className="break-inside-avoid">
                     <td className={td}>
-                      <span className="font-medium text-slate-900">{entry.risk.title}</span>
+                      <span className="font-medium text-paper-ink">{entry.risk.title}</span>
                       <br />
-                      <span className="text-slate-600">{entry.risk.description}</span>
+                      <span className="text-paper-quiet">{entry.risk.description}</span>
                     </td>
-                    <td className={`${td} ${entry.level === 'critical' || entry.level === 'high' ? 'font-semibold text-red-700' : ''}`}>
+                    <td className={`${td} ${entry.level === 'critical' || entry.level === 'high' ? 'font-semibold text-paper-bad' : ''}`}>
                       {capitalize(entry.level)}
                     </td>
                     <td className={td}>{capitalize(entry.risk.likelihood)}</td>
                     <td className={td}>{capitalize(entry.risk.impact)}</td>
                     <td className={`${td} whitespace-nowrap`}>{RISK_STATUS_LABELS[entry.risk.status]}</td>
-                    <td className={`${tdNum} ${entry.openActions === 0 ? 'text-amber-700' : ''}`}>
+                    <td className={`${tdNum} ${entry.openActions === 0 ? 'text-paper-warn' : ''}`}>
                       {entry.openActions}
                     </td>
                   </tr>
                 ))}
               </Table>
             )}
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-paper-quiet">
               {report.risks.closed} {report.risks.closed === 1 ? 'risk' : 'risks'} mitigated or accepted.
             </p>
           </Section>
@@ -592,11 +592,11 @@ export default function Reports() {
 
                   return (
                     <tr key={action.id} className="break-inside-avoid">
-                      <td className={`${td} font-medium text-slate-900`}>{action.title}</td>
+                      <td className={`${td} font-medium text-paper-ink`}>{action.title}</td>
                       <td className={td}>
-                        {action.owner ?? <span className="text-amber-700">Unassigned</span>}
+                        {action.owner ?? <span className="text-paper-warn">Unassigned</span>}
                       </td>
-                      <td className={`${td} whitespace-nowrap ${overdue ? 'font-semibold text-red-700' : ''}`}>
+                      <td className={`${td} whitespace-nowrap ${overdue ? 'font-semibold text-paper-bad' : ''}`}>
                         {action.due_date ? formatDate(action.due_date) : '—'}
                         {overdue && ' (overdue)'}
                       </td>
@@ -607,20 +607,20 @@ export default function Reports() {
                 })}
               </Table>
             )}
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-paper-quiet">
               {report.actions.done} {say(report.actions.done === 1 ? 'action' : 'actions', report.actions.done === 1 ? 'task' : 'tasks')} completed.
             </p>
           </Section>
 
           {/* Assets */}
           <Section title={say('Assets', 'Things you own')}>
-            <p className="text-sm text-slate-700">
+            <p className="text-sm text-paper-quiet">
               {report.assets.total} {say(report.assets.total === 1 ? 'asset tracked' : 'assets tracked', 'on your list')}
               {report.assets.byType.length > 0 &&
                 `: ${report.assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`}
               .
               {report.assets.lost > 0 && (
-                <span className="font-semibold text-red-700">
+                <span className="font-semibold text-paper-bad">
                   {' '}{report.assets.lost} marked lost.
                 </span>
               )}
@@ -631,7 +631,7 @@ export default function Reports() {
                 <Table headers={[say('High-criticality asset', 'Matters most'), 'Type', 'Owner', 'Status']}>
                   {report.assets.high.map((asset) => (
                     <tr key={asset.id}>
-                      <td className={`${td} font-medium text-slate-900`}>{asset.name}</td>
+                      <td className={`${td} font-medium text-paper-ink`}>{asset.name}</td>
                       <td className={td}>{asset.asset_type}</td>
                       <td className={td}>{asset.owner || '—'}</td>
                       <td className={`${td} capitalize`}>{asset.status}</td>
@@ -642,7 +642,7 @@ export default function Reports() {
             )}
           </Section>
 
-          <footer className="mt-12 border-t border-slate-200 pt-4 text-xs text-slate-500">
+          <footer className="mt-12 border-t border-paper-line pt-4 text-xs text-paper-quiet">
             Generated by Small Business Security Hub on {formatDate(report.today)}.
           </footer>
         </article>

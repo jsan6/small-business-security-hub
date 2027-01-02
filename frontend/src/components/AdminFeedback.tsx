@@ -15,9 +15,9 @@ import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
 const STATUS: Record<FeedbackStatus, { label: string; className: string }> = {
-  new: { label: 'New', className: 'bg-cyan-500/10 text-cyan-200' },
-  read: { label: 'Read', className: 'bg-slate-700 text-slate-200' },
-  resolved: { label: 'Resolved', className: 'bg-emerald-500/10 text-emerald-200' },
+  new: { label: 'New', className: 'bg-accent-soft text-link' },
+  read: { label: 'Read', className: 'bg-raised-strong text-ink' },
+  resolved: { label: 'Resolved', className: 'bg-good-soft text-good' },
 }
 
 const FILTERS: { value: FeedbackStatus | undefined; label: string }[] = [
@@ -27,7 +27,7 @@ const FILTERS: { value: FeedbackStatus | undefined; label: string }[] = [
   { value: 'resolved', label: 'Resolved' },
 ]
 
-const actionButton = 'rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-800'
+const actionButton = 'btn btn-quiet btn-small'
 
 function formatDate(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -96,21 +96,21 @@ export default function AdminFeedback() {
   const total = page ? page.counts.new + page.counts.read + page.counts.resolved : 0
 
   return (
-    <div className="space-y-8 text-slate-100">
+    <div className="space-y-8 text-ink">
       <div>
-        <div className="flex items-center gap-2 text-sm text-slate-400">
+        <div className="flex items-center gap-2 text-sm text-quiet">
           <span>Server</span>
           <span aria-hidden="true">/</span>
-          <span className="text-slate-200">Feedback</span>
+          <span className="text-ink">Feedback</span>
         </div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white">Feedback</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">Feedback</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
           What people sent with the Feedback button, newest first.
         </p>
       </div>
 
-      <p className="flex max-w-3xl items-start gap-3 rounded-lg border border-slate-700 bg-slate-900/70 p-4 text-sm leading-6 text-slate-300">
-        <Lock size={18} className="mt-0.5 shrink-0 text-cyan-300" aria-hidden="true" />
+      <p className="flex max-w-3xl items-start gap-3 rounded-lg border border-line bg-card p-4 text-sm leading-6 text-body">
+        <Lock size={18} className="mt-0.5 shrink-0 text-link" aria-hidden="true" />
         <span>
           Only you, as this server’s admin, can see this page. The form tells people their name, email, workspace and
           page are saved with their message. Feedback is deleted when the account that sent it is deleted.
@@ -128,12 +128,12 @@ export default function AdminFeedback() {
               onClick={() => setFilter(option.value)}
               className={`rounded-lg border px-3 py-1.5 text-sm ${
                 filter === option.value
-                  ? 'border-cyan-400/60 bg-cyan-500/10 font-semibold text-cyan-200'
-                  : 'border-slate-700 text-slate-300 hover:bg-slate-800'
+                  ? 'border-accent-line bg-accent-soft font-semibold text-link'
+                  : 'border-line text-body hover:bg-raised'
               }`}
             >
               {option.label}
-              {count !== null && <span className="ml-1.5 tabular-nums text-slate-400">{count}</span>}
+              {count !== null && <span className="ml-1.5 tabular-nums text-quiet">{count}</span>}
             </button>
           )
         })}
@@ -143,11 +143,11 @@ export default function AdminFeedback() {
       <LoadError loading={loading} showsOlderData={page !== null} />
 
       {!page && !loading.error && (
-        <p role="status" className="text-sm text-slate-400">Loading…</p>
+        <p role="status" className="text-sm text-quiet">Loading…</p>
       )}
 
       {page && page.items.length === 0 && (
-        <p className="flex items-center gap-2 text-sm text-slate-400">
+        <p className="flex items-center gap-2 text-sm text-quiet">
           <MessageSquare size={16} aria-hidden="true" />
           {filter ? `No ${STATUS[filter].label.toLowerCase()} feedback.` : 'No feedback yet.'}
         </p>
@@ -156,8 +156,8 @@ export default function AdminFeedback() {
       {page && page.items.length > 0 && (
         <ul className="space-y-4">
           {page.items.map((item) => (
-            <li key={item.id} className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+            <li key={item.id} className="card p-5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-quiet">
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[item.status].className}`}>
                   {STATUS[item.status].label}
                 </span>
@@ -167,9 +167,9 @@ export default function AdminFeedback() {
               </div>
 
               {/* Plain text: React escapes it, so markup in a message shows as typed. */}
-              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-100">{item.message}</p>
+              <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-ink">{item.message}</p>
 
-              <p className="mt-3 text-xs leading-5 text-slate-400">
+              <p className="mt-3 text-xs leading-5 text-quiet">
                 From {sender(item)}
                 {item.workspace_name ? ` · ${item.workspace_name}` : ''}
                 {` · ${item.account_type === 'personal' ? 'Personal' : 'Business'} account`}
@@ -194,7 +194,7 @@ export default function AdminFeedback() {
                 <button
                   type="button"
                   onClick={() => void remove(item)}
-                  className="rounded-lg px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10"
+                  className="rounded-lg px-3 py-1.5 text-sm text-bad hover:bg-bad-soft"
                 >
                   Delete
                 </button>

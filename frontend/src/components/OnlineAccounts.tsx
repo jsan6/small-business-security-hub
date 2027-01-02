@@ -12,10 +12,10 @@ import LoadError from './LoadError'
 import Modal from './Modal'
 import PhoneLock from './PhoneLock'
 
-const field = 'mt-1 block w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2.5 text-sm text-slate-100'
-const primary = 'inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-60'
-const secondary = 'rounded-lg border border-slate-600 px-3 py-2 text-sm font-medium text-slate-100 hover:border-cyan-400 disabled:opacity-60'
-const link = 'text-sm font-medium text-cyan-300 hover:underline disabled:opacity-60'
+const field = 'mt-1 block w-full field px-3 py-2.5 text-sm text-ink'
+const primary = 'btn btn-main'
+const secondary = 'btn btn-quiet btn-small'
+const link = 'text-sm font-medium text-link hover:underline disabled:opacity-60'
 
 type Filled = AccountDetails & { user_id: number | null }
 const EMPTY: Filled = { kind: 'email', name: '', sign_in: null, importance: 'normal', two_step: 'unknown', recovery: 'unknown', codes_saved: 'unknown', number_lock: 'unknown', user_id: null }
@@ -32,11 +32,11 @@ function Choose({ label, value, options, onChange, hint }: {
   const id = useId()
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-200">{label}</label>
+      <label htmlFor={id} className="block text-sm font-medium text-ink">{label}</label>
       <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} className={field}>
         {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select>
-      {hint && <p id={`${id}-hint`} className="mt-1 text-xs leading-5 text-slate-400">{hint}</p>}
+      {hint && <p id={`${id}-hint`} className="mt-1 text-xs leading-5 text-quiet">{hint}</p>}
     </div>
   )
 }
@@ -73,21 +73,21 @@ function AccountForm({ start, editing, page, owner, onClose, onSave }: {
     <Modal onClose={() => !saving && onClose()} error={error}>
       <form onSubmit={(event) => void save(event)} className="space-y-5 p-5">
         <div>
-          <h2 className="text-lg font-semibold text-white">{editing ? 'Change this account' : 'Add an account'}</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-300">
-            <strong className="text-white">Never type a password, PIN or code here.</strong> Security Hub only remembers how well the account is protected.
+          <h2 className="text-lg font-semibold text-ink">{editing ? 'Change this account' : 'Add an account'}</h2>
+          <p className="mt-1 text-sm leading-6 text-body">
+            <strong className="text-ink">Never type a password, PIN or code here.</strong> Security Hub only remembers how well the account is protected.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Choose label="What kind is it?" value={account.kind} options={Object.entries(KINDS).map(([key, { label }]) => [key, label])}
             onChange={(kind) => set(editing ? { kind } : { kind, importance: fresh(kind).importance })} />
           <div>
-            <label htmlFor={nameId} className="block text-sm font-medium text-slate-200">Your name for it</label>
+            <label htmlFor={nameId} className="block text-sm font-medium text-ink">Your name for it</label>
             <input id={nameId} required maxLength={80} value={account.name} placeholder={KINDS[account.kind]?.example} autoComplete="off"
               onChange={(event) => set({ name: event.target.value })} className={field} />
           </div>
           <div>
-            <label htmlFor={emailId} className="block text-sm font-medium text-slate-200">Email address it uses (optional)</label>
+            <label htmlFor={emailId} className="block text-sm font-medium text-ink">Email address it uses (optional)</label>
             <input id={emailId} type="email" maxLength={254} value={account.sign_in ?? ''} autoComplete="off"
               onChange={(event) => set({ sign_in: event.target.value })} className={field} />
           </div>
@@ -107,7 +107,7 @@ function AccountForm({ start, editing, page, owner, onClose, onSave }: {
               onChange={yesNo('number_lock')} hint="We’ll show you how after you save." />
           )}
         </div>
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:justify-end">
           <button type="button" disabled={saving} onClick={onClose} className={secondary}>Cancel</button>
           <button type="submit" disabled={saving} className={primary}>{saving ? 'Saving…' : 'Save'}</button>
         </div>
@@ -119,9 +119,9 @@ function AccountForm({ start, editing, page, owner, onClose, onSave }: {
 /** One thing to do, how, and the button that says it's done. */
 function StepView({ step, name, children }: { step: Step; name: string; children: ReactNode }) {
   return (
-    <li className="rounded-lg border border-slate-800 p-3">
-      <p className="font-medium text-white">{step.title}</p>
-      {step.key === 'number_lock' ? <PhoneLock name={name} /> : <ol className="mt-1 list-decimal space-y-1 pl-5 text-slate-300">{step.how.map((line) => <li key={line}>{line}</li>)}</ol>}
+    <li className="rounded-lg border border-line p-3">
+      <p className="font-medium text-ink">{step.title}</p>
+      {step.key === 'number_lock' ? <PhoneLock name={name} /> : <ol className="mt-1 list-decimal space-y-1 pl-5 text-body">{step.how.map((line) => <li key={line}>{line}</li>)}</ol>}
       {step.links.map((item) => (
         <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className={`mt-2 inline-flex items-center gap-1 ${link}`}>
           {item.label} <ExternalLink size={13} aria-hidden="true" /><span className="sr-only">(opens a new tab)</span>
@@ -149,14 +149,14 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
     <li className="p-4 sm:px-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-60">
-          <h3 id={`online-account-${account.id}`} tabIndex={-1} className="font-medium text-white focus:outline-none">{name}</h3>
+          <h3 id={`online-account-${account.id}`} tabIndex={-1} className="font-medium text-ink focus:outline-none">{name}</h3>
           {account.unreadable ? (
-            <p className="text-sm text-amber-200">Its details can’t be read here, because the key they were saved with is missing.</p>
+            <p className="text-sm text-warn">Its details can’t be read here, because the key they were saved with is missing.</p>
           ) : (
             <>
-              <p className="text-sm text-slate-400">{[KINDS[account.kind]?.label, whose, IMPORTANCE[account.importance], account.sign_in].filter(Boolean).join(' · ')}</p>
-              <p className={`mt-1 text-sm ${account.two_step === 'no' ? 'text-amber-200' : ['unknown', 'text', 'email', 'on'].includes(account.two_step) ? 'text-slate-200' : 'text-emerald-300'}`}>{TWO_STEP[account.two_step]?.short}</p>
-              <p className="mt-1 text-sm text-slate-300">{next ? <>Next: {next.title}</> : 'Nothing left to do here.'}</p>
+              <p className="text-sm text-quiet">{[KINDS[account.kind]?.label, whose, IMPORTANCE[account.importance], account.sign_in].filter(Boolean).join(' · ')}</p>
+              <p className={`mt-1 text-sm ${account.two_step === 'no' ? 'text-warn' : ['unknown', 'text', 'email', 'on'].includes(account.two_step) ? 'text-ink' : 'text-good'}`}>{TWO_STEP[account.two_step]?.short}</p>
+              <p className="mt-1 text-sm text-body">{next ? <>Next: {next.title}</> : 'Nothing left to do here.'}</p>
             </>
           )}
         </div>
@@ -169,7 +169,7 @@ function Row({ account, whose, onEdit, onChange, onRemove }: {
         </div>
       </div>
       {sure && (
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-200">
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink">
           Take it off this list? The account itself isn’t touched.
           <button type="button" onClick={() => void onRemove()} className={secondary}>Yes, take it off</button>
           <button type="button" onClick={() => setSure(false)} className={link}>Keep it</button>
@@ -256,8 +256,8 @@ export default function OnlineAccounts({ user }: { user: User }) {
     <div className="space-y-6 wrap-anywhere">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 id="online-accounts-heading" tabIndex={-1} className="text-2xl font-bold text-white focus:outline-none">Online accounts</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          <h1 id="online-accounts-heading" tabIndex={-1} className="text-2xl font-bold text-ink focus:outline-none">Online accounts</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
             A break-in often starts with an account, not a device. List the ones that matter, and protect them one at a time.
             {' '}{owner ? 'You see everyone’s, because you’re an owner. Others see only their own.' : 'You see only your own. Owners here see them too.'}
           </p>
@@ -266,17 +266,17 @@ export default function OnlineAccounts({ user }: { user: User }) {
       </section>
 
       <LoadError loading={loading} />
-      {error && <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
-      <p role="status" className={said ? 'rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200' : 'sr-only'}>{said}</p>
-      {!page && !loading.error && <p className="py-16 text-center text-sm text-slate-400">Loading your accounts…</p>}
+      {error && <p role="alert" className="rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad">{error}</p>}
+      <p role="status" className={said ? 'rounded-lg border border-good-line bg-good-soft p-3 text-sm text-good' : 'sr-only'}>{said}</p>
+      {!page && !loading.error && <p className="py-16 text-center text-sm text-quiet">Loading your accounts…</p>}
 
       {page && missing.length > 0 && (
-        <section aria-labelledby="accounts-start" className="rounded-xl border border-slate-800 bg-[#0d1524] p-5">
-          <h2 id="accounts-start" className="flex items-center gap-2 font-semibold text-white"><KeyRound size={18} className="text-cyan-300" aria-hidden="true" /> {accounts.length ? 'Not on your list yet' : 'Start with the ones that open all the others'}</h2>
+        <section aria-labelledby="accounts-start" className="card p-5">
+          <h2 id="accounts-start" className="flex items-center gap-2 font-semibold text-ink"><KeyRound size={18} className="text-link" aria-hidden="true" /> {accounts.length ? 'Not on your list yet' : 'Start with the ones that open all the others'}</h2>
           <ul className="mt-3 space-y-3">
             {missing.map((kind) => (
-              <li key={kind} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-slate-300">
-                <span className="min-w-0 flex-1 basis-60"><strong className="text-white">{KINDS[kind].label}.</strong> {KINDS[kind].why}</span>
+              <li key={kind} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-body">
+                <span className="min-w-0 flex-1 basis-60"><strong className="text-ink">{KINDS[kind].label}.</strong> {KINDS[kind].why}</span>
                 <button type="button" onClick={() => start(kind)} aria-label={`Add ${KINDS[kind].label}`} className={secondary}>Add</button>
               </li>
             ))}
@@ -286,11 +286,11 @@ export default function OnlineAccounts({ user }: { user: User }) {
 
       {accounts.length > 0 && (
         <section aria-labelledby="accounts-list">
-          <h2 id="accounts-list" className="text-lg font-semibold text-white">{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <h2 id="accounts-list" className="text-lg font-semibold text-ink">{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</h2>
+          <p className="mt-1 text-sm text-quiet">
             {without ? `${without} without two-step sign-in. ` : ''}{unchecked ? `${unchecked} not checked yet. ` : ''}{accounts.every((account) => !['no', 'unknown', null].includes(account.two_step)) ? 'All with two-step sign-in. ' : ''}What needs you most comes first.
           </p>
-          <ul className="mt-3 divide-y divide-slate-800 rounded-xl border border-slate-800 bg-[#0d1524]">
+          <ul className="mt-3 divide-y divide-line card">
             {accounts.map((account) => (
               <Row
                 key={account.id}
@@ -317,14 +317,14 @@ export default function OnlineAccounts({ user }: { user: User }) {
       <BreachAlerts email={user.email} />
 
       {page && (
-        <p className="max-w-2xl text-xs leading-5 text-slate-400">
+        <p className="max-w-2xl text-xs leading-5 text-quiet">
           Security Hub never signs in to these accounts and can’t see what’s in them. Everything here is what you said. It’s stored encrypted, and the
           audit log only says that an account was added, changed or taken off, never which.
         </p>
       )}
 
       {page && (
-        <p className="max-w-2xl text-xs leading-5 text-slate-400">
+        <p className="max-w-2xl text-xs leading-5 text-quiet">
           Once two-step sign-in is answered for three accounts, they count for up to 10 points in the security score. Everyone here sees those
           points, but not which accounts they come from. What you haven’t checked yet never costs points.
         </p>

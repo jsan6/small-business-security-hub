@@ -59,33 +59,33 @@ export default function AskSomeone({ title, me, people }: { title: string; me: U
   return (
     <div className="mt-2 text-sm">
       {open ? (
-        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-700 bg-slate-950/60 p-3">
-          <label htmlFor={id} className="space-y-1 text-slate-300">
+        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-sunken p-3">
+          <label htmlFor={id} className="space-y-1 text-body">
             <span className="block">Who should check it?</span>
             <select id={id} value={email} onChange={(event) => setEmail(event.target.value)}
-              className="min-h-11 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-white">
+              className="min-h-11 rounded-lg border border-line bg-card px-3 py-2 text-ink">
               {people.map((person) => <option key={person.id} value={person.email}>{person.name} ({person.email})</option>)}
             </select>
           </label>
           <button type="button" onClick={() => void ask()} disabled={busy}
-            className="min-h-11 rounded-lg bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+            className="btn btn-main">
             {busy ? 'Asking…' : 'Ask'}
           </button>
-          <button type="button" onClick={() => setOpen(false)} disabled={busy} className="min-h-11 px-2 text-slate-300 hover:underline">
+          <button type="button" onClick={() => setOpen(false)} disabled={busy} className="min-h-11 px-2 text-body hover:underline">
             Cancel
           </button>
         </div>
       ) : (
         <button type="button" onClick={() => { setSaid(''); setError(''); setOpen(true) }}
-          className="inline-flex items-center gap-1 rounded font-medium text-cyan-300 hover:underline">
+          className="inline-flex items-center gap-1 rounded font-medium text-link hover:underline">
           <UserRoundPlus size={15} aria-hidden="true" />
           Ask someone<span className="sr-only"> to check: {title}</span>
         </button>
       )}
-      <p role="status" className={said ? 'mt-1 flex items-center gap-1.5 text-emerald-300' : 'sr-only'}>
+      <p role="status" className={said ? 'mt-1 flex items-center gap-1.5 text-good' : 'sr-only'}>
         {said && <Check size={15} className="shrink-0" aria-hidden="true" />}{said}
       </p>
-      {error && <p role="alert" className="mt-1 text-red-300">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-bad">{error}</p>}
     </div>
   )
 }
