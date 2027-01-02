@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowLeft, RefreshCw, Shield } from 'lucide-react'
 
+import SiteLinks from './SiteLinks'
 import { apiErrorMessage, getPrivacyFacts, type PrivacyFacts } from '../services/api'
 
 /*
@@ -52,7 +53,7 @@ function rows(facts: PrivacyFacts): Row[] {
     {
       what: 'Your workspace',
       holds:
-        'Its name and type, and what you enter: things you own, checklist answers, risks, tasks, domains and settings, plus score history and reminder settings.',
+        'Its name and type, the country if you said it, and what you enter: things you own, checklist answers, risks, tasks, domains and settings, plus score history and reminder settings.',
       why: 'This is the product: it’s how Security Hub tracks your security.',
       kept: UNTIL_DELETED,
     },
@@ -411,6 +412,7 @@ export default function PrivacyPage() {
             <p className="text-sm text-quiet">Loading…</p>
           )}
         </div>
+        <p className="mt-10 border-t border-line pt-4 text-sm"><SiteLinks /></p>
       </main>
     </div>
   )

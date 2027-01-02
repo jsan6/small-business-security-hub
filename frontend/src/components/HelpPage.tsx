@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, LifeBuoy } from 'lucide-react'
 
 import { BAD_DAY_PATH } from '../services/api'
+import SiteLinks from './SiteLinks'
 import { blocks, HELP_GROUPS, pieces, titleOf, type Block } from '../utils/help'
 
 /*
@@ -76,6 +77,7 @@ export default function HelpPage() {
                 <LifeBuoy size={16} aria-hidden="true" /> Something wrong right now? I think I got hacked
               </a>
             </p>
+            <p className="mt-4 text-sm print:hidden"><SiteLinks /></p>
           </main>
           <nav aria-label="Help pages" className="mt-8 border-t border-line pt-6 lg:mt-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 print:hidden">
             <p className="text-sm font-semibold text-ink">All help pages</p>

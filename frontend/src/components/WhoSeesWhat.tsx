@@ -1,6 +1,6 @@
 import type { User } from '../services/api'
 import whoSeesWhat from '../data/whoSeesWhat.json'
-import { useWorkspace } from '../workspace'
+import { sayFor, useWorkspace, type WorkspaceProfile } from '../workspace'
 
 type Row = keyof typeof whoSeesWhat
 type Role = 'owner' | 'member' | 'helper'
@@ -17,11 +17,9 @@ function inWords({ see, change }: Access, row: Row): string {
   return change === 'all' ? 'See and change' : change === 'own' ? 'See all, change their own' : 'See'
 }
 
-/** On the Account page, for everyone: who can see and change what. */
-export default function WhoSeesWhat({ user }: { user: Pick<User, 'role' | 'server_hosted'> }) {
-  const { profile, say } = useWorkspace()
-  // Helpers are only for homes on a shared server.
-  const helpers = profile === 'personal' && user.server_hosted
+/** The same table on the Account page and on the public "What we can see" page. */
+export function WhoSeesTable({ profile, helpers }: { profile: WorkspaceProfile; helpers: boolean }) {
+  const say = sayFor(profile)
   const roles: [Role, string][] = [['owner', 'Owner'], ['member', 'Member'], ...(helpers ? [['helper', 'Family helper'] as [Role, string]] : [])]
   const names: Record<Row, string> = {
     score: 'The security score',
@@ -39,33 +37,43 @@ export default function WhoSeesWhat({ user }: { user: Pick<User, 'role' | 'serve
   }
 
   return (
+    <div className="@container mt-4 overflow-hidden rounded-lg border border-line">
+      <table className="@max-xl:stacked-table w-full text-left text-sm">
+        <caption className="sr-only">Who can see and change what</caption>
+        <thead className="bg-card text-xs text-quiet">
+          <tr>
+            <th scope="col" className="px-4 py-3 font-medium">What</th>
+            {roles.map(([role, name]) => <th key={role} scope="col" className="px-4 py-3 font-medium">{name}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {ROWS.map((row) => (
+            <tr key={row}>
+              <th scope="row" className="px-4 py-2.5 font-medium text-ink">{names[row]}</th>
+              {roles.map(([role, name]) => {
+                const words = inWords(whoSeesWhat[row][role], row)
+                return <td key={role} data-label={name} className={`px-4 py-2.5 ${words === 'Nothing' ? 'text-quiet' : 'text-ink'}`}>{words}</td>
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** On the Account page, for everyone: who can see and change what. */
+export default function WhoSeesWhat({ user }: { user: Pick<User, 'role' | 'server_hosted'> }) {
+  const { profile, say } = useWorkspace()
+  // Helpers are only for homes on a shared server.
+  const helpers = profile === 'personal' && user.server_hosted
+  return (
     <section aria-labelledby="who-sees-heading" className="card p-5 sm:p-6">
       <h2 id="who-sees-heading" className="text-lg font-semibold text-ink">Who can see what</h2>
       <p className="mt-1 max-w-2xl text-sm leading-6 text-quiet">
         You’re {user.role === 'owner' ? 'an owner' : 'a member'}. Nobody outside {say('this workspace', 'your home')} sees any of this{helpers && ', except a family helper you said yes to'}.
       </p>
-      <div className="@container mt-4 overflow-hidden rounded-lg border border-line">
-        <table className="@max-xl:stacked-table w-full text-left text-sm">
-          <caption className="sr-only">Who can see and change what</caption>
-          <thead className="bg-card text-xs text-quiet">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-medium">What</th>
-              {roles.map(([role, name]) => <th key={role} scope="col" className="px-4 py-3 font-medium">{name}</th>)}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-line">
-            {ROWS.map((row) => (
-              <tr key={row}>
-                <th scope="row" className="px-4 py-2.5 font-medium text-ink">{names[row]}</th>
-                {roles.map(([role, name]) => {
-                  const words = inWords(whoSeesWhat[row][role], row)
-                  return <td key={role} data-label={name} className={`px-4 py-2.5 ${words === 'Nothing' ? 'text-quiet' : 'text-ink'}`}>{words}</td>
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <WhoSeesTable profile={profile} helpers={Boolean(helpers)} />
     </section>
   )
 }

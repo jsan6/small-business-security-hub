@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ArrowLeft, Shield } from 'lucide-react'
 
+import SiteLinks from '../SiteLinks'
 import BadDay from './BadDay'
 
 /**
@@ -27,6 +28,7 @@ export default function BadDayPage() {
         <p className="mt-10 border-t border-line pt-4 text-sm leading-6 text-body">
           Nothing you choose here is saved or sent. If you close this page, you start again.
         </p>
+        <p className="mt-2 text-sm"><SiteLinks /></p>
       </main>
     </div>
   )
