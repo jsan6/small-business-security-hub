@@ -15,7 +15,7 @@ async function withForm(check: (page: Page, site: Site) => Promise<void>, width?
   try {
     if (width) await page.phone(width)
     await page.open(site.url)
-    await page.click('Asset Inventory', 'aside')
+    await page.click('Things you own', 'aside')
     await page.click('Add from a spreadsheet', 'main')
     await page.shows('Your CSV file')
     await check(page, site)
@@ -70,7 +70,7 @@ describe('Add from a spreadsheet', { concurrency: 4 }, () => {
     site.failing.set('/assets/import', 'error')
     await choose(page, FILE)
     await page.click('Add 1', 'dialog')
-    await page.shows('Unable to add them. Nothing was added.')
+    await page.shows('We couldn’t add them. Nothing was added.')
     await page.shows('1 to add')
   }))
 

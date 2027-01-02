@@ -52,129 +52,129 @@ interface Case {
 const CASES: Case[] = [
   {
     name: 'Account, two-step sign-in', menu: 'Account', paths: ['/auth/two-step'],
-    error: 'Unable to load two-step sign-in.',
+    error: 'We couldn’t load two-step sign-in.',
     never: ['Off. You’ll need', 'Turn on', 'Turn off', 'recovery codes left', 'On since'],
     then: ['On since', '10 of 10 recovery codes left', 'Turn off'],
   },
   {
     name: 'Account, email address', menu: 'Account', paths: ['/auth/email'],
-    error: 'Unable to load your email address.',
+    error: 'We couldn’t load your email address.',
     never: ['Not confirmed.', 'Confirmed.', 'Email me a code', 'Code from the email'],
     then: ['Not confirmed.', 'Look for the email marked K7', 'Code from the email', 'Send a new code'],
   },
   {
     name: 'Account, recent sign-ins', menu: 'Account', paths: ['/auth/sign-ins'],
-    error: 'Unable to load your sign-ins.', never: ['No sign-ins recorded yet.'], then: ['Signed in'],
+    error: 'We couldn’t load your sign-ins.', never: ['No sign-ins yet.'], then: ['Signed in'],
   },
   {
     name: 'Account, weekly email', menu: 'Account', paths: ['/email/settings'],
-    error: 'Unable to load your email settings.', never: ['Email isn’t set up on this Security Hub yet.'],
+    error: 'We couldn’t load your email settings.', never: ['Email isn’t set up on this Security Hub yet.'],
     then: ['Email isn’t set up on this Security Hub yet.'],
   },
   {
     name: 'Account, people', menu: 'Account', paths: ['/users', '/invites'],
-    error: 'Unable to load people.', never: ['(you)', 'Open invites', 'Invite with a link'],
+    error: 'We couldn’t load people.', never: ['(you)', 'Open invites', 'Invite with a link'],
     then: ['(you)', 'Open invites', 'New bookkeeper', 'Invite with a link'],
   },
   {
     name: 'Account, backups', menu: 'Account', paths: ['/backups'],
-    error: 'Unable to load backups.', never: ['None yet', 'Automatic backups', 'Encryption'],
+    error: 'We couldn’t load backups.', never: ['None yet', 'Automatic backups', 'Encryption'],
     then: ['Automatic backups', 'Last backup', 'Encryption\nOn', '7F3A-91C2-04DE-B815', 'This is not your key', 'Made before encryption'],
   },
   {
-    name: 'Risk Register', menu: 'Risk Register', paths: ['/risks'],
-    error: 'Unable to load risks.',
-    never: ['Open Risks', 'High or Critical', 'No risks found', 'Create your first risk', 'risks displayed', 'Add Risk'],
-    then: ['Open Risks\n\n1', '1 of 1 risks displayed', 'Old laptop has no updates', 'Add Risk'],
+    name: 'Risks', menu: 'Risks', paths: ['/risks'],
+    error: 'We couldn’t load risks.',
+    never: ['Open risks', 'High or critical', 'Nothing written down yet', 'Add the first one', 'risks shown', 'Add a risk'],
+    then: ['Open risks\n\n1', '1 of 1 risks shown', 'Old laptop has no updates', 'Add a risk'],
   },
   {
-    name: 'Remediation', menu: 'Remediation', paths: ['/remediation', '/risks', '/assessments'],
-    error: 'Unable to load remediation actions.',
-    never: ['Open Actions', 'Overdue', 'No remediation actions yet', 'actions displayed', 'Needs a plan'],
-    then: ['Open Actions\n\n1', '1 of 1 actions displayed', 'Replace the old laptop'],
+    name: 'To do', menu: 'To do', paths: ['/remediation', '/risks', '/assessments'],
+    error: 'We couldn’t load your tasks.',
+    never: ['Open tasks', 'Overdue', 'No tasks yet', 'Add the first task', 'tasks shown', 'Needs a plan'],
+    then: ['Open tasks\n\n1', '1 of 1 tasks shown', 'Replace the old laptop'],
   },
   {
-    name: 'Asset Inventory', menu: 'Asset Inventory', paths: ['/assets', '/dashboard'],
+    name: 'Things you own', menu: 'Things you own', paths: ['/assets', '/dashboard'],
     error: 'Your data couldn’t be loaded. Try again.',
-    never: ['Total Assets', 'Nothing here yet', 'Nothing matches', 'assets displayed'],
-    then: ['Total Assets\n\n2', '2 of 2 assets displayed', 'Front desk laptop'],
+    never: ['Matter most', 'Nothing here yet', 'Nothing matches', ' shown'],
+    then: ['All\n\n2', '2 of 2 shown', 'Front desk laptop'],
   },
   {
-    name: 'Security Assessments', menu: 'Security Assessments', paths: ['/assessments'],
-    error: 'Unable to load assessments.',
-    never: ['controls assessed', 'Not Assessed', 'Not assessed', 'controls displayed', 'Assess\n'],
-    then: ['1 of 21 controls assessed', '21 of 21 controls displayed'],
+    name: 'Checklist', menu: 'Checklist', paths: ['/assessments'],
+    error: 'We couldn’t load your checklist.',
+    never: [' answered', 'Needs attention', 'Not answered', ' shown', 'Answer\n'],
+    then: ['1 of 21 answered', '21 of 21 shown'],
   },
   {
     name: 'Domain check', menu: 'Domain check', paths: ['/domains'],
-    error: 'Domains could not be loaded.',
-    never: ['Add your business’s domain above', 'No domains have been added yet'], then: ['example.com'],
+    error: 'Your domains couldn’t be loaded.',
+    never: ['No domain here yet', 'Type yours above for a first check'], then: ['example.com'],
   },
   {
     name: 'Overview, assets and counts', menu: 'Overview', paths: ['/dashboard', '/assets'],
     error: 'Your data couldn’t be loaded. Try again.',
-    never: ['Assets Tracked', 'Nothing here yet', 'Nothing matches', 'Open security risks', '—'],
-    then: ['Assets Tracked\n\n2', 'Front desk laptop', 'Getting started'],
+    never: ['Look after these first', 'Nothing here yet', 'Nothing matches', 'Not dealt with yet', '—'],
+    then: ['Things you own\n\n2', 'Front desk laptop', 'Getting started'],
   },
   {
     name: 'Overview, score', menu: 'Overview', paths: ['/overview', '/risks', '/assessments', '/remediation'],
-    error: 'Unable to load the security score.', never: ['Getting started', 'steps done', 'Your month in security'],
+    error: 'We couldn’t load the security score.', never: ['Getting started', 'steps done', 'Your month in security'],
     then: ['Getting started', 'Your month in security'],
   },
   {
-    name: 'Devices', menu: 'Devices', paths: ['/devices'],
-    error: 'Unable to load devices.', never: ['No computers paired yet', 'Add a device'],
+    name: 'Device checks', menu: 'Device checks', paths: ['/devices'],
+    error: 'We couldn’t load devices.', never: ['No computers here yet', 'Add a device'],
     then: ['1 device', 'MacBook Air', 'Add a device'],
   },
   {
-    name: 'Devices, phones and tablets', menu: 'Devices', paths: ['/mobile-devices', '/mobile-devices/checks', '/users'],
-    error: 'Unable to load phones and tablets.', never: ['No phones or tablets yet', 'Add a phone or tablet'],
+    name: 'Devices, phones and tablets', menu: 'Device checks', paths: ['/mobile-devices', '/mobile-devices/checks', '/users'],
+    error: 'We couldn’t load phones and tablets.', never: ['No phones or tablets yet', 'Add a phone or tablet'],
     then: ['Sam’s iPhone', 'Add a phone or tablet'],
   },
   {
     name: 'Reports', menu: 'Reports', paths: ['/assets', '/risks', '/assessments', '/remediation'],
-    error: 'Unable to load report data.', never: ['Security Findings Summary', 'SECURITY FINDINGS SUMMARY'],
-    then: ['SECURITY FINDINGS SUMMARY'],
+    error: 'We couldn’t load report data.', never: ['Security report', 'SECURITY REPORT'],
+    then: ['SECURITY REPORT'],
   },
   {
-    name: 'Audit Log', menu: 'Audit Log', paths: ['/audit'],
-    error: 'Unable to load the audit log.', never: ['Nothing has been recorded yet.', 'No events match'], then: ['newest first'],
+    name: 'Audit log', menu: 'Audit log', paths: ['/audit'],
+    error: 'We couldn’t load the audit log.', never: ['Nothing has been recorded yet.', 'No events match'], then: ['newest first'],
   },
   {
-    name: 'Audit Log, sign-ins', menu: 'Audit Log', clicks: ['Sign-ins'], paths: ['/sign-ins'],
-    error: 'Unable to load sign-ins.', never: ['No sign-ins match.'], then: ['(sam@example.com)'],
+    name: 'Audit Log, sign-ins', menu: 'Audit log', clicks: ['Sign-ins'], paths: ['/sign-ins'],
+    error: 'We couldn’t load sign-ins.', never: ['No sign-ins match.'], then: ['(sam@example.com)'],
   },
   {
     name: 'Admin, totals', menu: 'Admin', paths: ['/admin/overview'],
-    error: 'Unable to load the admin totals.', never: ['Accounts and workspaces'], then: ['Accounts and workspaces'],
+    error: 'We couldn’t load the admin totals.', never: ['Accounts and workspaces'], then: ['Accounts and workspaces'],
   },
   {
     name: 'Admin, usage', menu: 'Admin', paths: ['/admin/usage'],
-    error: 'Unable to load usage counts.', never: ['Assets added'], then: ['Assets added', 'Computers paired'],
+    error: 'We couldn’t load usage counts.', never: ['Things you own added'], then: ['Things you own added', 'Computers paired'],
   },
   {
     name: 'Admin, sign-up links', menu: 'Admin', paths: ['/admin/signup-links'],
-    error: 'Unable to load sign-up links.', never: ['No sign-up links yet.'], then: ['A friend'],
+    error: 'We couldn’t load sign-up links.', never: ['No sign-up links yet.'], then: ['A friend'],
   },
   {
     name: 'Feedback', menu: 'Feedback', paths: ['/admin/feedback'],
-    error: 'Unable to load feedback.', never: ['No feedback yet.'], then: ['The checklist is easy to follow.'],
+    error: 'We couldn’t load feedback.', never: ['No feedback yet.'], then: ['The checklist is easy to follow.'],
   },
   {
     name: 'Reminders', menu: 'Overview', clicks: ['Reminders, couldn’t be loaded'], paths: ['/reminders'],
     loads: 2,  // with the page, and again when the bell opens
-    error: 'Unable to load reminders.', never: ['No reminders right now.'], then: ['Dismiss'],
+    error: 'We couldn’t load reminders.', never: ['No reminders right now.'], then: ['Dismiss'],
   },
   {
     name: 'Security Wrapped', menu: 'Overview', clicks: ['Your month in security'], paths: ['/wrapped'],
-    error: 'Unable to load your month.', never: ['Save this card as an image'], then: ['Save this card as an image'],
+    error: 'We couldn’t load your month.', never: ['Save this card as an image'], then: ['Save this card as an image'],
   },
   {
     // It picks the checklist and the wording, so nothing shows until it's known.
     name: 'who Security Hub is for', menu: 'Account', paths: ['/workspace'],
     error: 'Your workspace couldn’t be loaded. Try again.',
-    never: ['My Organization', 'Business Security Platform', 'Who Security Hub is for'],
-    then: ['My Organization', 'Who Security Hub is for'],
+    never: ['My business', 'Security for your business', 'Who Security Hub is for'],
+    then: ['My business', 'Who Security Hub is for'],
   },
 ]
 
@@ -209,7 +209,7 @@ describe('pages that couldn’t load', { concurrency: 6 }, () => {
 
   test('when nothing answers, it says Security Hub couldn’t be reached', () => withApp(async (site, page) => {
     site.failing.set('/risks', 'dropped')
-    await open(site, page, 'Risk Register')
+    await open(site, page, 'Risks')
     await page.shows('Couldn’t reach Security Hub. Check your connection and try again.')
     site.failing.clear()
     await page.click('Try again')
@@ -218,14 +218,14 @@ describe('pages that couldn’t load', { concurrency: 6 }, () => {
 
   test('“Loading…” ends even when the server never answers', () => withApp(async (site, page) => {
     site.failing.set('/devices', 'silent')
-    await open(site, page, 'Devices')
+    await open(site, page, 'Device checks')
     await page.shows('Loading devices…')
     await page.shows('Couldn’t reach Security Hub.', 20)
     assert.ok(!(await page.text()).includes('Loading devices…'))
   }))
 
   test('a refresh that fails keeps what was loaded, and says it’s from before', () => withApp(async (site, page) => {
-    await open(site, page, 'Risk Register')
+    await open(site, page, 'Risks')
     await page.shows('Old laptop has no updates')
     site.failing.set('/risks', 'error')
     await page.click('Refresh risks')
@@ -233,8 +233,8 @@ describe('pages that couldn’t load', { concurrency: 6 }, () => {
     await page.shows('Old laptop has no updates')
     site.failing.clear()
     await page.click('Try again')
-    await page.until('the error to go', async () => !(await page.text()).includes('Unable to load risks.'))
-    await page.shows('1 of 1 risks displayed')
+    await page.until('the error to go', async () => !(await page.text()).includes('We couldn’t load risks.'))
+    await page.shows('1 of 1 risks shown')
   }))
 
   test('a filter that fails to load doesn’t show the last filter’s list', () => withApp(async (site, page) => {
@@ -242,7 +242,7 @@ describe('pages that couldn’t load', { concurrency: 6 }, () => {
     await page.shows('The checklist is easy to follow.')
     site.failing.set('/admin/feedback', 'error')
     await page.click('Resolved0')
-    await page.shows('Unable to load feedback.')
+    await page.shows('We couldn’t load feedback.')
     const text = await page.text()
     assert.ok(!text.includes('The checklist is easy to follow.') && !text.includes('No resolved feedback.'), text)
   }))

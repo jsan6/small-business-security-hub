@@ -13,10 +13,10 @@ export function newPasswordProblem(
     return `The new password needs at least ${PASSWORD_MIN_LENGTH} characters.`
   }
   if (!password.trim()) {
-    return 'The new password cannot be only spaces.'
+    return 'The new password can’t be only spaces.'
   }
   if (email && password.trim().toLowerCase() === email.trim().toLowerCase()) {
-    return 'The password cannot be your email address.'
+    return 'The password can’t be your email address.'
   }
   if (password !== confirm) {
     return "The two passwords don't match."

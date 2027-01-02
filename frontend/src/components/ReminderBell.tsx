@@ -1,3 +1,4 @@
+import { pageName } from '../utils/menuWords'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   AlarmClock,
@@ -40,7 +41,6 @@ import {
 import { PAGE_LABELS } from '../data/nextStep'
 import { localDateISO, todayISO } from '../utils/dates'
 import LoadError from './LoadError'
-import { pageName, useWorkspace } from '../workspace'
 import { useLoading } from '../utils/useLoading'
 
 const SNOOZE_DAYS = 7
@@ -96,7 +96,7 @@ function addDaysISO(days: number) {
 
 function useReminders(refreshKey: number) {
   const [data, setData] = useState<Reminders | null>(null)
-  const loading = useLoading('Unable to load reminders.')
+  const loading = useLoading('We couldn’t load reminders.')
   const { attempt, loaded, failed } = loading
 
   const load = useCallback(() => {
@@ -157,7 +157,6 @@ export default function ReminderBell({
   onHacked: () => void
 }) {
   const { data, loading, load } = useReminders(refreshKey)
-  const { profile, named } = useWorkspace()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -227,7 +226,7 @@ export default function ReminderBell({
       // The item has gone, so keep focus in the panel.
       headingRef.current?.focus()
     } catch (err) {
-      setActionError(apiErrorMessage(err, 'Unable to update that reminder.'))
+      setActionError(apiErrorMessage(err, 'We couldn’t update that reminder.'))
     } finally {
       setBusy(false)
     }
@@ -344,7 +343,7 @@ export default function ReminderBell({
                           <span className="sr-only">{severity.label}: </span>
                           {item.title}
                         </p>
-                        <p className="mt-0.5 break-words text-xs leading-5 text-quiet">{named(item.detail)}</p>
+                        <p className="mt-0.5 break-words text-xs leading-5 text-quiet">{item.detail}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                           {/* There's nothing to open about someone else's bad day: it's private. */}
                           {item.kind !== 'bad_day' && <button
@@ -352,7 +351,7 @@ export default function ReminderBell({
                             onClick={() => go(item)}
                             className="inline-flex items-center gap-1 font-medium text-link hover:underline"
                           >
-                            {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${pageName(PAGE_LABELS[item.page], profile)}`}{' '}
+                            {item.kind === 'new_sign_in' ? 'No, change my password' : `Open ${pageName(PAGE_LABELS[item.page])}`}{' '}
                             <ArrowRight size={13} aria-hidden="true" />
                           </button>}
                           {item.kind === 'new_sign_in' && <button

@@ -114,7 +114,7 @@ export const CANNOT: Record<string, string> = {
   this_mac: 'This is the Mac that does the checking, so it can’t look at itself from the outside.',
   extender: 'Several devices share this one’s address, so a check couldn’t say which one answered.',
   no_mac: 'Choose the Mac that scans first, and turn scanning on there.',
-  old_checker: 'The checker on your Mac needs an update before it can do this. The Devices page has the command.',
+  old_checker: 'The checker on your Mac needs an update before it can do this. The Device checks page has the command.',
   unreadable: 'Its details can’t be read here, so it can’t be checked.',
   behind: 'It’s behind an extender that hides it, so it can’t be checked.',
 }

@@ -82,7 +82,7 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
     void run(async () => {
       setProgress(await askForReset(email.trim()))
       setCode('')
-    }, 'Unable to ask for a code.')
+    }, 'We couldn’t ask for a code.')
   }
 
   function submitCode(event: FormEvent<HTMLFormElement>) {
@@ -94,7 +94,7 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
     void run(async () => {
       setProgress(await sendResetCode(code.trim()))
       setCode('')
-    }, 'Unable to check that code.')
+    }, 'We couldn’t check that code.')
   }
 
   function submitPassword(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +107,7 @@ export default function ForgotPassword({ delivery, startWith, onDone, onCancel }
     void run(async () => {
       await chooseNewPassword(password)
       onDone()
-    }, 'Unable to change the password.')
+    }, 'We couldn’t change the password.')
   }
 
   function startAgain() {

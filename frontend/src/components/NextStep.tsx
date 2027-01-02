@@ -1,3 +1,4 @@
+import { pageName } from '../utils/menuWords'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
 
@@ -7,7 +8,6 @@ import { CANT_WAIT, PAGE_LABELS, WHY_FIRST } from '../data/nextStep'
 import { localDateISO, todayISO } from '../utils/dates'
 import { CALLED, isHandheld, thisDevice, type DeviceStart } from '../utils/thisDevice'
 import { useLoading } from '../utils/useLoading'
-import { pageName, useWorkspace } from '../workspace'
 import LoadError from './LoadError'
 
 const primary = 'btn btn-main'
@@ -46,7 +46,6 @@ export default function NextStep({ refreshKey, owner, onOpen, onCheck, onHacked,
   /** Something was put away or answered here, so the bell has to look again. */
   onChanged: () => void
 }) {
-  const { profile, named } = useWorkspace()
   const [data, setData] = useState<NextStepData | null>(null)
   const loading = useLoading('Your next step couldn’t be loaded.')
   const { attempt, loaded, failed } = loading
@@ -86,7 +85,7 @@ export default function NextStep({ refreshKey, owner, onOpen, onCheck, onHacked,
     }
   }
 
-  const label = (step: Step) => `Open ${pageName(PAGE_LABELS[step.page], profile)}`
+  const label = (step: Step) => `Open ${pageName(PAGE_LABELS[step.page])}`
   const step = data?.step
 
   return (
@@ -103,7 +102,7 @@ export default function NextStep({ refreshKey, owner, onOpen, onCheck, onHacked,
       {step && (
         <div className="mt-2">
           <p className="break-words text-xl font-semibold text-ink">{step.title}</p>
-          <p className="mt-1 max-w-2xl break-words text-sm leading-6 text-ink">{named(step.detail)}</p>
+          <p className="mt-1 max-w-2xl break-words text-sm leading-6 text-ink">{step.detail}</p>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-quiet">{WHY_FIRST[step.level]}</p>
           <div className="mt-4 flex flex-wrap gap-3">
             {step.kind === 'new_sign_in' ? (

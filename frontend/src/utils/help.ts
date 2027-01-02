@@ -42,7 +42,7 @@ export const HELP_GROUPS: { title: string; pages: string[] }[] = [
   { title: 'The start', pages: ['start', 'overview', 'hacked'] },
   { title: 'Devices and accounts', pages: ['computers', 'phones', 'network', 'online-accounts', 'things-you-own'] },
   { title: 'Your plan', pages: ['checklist', 'risks-and-tasks', 'guides', 'domain-check'] },
-  { title: 'Staying up to date', pages: ['reminders', 'reports', 'audit-log'] },
+  { title: 'Keeping track', pages: ['reminders', 'reports', 'audit-log'] },
   { title: 'Your Security Hub', pages: ['people', 'signing-in', 'backups'] },
 ]
 

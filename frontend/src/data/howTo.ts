@@ -308,7 +308,7 @@ export const HOW_TO: Record<string, HowTo> = {
       { on: 'Windows', text: 'Start › Settings › Windows Update. Check for updates, and restart when it asks.' },
       { on: 'Mac', text: 'System Settings › General › Software Update. Turn on all the automatic updates.' },
       { on: 'Phones', text: 'Turn on automatic updates in the Software Update settings.' },
-      { text: 'Add each computer on the Devices page here, and its daily check will tell you about updates.' },
+      { text: 'Add each computer on the Device checks page here, and its daily check will tell you about updates.' },
     ],
     links: [LINKS.windowsUpdate, LINKS.macUpdate, LINKS.iphoneUpdate, LINKS.androidUpdate],
   },
@@ -324,7 +324,7 @@ export const HOW_TO: Record<string, HowTo> = {
   'DV-03': {
     steps: [
       { on: 'Windows', text: 'Open Windows Security. Virus & threat protection should say no action is needed.' },
-      { on: 'Mac', text: 'macOS has its own malware protection. Keep it working by keeping the Mac up to date.' },
+      { on: 'Mac', text: 'macOS has its own malware protection. Keep it working by installing updates.' },
       { text: 'If you pay for another product, check its console: every computer should be listed and reporting.' },
       { text: 'Remove expired trials. They can turn the built-in protection off.' },
     ],
@@ -335,7 +335,7 @@ export const HOW_TO: Record<string, HowTo> = {
   },
   'DV-04': {
     steps: [
-      { text: 'List each computer and phone with its system version. The Devices page here shows it for paired computers.' },
+      { text: 'List each computer and phone with its system version. The Device checks page here shows it for the computers you added.' },
       { on: 'Windows', text: 'Support for Windows 10 ended in October 2025. Move to Windows 11, or replace the computer.' },
       { on: 'Mac, iPhone and iPad', text: 'If Software Update no longer offers the current version, check whether Apple still releases updates for the version it has.' },
       { text: 'Until it’s replaced, keep an old device off email, banking and customer data.' },
@@ -365,7 +365,7 @@ export const HOW_TO: Record<string, HowTo> = {
       { text: 'Pick one important file and one whole system, such as the accounts.' },
       { text: 'Restore them somewhere separate, never over the live copy.' },
       { text: 'Open them and check that they’re complete and recent.' },
-      { text: 'Write down the date, what you restored and how long it took. That’s your evidence.' },
+      { text: 'Write down the date, what you restored and how long it took. That’s your proof.' },
     ],
     links: [LINKS.timeMachineRestore, LINKS.ransomware],
   },
@@ -461,7 +461,7 @@ export const HOW_TO: Record<string, HowTo> = {
       { text: 'Go through a year of card and bank statements for subscriptions. That finds most of them.' },
       { text: 'For each, write down what data it holds, who owns it here, and how you’d leave.' },
       { text: 'Mark the ones you couldn’t work a day without.' },
-      { text: 'You can keep the list in Asset Inventory here.' },
+      { text: 'You can keep the list under Things you own here.' },
     ],
     links: [LINKS.supplyChain, LINKS.smallBusiness],
   },

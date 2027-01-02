@@ -1,3 +1,4 @@
+import { pageName } from '../utils/menuWords'
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 
@@ -12,7 +13,7 @@ import {
   type WallState,
 } from '../utils/fortress'
 import { type ScoreBand } from '../utils/score'
-import { pageName, useWorkspace } from '../workspace'
+import { useWorkspace } from '../workspace'
 
 // The drawing is 800 × 440 units and scales to the card. It's a raised view,
 // like a diorama: a ring of wall round a courtyard with the keep in the
@@ -768,7 +769,6 @@ function Part({
   interactive: boolean
   children: ReactNode
 }) {
-  const { profile } = useWorkspace()
   if (!interactive || !onNavigate) return <g>{children}</g>
 
   function handleKey(event: KeyboardEvent<SVGGElement>) {
@@ -782,7 +782,7 @@ function Part({
     <g
       role="button"
       tabIndex={0}
-      aria-label={`${label}. Open ${pageName(page, profile)}.`}
+      aria-label={`${label}. Open ${pageName(page)}.`}
       className={`fortress-part${active ? ' fortress-part-active' : ''}`}
       onMouseEnter={() => onActivate(id)}
       onMouseLeave={() => onActivate(null)}
@@ -928,7 +928,7 @@ const LEGEND: { label: string; swatch: ReactNode }[] = [
   },
   { label: 'Not in place (gap)', swatch: <path d="M2 15 L2 9 L6 12 L10 8 L14 11 L14 15 Z" fill={STONE} opacity={0.85} /> },
   {
-    label: 'Not assessed',
+    label: 'Not answered',
     swatch: <rect x={2.5} y={4.5} width={11} height={10} fill="none" stroke="#7c8ba1" strokeDasharray="3 2" />,
   },
   { label: 'Device check passing / failing', swatch: <><circle cx={5} cy={8} r={4} fill={LAMP} /><circle cx={13} cy={8} r={4} fill="#1e293b" stroke="#64748b" /></> },
@@ -937,18 +937,17 @@ const LEGEND: { label: string; swatch: ReactNode }[] = [
     swatch: <><circle cx={5} cy={8} r={3.2} fill="#0f172a" stroke={LAMP} strokeWidth={1.8} /><circle cx={13} cy={8} r={3.2} fill="#0f172a" stroke="#64748b" strokeWidth={1.8} /></>,
   },
   { label: 'Open risk', swatch: <path d="M2 15 L9 2 L16 15 Z" fill="#fb923c" /> },
-  { label: 'Overdue action', swatch: <path d="M9 1 q 4 4 0 7 q -4 4 0 7" stroke="#16a34a" strokeWidth={2} fill="none" /> },
+  { label: 'Overdue task', swatch: <path d="M9 1 q 4 4 0 7 q -4 4 0 7" stroke="#16a34a" strokeWidth={2} fill="none" /> },
   { label: 'Moat: fuller as the score rises', swatch: <ellipse cx={9} cy={9} rx={8} ry={4} fill={WATER} /> },
 ]
 
 function Legend() {
-  const { say } = useWorkspace()
   return (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-quiet" aria-label="What the fortress shows">
       {LEGEND.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5">
           <svg width={18} height={16} viewBox="0 0 18 16" aria-hidden="true">{item.swatch}</svg>
-          {item.label === 'Not assessed' ? say('Not assessed', 'Not answered') : item.label}
+          {item.label === 'Not answered' ? 'Not answered' : item.label}
         </li>
       ))}
     </ul>
@@ -971,12 +970,12 @@ export default function Fortress({
   viewer: string
   headerAction?: ReactNode
 }) {
-  const { name, say } = useWorkspace()
+  const { name } = useWorkspace()
   const headingId = useId()
   const summaryId = useId()
   const emptyId = useId().replace(/:/g, '')
   const [active, setActive] = useState<PartId | null>(null)
-  const fortress = useMemo(() => (score ? buildFortress(score, say) : null), [score, say])
+  const fortress = useMemo(() => (score ? buildFortress(score) : null), [score])
 
   const storageKey = STORAGE_PREFIX + viewer.toLowerCase()
   // Decided once, when the fortress first appears: did the score rise since last time?
@@ -995,7 +994,7 @@ export default function Fortress({
         <div>
           <h2 id={headingId} className="font-semibold text-ink">{title}</h2>
           <p className="mt-0.5 text-xs text-quiet">
-            Drawn from your security score: what's recorded, not a guarantee.
+            Drawn from your security score. It’s a picture of what you wrote down, not a promise.
           </p>
         </div>
         {headerAction}
@@ -1049,7 +1048,7 @@ export default function Fortress({
             </svg>
           </div>
           <p className="mt-4 text-sm leading-6 text-body">
-            An empty hill, for now. Each {say('control you assess', 'question you answer')} becomes a section of wall, and the
+            An empty hill, for now. Each question you answer becomes a section of wall, and the
             fortress grows as your score does.
           </p>
           <button

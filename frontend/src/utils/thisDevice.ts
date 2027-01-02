@@ -17,5 +17,5 @@ export const CALLED: Record<Exclude<ThisDevice, null>, string> = {
   iphone: 'iPhone', ipad: 'iPad', android: 'Android phone or tablet', mac: 'Mac', windows: 'PC',
 }
 
-/** What the Devices page should start with, when someone comes from a button that names it. */
+/** What the Device checks page should start with, when someone comes from a button that names it. */
 export type DeviceStart = 'this-phone' | 'phone' | 'computer'

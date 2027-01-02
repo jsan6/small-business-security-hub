@@ -56,17 +56,17 @@ describe('No dead ends', { concurrency: 4 }, () => {
     assert.doesNotMatch(await page.text(), /Getting started/)
   }))
 
-  test('an empty inventory offers to add the first device', () => on('Asset Inventory', (site) => {
+  test('an empty inventory offers to add the first device', () => on('Things you own', (site) => {
     site.answers['/assets'] = { ...site.answers['/assets'], items: [], total: 0 }
   }, async (_site, page) => {
-    await page.shows('Nothing here yet.')
+    await page.shows('Nothing here yet')
     await page.click('Add your first device')
-    await page.shows('Register New Asset')
+    await page.shows('Add something you own')
   }))
 
-  test('a search that finds nothing says so, and doesn’t say the list is empty', () => on('Asset Inventory', () => {}, async (_site, page) => {
-    await page.until('the search box', () => page.run('Boolean(document.querySelector("[placeholder=\\"Search assets...\\"]"))'))
-    await page.run(`{ const box = document.querySelector('[placeholder="Search assets..."]')
+  test('a search that finds nothing says so, and doesn’t say the list is empty', () => on('Things you own', () => {}, async (_site, page) => {
+    await page.until('the search box', () => page.run('Boolean(document.querySelector("[placeholder=\\"Search your list…\\"]"))'))
+    await page.run(`{ const box = document.querySelector('[placeholder="Search your list…"]')
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'zzzz')
       box.dispatchEvent(new Event('input', { bubbles: true })) }`)
     await page.shows('Nothing matches your search or filters.')
@@ -86,7 +86,7 @@ describe('No dead ends', { concurrency: 4 }, () => {
     await page.until('the offer to undo to go', async () => !(await page.text()).includes('Undo'))
   }))
 
-  test('clearing an answer says that the notes go too', () => on('Security Assessments', (site) => {
+  test('clearing an answer says that the notes go too', () => on('Checklist', (site) => {
     const [control] = CATALOGS[site.answers['/workspace'].profile as keyof typeof CATALOGS].controls
     site.answers['/assessments'] = [{ id: 1, control_key: control.key, title: control.title, status: 'in_place',
       evidence_status: 'customer_reported', notes: 'Kept in the safe', assessed_at: '2026-12-29T12:00:00Z' }]
@@ -94,8 +94,8 @@ describe('No dead ends', { concurrency: 4 }, () => {
     await page.shows('In place')
     await page.run('window.confirm = (question) => { window.question = question; return false }')
     await page.click('Update')
-    await page.click('Clear assessment')
-    assert.match(await page.run('window.question'), /removes your answer, evidence status and notes, and can't be undone/)
+    await page.click('Clear answer')
+    assert.match(await page.run('window.question'), /Your notes go too\. This can’t be undone/)
     assert.equal(site.asked.includes('/assessments/1'), false)
   }))
 

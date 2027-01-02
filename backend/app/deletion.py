@@ -39,7 +39,7 @@ from .security import LoginLimiter, cookie_settings, verify_password
 
 # The names the app shows when a workspace hasn't been given one
 # (frontend/src/workspace.ts, wording.defaultName).
-DEFAULT_NAMES = {"personal": "Personal", "business": "My Organization"}
+DEFAULT_NAMES = {"personal": "Personal", "business": "My business"}
 
 # Never included in a download: they'd let someone sign in or pose as a device.
 SECRET_COLUMNS = {"password_hash", "token_hash", "code_hash", "unsubscribe_hashes", "two_step_secret", "browser_hash"}
@@ -51,15 +51,15 @@ confirm_limiter = LoginLimiter(max_per_email=5, max_per_client=20)
 
 # What the owner is shown before deleting: (key, label, model).
 COUNTED = (
-    ("assets", "Assets", models.Asset),
+    ("assets", "Things you own", models.Asset),
     ("computers", "Computers with the checker", models.Device),
     ("phones", "Phones and tablets", models.MobileDevice),
     ("domains", "Domains", models.Domain),
-    ("online_accounts", "Accounts on the Accounts page", models.OnlineAccount),
+    ("online_accounts", "Accounts on the Online accounts page", models.OnlineAccount),
     ("network_devices", "Devices on the Network page", models.NetworkDevice),
     ("assessments", "Checklist answers", models.ControlAssessment),
     ("risks", "Risks", models.Risk),
-    ("tasks", "Remediation tasks", models.RemediationAction),
+    ("tasks", "Tasks", models.RemediationAction),
     ("audit_events", "Audit log entries", models.AuditEvent),
     ("sign_ins", "Sign-in records", models.LoginEvent),
 )

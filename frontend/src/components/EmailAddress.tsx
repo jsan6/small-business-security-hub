@@ -80,7 +80,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
   const [password, setPassword] = useState('')
   const [twoStepCode, setTwoStepCode] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
-  const loading = useLoading('Unable to load your email address.')
+  const loading = useLoading('We couldn’t load your email address.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -122,7 +122,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
   }
 
   function send() {
-    void run(sendEmailCode, 'A new code is on its way. The one before it no longer works.', 'Unable to send a code.')
+    void run(sendEmailCode, 'A new code is on its way. The one before it no longer works.', 'We couldn’t send a code.')
   }
 
   function closeForm() {
@@ -141,7 +141,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
     }
     const asked = await run(
       () => askToChangeEmail(newEmail.trim(), password, user.two_step_enabled_at ? twoStepCode.trim() : undefined),
-      '', 'Unable to change your email address.')
+      '', 'We couldn’t change your email address.')
     if (asked) {
       setNewEmail('')
       closeForm()
@@ -152,7 +152,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
     const changed = await run(
       () => finishChangingEmail(code),
       'Your email address is changed. Sign in with the new one from now on. You’ve been signed out everywhere else.',
-      'Unable to check that code.')
+      'We couldn’t check that code.')
     if (changed) heading.current?.focus()
   }
 
@@ -213,7 +213,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
               caught={state.delivery === 'caught'}
               label="Confirm"
               busy={busy}
-              onCode={(code) => void run(() => confirmEmail(code), 'Your email address is confirmed.', 'Unable to check that code.')}
+              onCode={(code) => void run(() => confirmEmail(code), 'Your email address is confirmed.', 'We couldn’t check that code.')}
             >
               <button type="button" className={secondary} disabled={busy} onClick={send}>Send a new code</button>
             </EmailedCode>
@@ -238,7 +238,7 @@ export default function EmailAddress({ user, onUserChange }: { user: User; onUse
               type="button"
               className={secondary}
               disabled={busy}
-              onClick={() => void run(stopChangingEmail, 'Stopped. Your address is still the same.', 'Unable to stop the change.')}
+              onClick={() => void run(stopChangingEmail, 'Stopped. Your address is still the same.', 'We couldn’t stop the change.')}
             >
               Keep my address
             </button>

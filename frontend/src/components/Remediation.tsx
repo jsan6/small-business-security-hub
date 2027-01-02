@@ -7,9 +7,6 @@ import {
 
 import {
   AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
-  ListTodo,
   Pencil,
   Plus,
   RefreshCw,
@@ -43,7 +40,9 @@ import { latestForProfile } from '../utils/assessments'
 import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
 import LoadError from './LoadError'
-import { LoadingState } from './States'
+import PageHeader from './PageHeader'
+import Stats from './Stats'
+import { EmptyState, LoadingState } from './States'
 import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
@@ -128,48 +127,6 @@ function controlTitle(key: string, latest: Map<string, Assessment>) {
 // -----------------------------------------
 // Small components
 // -----------------------------------------
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  description,
-  tone = 'default',
-}: {
-  label: string
-  value: number
-  icon: typeof ShieldAlert
-  description: string
-  tone?: 'default' | 'alert'
-}) {
-  const alert = tone === 'alert' && value > 0
-
-  return (
-    <div
-      className={`rounded-xl border bg-card p-5 ${
-        alert ? 'border-bad-line' : 'border-line'
-      }`}
-    >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-quiet">{label}</p>
-          <p
-            className={`mt-3 text-3xl font-semibold tracking-tight ${
-              alert ? 'text-bad' : 'text-ink'
-            }`}
-          >
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-quiet">{description}</p>
-        </div>
-
-        <div className="rounded-lg bg-raised p-3">
-          <Icon size={20} className={alert ? 'text-bad' : 'text-body'} />
-        </div>
-      </div>
-    </div>
-  )
-}
 
 function PriorityBadge({ priority }: { priority: RemediationPriority }) {
   return (
@@ -271,8 +228,8 @@ function EditButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      title="Edit action"
-      aria-label="Edit action"
+      title="Edit task"
+      aria-label="Edit task"
       className="rounded-lg border border-line p-2 text-quiet hover:border-accent-line hover:text-link"
     >
       <Pencil size={15} />
@@ -358,7 +315,6 @@ function ActionModal({
   onSave: (form: FormState) => void
   onDelete: (action: RemediationAction) => void
 }) {
-  const { say } = useWorkspace()
   const [form, setForm] = useState<FormState>(() =>
     editing.mode === 'edit' ? formFromAction(editing.action) : editing.initial,
   )
@@ -384,10 +340,10 @@ function ActionModal({
         <div className="flex items-center justify-between border-b border-line p-6">
           <div>
             <h2 className="text-xl font-semibold text-ink">
-              {editing.mode === 'edit' ? say('Edit Remediation Action', 'Edit this task') : say('New Remediation Action', 'New task')}
+              {editing.mode === 'edit' ? 'Edit this task' : 'New task'}
             </h2>
             <p className="mt-1 text-sm text-quiet">
-              A concrete step, who owns it, and when it should be done.
+              One clear step, who does it, and by when.
             </p>
           </div>
 
@@ -403,7 +359,7 @@ function ActionModal({
         <form onSubmit={handleSubmit} className="space-y-5 p-6">
           <div>
             <label htmlFor="action-action" className="mb-2 block text-sm font-medium text-body">
-              Action
+              Task
             </label>
             <input
               id="action-action"
@@ -411,7 +367,7 @@ function ActionModal({
               maxLength={200}
               value={form.title}
               onChange={(event) => update('title', event.target.value)}
-              placeholder="Example: Turn on MFA for all Microsoft 365 accounts"
+              placeholder="Example: Turn on two-step sign-in for work email"
               className={inputClass}
             />
           </div>
@@ -425,7 +381,7 @@ function ActionModal({
               rows={3}
               value={form.description}
               onChange={(event) => update('description', event.target.value)}
-              placeholder="Steps, scope, or what done looks like."
+              placeholder="The steps, or how you’ll know that it’s done."
               className={`${inputClass} resize-y`}
             />
           </div>
@@ -433,14 +389,14 @@ function ActionModal({
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label htmlFor="action-owner" className="mb-2 block text-sm font-medium text-body">
-                Owner
+                Who does it?
               </label>
               <input
                 id="action-owner"
                 maxLength={160}
                 value={form.owner}
                 onChange={(event) => update('owner', event.target.value)}
-                placeholder="Person or provider responsible"
+                placeholder="Who does it?"
                 className={inputClass}
               />
             </div>
@@ -532,7 +488,7 @@ function ActionModal({
 
             <div>
               <label htmlFor="action-linked-control" className="mb-2 block text-sm font-medium text-body">
-                {say('Linked control', 'Linked checklist item')}
+                Linked checklist item
               </label>
               <select
                 id="action-linked-control"
@@ -560,7 +516,7 @@ function ActionModal({
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-quiet transition hover:bg-bad-soft hover:text-bad disabled:opacity-50"
                 >
                   <Trash2 size={15} />
-                  Delete action
+                  Delete task
                 </button>
               )}
             </div>
@@ -579,7 +535,7 @@ function ActionModal({
                 disabled={saving}
                 className="btn btn-main"
               >
-                {saving ? 'Saving...' : 'Save Action'}
+                {saving ? 'Saving…' : 'Save task'}
               </button>
             </div>
           </div>
@@ -609,7 +565,7 @@ export default function Remediation() {
   const [actions, setActions] = useState<RemediationAction[]>([])
   const [risks, setRisks] = useState<Risk[]>([])
   const [assessments, setAssessments] = useState<Assessment[]>([])
-  const loading = useLoading('Unable to load remediation actions.')
+  const loading = useLoading('We couldn’t load your tasks.')
   const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -633,7 +589,7 @@ export default function Remediation() {
       })
       .catch((err) => {
         if (ignore) return
-        console.error('Unable to load remediation data:', err)
+        console.error('We couldn’t load your tasks:', err)
         failed(err)
       })
 
@@ -679,7 +635,7 @@ export default function Remediation() {
     }
   }, [actions, today])
 
-  // Open risks and failing controls with no remediation action yet.
+  // Open risks and failing controls with no the task yet.
   const suggestions = useMemo<Suggestion[]>(() => {
     const linkedRisks = new Set(
       actions.map((action) => action.risk_id).filter((id) => id !== null),
@@ -704,12 +660,12 @@ export default function Remediation() {
           kind: 'risk',
           label: `${priority[0].toUpperCase()}${priority.slice(1)} risk`,
           title: risk.title,
-          detail: plan ? `Proposed: ${plan}` : say('No remediation planned yet', 'No fix planned yet'),
+          detail: plan ? `Proposed: ${plan}` : 'No fix planned yet',
           initial: {
             ...emptyForm,
             title: plan
               ? plan.split('\n')[0].slice(0, 200)
-              : `Address risk: ${risk.title}`.slice(0, 200),
+              : `Deal with the risk: ${risk.title}`.slice(0, 200),
             description: plan ?? '',
             priority,
             risk_id: String(risk.id),
@@ -735,8 +691,8 @@ export default function Remediation() {
           id: `control-${key}`,
           kind: 'control',
           label: missing ? 'Not in place' : 'Needs improvement',
-          title: `${key}: ${title}`,
-          detail: assessment.notes?.trim() || say('Control assessment flagged a gap', 'From your checklist'),
+          title: say(`${key}: ${title}`, title),
+          detail: assessment.notes?.trim() || 'From your checklist',
           initial: {
             ...emptyForm,
             title: `${missing ? 'Put in place' : 'Improve'}: ${title}`.slice(0, 200),
@@ -807,8 +763,8 @@ export default function Remediation() {
 
       setEditing(null)
     } catch (err) {
-      console.error('Unable to save remediation action:', err)
-      setError(requestErrorMessage(err, 'Unable to save the action. Check the information and try again.'))
+      console.error('We couldn’t save the task:', err)
+      setError(requestErrorMessage(err, 'We couldn’t save the task. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -825,8 +781,8 @@ export default function Remediation() {
         current.map((item) => (item.id === saved.id ? saved : item)),
       )
     } catch (err) {
-      console.error('Unable to update remediation action:', err)
-      setError(requestErrorMessage(err, 'Unable to update the action status.'))
+      console.error('We couldn’t update the task:', err)
+      setError(requestErrorMessage(err, 'We couldn’t change its status.'))
     }
   }
 
@@ -840,8 +796,8 @@ export default function Remediation() {
       setActions((current) => current.filter((item) => item.id !== action.id))
       setEditing(null)
     } catch (err) {
-      console.error('Unable to delete remediation action:', err)
-      setError(requestErrorMessage(err, 'Unable to delete the action.'))
+      console.error('We couldn’t delete the task:', err)
+      setError(requestErrorMessage(err, 'We couldn’t delete the task.'))
     } finally {
       setSaving(false)
     }
@@ -855,27 +811,17 @@ export default function Remediation() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">
-            {say('Remediation', 'To do')}
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            {say('Turn risks and control gaps into concrete actions with an owner and a due date, and track them to done.', 'Everything you’ve decided to do, who’s doing it and by when.')}
-          </p>
-        </div>
-
-        {loading.ready && (
+      <PageHeader title="To do" actions={loading.ready && (
           <button
             onClick={() => setEditing({ mode: 'new', initial: emptyForm })}
             className="btn btn-main"
           >
             <Plus size={17} />
-            {say('New Action', 'New task')}
+            New task
           </button>
-        )}
-      </div>
+        )}>
+        Everything you’ve decided to do, who’s doing it and by when.
+      </PageHeader>
 
       {/* Error message */}
       {error && !editing && (
@@ -888,43 +834,18 @@ export default function Remediation() {
       <LoadError loading={loading} />
 
       {!loading.ready && !loading.error && (
-        <LoadingState>{say('Loading remediation actions…', 'Loading your tasks…')}</LoadingState>
+        <LoadingState>Loading your tasks…</LoadingState>
       )}
 
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
       {loading.ready && (
       <>
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Open Actions"
-          value={summary.open}
-          icon={ListTodo}
-          description="To do, in progress, or blocked"
-        />
-
-        <SummaryCard
-          label="Overdue"
-          value={summary.overdue}
-          icon={AlertTriangle}
-          description="Past their due date"
-          tone="alert"
-        />
-
-        <SummaryCard
-          label="Due This Week"
-          value={summary.dueSoon}
-          icon={CalendarClock}
-          description="Due in the next 7 days"
-        />
-
-        <SummaryCard
-          label="Completed"
-          value={summary.done}
-          icon={CheckCircle2}
-          description="Marked done"
-        />
-      </div>
+      <Stats items={[
+  { label: 'Open tasks', value: summary.open, detail: 'To do, in progress, or blocked' },
+  { label: 'Overdue', value: summary.overdue, detail: 'Past their due date', alert: true },
+  { label: 'Due this week', value: summary.dueSoon, detail: 'Due in the next 7 days' },
+  { label: 'Completed', value: summary.done, detail: 'Marked done' },
+]} />
 
       {/* Suggestions */}
       {suggestions.length > 0 && (
@@ -935,7 +856,7 @@ export default function Remediation() {
               <p className="mt-1 text-sm text-quiet">
                 {suggestions.length} open{' '}
                 {suggestions.length === 1 ? 'item has' : 'items have'} no{' '}
-                {say('remediation action yet.', 'plan yet.')}
+                plan yet.
               </p>
             </div>
           </div>
@@ -971,7 +892,7 @@ export default function Remediation() {
                   className="btn btn-quiet shrink-0"
                 >
                   <Plus size={15} />
-                  Create action
+                  Make a task
                 </button>
               </li>
             ))}
@@ -980,7 +901,7 @@ export default function Remediation() {
           {suggestions.length > SUGGESTIONS_SHOWN && (
             <button
               onClick={() => setShowAllSuggestions((current) => !current)}
-              className="w-full border-t border-line px-5 py-3 text-left text-sm font-medium text-link hover:text-link"
+              className="w-full border-t border-line px-5 py-3 text-left text-sm font-medium text-link hover:underline"
             >
               {showAllSuggestions
                 ? 'Show fewer'
@@ -995,9 +916,9 @@ export default function Remediation() {
 
         <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-semibold text-ink">Actions</h2>
+            <h2 className="font-semibold text-ink">Your tasks</h2>
             <p className="mt-1 text-sm text-quiet">
-              {visibleActions.length} of {actions.length} actions displayed
+              {visibleActions.length} of {actions.length} tasks shown
             </p>
           </div>
 
@@ -1010,8 +931,8 @@ export default function Remediation() {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search actions or owners..."
-                aria-label="Search actions or owners"
+                placeholder="Search tasks or people…"
+                aria-label="Search tasks or people"
                 className="w-full rounded-lg border border-line bg-sunken py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line sm:w-64"
               />
             </div>
@@ -1022,11 +943,11 @@ export default function Remediation() {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="open">Open</option>
               <option value="overdue">Overdue</option>
-              <option value="all">All actions</option>
+              <option value="all">All tasks</option>
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
@@ -1037,8 +958,8 @@ export default function Remediation() {
             <button
               onClick={loading.reload}
               disabled={loading.busy}
-              title="Refresh actions"
-              className="btn btn-quiet btn-small"
+              title="Refresh tasks"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw size={17} className={loading.busy ? 'animate-spin' : ''} />
             </button>
@@ -1046,21 +967,15 @@ export default function Remediation() {
         </div>
 
         {visibleActions.length === 0 ? (
-          <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="rounded-full bg-raised p-4">
-              <Wrench size={25} className="text-quiet" />
-            </div>
-
-            <h3 className="mt-4 font-semibold text-ink">
-              {actions.length === 0 ? say('No remediation actions yet', 'No tasks yet') : 'No actions match'}
-            </h3>
-
-            <p className="mt-2 max-w-sm text-sm text-quiet">
-              {actions.length === 0
-                ? say('Create an action', 'Add a task') + ', or start from an item under "Needs a plan".'
-                : 'Adjust your search or status filter.'}
-            </p>
-          </div>
+          actions.length === 0 ? (
+            <EmptyState
+              icon={Wrench}
+              title="No tasks yet"
+              action={<button type="button" onClick={() => setEditing({ mode: 'new', initial: emptyForm })} className="btn btn-quiet">Add the first task</button>}
+            >
+              A small, clear job with a date gets done. Write your own{suggestions.length > 0 && ', or start from something under “Needs a plan”'}.
+            </EmptyState>
+          ) : <p className="px-5 py-10 text-center text-sm text-quiet">Nothing matches your search or filter.</p>
         ) : (
           <>
           {/* Phone layout */}
@@ -1086,7 +1001,7 @@ export default function Remediation() {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                     <span className="text-body">
                       {action.owner || (
-                        <span className="text-warn">Unassigned</span>
+                        <span className="text-warn">Nobody yet</span>
                       )}
                     </span>
                     <DueDate action={action} today={today} />
@@ -1110,8 +1025,8 @@ export default function Remediation() {
             <table className="w-full min-w-[860px] text-left">
               <thead className="bg-sunken text-xs uppercase tracking-wider text-quiet">
                 <tr>
-                  <th className="px-5 py-4 font-medium">Action</th>
-                  <th className="px-5 py-4 font-medium">Owner</th>
+                  <th className="px-5 py-4 font-medium">Task</th>
+                  <th className="px-5 py-4 font-medium">Who</th>
                   <th className="px-5 py-4 font-medium">Due</th>
                   <th className="px-5 py-4 font-medium">Priority</th>
                   <th className="px-5 py-4 font-medium">Status</th>
@@ -1156,7 +1071,7 @@ export default function Remediation() {
 
                       <td className="px-5 py-4 text-sm text-body">
                         {action.owner || (
-                          <span className="text-warn">Unassigned</span>
+                          <span className="text-warn">Nobody yet</span>
                         )}
                       </td>
 

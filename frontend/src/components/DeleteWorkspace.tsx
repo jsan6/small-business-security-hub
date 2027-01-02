@@ -86,7 +86,7 @@ function DeleteForm({ summary, me, twoStep }: { summary: DeletionSummary; me: st
       }
       endSession(`"${summary.confirm_name}" and everything in it has been deleted.`)
     } catch (err) {
-      setError(apiErrorMessage(err, 'The workspace could not be deleted.'))
+      setError(apiErrorMessage(err, 'The workspace couldn’t be deleted.'))
       setBusy(false)
     }
   }
@@ -191,7 +191,7 @@ function OwnerSection({ me, twoStep }: { me: string; twoStep: boolean }) {
       setError('')
       setSummary(await getDeletionSummary())
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to load what would be deleted.'))
+      setError(apiErrorMessage(err, 'We couldn’t load what would be deleted.'))
     } finally {
       setLoading(false)
     }
@@ -236,7 +236,7 @@ function MemberSection({ twoStep }: { twoStep: boolean }) {
       await leaveWorkspace(password, twoStep ? code.trim() : undefined)
       endSession('You’ve left the workspace, and your account has been deleted.')
     } catch (err) {
-      setError(apiErrorMessage(err, 'You could not leave the workspace.'))
+      setError(apiErrorMessage(err, 'You couldn’t leave the workspace.'))
       setBusy(false)
     }
   }

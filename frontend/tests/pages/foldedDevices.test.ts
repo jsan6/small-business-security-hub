@@ -36,7 +36,7 @@ async function onDevices(change: { computer?: (one: Any) => void; phone?: (one: 
     if (width) await page.phone(width)
     await page.open(site.url)
     if (width) await page.click('Open menu')
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.until('the devices', async () => (await names(page)).length === 4)
     await check(page, site)
   } finally {

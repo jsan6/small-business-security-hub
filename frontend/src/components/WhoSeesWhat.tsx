@@ -25,10 +25,10 @@ export default function WhoSeesWhat({ user }: { user: Pick<User, 'role' | 'serve
   const roles: [Role, string][] = [['owner', 'Owner'], ['member', 'Member'], ...(helpers ? [['helper', 'Family helper'] as [Role, string]] : [])]
   const names: Record<Row, string> = {
     score: 'The security score',
-    things: say('Asset Inventory', 'Things you own'),
-    answers: say('Security Assessments', 'Checklist'),
-    risks: say('Risk Register', 'Risks'),
-    todos: say('Remediation', 'To do'),
+    things: 'Things you own',
+    answers: 'Checklist',
+    risks: 'Risks',
+    todos: 'To do',
     computers: say('Computers and domains', 'Computers, and any domains'),
     phones: 'Phones and tablets',
     accounts: 'Online accounts',

@@ -5,7 +5,7 @@ import { NETWORK_WORDS, scanProblem } from '../../data/networkWords'
 import { ago } from '../../utils/dates'
 import { useWorkspace } from '../../workspace'
 import { TurnOnSteps } from './Start'
-import { card, heading, plural, primaryButton, secondaryButton, selectClass } from './ui'
+import { card, heading, plural, secondaryButton, selectClass } from './ui'
 import { useNow, useWait } from './useWait'
 
 const CHECKS_IN_EVERY_S = 120
@@ -204,7 +204,7 @@ export default function ScanStatus({ page, receivedAt, onScan, onChooseMac, busy
         </div>
         {canScan && (
           <div className="shrink-0 sm:text-right">
-            <button type="button" onClick={() => onScan(false)} disabled={busy || wait > 0} className={primaryButton}>
+            <button type="button" onClick={() => onScan(false)} disabled={busy || wait > 0} className={secondaryButton}>
               Scan now
             </button>
             {wait > 0 && (

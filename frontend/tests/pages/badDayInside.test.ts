@@ -43,7 +43,7 @@ test('it’s at the bottom of the menu, and at the top of the Overview on a phon
   await page.click(NAME, 'aside')
   await page.shows('You’re not in trouble. Let’s go step by step.')
   await page.click('Overview', 'aside')
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   const there = () => page.run<boolean>(`[...document.querySelectorAll('main button')].some((b) => b.innerText.trim() === ${JSON.stringify(NAME)} && b.offsetHeight >= 44)`)
   assert.equal(await there(), false)
   await page.phone(390)
@@ -61,7 +61,7 @@ test('it stays in sight, however long the page or short the window', () => withA
     const { x, y, width, height } = button.getBoundingClientRect()
     return document.documentElement.scrollHeight > innerHeight + 600 && button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
   })()`)
-  await page.shows('Security Overview')
+  await page.shows('Overview')
   for (const [width, height] of [[1400, 1000], [1280, 620]]) {
     await page.window(width, height)
     await page.until(`the button in a ${width} by ${height} window`, inSight)

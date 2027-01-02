@@ -24,11 +24,11 @@ export async function svgToPng(svg: SVGSVGElement, width: number, height: number
     canvas.width = width
     canvas.height = height
     const context = canvas.getContext('2d')
-    if (!context) throw new Error('This browser cannot draw images.')
+    if (!context) throw new Error('This browser can’t draw images.')
     context.drawImage(image, 0, 0, width, height)
 
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not make the image.'))), 'image/png'),
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Couldn’t make the image.'))), 'image/png'),
     )
   } finally {
     URL.revokeObjectURL(url)

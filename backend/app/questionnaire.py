@@ -111,16 +111,16 @@ def _assessments(db: Session) -> dict[str, models.ControlAssessment]:
 
 def _told(row: models.ControlAssessment | None, claim: str, now: datetime) -> dict:
     if row is None or row.status == "not_assessed":
-        return {"basis": "unknown", "gap": True, "answer": "We haven’t assessed this yet."}
+        return {"basis": "unknown", "gap": True, "answer": "We haven’t looked at this yet."}
     if row.status == "not_applicable":
-        return {"basis": "told", "gap": False, "answer": f"Doesn’t apply to us, by our own assessment of {row.assessed_at:%B} {row.assessed_at.day}, {row.assessed_at.year}."}
+        return {"basis": "told", "gap": False, "answer": f"Doesn’t apply to us, by our own check on {row.assessed_at:%B} {row.assessed_at.day}, {row.assessed_at.year}."}
     start = {"in_place": "Yes", "needs_improvement": "Partly", "not_in_place": "Not yet"}[row.status]
     middle = {"in_place": claim, "needs_improvement": f"“{claim}” is true in part, and needs work", "not_in_place": f"we can’t say that {claim}"}[row.status]
     old = ages.older_than(row.assessed_at, TOLD_DAYS, now)
     day = f"{row.assessed_at:%B} {row.assessed_at.day}, {row.assessed_at.year}"
     return {
         "basis": "told", "gap": row.status != "in_place" or old,
-        "answer": f"{start}: {middle}. This is our own assessment of {day}, not an outside audit." + (" It’s more than a year old." if old else ""),
+        "answer": f"{start}: {middle}. This is our own answer from {day}, not an outside audit." + (" It’s more than a year old." if old else ""),
     }
 
 

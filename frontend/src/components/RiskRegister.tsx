@@ -9,8 +9,6 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
-  Clock3,
   Pencil,
   Plus,
   RefreshCw,
@@ -32,8 +30,10 @@ import {
 import { useWorkspace } from '../workspace'
 import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
 import { FormError } from './auth/fields'
+import PageHeader from './PageHeader'
+import Stats from './Stats'
 import LoadError from './LoadError'
-import { LoadingState } from './States'
+import { EmptyState, LoadingState } from './States'
 import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
@@ -49,8 +49,8 @@ const emptyForm: RiskPayload = {
 }
 
 function formatStatus(status: Risk['status']) {
-  if (status === 'in_progress') return 'In Progress'
-  if (status === 'mitigated') return 'Mitigated'
+  if (status === 'in_progress') return 'In progress'
+  if (status === 'mitigated') return 'Dealt with'
   if (status === 'accepted') return 'Accepted'
   return 'Open'
 }
@@ -82,40 +82,10 @@ function StatusBadge({ status }: { status: Risk['status'] }) {
   )
 }
 
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  description,
-}: {
-  label: string
-  value: number
-  icon: typeof ShieldAlert
-  description: string
-}) {
-  return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-quiet">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-quiet">{description}</p>
-        </div>
-
-        <div className="rounded-lg bg-raised p-3">
-          <Icon size={20} className="text-body" />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function RiskRegister() {
   const { wording, say } = useWorkspace()
   const [risks, setRisks] = useState<Risk[]>([])
-  const loading = useLoading('Unable to load risks.')
+  const loading = useLoading('We couldn’t load risks.')
   const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
@@ -141,7 +111,7 @@ export default function RiskRegister() {
       })
       .catch((err) => {
         if (ignore) return
-        console.error('Unable to load risks:', err)
+        console.error('We couldn’t load risks:', err)
         failed(err)
       })
 
@@ -238,8 +208,8 @@ export default function RiskRegister() {
       setEditing(null)
       setShowForm(false)
     } catch (err) {
-      console.error('Unable to save risk:', err)
-      setFormError(requestErrorMessage(err, 'Unable to save the risk. Check the information and try again.'))
+      console.error('We couldn’t save risk:', err)
+      setFormError(requestErrorMessage(err, 'We couldn’t save the risk. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -260,15 +230,15 @@ export default function RiskRegister() {
         ),
       )
     } catch (err) {
-      console.error('Unable to update risk:', err)
-      setError(requestErrorMessage(err, 'Unable to update the risk status.'))
+      console.error('We couldn’t update risk:', err)
+      setError(requestErrorMessage(err, 'We couldn’t update the risk status.'))
     }
   }
 
   async function handleDelete(risk: Risk) {
     const confirmed = window.confirm(
       `Delete the risk "${risk.title}"? This can't be undone. ` +
-        say('Any remediation actions linked to it stay, without the link.', 'Any tasks linked to it stay, without the link.'),
+        'Tasks that belong to it stay.',
     )
     if (!confirmed) return
 
@@ -280,8 +250,8 @@ export default function RiskRegister() {
 
       setRisks((current) => current.filter((item) => item.id !== risk.id))
     } catch (err) {
-      console.error('Unable to delete risk:', err)
-      setError(requestErrorMessage(err, 'Unable to delete the risk.'))
+      console.error('We couldn’t delete risk:', err)
+      setError(requestErrorMessage(err, 'We couldn’t delete the risk.'))
     } finally {
       setDeletingId(null)
     }
@@ -291,27 +261,17 @@ export default function RiskRegister() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">
-            {say('Risk Register', 'Risks')}
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            {wording.risksIntro}
-          </p>
-        </div>
-
-        {loading.ready && (
+      <PageHeader title="Risks" actions={loading.ready && (
           <button
             onClick={openNew}
             className="btn btn-main"
           >
             <Plus size={17} />
-            Add Risk
+            Add a risk
           </button>
-        )}
-      </div>
+        )}>
+        {wording.risksIntro}
+      </PageHeader>
 
       {/* Error message */}
       {error && (
@@ -324,51 +284,27 @@ export default function RiskRegister() {
       <LoadError loading={loading} />
 
       {!loading.ready && !loading.error && (
-        <LoadingState>{say('Loading risk register…', 'Loading your risks…')}</LoadingState>
+        <LoadingState>Loading your risks…</LoadingState>
       )}
 
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
       {loading.ready && (
       <>
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Open Risks"
-          value={summary.open}
-          icon={ShieldAlert}
-          description="Require attention"
-        />
-
-        <SummaryCard
-          label="High or Critical"
-          value={summary.high}
-          icon={AlertTriangle}
-          description="Unresolved high and critical risks"
-        />
-
-        <SummaryCard
-          label="In Progress"
-          value={summary.inProgress}
-          icon={Clock3}
-          description="Currently being addressed"
-        />
-
-        <SummaryCard
-          label="Resolved"
-          value={summary.resolved}
-          icon={CheckCircle2}
-          description="Mitigated or accepted"
-        />
-      </div>
+      <Stats items={[
+  { label: 'Open risks', value: summary.open, detail: 'Not dealt with yet' },
+  { label: 'High or critical', value: summary.high, detail: 'Start with these' },
+  { label: 'In progress', value: summary.inProgress, detail: 'Someone’s on it' },
+  { label: 'Resolved', value: summary.resolved, detail: 'Dealt with or accepted' },
+]} />
 
       {/* Risk table */}
       <section className="overflow-hidden card">
 
         <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-semibold text-ink">Identified Risks</h2>
+            <h2 className="font-semibold text-ink">Your risks</h2>
             <p className="mt-1 text-sm text-quiet">
-              {filteredRisks.length} of {risks.length} risks displayed
+              {filteredRisks.length} of {risks.length} risks shown
             </p>
           </div>
 
@@ -382,7 +318,7 @@ export default function RiskRegister() {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search risks..."
+                placeholder="Search risks…"
                 aria-label="Search risks"
                 className="w-full rounded-lg border border-line bg-sunken py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line sm:w-64"
               />
@@ -394,12 +330,12 @@ export default function RiskRegister() {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All statuses</option>
               <option value="open">Open</option>
-              <option value="in_progress">In Progress</option>
-              <option value="mitigated">Mitigated</option>
+              <option value="in_progress">In progress</option>
+              <option value="mitigated">Dealt with</option>
               <option value="accepted">Accepted</option>
             </select>
 
@@ -407,7 +343,7 @@ export default function RiskRegister() {
               onClick={loading.reload}
               disabled={loading.busy}
               title="Refresh risks"
-              className="btn btn-quiet btn-small"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw
                 size={17}
@@ -418,28 +354,16 @@ export default function RiskRegister() {
         </div>
 
         {filteredRisks.length === 0 ? (
-          <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="rounded-full bg-raised p-4">
-              <ShieldAlert size={25} className="text-quiet" />
-            </div>
-
-            <h3 className="mt-4 font-semibold text-ink">
-              No risks found
-            </h3>
-
-            <p className="mt-2 max-w-sm text-sm text-quiet">
-              Add a security risk or adjust your search and filters.
-            </p>
-
-            {risks.length === 0 && (
-              <button
-                onClick={openNew}
-                className="mt-5 text-sm font-semibold text-link hover:text-link"
-              >
-                Create your first risk
-              </button>
-            )}
-          </div>
+          risks.length === 0 ? (
+            <EmptyState
+              icon={ShieldAlert}
+              title="Nothing written down yet"
+              action={<button type="button" onClick={openNew} className="btn btn-quiet">Add the first one</button>}
+            >
+              {say('A risk is something that could go wrong, such as “Our only backup is in the office”. Writing it down is the first step to fixing it.',
+                'Write down what could go wrong, such as “All our photos are on one phone”. That’s the first step to fixing it.')}
+            </EmptyState>
+          ) : <p className="px-5 py-10 text-center text-sm text-quiet">Nothing matches your search or filters.</p>
         ) : (
           <div className="@container relative overflow-x-auto">
             <table className="@max-4xl:stacked-table w-full text-left">
@@ -448,9 +372,9 @@ export default function RiskRegister() {
                   <th className="px-5 py-4 font-medium">Risk</th>
                   <th className="px-5 py-4 font-medium">Likelihood</th>
                   <th className="px-5 py-4 font-medium">Impact</th>
-                  <th className="px-5 py-4 font-medium">Risk Level</th>
+                  <th className="px-5 py-4 font-medium">Risk level</th>
                   <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 font-medium">Update Status</th>
+                  <th className="px-5 py-4 font-medium">Status</th>
                   <th className="px-5 py-4 font-medium">
                     <span className="sr-only">Edit or delete</span>
                   </th>
@@ -477,7 +401,7 @@ export default function RiskRegister() {
 
                         {risk.action && (
                           <p className="mt-2 text-xs text-quiet">
-                            Action: {risk.action}
+                            To do: {risk.action}
                           </p>
                         )}
                       </td>
@@ -511,8 +435,8 @@ export default function RiskRegister() {
                           className="rounded-lg border border-line bg-sunken px-3 py-2 text-xs text-ink outline-none focus:border-accent-line"
                         >
                           <option value="open">Open</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="mitigated">Mitigated</option>
+                          <option value="in_progress">In progress</option>
+                          <option value="mitigated">Dealt with</option>
                           <option value="accepted">Accepted</option>
                         </select>
                       </td>
@@ -553,7 +477,7 @@ export default function RiskRegister() {
 
           <span className="inline-flex items-center gap-1 text-xs text-quiet">
             <ArrowUpRight size={13} />
-            {say('Based on recorded assessments', 'Based on what you entered')}
+            Based on what you entered
           </span>
         </div>
       </section>
@@ -566,13 +490,13 @@ export default function RiskRegister() {
             <div className="flex items-center justify-between border-b border-line p-6">
               <div>
                 <h2 className="text-xl font-semibold text-ink">
-                  {editing ? 'Edit this risk' : 'Document a Security Risk'}
+                  {editing ? 'Edit this risk' : 'Write down a risk'}
                 </h2>
 
                 <p className="mt-1 text-sm text-quiet">
                   {editing
                     ? 'Correct anything that’s wrong or has changed.'
-                    : 'Record the issue and what to do about it.'}
+                    : 'What could go wrong, and what you could do about it.'}
                 </p>
               </div>
 
@@ -619,7 +543,7 @@ export default function RiskRegister() {
                   onChange={(event) =>
                     updateForm('description', event.target.value)
                   }
-                  placeholder="Describe the security issue, affected systems, and potential consequences..."
+                  placeholder="What is it about, and what would happen?"
                   className="w-full resize-y rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
               </div>
@@ -672,7 +596,7 @@ export default function RiskRegister() {
 
               <div>
                 <label htmlFor="risk-proposed-remediation" className="mb-2 block text-sm font-medium text-body">
-                  {say('Proposed remediation', 'What could you do about it?')}
+                  What could you do about it?
                 </label>
 
                 <textarea
@@ -682,7 +606,7 @@ export default function RiskRegister() {
                   onChange={(event) =>
                     updateForm('action', event.target.value)
                   }
-                  placeholder="Describe the recommended action to reduce or resolve this risk..."
+                  placeholder="Example: Buy a second drive and keep it at home"
                   className="w-full resize-y rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
                 />
               </div>
@@ -704,8 +628,8 @@ export default function RiskRegister() {
                   className="w-full rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none focus:border-accent-line"
                 >
                   <option value="open">Open</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="mitigated">Mitigated</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="mitigated">Dealt with</option>
                   <option value="accepted">Accepted</option>
                 </select>
               </div>
@@ -724,7 +648,7 @@ export default function RiskRegister() {
                   disabled={saving}
                   className="btn btn-main"
                 >
-                  {saving ? 'Saving...' : editing ? 'Save changes' : 'Save Risk'}
+                  {saving ? 'Saving…' : editing ? 'Save changes' : 'Save risk'}
                 </button>
               </div>
             </form>

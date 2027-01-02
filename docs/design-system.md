@@ -58,6 +58,8 @@ Steps of 4 pixels. Between sections `space-y-6`, inside a card `p-5 sm:p-6`, bet
 
 | Block | How | Notes |
 |---|---|---|
+| The top of a page | `<PageHeader>` | Its name, one or two sentences, and at most one main button |
+| A few numbers | `<Stats>` | One strip. Red only with `alert`, and never for a zero |
 | Main button | `btn btn-main` | One on a screen |
 | Quiet button | `btn btn-quiet` | Everything else you press |
 | Small button | add `btn-small` | In a row or card. On a phone it's still 44 pixels tall |

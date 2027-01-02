@@ -1,4 +1,3 @@
-import { sayFor, type Say } from '../workspace'
 import type {
   Asset,
   Assessment,
@@ -72,7 +71,6 @@ export interface NextAction {
 export interface Report {
   today: string
   /** The words for whoever this workspace is for. */
-  say: Say
   controls: {
     total: number
     assessed: number
@@ -115,20 +113,20 @@ export const ASSESSMENT_LABELS: Record<AssessmentStatus, string> = {
   in_place: 'In place',
   needs_improvement: 'Needs improvement',
   not_in_place: 'Not in place',
-  not_applicable: 'Not applicable',
-  not_assessed: 'Not assessed',
+  not_applicable: 'Doesn’t apply',
+  not_assessed: 'Not answered',
 }
 
 export const EVIDENCE_LABELS: Record<EvidenceStatus, string> = {
-  not_provided: 'Not provided',
-  customer_reported: 'Self-reported',
+  not_provided: 'Not checked',
+  customer_reported: 'Own answer',
   reviewed: 'Reviewed',
 }
 
 export const RISK_STATUS_LABELS: Record<Risk['status'], string> = {
   open: 'Open',
   in_progress: 'In progress',
-  mitigated: 'Mitigated',
+  mitigated: 'Dealt with',
   accepted: 'Accepted',
 }
 
@@ -188,7 +186,6 @@ export function buildReport({
   profile,
 }: ReportInput): Report {
   const catalog = CATALOGS[profile]
-  const say = sayFor(profile)
   const latest = latestForProfile(assessments, profile)
   const openActions = actions
     .filter((action) => action.status !== 'done')
@@ -220,7 +217,7 @@ export function buildReport({
         inCategory.filter((control) => statusOf(control) === status).length
 
       return {
-        name: name === CUSTOM_CATEGORY ? say(name, 'Your own items') : name,
+        name: name === CUSTOM_CATEGORY ? name : name,
         total: inCategory.length,
         inPlace: count('in_place'),
         needsImprovement: count('needs_improvement'),
@@ -269,7 +266,7 @@ export function buildReport({
     actions.map((action) => action.control_key).filter(Boolean),
   )
 
-  // Next three actions. Each candidate gets a rank (lower is more urgent):
+  // The next three things to do. Each candidate gets a rank (lower is more urgent):
   //   0 overdue planned action
   //   1 high-priority planned action
   //   2 unplanned critical or high risk, or unplanned control that is not in place
@@ -313,7 +310,7 @@ export function buildReport({
       rank: UNPLANNED_RISK_RANK[entry.level],
       item: {
         title: entry.risk.action?.trim() || `Plan a fix for: ${entry.risk.title}`,
-        reason: `${capitalize(entry.level)} risk with ${say('no remediation action', 'nothing planned')}: ${entry.risk.title}`,
+        reason: `${capitalize(entry.level)} risk with nothing planned: ${entry.risk.title}`,
         owner: null,
         dueDate: null,
         overdue: false,
@@ -331,10 +328,7 @@ export function buildReport({
       rank: missing ? 2 : 4,
       item: {
         title: `${missing ? 'Put in place' : 'Improve'}: ${gap.title}`,
-        reason: say(
-          `Control ${gap.key} ${missing ? 'is not in place' : 'needs improvement'} and has no remediation action`,
-          `On your checklist this ${missing ? 'isn’t in place' : 'needs improvement'}, and nothing is planned yet`,
-        ),
+        reason: `On your checklist this ${missing ? 'isn’t in place' : 'needs improvement'}, and nothing is planned yet`,
         owner: null,
         dueDate: null,
         overdue: false,
@@ -362,7 +356,6 @@ export function buildReport({
 
   return {
     today,
-    say,
     controls: {
       total: controls.length,
       assessed: assessed.length,
@@ -402,25 +395,22 @@ export function buildReport({
 }
 
 /** What the report is, and isn't. */
-export function aboutReport(say: Say) {
-  return (
-    'This report summarizes records entered in the Security Hub. It is not a vulnerability scan, an audit, or a compliance certification. ' +
-    say('Statuses are self-reported unless evidence is marked "Reviewed".', 'The answers are your own, unless marked "Reviewed".')
-  )
+export function aboutReport() {
+  return 'This report sums up what was written down in Security Hub. It isn’t a scan, an audit or a certificate. Nobody else has checked the answers, unless it says “Reviewed”.'
 }
 
 /** What the report says when it has no next action to show. */
 export function noNextActions({ total, unanswered }: Report['controls']) {
   return unanswered
     ? `Start with the checklist: ${unanswered} of ${total} items have no answer yet, so this report can't say whether there are gaps.`
-    : 'No open actions or unaddressed gaps were found in the recorded data.'
+    : 'There are no open tasks, and no gaps in what’s written down here.'
 }
 
 /** What it says when no gap is recorded. */
-export function noGaps({ total, unanswered }: Report['controls'], say: Say) {
+export function noGaps({ total, unanswered }: Report['controls']) {
   return unanswered
-    ? `No gaps are recorded, but ${unanswered} of ${total} ${say("controls haven't been assessed", 'questions haven’t been answered')}.`
-    : say('No assessed control is marked as needing improvement or not in place.', 'Nothing you answered needs improvement or isn’t in place.')
+    ? `No gaps are written down, but ${unanswered} of ${total} questions haven’t been answered.`
+    : 'Nothing you answered needs improvement or isn’t in place.'
 }
 
 // -----------------------------------------
@@ -444,10 +434,10 @@ export function reportToMarkdown(
   meta: { preparedFor: string; preparedBy: string },
   changes: Changes | null = null,
 ) {
-  const { controls, risks, actions, assets, say } = report
+  const { controls, risks, actions, assets } = report
   const lines: string[] = []
 
-  lines.push(`# Security Findings Summary${meta.preparedFor ? `: ${meta.preparedFor}` : ''}`)
+  lines.push(`# Security report${meta.preparedFor ? `: ${meta.preparedFor}` : ''}`)
   lines.push('')
   lines.push(
     [
@@ -459,17 +449,17 @@ export function reportToMarkdown(
   )
   lines.push('')
   lines.push(
-    `> ${aboutReport(say)}`,
+    `> ${aboutReport()}`,
   )
   lines.push('')
 
   lines.push('## Summary')
   lines.push('')
-  lines.push(`- **${say('Controls assessed', 'Checklist answered')}:** ${controls.assessed} of ${controls.total} (${controls.inPlace} in place, ${controls.attention} need attention)`)
-  lines.push(`- **${say('Evidence reviewed', 'Checked by someone')}:** ${controls.reviewedEvidence} of ${controls.assessed} ${say('assessed controls', 'answers')}`)
-  lines.push(`- **Open risks:** ${risks.open.length} (${risks.highOpen} high or critical; ${risks.unplanned} without a ${say('remediation action', 'plan')})`)
-  lines.push(`- **${say('Open remediation actions', 'Tasks to do')}:** ${actions.open.length} (${actions.overdue} overdue; ${actions.done} completed)`)
-  lines.push(`- **${say('Assets tracked', 'Things you own')}:** ${assets.total} (${assets.high.length} ${say('high criticality', 'that matter most')})`)
+  lines.push(`- **Checklist answered:** ${controls.assessed} of ${controls.total} (${controls.inPlace} in place, ${controls.attention} need attention)`)
+  lines.push(`- **Checked by someone:** ${controls.reviewedEvidence} of ${controls.assessed} answers`)
+  lines.push(`- **Open risks:** ${risks.open.length} (${risks.highOpen} high or critical; ${risks.unplanned} without a plan)`)
+  lines.push(`- **Tasks to do:** ${actions.open.length} (${actions.overdue} overdue; ${actions.done} completed)`)
+  lines.push(`- **Things you own:** ${assets.total} (${assets.high.length} that matter most)`)
   lines.push('')
 
   if (changes) {
@@ -483,14 +473,14 @@ export function reportToMarkdown(
     lines.push(`_${CHANGES_NOTE}_`, '')
   }
 
-  lines.push('## Next three actions')
+  lines.push('## The next three things to do')
   lines.push('')
   if (report.nextActions.length === 0) {
     lines.push(noNextActions(controls))
   } else {
     report.nextActions.forEach((item, index) => {
       const details = [
-        item.owner ? `Owner: ${item.owner}` : item.planned ? 'Owner: unassigned' : 'Not yet planned',
+        item.owner ? `Who: ${item.owner}` : item.planned ? 'Who: nobody yet' : 'Not yet planned',
         item.dueDate && `Due ${formatDate(item.dueDate)}${item.overdue ? ' (overdue)' : ''}`,
       ]
         .filter(Boolean)
@@ -501,11 +491,11 @@ export function reportToMarkdown(
   }
   lines.push('')
 
-  lines.push(`## ${say('Control assessment', 'Your checklist')}`)
+  lines.push(`## Your checklist`)
   lines.push('')
   lines.push(
     table(
-      ['Category', 'In place', 'Needs improvement', 'Not in place', 'N/A', say('Not assessed', 'Not answered')],
+      ['Category', 'In place', 'Needs improvement', 'Not in place', 'N/A', 'Not answered'],
       controls.categories.map((category) => [
         category.name,
         category.inPlace,
@@ -523,7 +513,7 @@ export function reportToMarkdown(
     lines.push('')
     lines.push(
       table(
-        [say('Control', 'Item'), 'Status', say('Evidence', 'How you know'), 'Notes', 'Planned action'],
+        ['Item', 'Status', 'How you know', 'Notes', 'Planned task'],
         controls.gaps.map((gap) => [
           `${gap.key}: ${gap.title}`,
           ASSESSMENT_LABELS[gap.status],
@@ -535,18 +525,18 @@ export function reportToMarkdown(
     )
     lines.push('')
   } else {
-    lines.push(noGaps(controls, say))
+    lines.push(noGaps(controls))
     lines.push('')
   }
 
   lines.push('## Open risks')
   lines.push('')
   if (risks.open.length === 0) {
-    lines.push('No open risks recorded.')
+    lines.push('No open risks are written down.')
   } else {
     lines.push(
       table(
-        ['Risk', 'Level', 'Likelihood', 'Impact', 'Status', 'Open actions'],
+        ['Risk', 'Level', 'Likelihood', 'Impact', 'Status', 'Open tasks'],
         risks.open.map((entry) => [
           entry.risk.title,
           capitalize(entry.level),
@@ -559,20 +549,20 @@ export function reportToMarkdown(
     )
   }
   lines.push('')
-  lines.push(`${risks.closed} ${risks.closed === 1 ? 'risk' : 'risks'} mitigated or accepted.`)
+  lines.push(`${risks.closed} ${risks.closed === 1 ? 'risk' : 'risks'} dealt with or accepted.`)
   lines.push('')
 
-  lines.push(`## ${say('Remediation plan', 'To do')}`)
+  lines.push(`## To do`)
   lines.push('')
   if (actions.open.length === 0) {
-    lines.push(say('No open remediation actions.', 'Nothing to do right now.'))
+    lines.push('Nothing to do right now.')
   } else {
     lines.push(
       table(
         ['Action', 'Owner', 'Due', 'Priority', 'Status'],
         actions.open.map((action) => [
           action.title,
-          action.owner ?? 'Unassigned',
+          action.owner ?? 'Nobody yet',
           action.due_date
             ? `${formatDate(action.due_date)}${action.due_date < report.today ? ' (overdue)' : ''}`
             : 'No due date',
@@ -584,10 +574,10 @@ export function reportToMarkdown(
   }
   lines.push('')
 
-  lines.push(`## ${say('Assets', 'Things you own')}`)
+  lines.push(`## Things you own`)
   lines.push('')
   lines.push(
-    `${assets.total} ${say(assets.total === 1 ? 'asset tracked' : 'assets tracked', 'on your list')}${
+    `${assets.total} on your list${
       assets.byType.length
         ? `: ${assets.byType.map(([type, count]) => `${count} ${type}`).join(', ')}`
         : ''
@@ -597,7 +587,7 @@ export function reportToMarkdown(
     lines.push('')
     lines.push(
       table(
-        [say('High-criticality asset', 'Matters most'), 'Type', 'Owner', 'Status'],
+        ['Matters most', 'Type', 'Owner', 'Status'],
         assets.high.map((asset) => [asset.name, asset.asset_type, asset.owner, capitalize(asset.status)]),
       ),
     )

@@ -30,7 +30,7 @@ async function onReports(check: (site: Site, page: Page) => Promise<void>, prepa
     await page.zone(zone)
     await page.open(site.url)
     await page.click('Reports', 'aside')
-    await page.shows('Security Findings Summary'.toUpperCase())
+    await page.shows('Security report'.toUpperCase())
     await check(site, page)
   } finally {
     await page.close()

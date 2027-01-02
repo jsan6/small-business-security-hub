@@ -1,4 +1,5 @@
 
+import { pageName } from './utils/menuWords'
 import { useEffect, useRef, useState } from 'react'
 import {
   Activity,
@@ -27,7 +28,6 @@ import {
   RefreshCw,
   Search,
   Shield,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
   UserCog,
@@ -61,10 +61,12 @@ import PasswordBreachBanner from './components/PasswordBreachBanner'
 import CheckedDevices from './components/CheckedDevices'
 import OverviewInsights from './components/OverviewInsights'
 import ReminderBell from './components/ReminderBell'
-import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Say, type Workspace } from './workspace'
+import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, sayFor, useWorkspace, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
-import { LoadingState } from './components/States'
+import PageHeader from './components/PageHeader'
+import { EmptyState, LoadingState } from './components/States'
+import Stats from './components/Stats'
 import {
   Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Guides, Network, OnlineAccounts, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
@@ -119,25 +121,17 @@ const emptyForm: AssetPayload = {
   notes: '',
 }
 
-/** These pages have their own big heading, so the bar above isn't a second one. */
-const OWN_HEADING = new Set([
-  'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
-  'I think I got hacked', 'Network', 'Online accounts', 'Guides',
-])
-
 function hasMoreDetails(asset: Asset | null) {
   return Boolean(asset && (asset.manufacturer || asset.model || asset.operating_system || asset.os_version || asset.owner))
 }
 
-function assetStatuses(say: Say): { value: AssetPayload['status']; label: string }[] {
-  return [
-    { value: 'active', label: say('Active', 'In use') },
-    { value: 'inactive', label: say('Inactive', 'Not in use') },
-    { value: 'maintenance', label: say('Maintenance', 'Being repaired') },
-    { value: 'retired', label: say('Retired', 'No longer have it') },
-    { value: 'lost', label: 'Lost' },
-  ]
-}
+const ASSET_STATUSES: { value: AssetPayload['status']; label: string }[] = [
+  { value: 'active', label: 'In use' },
+  { value: 'inactive', label: 'Not in use' },
+  { value: 'maintenance', label: 'Being repaired' },
+  { value: 'retired', label: 'No longer have it' },
+  { value: 'lost', label: 'Lost' },
+]
 
 function CriticalityBadge({ value }: { value: string }) {
   const styles: Record<string, string> = {
@@ -154,7 +148,6 @@ function CriticalityBadge({ value }: { value: string }) {
 }
 
 function StatusBadge({ value }: { value: string }) {
-  const { say } = useWorkspace()
   const styles: Record<string, string> = {
     active: 'bg-good-soft text-good',
     inactive: 'bg-raised-strong text-body',
@@ -165,7 +158,7 @@ function StatusBadge({ value }: { value: string }) {
 
   return (
     <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${styles[value] ?? 'bg-raised-strong text-body'}`}>
-      {assetStatuses(say).find((one) => one.value === value)?.label ?? value}
+      {ASSET_STATUSES.find((one) => one.value === value)?.label ?? value}
     </span>
   )
 }
@@ -183,15 +176,24 @@ interface AssetTableProps {
 
 function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
   const { say } = useWorkspace()
+  if (assets.length === 0) return onAddFirst ? (
+    <EmptyState
+      icon={Monitor}
+      title="Nothing here yet"
+      action={<button type="button" onClick={onAddFirst} className="btn btn-quiet">Add your first device</button>}
+    >
+      {say('List the laptops, phones and services your business depends on. Start with the one you’d miss most.', 'List your phones, computers and other devices. Start with the one you’d miss most.')}
+    </EmptyState>
+  ) : <p className="px-5 py-10 text-center text-sm text-quiet">Nothing matches your search or filters.</p>
   return (
     <div className="@container relative overflow-x-auto">
       <table className="@max-2xl:stacked-table w-full text-left text-sm">
         <thead className="bg-card text-xs text-quiet">
           <tr>
-            <th className="px-5 py-4 font-medium">{say('Asset', 'Name')}</th>
+            <th className="px-5 py-4 font-medium">Name</th>
             <th className="px-5 py-4 font-medium">Type</th>
-            <th className="px-5 py-4 font-medium">Manufacturer / Model</th>
-            <th className="px-5 py-4 font-medium">{say('Criticality', 'Importance')}</th>
+            <th className="px-5 py-4 font-medium">Maker and model</th>
+            <th className="px-5 py-4 font-medium">Importance</th>
             <th className="px-5 py-4 font-medium">Status</th>
             <th className="px-5 py-4 text-right font-medium">Actions</th>
           </tr>
@@ -207,17 +209,17 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
                   <div>
                     <p className="font-medium text-ink">{asset.name}</p>
                     <p className="text-xs text-quiet">
-                      {asset.owner || 'No assigned owner'}
+                      {asset.owner || 'Nobody’s in particular'}
                     </p>
                   </div>
                 </div>
               </td>
               <td data-label="Type" className="px-5 py-4 text-quiet">{asset.asset_type}</td>
-              <td data-label="Manufacturer / Model" className="px-5 py-4 text-quiet">
+              <td data-label="Maker and model" className="px-5 py-4 text-quiet">
                 {asset.manufacturer || '—'}
                 {asset.model ? ` / ${asset.model}` : ''}
               </td>
-              <td data-label={say('Criticality', 'Importance')} className="px-5 py-4">
+              <td data-label="Importance" className="px-5 py-4">
                 <CriticalityBadge value={asset.criticality} />
               </td>
               <td data-label="Status" className="px-5 py-4">
@@ -227,7 +229,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
                 <div className="flex justify-end gap-2">
                   <button
                     onClick={() => onEdit(asset)}
-                    title={say('Edit asset', 'Edit')}
+                    title="Edit"
                     aria-label={`Edit ${asset.name}`}
                     className="rounded-lg border border-line p-2 text-quiet hover:border-accent-line hover:text-link"
                   >
@@ -235,7 +237,7 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
                   </button>
                   <button
                     onClick={() => onDelete(asset)}
-                    title={say('Delete asset', 'Delete')}
+                    title="Delete"
                     aria-label={`Delete ${asset.name}`}
                     className="rounded-lg border border-line p-2 text-quiet hover:border-bad-line hover:text-bad"
                   >
@@ -245,23 +247,6 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
               </td>
             </tr>
           ))}
-
-          {assets.length === 0 && (
-            <tr>
-              <td colSpan={6} className="px-5 py-12 text-center text-quiet">
-                {onAddFirst ? (
-                  <>
-                    Nothing here yet.{' '}
-                    <button type="button" onClick={onAddFirst} className="font-semibold text-link hover:underline">
-                      Add your first device
-                    </button>
-                  </>
-                ) : (
-                  'Nothing matches your search or filters.'
-                )}
-              </td>
-            </tr>
-          )}
         </tbody>
       </table>
     </div>
@@ -328,10 +313,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const { attempt: workspaceAttempt, loaded: workspaceLoaded, failed: workspaceFailed } = workspaceLoading
   const wording = WORDING[workspace.profile]
   const say = sayFor(workspace.profile)
-  const PageTitle = OWN_HEADING.has(activePage) ? 'p' : 'h1'
   useEffect(() => {
     const copy = import.meta.env.VITE_TEST_COPY === '1' ? 'TEST COPY · ' : ''
-    document.title = `${copy}${pageName(activePage, workspace.profile)} · Security Hub`
+    document.title = `${copy}${pageName(activePage)} · Security Hub`
   }, [activePage, workspace.profile])
   const workspaceName = workspace.name || wording.defaultName
 
@@ -403,7 +387,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   }
 
   /** For the bell and the next step. Some go straight to their section of the Account page; Wrapped opens over the page. */
-  /** "Check this iPhone" on the Overview: the Devices page starts with that. Any other way there starts nothing. */
+  /** "Check this iPhone" on the Overview: the Device checks page starts with that. Any other way there starts nothing. */
   const [deviceStart, setDeviceStart] = useState<DeviceStart | null>(null)
 
   function openFromReminder(page: ReminderPage) {
@@ -531,7 +515,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
       if (editingAsset) {
         await updateAsset(editingAsset.id, payload)
-        setSuccess(say('Asset updated successfully.', 'Saved.'))
+        setSuccess('Saved.')
       } else {
         const created = await createAsset(payload)
         // Another page that opened the form says so itself, once it has linked the two.
@@ -539,7 +523,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
         else {
           const guide = guideForAsset(payload.name, payload.asset_type)
           setJustAdded(guide ? { name: payload.name, guide } : null)
-          setSuccess(say('Asset created successfully.', 'Added to your list.'))
+          setSuccess('Added to your list.')
         }
       }
 
@@ -547,7 +531,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       setEditingAsset(null)
       loadData()
     } catch (err) {
-      setError(requestErrorMessage(err, say('Unable to save the asset. Check the information and try again.', 'Unable to save it. Check the information and try again.')))
+      setError(requestErrorMessage(err, 'We couldn’t save it. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -555,7 +539,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
   async function handleDelete(asset: Asset) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${asset.name}"? This cannot be undone.`
+      `Delete “${asset.name}”? This can’t be undone.`
     )
 
     if (!confirmed) return
@@ -568,7 +552,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
       setSuccess(`${asset.name} was deleted.`)
       loadData()
     } catch (err) {
-      setError(requestErrorMessage(err, say('Unable to delete this asset. Please try again.', 'Unable to delete it. Please try again.')))
+      setError(requestErrorMessage(err, 'We couldn’t delete it. Try again.'))
     }
   }
 
@@ -596,30 +580,26 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const empty = loading.ready && !dashboard?.assets_tracked && !dashboard?.controls_assessed && !dashboard?.open_risks
   const stats = [
     {
-      label: say('Assets Tracked', 'Things you own'),
+      label: 'Things you own',
       value: dashboard?.assets_tracked ?? '—',
-      icon: Monitor,
       detail: wording.assetsStatDetail,
     },
     {
-      label: say('High Criticality', 'Matter most'),
+      label: 'Matter most',
       value: dashboard?.high_criticality_assets ?? '—',
-      icon: ShieldAlert,
-      detail: say('Assets requiring attention', 'Look after these first'),
+      detail: 'Look after these first',
     },
     {
-      label: say('Controls Assessed', 'Checklist'),
+      label: 'Checklist answers',
       value: dashboard?.controls_assessed ?? '—',
-      icon: ShieldCheck,
       detail: dashboard?.controls_needing_attention
         ? `${dashboard.controls_needing_attention} ${dashboard.controls_needing_attention === 1 ? 'needs' : 'need'} attention`
-        : say('Security controls reviewed', 'Questions answered'),
+        : 'Of the questions on your checklist',
     },
     {
-      label: 'Open Risks',
+      label: 'Open risks',
       value: dashboard?.open_risks ?? '—',
-      icon: AlertTriangle,
-      detail: 'Risks awaiting resolution',
+      detail: 'Not dealt with yet',
     },
   ]
 
@@ -645,7 +625,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           }`}
           inert={menuAway}
         >
-          <div className="flex h-20 shrink-0 items-center gap-3 border-b border-line px-6">
+          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-6">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-link">
               <Shield size={23} />
             </div>
@@ -664,8 +644,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </button>
           </div>
 
-          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6">
-            <nav aria-label="Menu" className="space-y-5">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
+            <nav aria-label="Menu" className="space-y-3">
               {[undefined, ...MENU_GROUPS]
                 .map((group) => ({ group, items: inMenu.filter((item) => item.group === group) }))
                 .filter(({ items }) => items.length > 0)
@@ -674,9 +654,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   return (
                     <div key={group ?? 'first'} role={group && 'group'} aria-labelledby={id}>
                       {group && (
-                        <p id={id} className="mb-1 px-3 text-xs font-bold uppercase tracking-[0.14em] text-quiet">{group}</p>
+                        <p id={id} className="mb-1 px-3 text-xs font-medium text-quiet">{group}</p>
                       )}
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {items.map((item) => {
                           const Icon = item.icon
                           const active = activePage === item.label
@@ -689,15 +669,14 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                                 setActivePage(item.label)
                                 setMobileMenuOpen(false)
                               }}
-                              className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+                              className={`flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm transition ${
                                 active
                                   ? 'bg-accent-soft font-semibold text-link'
                                   : 'text-quiet hover:bg-raised hover:text-ink'
                               }`}
                             >
                               <Icon size={18} aria-hidden="true" />
-                              {pageName(item.label, workspace.profile)}
-                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />}
+                              {pageName(item.label)}
                             </button>
                           )
                         })}
@@ -717,7 +696,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 openBadDay()
                 setMobileMenuOpen(false)
               }}
-              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-line-strong px-3 py-3 text-left text-sm font-medium text-ink hover:bg-raised"
+              className="mb-2 flex min-h-11 w-full items-center gap-3 rounded-lg border border-line-strong px-3 py-2 text-left text-sm font-medium text-ink hover:bg-raised"
             >
               <LifeBuoy size={18} aria-hidden="true" />
               {BAD_DAY}
@@ -731,7 +710,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               <CircleHelp size={18} aria-hidden="true" />
               Help with this page<span className="sr-only"> (opens a new tab)</span>
             </a>
-            <div className="mt-3 flex items-center gap-3 px-2">
+            <div className="mt-2 flex items-center gap-3 px-2">
               <div
                 aria-hidden="true"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised-strong text-sm font-bold text-ink"
@@ -759,7 +738,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Main content */}
         <main id="main" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-line bg-page/95 px-5 backdrop-blur md:px-8 print:hidden">
+          <header className="sticky top-0 z-30 flex h-20 items-center sm:h-16 justify-between border-b border-line bg-page/95 px-5 backdrop-blur md:px-8 print:hidden">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -770,9 +749,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <Menu size={22} aria-hidden="true" />
               </button>
               <div>
-                {/* A phone has no room for both, and the title says it. */}
-                <p className="hidden text-xs text-quiet sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
-                <PageTitle className="text-lg font-semibold text-ink">{pageName(activePage, workspace.profile)}</PageTitle>
+                {/* The page has its own heading. This says where you are once that has scrolled away. */}
+                <p className="hidden text-sm text-quiet sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage)}</p>
+                <p className="text-lg font-semibold text-ink sm:hidden">{pageName(activePage)}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -801,7 +780,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8 print:max-w-none print:p-0">
+          <div className="mx-auto max-w-6xl space-y-7 p-5 md:p-8 print:max-w-none print:p-0">
 
             <PasswordBreachBanner user={user} onChangePassword={openPasswordForm} />
 
@@ -845,31 +824,21 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   <LifeBuoy size={18} aria-hidden="true" />
                   {BAD_DAY}
                 </button>
-                <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">
-                      Security Overview
-                    </h1>
-                    <p className="mt-2 text-sm text-quiet">
-                      {wording.overviewIntro}
-                    </p>
-                  </div>
-                  {loading.ready && (
+                <PageHeader title="Overview" actions={loading.ready && (
                     <button
                       onClick={() => {
                         setActivePage('Asset Inventory')
                         openNewAsset()
                       }}
-                      className="btn btn-main"
+                      className="btn btn-quiet"
                     >
-                      <Plus size={17} /> {say('Add Asset', 'Add something')}
+                      <Plus size={17} /> Add something
                     </button>
-                  )}
-                </section>
+                  )}>{wording.overviewIntro}</PageHeader>
 
                 <LoadError loading={loading} onRetry={loadData} />
                 {!loading.ready && !loading.error && (
-                  <LoadingState>Loading security dashboard…</LoadingState>
+                  <LoadingState>Loading your overview…</LoadingState>
                 )}
 
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
@@ -893,35 +862,19 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 {/* All zeros at first, so they'd only make a new person scroll. */}
                 {!empty && (
                 <>
-                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {stats.map((stat) => {
-                    const Icon = stat.icon
-                    return (
-                      <div key={stat.label} className="card p-5">
-                        <div className="flex items-center justify-between">
-                          <p className="text-sm text-quiet">{stat.label}</p>
-                          <div className="rounded-lg bg-accent-soft p-2 text-link">
-                            <Icon size={19} />
-                          </div>
-                        </div>
-                        <p className="mt-5 text-3xl font-bold text-ink">{stat.value}</p>
-                        <p className="mt-2 text-xs text-quiet">{stat.detail}</p>
-                      </div>
-                    )
-                  })}
-                </section>
+                <Stats items={stats} />
 
                 <section className="card">
                   <div className="flex items-center justify-between border-b border-line p-5">
                     <div>
-                      <h2 className="font-semibold text-ink">{say('Asset Inventory', 'Things you own')}</h2>
-                      <p className="mt-1 text-xs text-quiet">{say('Recently registered assets', 'Added most recently')}</p>
+                      <h2 className="font-semibold text-ink">Things you own</h2>
+                      <p className="mt-1 text-xs text-quiet">Added most recently</p>
                     </div>
                     <button
                       onClick={() => setActivePage('Asset Inventory')}
                       className="flex items-center gap-1 text-xs text-link"
                     >
-                      {say('View inventory', 'See the whole list')} <ArrowUpRight size={14} />
+                      See the whole list <ArrowUpRight size={14} />
                     </button>
                   </div>
                   <AssetTable
@@ -945,20 +898,12 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {/* Asset inventory page */}
             {activePage === 'Asset Inventory' && (
               <>
-                <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div>
-                    <h1 className="text-2xl font-bold text-ink">{say('Asset Inventory', 'Things you own')}</h1>
-                    <p className="mt-2 text-sm text-quiet">
-                      {wording.assetsIntro}
-                    </p>
-                  </div>
-                  {loading.ready && (
-                    <div className="flex flex-col gap-3 sm:flex-row-reverse">
+                <PageHeader title="Things you own" actions={loading.ready && <>
                       <button
                         onClick={openNewAsset}
                         className="btn btn-main"
                       >
-                        <Plus size={17} /> {say('Add New Asset', 'Add something')}
+                        <Plus size={17} /> Add something
                       </button>
                       <button
                         type="button"
@@ -970,43 +915,28 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       >
                         <FileSpreadsheet size={17} aria-hidden="true" /> Add from a spreadsheet
                       </button>
-                    </div>
-                  )}
-                </section>
+                    </>}>{wording.assetsIntro}</PageHeader>
 
                 <LoadError loading={loading} onRetry={loadData} />
                 {!loading.ready && !loading.error && (
-                  <LoadingState>{say('Loading assets…', 'Loading your list…')}</LoadingState>
+                  <LoadingState>Loading your list…</LoadingState>
                 )}
 
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
                 {loading.ready && (
                 <>
-                <section className="grid gap-4 sm:grid-cols-3">
-                  <div className="card p-5">
-                    <p className="text-sm text-quiet">{say('Total Assets', 'All')}</p>
-                    <p className="mt-3 text-3xl font-bold text-ink">{assets.length}</p>
-                  </div>
-                  <div className="card p-5">
-                    <p className="text-sm text-quiet">{say('Active Assets', 'In use')}</p>
-                    <p className="mt-3 text-3xl font-bold text-good">
-                      {assets.filter((asset) => asset.status === 'active').length}
-                    </p>
-                  </div>
-                  <div className="card p-5">
-                    <p className="text-sm text-quiet">{say('High Criticality', 'Matter most')}</p>
-                    <p className="mt-3 text-3xl font-bold text-bad">
-                      {assets.filter((asset) => asset.criticality === 'high').length}
-                    </p>
-                  </div>
-                </section>
+                {assets.length > 0 && <Stats items={[
+                  { label: 'All', value: assets.length },
+                  { label: 'In use', value: assets.filter((asset) => asset.status === 'active').length },
+                  { label: 'Matter most', value: assets.filter((asset) => asset.criticality === 'high').length },
+                ]} />}
 
                 <section className="overflow-hidden card">
                   <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center">
                     <div>
-                      <h2 className="font-semibold text-ink">{say('All Assets', 'Your list')}</h2>
+                      <h2 className="font-semibold text-ink">Your list</h2>
                       <p className="mt-1 text-xs text-quiet">
-                        {filteredAssets.length} of {assets.length} {say('assets displayed', 'shown')}
+                        {filteredAssets.length} of {assets.length} shown
                       </p>
                       <button type="button" onClick={() => setSettingUp({ guide: null })} className="mt-1 text-sm font-medium text-link hover:underline">
                         Just bought something?
@@ -1018,18 +948,18 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         <input
                           value={search}
                           onChange={(event) => setSearch(event.target.value)}
-                          placeholder={say('Search assets...', 'Search your list...')}
-                          aria-label={say('Search assets', 'Search your list')}
+                          placeholder="Search your list…"
+                          aria-label="Search your list"
                           className="w-full rounded-lg border border-line bg-card py-2.5 pl-10 pr-3 text-sm text-ink outline-none focus:border-accent-line"
                         />
                       </div>
                       <select
-                        aria-label={say('Filter by criticality', 'Filter by how much it matters')}
+                        aria-label="Filter by how much it matters"
                         value={criticalityFilter}
                         onChange={(event) => setCriticalityFilter(event.target.value)}
                         className="rounded-lg border border-line bg-card px-3 py-2.5 text-sm text-body outline-none focus:border-accent-line"
                       >
-                        <option value="all">{say('All criticality', 'Any importance')}</option>
+                        <option value="all">Any importance</option>
                         <option value="high">High</option>
                         <option value="medium">Medium</option>
                         <option value="low">Low</option>
@@ -1041,7 +971,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                         className="rounded-lg border border-line bg-card px-3 py-2.5 text-sm text-body outline-none focus:border-accent-line"
                       >
                         <option value="all">All statuses</option>
-                        {assetStatuses(say).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                        {ASSET_STATUSES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     </div>
                   </div>
@@ -1157,10 +1087,10 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <div className="flex items-center justify-between border-b border-line p-5">
               <div>
                 <h2 className="text-lg font-semibold text-ink">
-                  {editingAsset ? say('Edit Asset', 'Edit') : say('Register New Asset', 'Add something you own')}
+                  {editingAsset ? `Edit ${editingAsset.name}` : 'Add something you own'}
                 </h2>
                 <p className="mt-1 text-xs text-quiet">
-                  {say('Enter the asset information below.', 'Only the name is needed. Fill in the rest if you like.')}
+                  Only the name is needed. Fill in the rest if you like.
                 </p>
               </div>
               <button
@@ -1176,7 +1106,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             <form onSubmit={handleSave} className="space-y-5 p-5">
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="space-y-2 text-sm text-body">
-                  {say('Asset Name *', 'Name *')}
+                  Name *
                   <input
                     required
                     maxLength={160}
@@ -1188,7 +1118,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </label>
 
                 <label className="space-y-2 text-sm text-body">
-                  {say('Asset Type *', 'What is it? *')}
+                  What is it? *
                   <select
                     required
                     value={formData.asset_type}
@@ -1198,18 +1128,18 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     <option>Laptop</option>
                     <option>Desktop</option>
                     <option>Server</option>
-                    <option>Mobile Device</option>
+                    <option>Phone or tablet</option>
                     <option>Tablet</option>
-                    <option>Network Equipment</option>
+                    <option>Router or network gear</option>
                     <option>Printer</option>
-                    <option>Cloud Resource</option>
+                    <option>Online service</option>
                     <option>Software</option>
                     <option>Other</option>
                   </select>
                 </label>
 
                 <label className="space-y-2 text-sm text-body">
-                  {say('Criticality', 'How much does it matter?')}
+                  How much does it matter?
                   <select
                     value={formData.criticality}
                     onChange={(event) => setFormData({ ...formData, criticality: event.target.value as AssetPayload['criticality'] })}
@@ -1222,13 +1152,13 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 </label>
 
                 <label className="space-y-2 text-sm text-body sm:col-span-2">
-                  {say('Asset Status', 'Status')}
+                  Status
                   <select
                     value={formData.status}
                     onChange={(event) => setFormData({ ...formData, status: event.target.value as AssetPayload['status'] })}
                     className="w-full rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   >
-                    {assetStatuses(say).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                    {ASSET_STATUSES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
 
@@ -1238,7 +1168,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     rows={3}
                     value={formData.notes ?? ''}
                     onChange={(event) => setFormData({ ...formData, notes: event.target.value })}
-                    placeholder={say('Additional asset details...', 'Anything worth remembering...')}
+                    placeholder="Anything worth remembering…"
                     className="w-full resize-y rounded-lg border border-line bg-card px-3 py-3 text-ink outline-none focus:border-accent-line"
                   />
                 </label>
@@ -1246,7 +1176,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 {/* Open when something in it is filled in, so nothing is hidden while editing. */}
                 <details open={hasMoreDetails(editingAsset)} className="sm:col-span-2">
                   <summary className="cursor-pointer py-3 text-sm font-medium text-link">
-                    More details (optional): maker, model, system, owner
+                    More details (optional): maker, model, system, whose it is
                   </summary>
                   <div className="mt-3 grid gap-4 sm:grid-cols-2">
                     <label className="space-y-2 text-sm text-body">
@@ -1270,7 +1200,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     </label>
 
                     <label className="space-y-2 text-sm text-body">
-                      Operating System
+                      System
                       <input
                         value={formData.operating_system ?? ''}
                         onChange={(event) => setFormData({ ...formData, operating_system: event.target.value })}
@@ -1280,7 +1210,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     </label>
 
                     <label className="space-y-2 text-sm text-body">
-                      OS Version
+                      Version
                       <input
                         value={formData.os_version ?? ''}
                         onChange={(event) => setFormData({ ...formData, os_version: event.target.value })}
@@ -1290,7 +1220,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     </label>
 
                     <label className="space-y-2 text-sm text-body">
-                      Assigned Owner
+                      Whose is it?
                       <input
                         value={formData.owner ?? ''}
                         onChange={(event) => setFormData({ ...formData, owner: event.target.value })}
@@ -1316,7 +1246,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   disabled={saving}
                   className="btn btn-main"
                 >
-                  {saving ? 'Saving...' : editingAsset ? 'Save Changes' : say('Register Asset', 'Add')}
+                  {saving ? 'Saving…' : editingAsset ? 'Save changes' : 'Add'}
                 </button>
               </div>
             </form>

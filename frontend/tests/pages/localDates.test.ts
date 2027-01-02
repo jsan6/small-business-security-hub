@@ -28,7 +28,7 @@ test('Files and reminders use the person’s own date, on a day that differs fro
         ${box}.dispatchEvent(new Event('input', { bubbles: true })) }`)
     }
     await catchFiles()
-    await page.click('Audit Log', 'aside')
+    await page.click('Audit log', 'aside')
     await page.click('Export all events (CSV)')
     await password()
     await page.click('Export')

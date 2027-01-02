@@ -26,7 +26,7 @@ function useChanges<T>(load: () => Promise<T>) {
 
   useEffect(() => {
     let current = true
-    loading.current().then((answer) => current && setData(answer), (problem) => current && setError(apiErrorMessage(problem, 'Unable to load who helps whom.')))
+    loading.current().then((answer) => current && setData(answer), (problem) => current && setError(apiErrorMessage(problem, 'We couldn’t load who helps whom.')))
     return () => {
       current = false
     }
@@ -72,7 +72,7 @@ function NewCode({ twoStep, onMade, onCancel }: { twoStep: boolean; onMade: (cod
     try {
       onMade(await makeHelperCode(password, twoStep ? code.trim() : undefined))
     } catch (problem) {
-      setError(apiErrorMessage(problem, 'Unable to make a code. Try again.'))
+      setError(apiErrorMessage(problem, 'We couldn’t make a code. Try again.'))
       setCode('')
       setBusy(false)
     }
@@ -158,7 +158,7 @@ function WhoHelpsYou({ twoStep }: { twoStep: boolean }) {
           <ul className="list-disc pl-5"><li>“I think I got hacked”</li><li>Which online accounts and devices you have</li><li>Passwords, settings, or who else is here</li></ul>
         </div>
       </div>
-      <p>Each time they look, it’s written in your Audit Log. You can stop it here at any time, and it stops at once.</p>
+      <p>Each time they look, it’s written in your audit log. You can stop it here at any time, and it stops at once.</p>
       <Outcome error={error} said={said} />
       {shown && (
         <div ref={notice} tabIndex={-1} className="space-y-2 rounded-lg border border-good-line bg-good-soft p-4 text-ink">

@@ -356,7 +356,7 @@ def _next_hop(current: str, location: str) -> tuple[str, str, str, str]:
     try:
         port = target.port
     except ValueError:
-        raise DomainRefused("It redirects to an invalid address, so that isn't followed.") from None
+        raise DomainRefused("It redirects to an address that doesn't exist, so that isn't followed.") from None
     if port not in (None, DEFAULT_PORTS[scheme]):
         raise DomainRefused("It redirects to a non-standard port, so that isn't followed.")
     if target.username or target.password:
@@ -364,6 +364,6 @@ def _next_hop(current: str, location: str) -> tuple[str, str, str, str]:
     try:
         host = validate_domain(target.hostname or "")
     except DomainRefused:
-        raise DomainRefused("It redirects to a private, reserved or invalid address, so that isn't followed.") from None
+        raise DomainRefused("It redirects to an address that isn't a public website, so that isn't followed.") from None
     path = (target.path or "/") + (f"?{target.query}" if target.query else "")
     return scheme, host, path, f"{scheme}://{host}{path}"

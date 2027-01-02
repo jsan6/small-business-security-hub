@@ -21,6 +21,7 @@ import {
 } from '../services/api'
 
 import CopyButton from './CopyButton'
+import PageHeader from './PageHeader'
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
@@ -36,7 +37,6 @@ import { CodeField, FormError, TextField } from './auth/fields'
 import { PASSWORD_MIN_LENGTH, generateTemporaryPassword } from '../utils/passwords'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
-import { useWorkspace } from '../workspace'
 
 const ROLE_LABELS: Record<UserRole, string> = {
   owner: 'Owner',
@@ -172,7 +172,7 @@ function InviteForm({
       setError('')
       onCreated(await createInvite({ role, label: label.trim() || undefined }))
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to create an invite link.'))
+      setError(apiErrorMessage(err, 'We couldn’t create an invite link.'))
     } finally {
       setBusy(false)
     }
@@ -261,7 +261,7 @@ function AddPersonForm({
       })
       onCreated(user, password)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to add this person.'))
+      setError(apiErrorMessage(err, 'We couldn’t add this person.'))
     } finally {
       setBusy(false)
     }
@@ -363,7 +363,7 @@ function NameForm({ name, label, onSave, onCancel }: {
       setError('')
       await onSave(value.trim())
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to save the name. Try again.'))
+      setError(apiErrorMessage(err, 'We couldn’t save the name. Try again.'))
       setBusy(false)
     }
   }
@@ -402,7 +402,7 @@ function TurnOffTwoStepForm({ user, onDone, onCancel }: {
       setError('')
       onDone(await disableMemberTwoStep(user.id, code.trim()))
     } catch (err) {
-      setError(apiErrorMessage(err, 'Unable to turn off two-step sign-in. Try again.'))
+      setError(apiErrorMessage(err, 'We couldn’t turn off two-step sign-in. Try again.'))
       setBusy(false)
     }
   }
@@ -435,9 +435,8 @@ function TurnOffTwoStepForm({ user, onDone, onCancel }: {
 }
 
 function People({ currentUser, onUserChange }: { currentUser: User; onUserChange: (user: User) => void }) {
-  const { say } = useWorkspace()
   const [users, setUsers] = useState<User[]>([])
-  const loading = useLoading('Unable to load people.')
+  const loading = useLoading('We couldn’t load people.')
   const { attempt, loaded, failed } = loading
   const [error, setError] = useState('')
   /** What just happened, for a screen reader: the list shows it, too. */
@@ -485,7 +484,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
       await cancelInvite(invite.id)
       setInvites((current) => current.filter((item) => item.id !== invite.id))
       if (newInvite?.id === invite.id) setNewInvite(null)
-    }, 'Unable to cancel the invite.', 'The invite is cancelled.')
+    }, 'We couldn’t cancel the invite.', 'The invite is cancelled.')
   }
 
   function replace(updated: User) {
@@ -504,7 +503,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
   }
 
   function changeRole(user: User, role: UserRole) {
-    void run(async () => replace(await updateUser(user.id, { role })), 'Unable to change the role.', `${user.name} is ${role === 'owner' ? 'an owner' : 'a member'} now.`)
+    void run(async () => replace(await updateUser(user.id, { role })), 'We couldn’t change the role.', `${user.name} is ${role === 'owner' ? 'an owner' : 'a member'} now.`)
   }
 
   function toggleActive(user: User) {
@@ -517,7 +516,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
 
     void run(
       async () => replace(await updateUser(user.id, { is_active: !user.is_active })),
-      'Unable to update this person.',
+      'We couldn’t update this person.',
       user.is_active ? `${user.name} is deactivated and signed out.` : `${user.name} can sign in again.`,
     )
   }
@@ -532,7 +531,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
     void run(async () => {
       replace(await resetUserPassword(user.id, password))
       setShared({ name: user.name, password })
-    }, 'Unable to reset the password.')
+    }, 'We couldn’t reset the password.')
   }
 
   function turnOffTwoStep(user: User) {
@@ -552,7 +551,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
     void run(async () => {
       await deleteUser(user.id)
       setUsers((current) => current.filter((item) => item.id !== user.id))
-    }, 'Unable to remove this person.', `${user.name} is removed.`)
+    }, 'We couldn’t remove this person.', `${user.name} is removed.`)
   }
 
   return (
@@ -564,7 +563,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             People
           </h2>
           <p className="mt-1 text-sm text-quiet">
-            Everyone here can see and change what you share: {say('the inventory, assessments, risks and remediation', 'things you own, the checklist, risks and to-dos')}.
+            Everyone here can see and change what you share: things you own, the checklist, risks and to-dos.
             Online accounts are different: each person sees their own, and owners see all of them. Only owners can manage people.
           </p>
         </div>
@@ -574,7 +573,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             <button
               type="button"
               onClick={startInvite}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+              className="btn btn-quiet"
             >
               <Link2 size={16} aria-hidden="true" />
               Invite with a link
@@ -586,7 +585,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                 setNewInvite(null)
                 setAdding(true)
               }}
-              className="inline-flex items-center gap-2 rounded-lg border border-line-strong px-4 py-2.5 text-sm font-medium text-ink hover:bg-raised"
+              className="btn btn-quiet"
             >
               <UserPlus size={16} aria-hidden="true" />
               Add with a temporary password
@@ -687,7 +686,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                         : user.must_change_password
                           ? 'Waiting to choose their password'
                           : `Last sign-in: ${formatDateTime(user.last_login_at)}`}
-                      {' · '}
+                       · 
                       {user.two_step_enabled_at ? (
                         <span className="text-good">Two-step on</span>
                       ) : (
@@ -715,7 +714,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                       type="button"
                       onClick={() => setOpen({ id: user.id, form: 'name' })}
                       aria-label={`Change the name of ${user.name}`}
-                      className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                      className="btn btn-quiet btn-small"
                     >
                       Rename
                     </button>
@@ -726,7 +725,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => resetPassword(user)}
                           aria-label={`Reset password for ${user.name}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                          className="btn btn-quiet btn-small"
                         >
                           <KeyRound size={14} aria-hidden="true" />
                           Reset password
@@ -736,7 +735,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                             type="button"
                             onClick={() => turnOffTwoStep(user)}
                             aria-label={`Turn off two-step sign-in for ${user.name}`}
-                            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                            className="btn btn-quiet btn-small"
                           >
                             Turn off two-step
                           </button>
@@ -745,7 +744,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => toggleActive(user)}
                           aria-label={`${user.is_active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
-                          className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                          className="btn btn-quiet btn-small"
                         >
                           {user.is_active ? 'Deactivate' : 'Reactivate'}
                         </button>
@@ -815,12 +814,7 @@ export default function Account({
 
   return (
     <div className="space-y-8 text-ink">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">Account</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-          Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.
-        </p>
-      </div>
+      <PageHeader title="Account">Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.</PageHeader>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
         <section aria-labelledby="profile-heading" className="card p-5 sm:p-6">
@@ -868,6 +862,7 @@ export default function Account({
               </p>
             )}
             <ChangePasswordForm
+              quiet
               user={user}
               onDone={(updated) => {
                 setPasswordChanged(true)

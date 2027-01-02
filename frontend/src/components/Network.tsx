@@ -11,6 +11,7 @@ import { matching } from '../utils/findDevices'
 import { saveHunt, savedHunt, startHunt, stillGoing, type Hunt } from '../utils/whichDevice'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
+import PageHeader from './PageHeader'
 import LoadError from './LoadError'
 import { LoadingState } from './States'
 import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
@@ -70,7 +71,6 @@ function Missing({ onEdit }: { onEdit: () => void }) {
 }
 
 function TurnOff({ onOff }: { onOff: () => Promise<void> }) {
-  const { named } = useWorkspace()
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   return (
@@ -78,7 +78,7 @@ function TurnOff({ onOff }: { onOff: () => Promise<void> }) {
       {sure ? (
         <>
           <p className="max-w-2xl text-ink">
-            {named('This deletes everything the scans found and all your answers here, and tells your Mac to stop. What you added to Asset Inventory stays.')}
+            This deletes everything the scans found and all your answers here, and tells your Mac to stop. What you added to Things you own stays.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
@@ -112,7 +112,7 @@ const SAID: Record<Answer, string> = { mine: 'yours', not_mine: 'not yours', not
 
 /** What's on your network, and what to do about it (owners only). */
 export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
-  const { profile, named } = useWorkspace()
+  const { profile } = useWorkspace()
   const words = NETWORK_WORDS[profile]
   const { page, receivedAt, loading, load, change: save } = useNetwork()
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -156,7 +156,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
     },
     addAsset: (device) => onAddAsset(device.add_as, async (assetId) => {
       const saved = await change(() => changeDevice(device.id, { asset_id: assetId }), 'It was added, but not linked to this device.')
-      if (saved) setNotice({ text: `${device.called} is in Asset Inventory, and linked.` })
+      if (saved) setNotice({ text: `${device.called} is in Things you own, and linked.` })
     }),
   }), [change, onAddAsset])
 
@@ -273,10 +273,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <section>
-        <h1 id="network-heading" tabIndex={-1} className="text-2xl font-bold text-ink focus:outline-none">Network</h1>
-        <p className="mt-2 text-sm text-quiet">{words.intro}</p>
-      </section>
+      <PageHeader title="Network" id="network-heading">{words.intro}</PageHeader>
 
       <LoadError loading={loading} />
       <FormError message={error} />
@@ -411,7 +408,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
 
       {/* Always there, so a screen reader hears each new text. */}
       <div className={notice ? 'sticky bottom-3 z-20 mx-auto flex max-w-xl flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line-strong bg-card px-4 py-3 shadow-xl' : 'sr-only'}>
-        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-ink">{notice && named(notice.text)}</p>
+        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-ink">{notice && notice.text}</p>
         {notice?.add && (
           <button type="button" onClick={() => actions.addAsset(notice.add!)} className={linkButton}>Add to my devices</button>
         )}

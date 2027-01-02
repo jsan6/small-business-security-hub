@@ -681,7 +681,7 @@ def restore_backup(source: Path) -> BackupInfo | None:
                     swap._rebuild(work)  # or the readable values would come along in the file's unused space
                 upgrade.check(work)
             except (switch_on.NotProven, RuntimeError) as error:
-                raise BackupError(f"This backup couldn't be brought up to date, so nothing was changed: {error}.") from None
+                raise BackupError(f"This backup couldn't be changed to fit this version, so nothing was changed: {error}.") from None
 
             if not _has_active_owner(work):
                 raise BackupError(

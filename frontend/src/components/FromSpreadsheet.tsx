@@ -2,14 +2,12 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { apiErrorMessage, importAssets } from '../services/api'
 import { readSheet, type Sheet } from '../utils/spreadsheet'
-import { useWorkspace } from '../workspace'
 import Modal from './Modal'
 
 const quiet = 'btn btn-quiet'
 
 /** Add a list of devices from a CSV file: choose it, look at what was read, then add it. */
 export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: string[]; onClose: () => void; onAdded: (many: number) => void }) {
-  const { say } = useWorkspace()
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [withRepeated, setWithRepeated] = useState(false)
   const [error, setError] = useState('')
@@ -39,7 +37,7 @@ export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: 
       onAdded(chosen.length)
       onClose()
     } catch (reason) {
-      setError(apiErrorMessage(reason, 'Unable to add them. Nothing was added.'))
+      setError(apiErrorMessage(reason, 'We couldn’t add them. Nothing was added.'))
       setSaving(false)
     }
   }
@@ -56,7 +54,7 @@ export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: 
         <p>
           In Excel, Numbers or Google Sheets, save your list as <strong className="text-ink">CSV</strong>. The first
           line has the names of the columns. Only <strong className="text-ink">Name</strong> is needed. These are
-          understood too: Type, Maker, Model, System, Version, Owner, {say('Criticality', 'Importance')}, Status and Notes.
+          understood too: Type, Maker, Model, System, Version, Owner, Importance, Status and Notes.
         </p>
         <label className="block font-medium text-ink">
           Your CSV file
@@ -100,7 +98,7 @@ export default function FromSpreadsheet({ listed, onClose, onAdded }: { listed: 
                   <li key={line} className="px-3 py-2 break-words">
                     <span className="font-medium text-ink">{asset.name}</span>
                     <span className="block text-xs text-quiet">
-                      {[asset.asset_type, asset.manufacturer, asset.model, asset.owner && `Owner: ${asset.owner}`].filter(Boolean).join(' · ')}
+                      {[asset.asset_type, asset.manufacturer, asset.model, asset.owner && `Whose: ${asset.owner}`].filter(Boolean).join(' · ')}
                     </span>
                   </li>
                 ))}

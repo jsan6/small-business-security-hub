@@ -27,10 +27,10 @@ async function visit(check: (page: Page, site: Site) => Promise<unknown>, { home
 
 describe('Small things', { concurrency: 4 }, () => {
   test('the Overview’s numbers are new after a change on another page', () => visit(async (page, site) => {
-    const open = (number: number) => page.until(`${number} open risks`, async () => new RegExp(`Open Risks\\s+${number}\\b`).test(await page.text()))
+    const open = (number: number) => page.until(`${number} open risks`, async () => new RegExp(`Open risks\\s+${number}\\b`).test(await page.text()))
     await open(1)
-    await page.click('Risk Register', 'aside')
-    await page.shows('Identified Risks')
+    await page.click('Risks', 'aside')
+    await page.shows('Your risks')
     site.answers['/dashboard'] = { ...site.answers['/dashboard'], open_risks: 7 }
     await page.click('Overview', 'aside')
     await open(7)
@@ -38,9 +38,9 @@ describe('Small things', { concurrency: 4 }, () => {
 
   for (const home of [true, false]) {
     test(`“Needs a plan” is a sentence, for ${home ? 'a household' : 'a business'}`, () => visit(async (page) => {
-      await page.click(home ? 'To do' : 'Remediation', 'aside')
+      await page.click('To do', 'aside')
       await page.shows('Needs a plan')
-      assert.match(await page.text(), home ? /(item has|items have) no plan yet\./ : /(item has|items have) no remediation action yet\./)
+      assert.match(await page.text(), /(item has|items have) no plan yet\./)
     }, { home, prepare: (site) => { site.answers['/remediation'] = [] } }))
   }
 
@@ -49,17 +49,17 @@ describe('Small things', { concurrency: 4 }, () => {
     await page.until('that page', () => page.run<boolean>(`document.querySelector('header [class*=text-lg]').innerText === 'I think I got hacked'`))
     const bar = await page.run<{ bar: DOMRect; title: DOMRect }>(`(() => { const box = (e) => JSON.parse(JSON.stringify(e.getBoundingClientRect())); return { bar: box(document.querySelector('header')), title: box(document.querySelector('header h1, header h2, header [class*=text-lg]')) } })()`)
     assert.ok(bar.title.top >= bar.bar.top && bar.title.bottom <= bar.bar.bottom, JSON.stringify(bar))
-    await page.click('Remediation', 'aside')
+    await page.click('To do', 'aside')
     await page.shows('Needs a plan')
     const widest = await page.run<number>(`Math.max(...[...document.querySelectorAll('main li svg:first-child')].map((icon) => icon.parentElement).filter((e) => e.tagName === 'DIV' && e.children.length === 1).map((e) => e.getBoundingClientRect().width))`)
     assert.ok(widest > 0 && widest < 60, String(widest))
   }, { phone: true, prepare: (site) => { site.answers['/remediation'] = [] } }))
 
   test('the Overview says each number once, with what needs attention next to it', () => visit(async (page) => {
-    await page.until('the numbers', async () => /Controls Assessed\s+\d/i.test(await page.text()))
+    await page.until('the numbers', async () => /Checklist answers\s+\d/i.test(await page.text()))
     const text = await page.text()
-    assert.match(text, /Controls Assessed\s+1\d?\s+5 need attention/i)
-    assert.equal(text.match(/controls assessed/gi)?.length, 1)
+    assert.match(text, /Checklist answers\s+1\d?\s+5 need attention/i)
+    assert.equal(text.match(/checklist answers/gi)?.length, 1)
     assert.ok(!/Risk Monitoring|Assessment Status/.test(text))
   }, { prepare: (site) => { site.answers['/dashboard'] = { ...site.answers['/dashboard'], controls_assessed: 12, controls_needing_attention: 5 } } }))
 
@@ -73,7 +73,7 @@ describe('Small things', { concurrency: 4 }, () => {
   }, { home: true }))
 
   test('Devices says shortly what the checker does, and all of it when asked', () => visit(async (page) => {
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows('It only looks: it never changes anything.')
     assert.ok(!(await page.text()).includes('files, browsing, messages or location'))
     await page.run(`[...document.querySelectorAll('main summary')].find((e) => e.innerText.startsWith('What it reads')).click()`)
@@ -82,7 +82,7 @@ describe('Small things', { concurrency: 4 }, () => {
   }))
 
   test('nothing on the Overview looks like a promise that all is well', () => visit(async (page) => {
-    await page.shows('Security Overview')
+    await page.shows('Overview')
     assert.ok(!/workspace active/i.test(await page.text()))
   }))
 
@@ -129,7 +129,7 @@ describe('Small things', { concurrency: 4 }, () => {
   }))
 
   test('a new Mac first wants Apple’s tools, and the steps say so', () => visit(async (page) => {
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.click('Add a device')
     await page.shows('That’s from Apple, and the checker needs it. Choose Install')
   }, { prepare: (site) => { site.answers['POST /devices/pairing-codes'] = { code: 'ABCD-EFGH', expires_at: new Date(Date.now() + 6e5).toISOString() } } }))
@@ -142,7 +142,7 @@ describe('Small things', { concurrency: 4 }, () => {
   }, { prepare: (site) => { site.answers['/questionnaire'] = { made_on: '2026-12-30', answers: [] } } }))
 
   test('a check that could all be done doesn’t say “0 couldn’t check”', () => visit(async (page) => {
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows('MacBook Air')
     assert.ok(!/\b0 couldn['’]t check/.test(await page.text()))
   }, { prepare: (site) => { for (const device of site.answers['/devices']) if (device.latest_report) device.latest_report.unknown = 0 } }))

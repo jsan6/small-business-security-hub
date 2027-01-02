@@ -124,7 +124,7 @@ describe('Family helper', { concurrency: 4 }, () => {
   test('the bell goes to the helpers, not to backups', () => onPage({ helpers: [helper({ state: 'waiting', confirmed_at: null })] }, async (site, page) => {
     site.answers['/reminders'] = { ...site.answers['/reminders'], items: [{ key: 'helper:3:1', kind: 'helper_waiting', severity: 'urgent', title: 'Robin Example used your helper code. Is it them?', detail: 'They see nothing until you say yes.', page: 'Family helper', on: null }] }
     await page.open(site.url)
-    await page.shows('Security Overview')
+    await page.shows('Overview')
     await page.run(`[...document.querySelectorAll('button')].find((one) => /reminder/i.test(one.getAttribute('aria-label') ?? '')).click()`)
     await page.click('Open your helpers')
     await page.until('the helpers in view', () => page.run<boolean>(`document.activeElement.id === 'helpers-heading'`))

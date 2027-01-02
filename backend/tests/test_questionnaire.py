@@ -101,9 +101,9 @@ def test_a_check_wins_over_what_someone_said(work):
 
 
 @pytest.mark.parametrize("status, start, gap", [
-    ("in_place", "Yes: all staff accounts use two-step sign-in. This is our own assessment", False),
+    ("in_place", "Yes: all staff accounts use two-step sign-in. This is our own answer", False),
     ("needs_improvement", "Partly: ", True), ("not_in_place", "Not yet: we can’t say that", True),
-    ("not_applicable", "Doesn’t apply to us, by our own", False), ("not_assessed", "We haven’t assessed this yet.", True),
+    ("not_applicable", "Doesn’t apply to us, by our own", False), ("not_assessed", "We haven’t looked at this yet.", True),
 ])
 def test_our_own_word_is_called_that(work, status, start, gap):
     say(work, "AC-02", status)

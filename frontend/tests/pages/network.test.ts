@@ -1077,7 +1077,7 @@ describe('Outside the Network page', { concurrency: 4 }, () => {
     await page.shows('A tenth of your network score (62 of 100)')
     assert.deepEqual((await page.run<string[]>(parts)).filter((part) => part.startsWith('Network')), ['Network 6 of 10 A tenth of your network score (62 of 100)'])
     await page.run(`document.querySelector('[aria-labelledby="score-heading"] summary').click()`)
-    await page.shows('Controls makes room for it')
+    await page.shows('The checklist makes room for it')
   }))
 })
 
@@ -1475,7 +1475,7 @@ describe('Network, the device passport', { concurrency: 4 }, () => {
   test('everything known, what isn’t checked says so, and back to the same row', () => onNetwork(() => {}, async (page, _site, network) => {
     await openIt(page, 'Garage camera')
     const text = await page.text()
-    for (const part of ['Next step', 'Find out whether it’s yours', 'What it is', 'Whose it is', 'On your network', 'Checks', 'Not checked.', 'Not compared.', 'It isn’t a guarantee that this device is safe.']) assert.ok(text.includes(part), part)
+    for (const part of ['Next step', 'Find out whether it’s yours', 'What it is', 'Whose it is', 'On your network', 'Checks', 'Not checked.', 'Not compared.', 'It doesn’t promise that this device is safe.']) assert.ok(text.includes(part), part)
     await page.click('Back to Network')
     await page.until('the same row', async () => (await focused(page)) === `device-${device(network, 'Garage camera').id}`)
   }))

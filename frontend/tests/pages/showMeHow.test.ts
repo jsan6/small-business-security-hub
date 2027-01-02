@@ -23,7 +23,7 @@ for (const profile of ['personal', 'business'] as const) {
     try {
       const { controls } = CATALOGS[profile]
       await page.open(site.url)
-      await page.click(profile === 'personal' ? 'Checklist' : 'Security Assessments', 'aside')
+      await page.click(profile === 'personal' ? 'Checklist' : 'Checklist', 'aside')
       await page.shows('Our own item')
       assert.equal(await page.run('document.querySelectorAll("main details").length'), controls.length)
       const [first] = controls

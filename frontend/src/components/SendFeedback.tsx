@@ -55,7 +55,7 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
       await sendFeedback(trimmed, page)
       setSent(true)
     } catch (err) {
-      setError(apiErrorMessage(err, 'Your feedback could not be sent. Try again in a moment.'))
+      setError(apiErrorMessage(err, 'Your feedback couldn’t be sent. Try again in a moment.'))
     } finally {
       setSending(false)
     }
@@ -104,8 +104,8 @@ function FeedbackDialog({ page, onClose }: { page: string; onClose: () => void }
         ) : (
           <form onSubmit={submit} noValidate className="mt-3">
             <p id={noteId} className="text-sm leading-6 text-body">
-              What’s working, what’s confusing, what’s missing? <strong className="text-ink">Don’t include passwords
-              or other private information.</strong> Your message is saved with your name, email, workspace and the page
+              What’s working, what’s confusing, what’s missing? <strong className="text-ink">Leave out passwords
+              and other private things.</strong> Your message is saved with your name, email, workspace and the page
               you’re on ({page}), so whoever runs this Security Hub can reply.
             </p>
 

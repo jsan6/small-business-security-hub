@@ -662,7 +662,7 @@ def add_to_assets(
         device.asset_id = asset.id
         added += 1
     audit.log(
-        "network.add", f"Marked {len(chosen)} network device{'' if len(chosen) == 1 else 's'} as recognized, and added {added} to Asset Inventory",
+        "network.add", f"Marked {len(chosen)} network device{'' if len(chosen) == 1 else 's'} as recognized, and added {added} to Things you own",
         entity_type="network_device",
     )
     db.commit()

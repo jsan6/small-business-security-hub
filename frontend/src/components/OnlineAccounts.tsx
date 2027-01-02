@@ -8,7 +8,9 @@ import {
 import { byUrgency, IMPORTANCE, KINDS, START_WITH, stepsFor, TWO_STEP, type Step } from '../data/onlineAccounts'
 import { useLoading } from '../utils/useLoading'
 import BreachAlerts from './BreachAlerts'
+import PageHeader from './PageHeader'
 import LoadError from './LoadError'
+import { LoadingState } from './States'
 import Modal from './Modal'
 import PhoneLock from './PhoneLock'
 
@@ -254,21 +256,15 @@ export default function OnlineAccounts({ user }: { user: User }) {
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 id="online-accounts-heading" tabIndex={-1} className="text-2xl font-bold text-ink focus:outline-none">Online accounts</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            A break-in often starts with an account, not a device. List the ones that matter, and protect them one at a time.
+      <PageHeader title="Online accounts" id="online-accounts-heading" actions={page && <button type="button" onClick={() => start('email')} className={`shrink-0 ${primary}`}><Plus size={17} aria-hidden="true" /> Add an account</button>}>
+        A break-in often starts with an account, not a device. List the ones that matter, and protect them one at a time.
             {' '}{owner ? 'You see everyone’s, because you’re an owner. Others see only their own.' : 'You see only your own. Owners here see them too.'}
-          </p>
-        </div>
-        {page && <button type="button" onClick={() => start('email')} className={`shrink-0 ${primary}`}><Plus size={17} aria-hidden="true" /> Add an account</button>}
-      </section>
+      </PageHeader>
 
       <LoadError loading={loading} />
       {error && <p role="alert" className="rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad">{error}</p>}
       <p role="status" className={said ? 'rounded-lg border border-good-line bg-good-soft p-3 text-sm text-good' : 'sr-only'}>{said}</p>
-      {!page && !loading.error && <p className="py-16 text-center text-sm text-quiet">Loading your accounts…</p>}
+      {!page && !loading.error && <LoadingState>Loading your accounts…</LoadingState>}
 
       {page && missing.length > 0 && (
         <section aria-labelledby="accounts-start" className="card p-5">

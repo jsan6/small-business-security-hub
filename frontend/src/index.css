@@ -201,6 +201,8 @@
 
 /* A button: "btn btn-main" once on a page, "btn btn-quiet" for the rest. */
 @utility btn {
+  /* Words on two lines stay next to their icon. */
+  &:has(> svg) { text-align: left; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -310,7 +312,7 @@ input:is([type='radio'], [type='checkbox'], [type='date']):focus-visible {
       align-content: center;
     }
 
-    button:not(.flex, .inline-flex) > svg:only-child {
+    button:not(.flex, .inline-flex, .btn) > svg:only-child {
       margin-inline: auto;
     }
   }

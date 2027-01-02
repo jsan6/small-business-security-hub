@@ -116,7 +116,7 @@ export function CheckWalkthrough({
     try {
       onSaved(await keep(answers, osVersion))
     } catch (caught) {
-      setError(apiErrorMessage(caught, 'The check could not be saved.'))
+      setError(apiErrorMessage(caught, 'The check couldn’t be saved.'))
       setSaving(false)
     }
   }
@@ -137,7 +137,7 @@ export function CheckWalkthrough({
         <div className="flex items-start justify-between gap-4">
           <p className="text-sm text-quiet">
             Checking <span className="font-medium text-ink">{device.name}</span>
-            {' · '}
+             · 
             {onSummary ? 'Summary' : `Question ${step + 1} of ${total}`}
           </p>
           <button
@@ -307,7 +307,7 @@ function PhoneCard({
       await work()
       await onChanged(message)
     } catch (caught) {
-      onError(apiErrorMessage(caught, 'That could not be saved.'))
+      onError(apiErrorMessage(caught, 'That couldn’t be saved.'))
     } finally {
       setBusy(false)
     }
@@ -506,7 +506,7 @@ function PhoneCard({
 }
 
 // -----------------------------------------
-// The section on the Devices page
+// The section on the Device checks page
 // -----------------------------------------
 
 function AddPhoneForm({
@@ -539,7 +539,7 @@ function AddPhoneForm({
       const owner = isOwner ? (whose === '' ? null : Number(whose)) : undefined
       onAdded(await addMobileDevice({ name, kind, ...(owner === undefined ? {} : { owner_user_id: owner }) }))
     } catch (caught) {
-      setError(apiErrorMessage(caught, 'The device could not be added.'))
+      setError(apiErrorMessage(caught, 'The device couldn’t be added.'))
       setSaving(false)
     }
   }
@@ -603,7 +603,7 @@ export default function Phones({ user, start = null }: { user: Pick<User, 'id' |
   const [typed, setTyped] = useState('')
   const [checking, setChecking] = useState<MobileDevice | null>(null)
   const [error, setError] = useState('')
-  const loading = useLoading('Unable to load phones and tablets.')
+  const loading = useLoading('We couldn’t load phones and tablets.')
   const { attempt, loaded, failed } = loading
   const [message, setMessage] = useState('')
   const addButtonRef = useRef<HTMLButtonElement>(null)

@@ -3,7 +3,7 @@ import axios from 'axios'
 /** What to say when a request got no answer: the server is off, the network is down, or it timed out. */
 export function unreachableMessage(dev: boolean): string {
   return dev
-    ? 'Unable to reach the API. Check that the backend is running.'
+    ? 'We couldn’t reach the API. Check that the backend is running.'
     : 'Couldn’t reach Security Hub. Check your connection and try again.'
 }
 

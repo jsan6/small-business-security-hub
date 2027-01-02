@@ -60,6 +60,13 @@ export const AUDIT = `(() => {
     // A link inside a sentence is as tall as its line.
     if ((width < 23.9 || height < 23.9) && !e.closest('p, li, label, footer') && !/radio|checkbox/.test(e.type)) found.add('hard to hit, ' + Math.round(width) + ' by ' + Math.round(height) + ': ' + called(e))
   }
+  for (const e of document.querySelectorAll('.btn')) {
+    const icon = e.querySelector(':scope > svg'), words = [...e.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim())
+    if (!icon || !words || !shown(e)) continue
+    const range = document.createRange(); range.selectNodeContents(words)
+    const a = icon.getBoundingClientRect(), b = range.getBoundingClientRect()
+    if (Math.max(b.left - a.right, a.left - b.right) > 24) found.add('the icon is far from its words: ' + called(e))
+  }
   const dialog = document.querySelector('dialog[open]')
   const levels = [...document.querySelectorAll('h1, h2, h3, h4')].filter((e) => shown(e) && !e.closest('dialog')).map((e) => Number(e.tagName[1]))
   if (levels.filter((level) => level === 1).length !== 1) found.add('needs one main heading, has ' + levels.filter((level) => level === 1).length)

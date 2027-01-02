@@ -3,6 +3,7 @@ import { Building2, Home, Lock, UserCheck, UserPlus, Users } from 'lucide-react'
 
 import { getAdminOverview, type AdminOverview } from '../services/api'
 import SignupLinks from './SignupLinks'
+import PageHeader from './PageHeader'
 import UsageCounts from './UsageCounts'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
@@ -23,7 +24,7 @@ function Stat({ label, value, detail, Icon }: { label: string; value: number; de
 /** Server-wide totals for whoever runs this Security Hub. Counts only, never anyone's records. */
 export default function Admin() {
   const [overview, setOverview] = useState<AdminOverview | null>(null)
-  const loading = useLoading('Unable to load the admin totals.')
+  const loading = useLoading('We couldn’t load the admin totals.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {
@@ -46,17 +47,7 @@ export default function Admin() {
 
   return (
     <div className="space-y-8 text-ink">
-      <div>
-        <div className="flex items-center gap-2 text-sm text-quiet">
-          <span>Server</span>
-          <span aria-hidden="true">/</span>
-          <span className="text-ink">Admin</span>
-        </div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">Admin</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-          Totals across everyone using this Security Hub.
-        </p>
-      </div>
+      <PageHeader title="Admin">Totals across everyone using this Security Hub.</PageHeader>
 
       <p className="flex max-w-3xl items-start gap-3 rounded-lg border border-line bg-card p-4 text-sm leading-6 text-body">
         <Lock size={18} className="mt-0.5 shrink-0 text-link" aria-hidden="true" />

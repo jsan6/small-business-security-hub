@@ -1,3 +1,4 @@
+import { pageName } from '../utils/menuWords'
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import {
   AlertTriangle,
@@ -33,7 +34,7 @@ import {
 import { shortDate, todayISO } from '../utils/dates'
 import { buildReport, formatDate, type Report } from '../utils/report'
 import { SCORE_BAND_LABELS, dailyScores, scoreBand, scoreChanges, type ScoreBand } from '../utils/score'
-import { pageName, useWorkspace } from '../workspace'
+import { useWorkspace } from '../workspace'
 import Fortress from './Fortress'
 import ChartProblem from './charts/ChartProblem'
 import Later from './Later'
@@ -103,7 +104,7 @@ interface Loaded {
 
 function useOverviewData(refreshKey: number) {
   const [result, setResult] = useState<Loaded | null>(null)
-  const loading = useLoading('Unable to load the security score.')
+  const loading = useLoading('We couldn’t load the security score.')
   const { attempt, loaded, failed } = loading
   const [shownKey, setShownKey] = useState(refreshKey)
 
@@ -155,13 +156,12 @@ function ScoreTile({
   history: OverviewData['history']
   onNavigate: (page: Page) => void
 }) {
-  const { say, profile } = useWorkspace()
   if (!score) {
     return (
       <section aria-labelledby="score-heading" className={card}>
         <h2 id="score-heading" className="font-semibold text-ink">Security score</h2>
         <p className="mt-4 text-sm leading-6 text-body">
-          {say('No score yet. Assess at least one control and Security Hub will score how well the', 'No score yet. Answer one question on the checklist and Security Hub will score how well the')}
+          No score yet. Answer one question on the checklist and Security Hub will score how well the
           {' '}basics are covered, and track it over time.
         </p>
         <button
@@ -169,7 +169,7 @@ function ScoreTile({
           onClick={() => onNavigate('Security Assessments')}
           className="btn btn-main mt-5"
         >
-          {say('Start the assessment', 'Start the checklist')} <ArrowRight size={16} aria-hidden="true" />
+          Start the checklist <ArrowRight size={16} aria-hidden="true" />
         </button>
       </section>
     )
@@ -189,13 +189,13 @@ function ScoreTile({
   const openRiskCount = critical + risks.high + risks.medium + risks.low
   const parts = [
     {
-      name: say('Controls', 'Checklist'),
+      name: 'Checklist',
       value: score.controls_points,
       max: score.controls_max,
       detail:
         `${score.controls_in_place} of ${score.controls_counted} in place` +
         (score.controls_needs_improvement ? `, ${score.controls_needs_improvement} need improvement` : '') +
-        (score.controls_not_assessed ? `, ${score.controls_not_assessed} ${say('not assessed', 'not answered')}` : ''),
+        (score.controls_not_assessed ? `, ${score.controls_not_assessed} not answered` : ''),
     },
     ...(score.devices_points === null
       ? []
@@ -250,7 +250,7 @@ function ScoreTile({
       name: 'Follow-through',
       value: score.actions_points,
       max: score.actions_max,
-      detail: score.overdue_actions ? `${plural(score.overdue_actions, 'action')} overdue` : 'Nothing overdue',
+      detail: score.overdue_actions ? `${plural(score.overdue_actions, 'task')} overdue` : 'Nothing overdue',
     },
   ]
 
@@ -307,47 +307,46 @@ function ScoreTile({
         </summary>
         <div className="mt-3 space-y-2 leading-6 text-body">
           <p>
-            <strong className="font-semibold text-ink">{say('Controls', 'Checklist')} (up to {score.controls_max}):</strong>{' '}
-            {say("each baseline control, plus any custom control you've assessed.", "each item on it, plus any you've added yourself.")} In
-            place earns full credit, needs improvement earns half. {say("Not applicable controls aren't counted.", "Items that don't apply aren't counted.")}
+            <strong className="font-semibold text-ink">Checklist (up to {score.controls_max}):</strong>{' '}
+            each item on it, and any you
+            added yourself. “In place” counts in full, “Needs improvement” counts half. What doesn’t apply isn’t counted.
           </p>
           {score.devices_points === null ? (
             <p>
-              <strong className="font-semibold text-ink">Devices:</strong> once a computer is paired on the{' '}
-              {pageName('Devices', profile)} page, its checks become a part of their own, worth up to 20 points, and the other parts make
-              room for it ({say('Controls', 'Checklist')} {45 - score.network_max - score.accounts_max}, Open risks 20).
+              <strong className="font-semibold text-ink">Devices:</strong> once you add a computer on the{' '}
+              {pageName('Devices')} page, its checks become a part of their own, worth up to 20 points, and the other parts make
+              room for it (Checklist {45 - score.network_max - score.accounts_max}, Open risks 20).
             </p>
           ) : (
             <p>
               <strong className="font-semibold text-ink">Devices (up to {score.devices_max}):</strong> the
-              share of checks that pass in each paired device's latest report. Checks that couldn't run
-              don't count either way.
+              share of checks that pass in each device’s latest report. Checks that couldn’t run
+              don’t count either way.
             </p>
           )}
           {score.network_points !== null && (
             <p>
               <strong className="font-semibold text-ink">Network (up to {score.network_max}):</strong> a tenth of
-              the score on the Network page. Controls makes room for it.
+              the score on the Network page. The checklist makes room for it.
             </p>
           )}
           {score.accounts_points !== null && (
             <p>
               <strong className="font-semibold text-ink">Online accounts (up to {score.accounts_max}):</strong> mostly
               two-step sign-in, then recovery details and saved codes. Important accounts weigh more, and what you haven’t
-              checked yet doesn’t count either way. {say('Controls', 'Checklist')} makes room for it.
+              checked yet doesn’t count either way. Checklist makes room for it.
             </p>
           )}
           <p>
-            <strong className="font-semibold text-ink">Open risks (up to {score.risks_max}):</strong> each open or
-            in-progress risk costs points: critical or high 10, medium 5, low 2. Mitigated and accepted risks
-            cost nothing.
+            <strong className="font-semibold text-ink">Open risks (up to {score.risks_max}):</strong> each open risk costs points:
+            10 if it’s critical or high, 5 if it’s medium, 2 if it’s low. Risks you dealt with or accepted cost nothing.
           </p>
           <p>
-            <strong className="font-semibold text-ink">Follow-through (up to {score.actions_max}):</strong> each
-            overdue {say('remediation action', 'task')} costs 5.
+            <strong className="font-semibold text-ink">Tasks on time (up to {score.actions_max}):</strong> each
+            overdue task costs 5.
           </p>
           <p className="text-quiet">
-            It's a rough guide to direction, not a certification or a guarantee of security.
+            It’s a rough guide, not a certificate or a promise.
           </p>
         </div>
       </details>
@@ -518,7 +517,6 @@ function ScoreHistory({ history, headerAction }: { history: OverviewData['histor
 // -----------------------------------------
 
 function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
-  const { profile } = useWorkspace()
   const today = report.today
   const { total, assessed, unanswered } = report.controls
 
@@ -534,7 +532,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
           onClick={() => onNavigate('Remediation')}
           className="inline-flex items-center gap-1 text-sm text-link hover:underline"
         >
-          {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
+          {pageName('Remediation')} <ArrowRight size={14} aria-hidden="true" />
         </button>
       </div>
 
@@ -556,7 +554,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
       ) : report.nextActions.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-body">
           <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
-          Nothing urgent. Keep your assessments up to date.
+          Nothing urgent right now.
         </p>
       ) : (
         <ol className="mt-4 space-y-3">
@@ -579,7 +577,7 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
                     </span>
                   )}
                   {!item.overdue && item.dueDate && <span>Due {formatDate(item.dueDate)}</span>}
-                  {item.owner && <span>Owner: {item.owner}</span>}
+                  {item.owner && <span>Who: {item.owner}</span>}
                   {!item.planned && <span className="text-warn">Not planned yet</span>}
                 </p>
               </div>
@@ -597,7 +595,6 @@ function NextSteps({ report, onNavigate }: { report: Report; onNavigate: (page: 
 const OVERDUE_SHOWN = 5
 
 function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (page: Page) => void }) {
-  const { profile } = useWorkspace()
   const overdue = report.actions.open.filter(
     (action) => action.due_date && action.due_date < report.today,
   )
@@ -608,7 +605,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
       <div className="flex items-center justify-between gap-3">
         <h2 id="overdue-heading" className="flex items-center gap-2 font-semibold text-ink">
           <CalendarClock size={18} className="text-warn" aria-hidden="true" />
-          Overdue actions
+          Overdue tasks
           {overdue.length > 0 && (
             <span className="rounded-full bg-bad-soft px-2 py-0.5 text-xs font-semibold text-bad">
               {overdue.length}
@@ -621,13 +618,13 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
             onClick={() => onNavigate('Remediation')}
             className="inline-flex items-center gap-1 text-sm text-link hover:underline"
           >
-            {pageName('Remediation', profile)} <ArrowRight size={14} aria-hidden="true" />
+            {pageName('Remediation')} <ArrowRight size={14} aria-hidden="true" />
           </button>
         )}
       </div>
 
       {nothingPlanned ? (
-        <p className="mt-4 text-sm text-body">No actions planned yet.</p>
+        <p className="mt-4 text-sm text-body">No tasks planned yet.</p>
       ) : overdue.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-sm text-body">
           <CheckCircle2 size={16} className="text-good" aria-hidden="true" />
@@ -643,7 +640,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium text-ink">{action.title}</p>
                     <p className="text-xs text-quiet">
-                      {action.owner ? `Owner: ${action.owner} · ` : 'No owner · '}
+                      {action.owner ? `Who: ${action.owner} · ` : 'Nobody yet · '}
                       Due {formatDate(action.due_date!)}
                     </p>
                   </div>
@@ -656,7 +653,7 @@ function OverdueActions({ report, onNavigate }: { report: Report; onNavigate: (p
           </ul>
           {overdue.length > OVERDUE_SHOWN && (
             <p className="mt-3 text-xs text-quiet">
-              And {overdue.length - OVERDUE_SHOWN} more on the {pageName('Remediation', profile)} page.
+              And {overdue.length - OVERDUE_SHOWN} more on the {pageName('Remediation')} page.
             </p>
           )}
         </>
@@ -716,12 +713,12 @@ function GettingStarted({
     {
       title: personal ? 'List your phones, computers and tablets' : 'List your devices and systems',
       detail: report.assets.total
-        ? `${plural(report.assets.total, personal ? 'device' : 'asset')} listed`
+        ? `${plural(report.assets.total, 'device')} listed`
         : personal
           ? 'So you know what needs updates, a screen lock and a backup.'
           : 'So you know what needs protecting and who looks after it.',
       done: listed,
-      action: `Open ${pageName('Asset Inventory', profile)}`,
+      action: `Open ${pageName('Asset Inventory')}`,
       page: 'Asset Inventory' as const,
     },
     {
@@ -735,11 +732,11 @@ function GettingStarted({
       title: 'Plan fixes for the gaps',
       detail: attention
         ? unplanned
-          ? `${unplanned} of the ${plural(attention, 'item')} that need${attention === 1 ? 's' : ''} attention ${unplanned === 1 ? 'has' : 'have'} no plan yet. Add an action for each, with a due date.`
+          ? `${unplanned} of the ${plural(attention, 'item')} that need${attention === 1 ? 's' : ''} attention ${unplanned === 1 ? 'has' : 'have'} no plan yet. Add a task for each, with a date.`
           : `${plural(attention, 'item')} need${attention === 1 ? 's' : ''} attention, and ${attention === 1 ? 'it has' : 'all have'} a plan.`
         : 'Anything marked "not in place" or "needs improvement" shows up here to plan.',
       done: plannedAll,
-      action: `Open ${pageName('Remediation', profile)}`,
+      action: `Open ${pageName('Remediation')}`,
       page: 'Remediation' as const,
     },
   ]
@@ -829,7 +826,7 @@ export default function OverviewInsights({
   const { result, loading, refreshing } = useOverviewData(refreshKey)
   const [open, setOpen] = useState(readOpen)
   const restId = useId()
-  const { profile, say } = useWorkspace()
+  const { profile } = useWorkspace()
   const report = useMemo(
     () => (result ? buildReport({ ...result.data, today: todayISO(), profile }) : null),
     [result, profile],
@@ -869,7 +866,7 @@ export default function OverviewInsights({
             {result && (score
               ? <>Security score <strong className="ml-1 text-lg text-ink">{score.score}</strong> of 100, {SCORE_BAND_LABELS[scoreBand(score.score)].toLowerCase()}.{result.overview.up && result.overview.up.things.length > 0
                 && <span className="text-quiet"> {result.overview.up.things.length === 1 ? 'One thing' : `${result.overview.up.things.length} things`} would bring it to {result.overview.up.score}.</span>}</>
-              : `No security score yet. ${say('Assess one control', 'Answer one question on the checklist')} to get one.`)}
+              : `No security score yet. Answer one question on the checklist to get one.`)}
             {!result && 'Your security score couldn’t be loaded'}
           </span>
           <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-link group-hover:underline">

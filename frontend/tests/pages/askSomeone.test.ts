@@ -21,7 +21,7 @@ async function onChecklist(people: object[], check: (site: Site, page: Page, tit
   prepare?.(site)
   try {
     await page.open(site.url)
-    await page.click('Security Assessments', 'aside')
+    await page.click('Checklist', 'aside')
     await page.shows('Show me how')
     const title = await page.run<string>(`document.querySelector('main li p.font-medium').innerText`)
     await check(site, page, title)

@@ -1,6 +1,6 @@
 # Checklist
 
-Questions about how you protect yourselves: 19 for a household, 21 for a business. A business sees it as **Security Assessments**. Each answer changes your score.
+Questions about how you protect yourselves: 19 for a household, 21 for a business. Each answer changes your score.
 
 ## How to use it
 

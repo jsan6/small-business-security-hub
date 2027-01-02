@@ -24,7 +24,7 @@ async function onPage(computers: number, phones: number, check: (page: Page, sit
   const page = await browser.newPage()
   try {
     await page.open(site.url)
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     await page.shows(`Computer ${computers}`)
     await page.shows(`Phone ${phones}`)
     await check(page, site)
@@ -68,7 +68,7 @@ describe('Finding a device', { concurrency: 4 }, () => {
   test('one needs fixing, two need fixing', () => onPage(3, 1, async (page, site) => {
     for (const [n, failed] of [1, 2, 0].entries()) site.answers['/devices'][n].latest_report = { ...site.answers['/devices'][n].latest_report, failed }
     await page.open(site.url)
-    await page.click('Devices', 'aside')
+    await page.click('Device checks', 'aside')
     for (const words of ['1 needs fixing', '2 need fixing', '0 need fixing']) await page.shows(words)
   }))
 

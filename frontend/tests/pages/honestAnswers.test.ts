@@ -38,13 +38,13 @@ const chosen = 'document.querySelectorAll("input[name=status]:checked").length'
 const requests = (site: Site) => site.asked.filter((path) => path.startsWith('/assessments')).length
 
 describe('An answer is never chosen for you', { concurrency: 4 }, () => {
-  for (const button of ['Assess', 'Custom Control']) {
+  for (const button of ['Answer', 'Add your own item']) {
     test(button, () => withAnswers(0, async (site, page) => {
-      await page.click('Security Assessments', 'aside')
+      await page.click('Checklist', 'aside')
       await page.click(button)
-      await page.shows('Is this control in place?')
+      await page.shows('Is this done?')
       assert.equal(await page.run(chosen), 0)
-      if (button === 'Custom Control') {
+      if (button === 'Add your own item') {
         await page.run(`for (const [id, text] of [['assessment-control-id', 'HR-01'], ['assessment-control-title', 'Leavers']]) {
           const box = document.getElementById(id)
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, text)
@@ -54,22 +54,22 @@ describe('An answer is never chosen for you', { concurrency: 4 }, () => {
 
       // Save without choosing: nothing is sent, and the form stays open.
       const before = requests(site)
-      await page.click('Save Assessment')
+      await page.click('Save answer')
       await new Promise((resolve) => setTimeout(resolve, 300))
       assert.equal(requests(site), before)
       assert.equal(await page.run('document.activeElement?.name'), 'status') // the browser points at the choices
       assert.equal(await page.run(chosen), 0)
 
       await page.run('document.querySelector("input[name=status][value=not_in_place]").click()')
-      await page.click('Save Assessment')
+      await page.click('Save answer')
       await page.until('the answer to be sent', async () => requests(site) > before)
     }))
   }
 
   test('An answer you gave before is still there', () => withAnswers(1, async (_site, page) => {
-    await page.click('Security Assessments', 'aside')
+    await page.click('Checklist', 'aside')
     await page.click('Update')
-    await page.shows('Is this control in place?')
+    await page.shows('Is this done?')
     assert.equal(await page.run('document.querySelector("input[name=status]:checked")?.value'), 'in_place')
   }))
 })
@@ -78,10 +78,10 @@ describe('No good news while questions are unanswered', { concurrency: 4 }, () =
   test('None answered', () => withAnswers(0, async (_site, page) => {
     await page.shows('Start with the checklist: 21 of 21 items have no answer yet')
     await page.shows('No tasks yet.')
-    await page.shows('No actions planned yet.')
+    await page.shows('No tasks planned yet.')
     await page.click('Reports', 'aside')
     await page.shows('Start with the checklist: 21 of 21 items have no answer yet')
-    await page.shows('No gaps are recorded, but 21 of 21 controls haven\'t been assessed.')
+    await page.shows('No gaps are written down, but 21 of 21 questions haven’t been answered.')
     const seen = (await page.seen()).join('\n')
     for (const words of GOOD_NEWS) assert.ok(!seen.includes(words), words)
   }))
@@ -95,8 +95,8 @@ describe('No good news while questions are unanswered', { concurrency: 4 }, () =
   }))
 
   test('All answered: it may say so', () => withAnswers(21, async (_site, page) => {
-    await page.shows('Nothing urgent. Keep your assessments up to date.')
+    await page.shows('Nothing urgent right now.')
     await page.click('Reports', 'aside')
-    await page.shows('No open actions or unaddressed gaps were found in the recorded data.')
+    await page.shows('There are no open tasks, and no gaps in what’s written down here.')
   }))
 })

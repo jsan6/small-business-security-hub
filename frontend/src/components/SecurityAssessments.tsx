@@ -7,8 +7,6 @@ import {
 
 import {
   AlertTriangle,
-  CheckCircle2,
-  ClipboardCheck,
   FileSearch,
   Plus,
   RefreshCw,
@@ -42,8 +40,10 @@ import {
 } from '../data/controls'
 
 import { latestForProfile } from '../utils/assessments'
-import { useWorkspace, type Say, type Wording } from '../workspace'
+import { useWorkspace, type Wording } from '../workspace'
 import LoadError from './LoadError'
+import PageHeader from './PageHeader'
+import Stats from './Stats'
 import { LoadingState } from './States'
 import Modal from './Modal'
 import AskSomeone from './AskSomeone'
@@ -58,55 +58,21 @@ import { useLoading } from '../utils/useLoading'
 const STATUS_OPTIONS: {
   value: AssessmentStatus
   label: string
-  description: string
 }[] = [
-  {
-    value: 'in_place',
-    label: 'In place',
-    description: 'Fully implemented across the business',
-  },
-  {
-    value: 'needs_improvement',
-    label: 'Needs improvement',
-    description: 'Partly in place or applied inconsistently',
-  },
-  {
-    value: 'not_in_place',
-    label: 'Not in place',
-    description: 'Not implemented yet',
-  },
-  {
-    value: 'not_applicable',
-    label: 'Not applicable',
-    description: 'Does not apply to this business',
-  },
-  {
-    value: 'not_assessed',
-    label: 'Not assessed',
-    description: 'Not reviewed yet',
-  },
+  { value: 'in_place', label: 'In place' },
+  { value: 'needs_improvement', label: 'Needs improvement' },
+  { value: 'not_in_place', label: 'Not in place' },
+  { value: 'not_applicable', label: 'Doesn’t apply' },
+  { value: 'not_assessed', label: 'Not answered' },
 ]
 
 const EVIDENCE_OPTIONS: {
   value: EvidenceStatus
   label: string
-  description: string
 }[] = [
-  {
-    value: 'not_provided',
-    label: 'Not provided',
-    description: 'No evidence collected yet',
-  },
-  {
-    value: 'customer_reported',
-    label: 'Self-reported',
-    description: 'Stated by the business, not verified',
-  },
-  {
-    value: 'reviewed',
-    label: 'Reviewed',
-    description: 'Someone has looked at supporting evidence',
-  },
+  { value: 'not_provided', label: 'Not checked' },
+  { value: 'customer_reported', label: 'Own answer' },
+  { value: 'reviewed', label: 'Reviewed' },
 ]
 
 const STATUS_STYLES: Record<AssessmentStatus, string> = {
@@ -123,8 +89,8 @@ const EVIDENCE_STYLES: Record<EvidenceStatus, string> = {
   not_provided: 'bg-transparent text-quiet ring-line',
 }
 
-function statusLabel(status: AssessmentStatus, say: Say) {
-  if (status === 'not_assessed') return say('Not assessed', 'Not answered')
+function statusLabel(status: AssessmentStatus) {
+  if (status === 'not_assessed') return 'Not answered'
   return STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status
 }
 
@@ -198,22 +164,18 @@ function categoryOrder(catalog: Catalog) {
   return [...catalog.categories.map((category) => category.name), CUSTOM_CATEGORY]
 }
 
-/** The heading for items people added themselves. */
-function categoryLabel(category: string, say: Say) {
-  return category === CUSTOM_CATEGORY ? say(CUSTOM_CATEGORY, 'Your own items') : category
-}
-
-/** Option descriptions that depend on who the workspace is for. */
-function describe(value: string, fallback: string, wording: Wording) {
-  if (value === 'in_place') return wording.inPlace
-  if (value === 'needs_improvement') return wording.partly
-  if (value === 'not_in_place') return wording.notInPlace
-  if (value === 'not_assessed') return wording.notAssessed
-  if (value === 'not_applicable') return wording.notApplicable
-  if (value === 'customer_reported') return wording.selfReported
-  if (value === 'not_provided') return wording.notChecked
-  if (value === 'reviewed') return wording.reviewed
-  return fallback
+/** What an option means, in the words for this workspace. */
+function describe(value: AssessmentStatus | EvidenceStatus, wording: Wording) {
+  return {
+    in_place: wording.inPlace,
+    needs_improvement: wording.partly,
+    not_in_place: wording.notInPlace,
+    not_assessed: wording.notAssessed,
+    not_applicable: wording.notApplicable,
+    customer_reported: wording.selfReported,
+    not_provided: wording.notChecked,
+    reviewed: wording.reviewed,
+  }[value]
 }
 
 type StatusFilter = 'all' | 'attention' | AssessmentStatus
@@ -223,12 +185,11 @@ type StatusFilter = 'all' | 'attention' | AssessmentStatus
 // -----------------------------------------
 
 function StatusBadge({ status }: { status: AssessmentStatus }) {
-  const { say } = useWorkspace()
   return (
     <span
       className={`inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[status]}`}
     >
-      {statusLabel(status, say)}
+      {statusLabel(status)}
     </span>
   )
 }
@@ -241,36 +202,6 @@ function EvidenceBadge({ evidence }: { evidence: EvidenceStatus }) {
       {evidence === 'reviewed' && <FileSearch size={12} />}
       {evidenceLabel(evidence)}
     </span>
-  )
-}
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  description,
-}: {
-  label: string
-  value: string | number
-  icon: typeof ShieldCheck
-  description: string
-}) {
-  return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-quiet">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-quiet">{description}</p>
-        </div>
-
-        <div className="rounded-lg bg-raised p-3">
-          <Icon size={20} className="text-body" />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -336,7 +267,7 @@ function AssessmentModal({
 }) {
   const [form, setForm] = useState<FormState>(() => initialForm(editing))
   const [formError, setFormError] = useState('')
-  const { wording, say } = useWorkspace()
+  const { wording } = useWorkspace()
 
   const row = editing.mode === 'catalog' ? editing.row : null
   const isCustomNew = editing.mode === 'custom'
@@ -355,7 +286,7 @@ function AssessmentModal({
       const key = form.control_key.trim().toUpperCase()
 
       if (!CONTROL_KEY_PATTERN.test(key)) {
-        setFormError(say('Use a control ID like "HR-01": letters, a dash, then numbers.', 'Use a code like "HOME-01": letters, a dash, then numbers.'))
+        setFormError('Use a code like "HOME-01": letters, a dash, then numbers.')
         return
       }
 
@@ -365,7 +296,7 @@ function AssessmentModal({
       }
 
       if (!form.title.trim()) {
-        setFormError(say('Enter a control title.', 'Say what should be true.'))
+        setFormError('Say what should be true.')
         return
       }
 
@@ -383,7 +314,7 @@ function AssessmentModal({
             {row ? (
               <>
                 <p className="font-mono text-xs text-quiet">
-                  {row.key} · {categoryLabel(row.category, say)}
+                  {row.key} · {row.category}
                 </p>
                 <h2 className="mt-1 text-xl font-semibold text-ink">
                   {row.title}
@@ -397,10 +328,10 @@ function AssessmentModal({
             ) : (
               <>
                 <h2 className="text-xl font-semibold text-ink">
-                  {say('Add a Custom Control', 'Add your own item')}
+                  Add your own item
                 </h2>
                 <p className="mt-1 text-sm text-quiet">
-                  Track a practice that isn't in the baseline questionnaire.
+                  Something that matters to you and isn’t on the list.
                 </p>
               </>
             )}
@@ -428,7 +359,7 @@ function AssessmentModal({
             <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
               <div>
                 <label htmlFor="assessment-control-id" className="mb-2 block text-sm font-medium text-body">
-                  {say('Control ID', 'A short code for it')}
+                  A short code for it
                 </label>
                 <input
                   id="assessment-control-id"
@@ -445,7 +376,7 @@ function AssessmentModal({
 
               <div>
                 <label htmlFor="assessment-control-title" className="mb-2 block text-sm font-medium text-body">
-                  {say('Control title', 'What should be true?')}
+                  What should be true?
                 </label>
                 <input
                   id="assessment-control-title"
@@ -462,7 +393,7 @@ function AssessmentModal({
 
           <fieldset>
             <legend className="mb-3 text-sm font-medium text-body">
-              {say('Is this control in place?', 'Is this done?')}
+              Is this done?
             </legend>
 
             <div className="grid gap-2 sm:grid-cols-2">
@@ -489,10 +420,10 @@ function AssessmentModal({
                     />
                     <span>
                       <span className="block text-sm font-medium text-ink">
-                        {statusLabel(option.value, say)}
+                        {statusLabel(option.value)}
                       </span>
                       <span className="block text-xs text-quiet">
-                        {describe(option.value, option.description, wording)}
+                        {describe(option.value, wording)}
                       </span>
                     </span>
                   </label>
@@ -503,7 +434,7 @@ function AssessmentModal({
 
           <div>
             <label htmlFor="assessment-evidence-status" className="mb-2 block text-sm font-medium text-body">
-              {say('Evidence status', 'How do you know?')}
+              How do you know?
             </label>
 
             <select
@@ -516,7 +447,7 @@ function AssessmentModal({
             >
               {EVIDENCE_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}: {describe(option.value, option.description, wording)}
+                  {option.label}: {describe(option.value, wording)}
                 </option>
               ))}
             </select>
@@ -532,7 +463,7 @@ function AssessmentModal({
               rows={3}
               value={form.notes}
               onChange={(event) => update('notes', event.target.value)}
-              placeholder={say("What was checked, where the evidence lives, or what still needs to happen. Don't paste passwords or secrets.", "What you checked, or what still needs to happen. Don't paste passwords or secrets.")}
+              placeholder="What you checked, or what still has to happen. Never paste a password or code."
               className="w-full resize-y rounded-lg border border-line bg-sunken px-4 py-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line"
             />
           </div>
@@ -547,7 +478,7 @@ function AssessmentModal({
                   className="inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-quiet transition hover:bg-bad-soft hover:text-bad disabled:opacity-50"
                 >
                   <Trash2 size={15} />
-                  {row.custom ? say('Delete control', 'Delete item') : say('Clear assessment', 'Clear answer')}
+                  {row.custom ? 'Delete item' : 'Clear answer'}
                 </button>
               )}
             </div>
@@ -566,7 +497,7 @@ function AssessmentModal({
                 disabled={saving}
                 className="btn btn-main"
               >
-                {saving ? 'Saving...' : say('Save Assessment', 'Save answer')}
+                {saving ? 'Saving…' : 'Save answer'}
               </button>
             </div>
           </div>
@@ -594,7 +525,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
   }, [user.id, user.role])
 
   const [assessments, setAssessments] = useState<Assessment[]>([])
-  const loading = useLoading('Unable to load assessments.')
+  const loading = useLoading('We couldn’t load your checklist.')
   const { attempt, loaded, failed } = loading
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -614,7 +545,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
       })
       .catch((err) => {
         if (ignore) return
-        console.error('Unable to load assessments:', err)
+        console.error('We couldn’t load your checklist:', err)
         failed(err)
       })
 
@@ -623,7 +554,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
     }
   }, [attempt, loaded, failed])
 
-  const { profile, catalog, say } = useWorkspace()
+  const { profile, catalog } = useWorkspace()
   const rows = useMemo(() => buildRows(assessments, profile), [assessments, profile])
   const categories = useMemo(() => categoryOrder(catalog), [catalog])
 
@@ -738,8 +669,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
       setEditing(null)
     } catch (err) {
-      console.error('Unable to save assessment:', err)
-      setError(requestErrorMessage(err, 'Unable to save the assessment. Check the information and try again.'))
+      console.error('We couldn’t save the answer:', err)
+      setError(requestErrorMessage(err, 'We couldn’t save the answer. Check the information and try again.'))
     } finally {
       setSaving(false)
     }
@@ -747,8 +678,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
   async function handleClear(row: ControlRow) {
     const message = row.custom
-      ? `Delete custom control ${row.key}? This removes its answer, evidence status and notes, and can't be undone.`
-      : `Clear the assessment for ${row.key}? This removes your answer, evidence status and notes, and can't be undone. It will show as not assessed.`
+      ? `Delete your own item ${row.key}? Its answer and notes go too. This can’t be undone.`
+      : `Clear the answer for ${row.key}? Your notes go too. This can’t be undone. It will show as not answered.`
 
     if (!window.confirm(message)) return
 
@@ -769,8 +700,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
       )
       setEditing(null)
     } catch (err) {
-      console.error('Unable to clear assessment:', err)
-      setError(requestErrorMessage(err, 'Unable to clear the assessment.'))
+      console.error('We couldn’t clear the answer:', err)
+      setError(requestErrorMessage(err, 'We couldn’t clear the answer.'))
       loading.reload()
     } finally {
       setSaving(false)
@@ -781,32 +712,22 @@ export default function SecurityAssessments({ user }: { user: User }) {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">
-            {say('Security Assessments', 'Checklist')}
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            {say('Work through the baseline controls, record whether each one is in place, and note what evidence supports the answer.', 'Go through the list at your own pace, and say which of these you already do.')}
-          </p>
-        </div>
-
-        {loading.ready && (
+      <PageHeader title="Checklist" actions={loading.ready && (
           <button
             onClick={() => setEditing({ mode: 'custom' })}
             className="btn btn-quiet"
           >
             <Plus size={17} />
-            {say('Custom Control', 'Add your own item')}
+            Add your own item
           </button>
-        )}
-      </div>
+        )}>
+        Go through the list at your own pace, and say which of these you already do.
+      </PageHeader>
 
       {checkingUp ? (
         <CheckUp
           items={due}
-          label={(status) => statusLabel(status, say)}
+          label={(status) => statusLabel(status)}
           onSaved={(saved) => setAssessments((current) => current.map((item) => (item.id === saved.id ? saved : item)))}
           onClose={() => setCheckingUp(false)}
         />
@@ -835,7 +756,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
       <LoadError loading={loading} />
 
       {!loading.ready && !loading.error && (
-        <LoadingState>{say('Loading assessments…', 'Loading your checklist…')}</LoadingState>
+        <LoadingState>Loading your checklist…</LoadingState>
       )}
 
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
@@ -845,9 +766,9 @@ export default function SecurityAssessments({ user }: { user: User }) {
       <section className="card p-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-sm text-quiet">{say('Assessment progress', 'How far you are')}</p>
+            <p className="text-sm text-quiet">How far you are</p>
             <p className="mt-1 text-lg font-semibold text-ink">
-              {summary.assessed} of {summary.total} {say('controls assessed', 'answered')}
+              {summary.assessed} of {summary.total} answered
             </p>
           </div>
           <p className="text-2xl font-semibold tabular-nums text-ink">
@@ -861,7 +782,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
           aria-valuenow={summary.percent}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label={say('Controls assessed', 'Questions answered')}
+          aria-label="Questions answered"
         >
           <div
             className="h-full rounded-full bg-accent transition-all"
@@ -870,45 +791,21 @@ export default function SecurityAssessments({ user }: { user: User }) {
         </div>
       </section>
 
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="In place"
-          value={summary.inPlace}
-          icon={CheckCircle2}
-          description={say('Controls fully implemented', 'Done')}
-        />
-
-        <SummaryCard
-          label="Needs attention"
-          value={summary.attention}
-          icon={AlertTriangle}
-          description="Needs improvement or not in place"
-        />
-
-        <SummaryCard
-          label={say('Not assessed', 'Not answered')}
-          value={summary.total - summary.assessed}
-          icon={ClipboardCheck}
-          description="Still to be answered"
-        />
-
-        <SummaryCard
-          label={say('Evidence reviewed', 'Checked by someone')}
-          value={`${summary.reviewed}/${summary.assessed}`}
-          icon={FileSearch}
-          description={say('Assessed controls with reviewed evidence', 'Answers that someone looked at')}
-        />
-      </div>
+      <Stats items={[
+  { label: 'In place', value: summary.inPlace, detail: 'Done' },
+  { label: 'Needs attention', value: summary.attention, detail: 'Needs work, or not in place' },
+  { label: 'Not answered', value: summary.total - summary.assessed, detail: 'Still to be answered' },
+  { label: 'Checked by someone', value: `${summary.reviewed}/${summary.assessed}`, detail: 'Answers that someone looked at' },
+]} />
 
       {/* Controls */}
       <section className="overflow-hidden card">
 
         <div className="flex flex-col gap-4 border-b border-line p-5 xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <h2 className="font-semibold text-ink">{say('Controls', 'Your checklist')}</h2>
+            <h2 className="font-semibold text-ink">Your checklist</h2>
             <p className="mt-1 text-sm text-quiet">
-              {visibleCount} of {rows.length} {say('controls displayed', 'shown')}
+              {visibleCount} of {rows.length} shown
             </p>
           </div>
 
@@ -922,8 +819,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={say('Search controls...', 'Search the checklist...')}
-                aria-label={say('Search controls', 'Search the checklist')}
+                placeholder="Search the checklist…"
+                aria-label="Search the checklist"
                 className="w-full rounded-lg border border-line bg-sunken py-2.5 pl-10 pr-3 text-sm text-ink outline-none placeholder:text-quiet focus:border-accent-line sm:w-56"
               />
             </div>
@@ -932,12 +829,12 @@ export default function SecurityAssessments({ user }: { user: User }) {
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All categories</option>
               {categories.map((category) => (
                 <option key={category} value={category}>
-                  {categoryLabel(category, say)}
+                  {category}
                 </option>
               ))}
             </select>
@@ -948,13 +845,13 @@ export default function SecurityAssessments({ user }: { user: User }) {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All statuses</option>
               <option value="attention">Needs attention</option>
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {statusLabel(option.value, say)}
+                  {statusLabel(option.value)}
                 </option>
               ))}
             </select>
@@ -962,8 +859,8 @@ export default function SecurityAssessments({ user }: { user: User }) {
             <button
               onClick={loading.reload}
               disabled={loading.busy}
-              title={say('Refresh assessments', 'Refresh')}
-              className="btn btn-quiet btn-small"
+              title="Refresh"
+              className="btn btn-quiet btn-small max-sm:self-end"
             >
               <RefreshCw
                 size={17}
@@ -980,11 +877,11 @@ export default function SecurityAssessments({ user }: { user: User }) {
             </div>
 
             <h3 className="mt-4 font-semibold text-ink">
-              {say('No controls match', 'Nothing matches')}
+              Nothing matches
             </h3>
 
             <p className="mt-2 max-w-sm text-sm text-quiet">
-              {say('Adjust your search or filters to see more controls.', 'Change your search or filters to see more.')}
+              Change your search or filters to see more.
             </p>
           </div>
         ) : (
@@ -993,10 +890,10 @@ export default function SecurityAssessments({ user }: { user: User }) {
               <div key={group.category}>
                 <div className="flex items-center justify-between bg-sunken px-5 py-3">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-quiet">
-                    {categoryLabel(group.category, say)}
+                    {group.category}
                   </h3>
                   <span className="text-xs tabular-nums text-quiet">
-                    {group.assessed}/{group.total} {say('assessed', 'answered')}
+                    {group.assessed}/{group.total} answered
                   </span>
                 </div>
 
@@ -1010,16 +907,15 @@ export default function SecurityAssessments({ user }: { user: User }) {
                         className="flex flex-col gap-4 px-5 py-4 transition hover:bg-raised lg:flex-row lg:items-center"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-quiet">
-                              {row.key}
-                            </span>
+                          {/* A code helps a business talk about a control. At home it's noise. */}
+                          {(profile === 'business' || row.custom) && <div className="flex items-center gap-2">
+                            {profile === 'business' && <span className="font-mono text-xs text-quiet">{row.key}</span>}
                             {row.custom && (
                               <span className="rounded bg-raised px-1.5 py-0.5 text-xs uppercase tracking-wide text-quiet">
-                                Custom
+                                Your own
                               </span>
                             )}
-                          </div>
+                          </div>}
 
                           <p className="mt-1 font-medium text-ink">
                             {row.title}
@@ -1034,14 +930,16 @@ export default function SecurityAssessments({ user }: { user: User }) {
                               {row.guidance}
                             </p>
                           ) : null}
-                          <ShowMeHow controlKey={row.key} title={row.title} />
-                          <AskSomeone title={row.title} me={user} people={people} key={people.length} />
+                          <div className="flex flex-wrap items-start gap-x-5 [&>[open]]:w-full">
+                            <ShowMeHow controlKey={row.key} title={row.title} />
+                            <AskSomeone title={row.title} me={user} people={people} key={people.length} />
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 lg:w-[22rem] lg:flex-nowrap lg:justify-end">
                           <StatusBadge status={status} />
 
-                          {row.assessment && status !== 'not_assessed' && (
+                          {profile === 'business' && row.assessment && status !== 'not_assessed' && (
                             <EvidenceBadge
                               evidence={row.assessment.evidence_status}
                             />
@@ -1056,13 +954,9 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
                         <button
                           onClick={() => setEditing({ mode: 'catalog', row })}
-                          className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition lg:w-24 ${
-                            status === 'not_assessed'
-                              ? 'bg-accent text-on-accent hover:bg-accent-hover'
-                              : 'border border-line text-body hover:bg-raised'
-                          }`}
+                          className="btn btn-quiet btn-small shrink-0 lg:w-24"
                         >
-                          {status === 'not_assessed' ? say('Assess', 'Answer') : 'Update'}
+                          {status === 'not_assessed' ? 'Answer' : 'Update'}
                         </button>
                       </li>
                     )
@@ -1075,7 +969,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
         <div className="border-t border-line px-5 py-4">
           <p className="text-xs leading-5 text-quiet">
-            {say('Statuses are recorded answers, not verified test results. "Reviewed" means someone looked at supporting evidence; it is not an audit or a compliance certification.', 'These are your own answers. Security Hub hasn’t checked them.')}
+            These are your own answers. Security Hub hasn’t checked them.
           </p>
         </div>
       </section>

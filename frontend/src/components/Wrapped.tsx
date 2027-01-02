@@ -46,7 +46,7 @@ const PART_NAMES: Record<ScorePart, string> = {
   network: 'your network',
   accounts: 'your online accounts',
   risks: 'closing open risks',
-  actions: 'following through on actions',
+  actions: 'getting tasks done on time',
 }
 
 // -----------------------------------------
@@ -174,7 +174,7 @@ interface CardContext {
   say: Say
 }
 
-function buildCards({ data, quest, say }: CardContext): Card[] {
+function buildCards({ data, quest }: CardContext): Card[] {
   const cards: Card[] = []
   const month = monthName(data.month)
   const endDay = shortDate(data.through)
@@ -196,7 +196,7 @@ function buildCards({ data, quest, say }: CardContext): Card[] {
     let alt = `${title}. `
     if (start !== null && end !== null) alt += `Score ${start} at the start, ${end} at the end: ${changeText}, ${SCORE_BAND_LABELS[band!]}. `
     else if (end !== null) alt += `Your first score: ${end}, ${SCORE_BAND_LABELS[band!]}. `
-    else alt += 'No score yet. ' + say('Assess your first control', 'Answer your first checklist question') + ' to start your fortress. '
+    else alt += 'No score yet. ' + 'Answer your first checklist question' + ' to start your fortress. '
     alt += `${calm} ${joined}`.trim()
 
     cards.push({
@@ -226,7 +226,7 @@ function buildCards({ data, quest, say }: CardContext): Card[] {
             </>
           )}
           {end === null && (
-            <Lines y={700} text={say('No score yet. Assess your first control to start your fortress.', 'No score yet. Answer your first checklist question to start your fortress.')} size={56} fill={MUTED} />
+            <Lines y={700} text="No score yet. Answer your first checklist question to start your fortress." size={56} fill={MUTED} />
           )}
           {calm && <Lines y={1060} text={calm} size={44} />}
           {joined && <Lines y={1080} text={joined} size={34} fill={MUTED} maxLines={3} />}
@@ -237,9 +237,9 @@ function buildCards({ data, quest, say }: CardContext): Card[] {
 
   // 2. What you fixed
   const fixed = [
-    { count: data.actions_completed, word: 'action', many: 'actions', verb: 'completed' },
-    { count: data.risks_mitigated, word: 'risk', many: 'risks', verb: 'mitigated' },
-    { count: data.controls_in_place, word: say('control', 'checklist item'), many: say('controls', 'checklist items'), verb: 'put in place' },
+    { count: data.actions_completed, word: 'task', many: 'tasks', verb: 'done' },
+    { count: data.risks_mitigated, word: 'risk', many: 'risks', verb: 'dealt with' },
+    { count: data.controls_in_place, word: 'checklist item', many: 'checklist items', verb: 'put in place' },
   ]
   if (fixed.some((item) => item.count > 0)) {
     cards.push({
@@ -286,11 +286,11 @@ function buildCards({ data, quest, say }: CardContext): Card[] {
     cards.push({
       id: 'win',
       name: 'Biggest win',
-      alt: `Your biggest win: you mitigated "${win.title}", a ${win.level} risk.`,
+      alt: `Your biggest win: you dealt with "${win.title}", a ${win.level} risk.`,
       body: (
         <>
           <Lines y={330} text="Your biggest win" size={80} weight={800} />
-          <text x={LEFT} y={560} fontSize={48} fill={MUTED}>You mitigated</text>
+          <text x={LEFT} y={560} fontSize={48} fill={MUTED}>You dealt with</text>
           <Lines y={680} text={win.title} size={72} weight={800} fill={ACCENT} maxLines={3} />
           <text x={LEFT} y={680 + wrap(win.title, 72, TEXT_WIDTH, 3, 800).length * 88 + 40} fontSize={48} fill={WHITE}>
             a {win.level} risk
@@ -372,7 +372,7 @@ function buildCards({ data, quest, say }: CardContext): Card[] {
 
   // 6. The fortress at the end of the month
   if (data.end_parts) {
-    const fortress = fortressFromParts(data.end_parts, say)
+    const fortress = fortressFromParts(data.end_parts)
     const caption = `Drawn from your score's parts that day: ${fortress.score} out of 100, ${fortress.bandLabel}.`
     cards.push({
       id: 'fortress',
@@ -441,7 +441,7 @@ function CardFrame({ card, data, workspace }: { card: Card; data: WrappedData; w
       <text x={LEFT} y={182} fontSize={34} fill={MUTED}>{wrap(byline, 34, TEXT_WIDTH, 1)[0]}</text>
       {card.body}
       <line x1={LEFT} x2={CARD_W - LEFT} y1={1225} y2={1225} stroke="#ffffff" strokeOpacity={0.15} strokeWidth={2} />
-      <text x={LEFT} y={1282} fontSize={26} fill={MUTED}>Drawn from what's recorded in Security Hub. Not a guarantee.</text>
+      <text x={LEFT} y={1282} fontSize={26} fill={MUTED}>Made from what you wrote down in Security Hub. Not a promise.</text>
     </svg>
   )
 }
@@ -464,7 +464,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
   const [data, setData] = useState<WrappedData | null>(null)
   // Kept while another month loads, so the list of months stays.
   const [firstMonth, setFirstMonth] = useState<string | null>(null)
-  const loading = useLoading('Unable to load your month.')
+  const loading = useLoading('We couldn’t load your month.')
   const { attempt, loaded, failed, reload } = loading
   const [status, setStatus] = useState('')
   const [index, setIndex] = useState(0)
@@ -604,7 +604,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id={headingId} className="text-lg font-semibold text-ink">Security Wrapped</h2>
-            <p className="text-sm text-quiet">A look back at one month, from what's recorded.</p>
+            <p className="text-sm text-quiet">A look back at one month, from what you wrote down.</p>
           </div>
           <div className="flex min-w-0 max-w-full items-center gap-2">
             <label htmlFor={monthId} className="text-sm text-body">Month</label>
@@ -612,7 +612,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
               id={monthId}
               value={month}
               onChange={(event) => pickMonth(event.target.value)}
-              className="min-w-0 rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink"
+              className="min-w-0 field px-3 py-2 text-sm text-ink"
             >
               {months.map((value) => (
                 <option key={value} value={value}>

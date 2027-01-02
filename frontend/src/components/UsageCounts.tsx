@@ -11,11 +11,11 @@ const LABELS: [string, string][] = [
   ['guide_finished', 'Getting started guide finished'],
   ['phone_check_started', 'Phone checks opened'],
   ['phone_check_finished', 'Phone checks finished'],
-  ['asset_added', 'Assets added'],
+  ['asset_added', 'Things you own added'],
   ['computer_paired', 'Computers paired'],
   ['phone_added', 'Phones and tablets added'],
-  ['task_done', 'Remediation tasks done'],
-  ['control_in_place', 'Controls moved to in place'],
+  ['task_done', 'Tasks done'],
+  ['control_in_place', 'Checklist items put in place'],
 ]
 
 const ONCE_PER_WORKSPACE = new Set(['guide_started', 'guide_finished'])
@@ -50,7 +50,7 @@ function Trend({ item, weekStarts }: { item: UsageEventTotals; weekStarts: strin
 /** Usage counts across every workspace, for the server's admin. Totals only. */
 export default function UsageCounts() {
   const [usage, setUsage] = useState<UsageSummary | null>(null)
-  const loading = useLoading('Unable to load usage counts.')
+  const loading = useLoading('We couldn’t load usage counts.')
   const { attempt, loaded, failed } = loading
 
   useEffect(() => {

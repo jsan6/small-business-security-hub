@@ -3,7 +3,7 @@ import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react'
 import type { NetworkFix, NetworkScore } from '../../services/network'
 import { CHECKS, NO_MODELS, PARTS } from '../../data/networkScore'
 import { SCORE_BAND_LABELS, scoreBand } from '../../utils/score'
-import { card, heading, linkButton, plural, primaryButton } from './ui'
+import { card, heading, linkButton, plural, secondaryButton } from './ui'
 
 const points = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1))
 
@@ -36,7 +36,7 @@ export default function ScoreCard({ score, onFix, onAnswer }: {
         <p className="mt-1 max-w-2xl text-sm leading-6 text-body">
           Answer {plural(score.needed, 'more question')} about your router to see it. One or two answers say too little.
         </p>
-        {open && <button type="button" onClick={() => onAnswer(open.key)} className={`mt-3 ${primaryButton}`}>Answer the next one</button>}
+        {open && <button type="button" onClick={() => onAnswer(open.key)} className={`mt-3 ${secondaryButton}`}>Answer the next one</button>}
       </section>
     )
   }

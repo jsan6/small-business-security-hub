@@ -41,11 +41,11 @@ describe('A calmer start', { concurrency: 4 }, () => {
   test('with nothing added yet, Overview has no rows of zeros or empty charts', () => on('Overview', nothingYet, async (_, page) => {
     await page.shows('Security Hub ·')
     const text = await page.text()
-    for (const gone of ['Assets Tracked', 'Recently registered assets', 'Risk matrix']) assert.ok(!text.includes(gone), gone)
+    for (const gone of ['Look after these first', 'Added most recently', 'Risk matrix']) assert.ok(!text.includes(gone), gone)
   }))
 
   test('with something added, they’re all there', () => on('Overview', () => {}, async (_, page) => {
-    for (const there of ['Assets Tracked', 'Recently registered assets', 'Risk matrix']) await page.shows(there)
+    for (const there of ['Look after these first', 'Added most recently', 'Risk matrix']) await page.shows(there)
   }))
 
   test('the footer says what this is, and nothing about an MVP', () => on('Overview', () => {}, async (_, page) => {
@@ -86,22 +86,22 @@ describe('A calmer start', { concurrency: 4 }, () => {
     site.answers['/domains'] = []
   }, async (_, page) => page.until('the menu', () => inMenu(page))))
 
-  test('adding something starts short, and the rest is one click away', () => on('Asset Inventory', () => {}, async (_, page) => {
-    await page.click('Add New Asset', 'main')
+  test('adding something starts short, and the rest is one click away', () => on('Things you own', () => {}, async (_, page) => {
+    await page.click('Add something', 'main')
     const open = () => page.run<boolean>(`[...document.querySelectorAll('details')].find((e) => /More details/.test(e.textContent)).open`)
     assert.equal(await open(), false)
     await page.run(`[...document.querySelectorAll('summary')].find((e) => /More details/.test(e.textContent)).click()`)
     assert.equal(await open(), true)
   }))
 
-  test('editing something with a maker or system filled in shows them', () => on('Asset Inventory', (site) => {
+  test('editing something with a maker or system filled in shows them', () => on('Things you own', (site) => {
     Object.assign(site.answers['/assets'].items[0], { manufacturer: 'Dell' })
   }, async (site, page) => {
     await page.click(`Edit ${site.answers['/assets'].items[0].name}`, 'main')
     assert.equal(await page.run(`[...document.querySelectorAll('details')].find((e) => /More details/.test(e.textContent)).open`), true)
   }))
 
-  test('before a command is pasted, the page says how to tell it from a scam', () => on('Devices', () => {}, async (site, page) => {
+  test('before a command is pasted, the page says how to tell it from a scam', () => on('Device checks', () => {}, async (site, page) => {
     site.answers['POST /devices/pairing-codes'] ??= { code: 'ABCD-EFGH', expires_at: new Date(Date.now() + 6e5).toISOString() }
     await page.click('Add a device', 'main')
     await page.until('the steps', async () => /also what scammers ask for/.test(await page.text()))
