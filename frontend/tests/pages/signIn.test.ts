@@ -217,7 +217,8 @@ describe('A new account', { concurrency: 4 }, () => {
     await type(page, 'Password', password)
     await type(page, 'Confirm password', password)
   }
-  const SENT = { name: 'Sam Example', email: 'sam@example.com', password: PASSWORD }
+  // The country is a guess from the browser's language, which is US English here.
+  const SENT = { name: 'Sam Example', email: 'sam@example.com', password: PASSWORD, country: 'US' }
 
   test('the first one: who it’s for has to be chosen, and the password long enough', () => visit((site) => {
     site.answers['/auth/status'] = { ...site.answers['/auth/status'], setup_required: true }
