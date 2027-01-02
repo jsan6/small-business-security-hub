@@ -18,3 +18,4 @@ After that, come back when you have ten minutes, and do the next step. That's al
 - It never asks for the passwords of your other accounts. Don't type them anywhere here.
 - A good score means that the things on the list are done. It isn't a promise that nothing can happen.
 - Think someone got in? Press **I think I got hacked**, in the menu. It works without signing in, too.
+- Not ready for an account? The **2-minute check** on the sign-in page asks eight questions. Your answers never leave your device.

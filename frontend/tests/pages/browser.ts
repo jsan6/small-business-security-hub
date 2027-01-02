@@ -65,7 +65,7 @@ export async function startSite() {
     const trouble = [...files].find(([start]) => name.startsWith(start))?.[1]
     if (trouble === 'missing') return void response.writeHead(404).end()
     await trouble
-    const file = normalize(join(DIST, ['/', '/privacy', '/hacked', '/help'].includes(pathname) ? 'index.html' : pathname))
+    const file = normalize(join(DIST, ['/', '/privacy', '/hacked', '/help', '/check'].includes(pathname) ? 'index.html' : pathname))
     if (!file.startsWith(DIST) || !existsSync(file)) return void response.writeHead(404).end()
     response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
     const content = readFileSync(file)
@@ -158,9 +158,14 @@ export async function startBrowser() {
     socket.addEventListener('error', reject)
   })
   const waiting = new Map<number, (reply: Reply) => void>()
+  /** Every request of the pages that are watched, to anywhere: by session. */
+  const watched = new Map<string, string[]>()
   socket.addEventListener('message', (event) => {
     const reply = JSON.parse(String(event.data)) as Reply
     if (reply.id !== undefined) waiting.get(reply.id)?.(reply)
+    const { method, params, sessionId } = reply as { method?: string; params?: { request?: { method: string; url: string }; url?: string }; sessionId?: string }
+    if (method === 'Network.requestWillBeSent') watched.get(sessionId!)?.push(`${params!.request!.method} ${params!.request!.url}`)
+    if (method === 'Network.webSocketCreated' || method === 'Network.webTransportCreated') watched.get(sessionId!)?.push(`${method} ${params!.url}`)
   })
   let lastId = 0
   function send(method: string, params: object = {}, sessionId?: string) {
@@ -219,6 +224,13 @@ export async function startBrowser() {
       run,
       until,
       open: (url: string) => send('Page.navigate', { url }, session),
+      /** Write down every request this page makes from now on, to any address, as Chrome's own network panel does. */
+      async watch() {
+        const requests: string[] = []
+        watched.set(session, requests)
+        await send('Network.enable', {}, session)
+        return requests
+      },
       /** No animations, as for someone who asked their computer for less motion. */
       still: () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, session),
       /** Set to dark or light, like a computer or phone is. Nothing moves, so nothing is half faded when it's looked at. */

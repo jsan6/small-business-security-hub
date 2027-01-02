@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 
 import { apiErrorMessage, createAssessment, getOverview, getWorkspace, type User } from '../services/api'
+import { forChecklist, type Carried } from '../data/freeCheck'
 import { CATALOGS, type WorkspaceProfile } from '../data/controls'
 import type { DeviceStart } from '../utils/thisDevice'
 import { AuthLayout } from './auth/AuthScreens'
@@ -24,13 +25,15 @@ const QUESTION: Record<WorkspaceProfile, { key: string; ask: string; why: string
 }
 
 /** After creating an account: three short screens at most, each with a way out. Shown once. */
-export default function Welcome({ user, onDone }: { user: User; onDone: (start?: DeviceStart) => void }) {
+export default function Welcome({ user, carried = null, onDone }: { user: User; carried?: Carried | null; onDone: (start?: DeviceStart) => void }) {
   // Someone who was invited joins a workspace that's already going: the question is for whoever starts one.
   const owner = user.role === 'owner'
   const [screen, setScreen] = useState<'hello' | 'question' | 'step'>('hello')
   const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
   const [score, setScore] = useState<number | null>(null)
-  const [answered, setAnswered] = useState(false)
+  const [answered, setAnswered] = useState(0)
+  // So that trying again after a problem doesn't write the first ones twice.
+  const saved = useRef(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const content = useRef<HTMLDivElement>(null)
@@ -50,19 +53,24 @@ export default function Welcome({ user, onDone }: { user: User; onDone: (start?:
     else content.current?.closest('main')?.querySelector('h1')?.focus()
   }, [screen])
 
-  async function answer(status: 'in_place' | 'not_in_place') {
+  // What they said in the free check, when it's about the same: then there's nothing left to ask here.
+  const along = owner && carried && carried.about === profile ? forChecklist(carried) : []
+
+  async function save(answers: { control: string; status: 'in_place' | 'needs_improvement' | 'not_in_place' }[]) {
     if (!profile) return
-    const { key } = QUESTION[profile]
     setBusy(true)
     setError('')
     try {
-      await createAssessment({ control_key: key, title: CATALOGS[profile].controls.find((control) => control.key === key)!.title, status, evidence_status: 'customer_reported' })
+      for (const { control: key, status } of answers.slice(saved.current)) {
+        await createAssessment({ control_key: key, title: CATALOGS[profile].controls.find((control) => control.key === key)!.title, status, evidence_status: 'customer_reported' })
+        saved.current += 1
+      }
     } catch (problem) {
       setError(apiErrorMessage(problem, 'We couldn’t save that. Try again, or skip it.'))
       setBusy(false)
       return
     }
-    setAnswered(true)
+    setAnswered(answers.length)
     // The score is nice to have: without it, the answer still counts.
     setScore(await getOverview(30).then((overview) => overview.score?.score ?? null, () => null))
     setBusy(false)
@@ -80,8 +88,10 @@ export default function Welcome({ user, onDone }: { user: User; onDone: (start?:
             <li>You get a score, and always one next step.</li>
             <li>It never asks for your passwords to other sites, and never changes anything on your devices.</li>
           </ul>
+          {along.length > 0 && <p className="mt-4 text-sm leading-6 text-ink">Next puts {along.length === 1 ? 'your answer' : `your ${along.length} answers`} from the check on your checklist.</p>}
+          <FormError message={error} />
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <button type="button" onClick={() => setScreen(owner ? 'question' : 'step')} className="btn btn-main">Next <ArrowRight size={16} aria-hidden="true" /></button>
+            <button type="button" disabled={busy} onClick={() => (along.length ? void save(along) : setScreen(owner ? 'question' : 'step'))} className="btn btn-main">{busy ? 'Saving…' : 'Next'} <ArrowRight size={16} aria-hidden="true" /></button>
             {skip}
           </div>
         </div>
@@ -99,8 +109,8 @@ export default function Welcome({ user, onDone }: { user: User; onDone: (start?:
             <>
               <p id="first-question" className="text-base font-medium text-ink">{question.ask}</p>
               <div role="group" aria-labelledby="first-question" className="mt-4 grid gap-3">
-                <button type="button" disabled={busy} onClick={() => void answer('in_place')} className="btn btn-quiet">{question.yes}</button>
-                <button type="button" disabled={busy} onClick={() => void answer('not_in_place')} className="btn btn-quiet">{question.no}</button>
+                <button type="button" disabled={busy} onClick={() => void save([{ control: question.key, status: 'in_place' }])} className="btn btn-quiet">{question.yes}</button>
+                <button type="button" disabled={busy} onClick={() => void save([{ control: question.key, status: 'not_in_place' }])} className="btn btn-quiet">{question.no}</button>
                 <button type="button" disabled={busy} onClick={() => setScreen('step')} className="btn btn-quiet">I’m not sure</button>
               </div>
             </>
@@ -113,7 +123,7 @@ export default function Welcome({ user, onDone }: { user: User; onDone: (start?:
 
   return (
     <AuthLayout title="Your first next step" intro={
-      score !== null ? <>Your score starts at <strong className="text-ink">{score} of 100</strong>. One answer says little, so it changes a lot in the beginning.</>
+      score !== null ? <>Your score starts at <strong className="text-ink">{score} of 100</strong>. {answered === 1 ? 'One answer says' : 'A few answers say'} little, so it changes a lot in the beginning.</>
         : answered ? 'Your answer is saved.' : 'This tells you more than any question.'
     }>
       <div ref={content}>

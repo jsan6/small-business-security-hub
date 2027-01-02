@@ -6,6 +6,7 @@ import {
   acceptInvite,
   apiErrorMessage,
   BAD_DAY_PATH,
+  CHECK_PATH,
   changePassword,
   checkInvite,
   checkSignupLink,
@@ -21,6 +22,7 @@ import {
   type User,
 } from '../../services/api'
 import { PROFILE_CHOICES, type WorkspaceProfile } from '../../workspace'
+import type { Carried } from '../../data/freeCheck'
 import { guessCountry } from '../../utils/country'
 import CountryField from '../CountryField'
 
@@ -95,6 +97,7 @@ export function SetupScreen({
   mode = 'setup',
   onSignIn,
   signupToken,
+  carried = null,
 }: {
   /** This server can send email. */
   emails: boolean
@@ -103,8 +106,10 @@ export function SetupScreen({
   onSignIn?: () => void
   /** From the admin's sign-up link, when sign-up is invite-only. */
   signupToken?: string
+  /** Answers from the free check, to go on the new checklist. */
+  carried?: Carried | null
 }) {
-  const [profile, setProfile] = useState<WorkspaceProfile | null>(null)
+  const [profile, setProfile] = useState<WorkspaceProfile | null>(carried?.about ?? null)
   const [name, setName] = useState('')
   const [country, setCountry] = useState(() => guessCountry(navigator.languages))
   const [email, setEmail] = useState('')
@@ -194,6 +199,14 @@ export function SetupScreen({
             })}
           </div>
         </fieldset>
+
+        {carried && (
+          <p role="status" className="text-sm leading-6 text-body">
+            {profile === carried.about
+              ? 'Your answers from the check go on your checklist once your account is there.'
+              : 'Your answers from the check were about something else, so they won’t come along.'}
+          </p>
+        )}
 
         <CountryField value={country} onChange={setCountry} />
 
@@ -418,6 +431,9 @@ export function LoginScreen({
         </button>
 
         <p className="border-t border-line pt-4 text-sm text-body">
+          Just curious how you’re doing?{' '}
+          <a href={CHECK_PATH} className="font-medium text-link underline-offset-2 hover:underline">Take the 2-minute check</a>
+          <br />
           Think you’ve been hacked?{' '}
           <a href={BAD_DAY_PATH} className="font-medium text-link underline-offset-2 hover:underline">
             Start here
