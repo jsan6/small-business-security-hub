@@ -241,7 +241,7 @@ export default function EmailSummary({ user }: { user: Pick<User, 'email' | 'rol
             <div className="rounded-lg border border-line bg-sunken p-4 text-sm text-body">
               <p className="font-medium text-ink">What’s in it, and what isn’t</p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-quiet">
-                <li>Your score, its band and how it moved since last week.</li>
+                <li>Your score, how it moved since last week, and which parts moved.</li>
                 <li>How many reminders of each kind you have, such as “2 overdue tasks”.</li>
                 <li>Never titles, names, devices, domains or check results. Those stay in Security Hub.</li>
                 <li>Reminders you’ve dismissed or snoozed are left out, as in the bell.</li>

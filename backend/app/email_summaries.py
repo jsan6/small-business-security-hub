@@ -128,6 +128,7 @@ class Summary:
     # The network score and its change, for owners: only they see the Network page.
     network: int | None = None
     network_change: int | None = None
+    moved: list[str] = field(default_factory=list)  # "checklist up 4": parts only, never what in it
     unanswered: int = 0  # checklist items with no answer yet: then nothing may say "all clear"
     all_clear: bool = False  # nothing to say, and it's the first week of the month
 
@@ -166,12 +167,14 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
     if current is not None:
         summary.score = current.score
         week_ago = db.scalar(
-            select(models.ScoreSnapshot.score)
+            select(models.ScoreSnapshot)
             .where(models.ScoreSnapshot.recorded_at <= now - timedelta(days=7))
             .order_by(models.ScoreSnapshot.recorded_at.desc(), models.ScoreSnapshot.id.desc())
             .limit(1)
         )
-        summary.change = None if week_ago is None else current.score - week_ago
+        if week_ago is not None:
+            summary.change = current.score - week_ago.score
+            summary.moved = _moved(week_ago, current)
     if user.role == "owner":
         latest = network_score.latest(db)
         if latest is not None and latest.score is not None:
@@ -179,6 +182,21 @@ def build(db: Session, user: models.User, pref: models.EmailPreference, now: dat
             trend = network_score.trend(db, latest.score, latest.checked, now)
             summary.network_change = trend["change"] if trend else None
     return summary
+
+
+PARTS = (
+    ("controls_points", "checklist"), ("devices_points", "device checks"), ("network_points", "network"),
+    ("accounts_points", "online accounts"), ("risks_points", "risks"), ("actions_points", "tasks"),
+)
+
+
+def _moved(before: models.ScoreSnapshot, now: score.Score) -> list[str]:
+    """Which parts of the score went up or down, biggest first."""
+    points = [(getattr(before, column), getattr(now, column), name) for column, name in PARTS]
+    if any((old is None) != (new is None) for old, new, _ in points):
+        return []  # a part came or went, so every part is worth something else now
+    moved = [((new or 0) - (old or 0), name) for old, new, name in points]
+    return [f"{name} {'up' if by > 0 else 'down'} {abs(by)}" for by, name in sorted(moved, key=lambda one: -abs(one[0])) if by]
 
 
 def subject_for(summary: Summary) -> str:
@@ -228,7 +246,9 @@ def _text(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
     out = [title, f"{summary.workspace_name} · {_week_text(summary.week_starting)}", ""]
     if summary.score is not None:
         change = _change_text(summary.change)
-        out += [f"Security score: {summary.score} / 100 ({band(summary.score)})" + (f". {change}." if change else ""), ""]
+        out += [f"Security score: {summary.score} / 100 ({band(summary.score)})" + (f". {change}." if change else "")]
+        out += [f"What moved: {', '.join(summary.moved)}."] if summary.moved else []
+        out.append("")
     if summary.network is not None:
         change = _change_text(summary.network_change)
         out += [f"Network score: {summary.network} / 100" + (f". {change}." if change else ""), ""]
@@ -267,6 +287,7 @@ def _html(summary: Summary, *, base_url: str, unsubscribe_url: str, to: str, tit
                   <span style="display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;background:{BAND_CHIPS[band(summary.score)][1]};color:{BAND_CHIPS[band(summary.score)][0]};font-size:12px;font-weight:600;vertical-align:5px;">{e(band(summary.score))}</span>
                 </div>
                 {f'<div style="margin-top:4px;font-size:13px;color:{colour};">{e(change)}</div>' if change else ''}
+                {f'<div style="margin-top:4px;font-size:13px;color:{MUTED};">What moved: {e(", ".join(summary.moved))}</div>' if summary.moved else ''}
               </td></tr>
             </table>
           </td></tr>''')
