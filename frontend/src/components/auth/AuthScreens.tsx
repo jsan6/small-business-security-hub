@@ -66,13 +66,13 @@ export function AuthLayout({
   )
 }
 
-export function SubmitButton({ busy, label, busyLabel }: { busy: boolean; label: string; busyLabel: string }) {
+export function SubmitButton({ busy, label, busyLabel, quiet = false }: { busy: boolean; label: string; busyLabel: string; quiet?: boolean }) {
   return (
     <button
       type="submit"
       disabled={busy}
       aria-disabled={busy}
-      className="btn btn-main w-full"
+      className={`btn w-full ${quiet ? 'btn-quiet' : 'btn-main'}`}
     >
       {busy ? busyLabel : label}
     </button>
@@ -430,10 +430,13 @@ export function LoginScreen({
 export function ChangePasswordForm({
   user,
   submitLabel = 'Change password',
+  quiet = false,
   onDone,
 }: {
   user: User
   submitLabel?: string
+  /** Not the main thing on its page. */
+  quiet?: boolean
   onDone: (user: User) => void
 }) {
   const [current, setCurrent] = useState('')
@@ -506,7 +509,7 @@ export function ChangePasswordForm({
         <CodeField required value={code} onChange={(event) => setCode(event.target.value)} />
       )}
 
-      <SubmitButton busy={busy} label={submitLabel} busyLabel="Saving…" />
+      <SubmitButton busy={busy} label={submitLabel} busyLabel="Saving…" quiet={quiet} />
     </form>
   )
 }

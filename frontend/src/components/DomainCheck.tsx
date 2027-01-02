@@ -30,6 +30,8 @@ import { ago } from '../utils/dates'
 import CopyButton from './CopyButton'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import PageHeader from './PageHeader'
+import { EmptyState, LoadingState } from './States'
 import CertificateWatch from './CertificateWatch'
 import ServerDoors from './ServerDoors'
 import { AXIS_TEXT, GRID_COLOR, LINE_COLOR, SURFACE } from './charts/colors'
@@ -612,12 +614,12 @@ export default function DomainCheck({ user }: { user: User }) {
 
   return (
     <div className="space-y-5">
-      <section aria-labelledby="domains-heading" className={card}>
-        <h2 id="domains-heading" className="text-lg font-semibold text-ink">Check your domain</h2>
-        <p className="mt-1 max-w-3xl text-sm text-quiet">
-          See whether your domain protects its email from spoofing, serves its website securely, and keeps sensitive
+      <PageHeader title="Domain check">
+        See whether your domain protects its email from spoofing, serves its website securely, and keeps sensitive
           files private, with a plain-English fix for anything that needs work.
-        </p>
+      </PageHeader>
+      <section aria-labelledby="domains-heading" className={card}>
+        <h2 id="domains-heading" className="text-lg font-semibold text-ink">{domains?.length ? 'Your domains' : 'Check your domain'}</h2>
 
         {canManage && loading.ready && (
           <form onSubmit={submit} className="mt-4 flex max-w-xl flex-wrap items-end gap-2">
@@ -634,7 +636,7 @@ export default function DomainCheck({ user }: { user: User }) {
                 className={inputClass}
               />
             </div>
-            <button type="submit" disabled={adding || !name.trim()} className={primaryButton}>
+            <button type="submit" disabled={adding || !name.trim()} className={domains?.length ? secondaryButton : primaryButton}>
               <Plus size={16} aria-hidden="true" />
               {adding ? 'Adding…' : 'Add domain'}
             </button>
@@ -669,11 +671,15 @@ export default function DomainCheck({ user }: { user: User }) {
         )}
       </section>
 
-      {domains === null && !loading.error && <p className="text-sm text-quiet">Loading domains…</p>}
+      {domains === null && !loading.error && <LoadingState>Loading domains…</LoadingState>}
       {domains?.length === 0 && (
-        <p className={`${card} text-sm text-quiet`}>
-          {canManage ? 'Add your business’s domain above to run the first check.' : 'No domains have been added yet. An owner can add one.'}
-        </p>
+        <section className="card">
+          <EmptyState icon={Globe} title="No domain here yet">
+            {canManage
+              ? 'A domain is the part of your web or email address after the @ or www. Type yours above for a first check.'
+              : 'An owner can add your domain on this page.'}
+          </EmptyState>
+        </section>
       )}
 
       {selected && (

@@ -11,6 +11,7 @@ import { matching } from '../utils/findDevices'
 import { saveHunt, savedHunt, startHunt, stillGoing, type Hunt } from '../utils/whichDevice'
 import { useWorkspace } from '../workspace'
 import { FormError } from './auth/fields'
+import PageHeader from './PageHeader'
 import LoadError from './LoadError'
 import { LoadingState } from './States'
 import { Cameras, Group, ToLookAt } from './network/DeviceGroups'
@@ -273,10 +274,7 @@ export default function Network({ onAddAsset }: { onAddAsset: AddAsset }) {
 
   return (
     <div className="space-y-6 wrap-anywhere">
-      <section>
-        <h1 id="network-heading" tabIndex={-1} className="text-2xl font-bold text-ink focus:outline-none">Network</h1>
-        <p className="mt-2 text-sm text-quiet">{words.intro}</p>
-      </section>
+      <PageHeader title="Network" id="network-heading">{words.intro}</PageHeader>
 
       <LoadError loading={loading} />
       <FormError message={error} />

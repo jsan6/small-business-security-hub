@@ -140,7 +140,7 @@ export default function WorkspaceSettings({
           <button
             type="submit"
             disabled={busy || !changed}
-            className="btn btn-main"
+            className="btn btn-quiet"
           >
             {busy ? 'Saving…' : switching ? 'Switch checklist and save' : 'Save'}
           </button>

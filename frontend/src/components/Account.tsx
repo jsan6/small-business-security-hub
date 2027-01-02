@@ -21,6 +21,7 @@ import {
 } from '../services/api'
 
 import CopyButton from './CopyButton'
+import PageHeader from './PageHeader'
 import { ChangePasswordForm } from './auth/AuthScreens'
 import Backups, { HostedBackupsNote } from './Backups'
 import DeleteWorkspace from './DeleteWorkspace'
@@ -574,7 +575,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
             <button
               type="button"
               onClick={startInvite}
-              className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent hover:bg-accent-hover"
+              className="btn btn-quiet"
             >
               <Link2 size={16} aria-hidden="true" />
               Invite with a link
@@ -586,7 +587,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                 setNewInvite(null)
                 setAdding(true)
               }}
-              className="inline-flex items-center gap-2 rounded-lg border border-line-strong px-4 py-2.5 text-sm font-medium text-ink hover:bg-raised"
+              className="btn btn-quiet"
             >
               <UserPlus size={16} aria-hidden="true" />
               Add with a temporary password
@@ -715,7 +716,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                       type="button"
                       onClick={() => setOpen({ id: user.id, form: 'name' })}
                       aria-label={`Change the name of ${user.name}`}
-                      className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                      className="btn btn-quiet btn-small"
                     >
                       Rename
                     </button>
@@ -726,7 +727,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => resetPassword(user)}
                           aria-label={`Reset password for ${user.name}`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                          className="btn btn-quiet btn-small"
                         >
                           <KeyRound size={14} aria-hidden="true" />
                           Reset password
@@ -736,7 +737,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                             type="button"
                             onClick={() => turnOffTwoStep(user)}
                             aria-label={`Turn off two-step sign-in for ${user.name}`}
-                            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                            className="btn btn-quiet btn-small"
                           >
                             Turn off two-step
                           </button>
@@ -745,7 +746,7 @@ function People({ currentUser, onUserChange }: { currentUser: User; onUserChange
                           type="button"
                           onClick={() => toggleActive(user)}
                           aria-label={`${user.is_active ? 'Deactivate' : 'Reactivate'} ${user.name}`}
-                          className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink hover:bg-raised"
+                          className="btn btn-quiet btn-small"
                         >
                           {user.is_active ? 'Deactivate' : 'Reactivate'}
                         </button>
@@ -815,12 +816,7 @@ export default function Account({
 
   return (
     <div className="space-y-8 text-ink">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">Account</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-          Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.
-        </p>
-      </div>
+      <PageHeader title="Account">Your sign-in details{user.role === 'owner' ? ', the people who can use this workspace, and backups' : ''}.</PageHeader>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
         <section aria-labelledby="profile-heading" className="card p-5 sm:p-6">
@@ -868,6 +864,7 @@ export default function Account({
               </p>
             )}
             <ChangePasswordForm
+              quiet
               user={user}
               onDone={(updated) => {
                 setPasswordChanged(true)

@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Trash2,
   XCircle,
 } from 'lucide-react'
@@ -29,6 +28,7 @@ import {
   type User,
 } from '../services/api'
 import CopyButton from './CopyButton'
+import PageHeader from './PageHeader'
 import DeviceApps from './DeviceApps'
 import { FormError } from './auth/fields'
 import Find from './network/Find'
@@ -36,6 +36,8 @@ import { BackToOneLine, PassingDevice } from './PassingDevice'
 import Phones from './Phones'
 import { ago } from '../utils/dates'
 import LoadError from './LoadError'
+import { EmptyState, LoadingState } from './States'
+import { useWorkspace } from '../workspace'
 import { useLoading } from '../utils/useLoading'
 import { hasWords } from '../utils/find'
 import type { DeviceStart } from '../utils/thisDevice'
@@ -688,6 +690,7 @@ export default function Devices({ user, start = null, listed, onListed }: {
   listed: string[] | null
   onListed: () => void
 }) {
+  const { say } = useWorkspace()
   const names = listed && new Set(listed.map((name) => name.trim().toLowerCase()))
   const canManage = user.role === 'owner'
   const [devices, setDevices] = useState<Device[] | null>(null)
@@ -782,24 +785,7 @@ export default function Devices({ user, start = null, listed, onListed }: {
 
   return (
     <div className="space-y-5">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="max-w-2xl">
-          <p className="text-sm leading-6 text-body">
-            A small checker on each computer looks at its security settings and tells you here what to fix. It only looks: it never changes anything.
-          </p>
-          <details className="mt-1 text-sm leading-6 text-body">
-            <summary className="cursor-pointer text-link">What it reads, and what it doesn’t</summary>
-            <ul className="mt-1 list-disc space-y-1 pl-5">
-              <li>It reads settings such as disk encryption, firewall, antivirus, updates and screen lock. On a Mac also the versions of a few well-known apps, such as Chrome and Word.</li>
-              <li>It doesn’t look at files, browsing, messages or location.</li>
-              <li>If you turn on network scanning, the Network page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.</li>
-            </ul>
-          </details>
-          <p className="mt-2 text-xs text-quiet">
-            The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
-          </p>
-        </div>
-        {canManage && devices !== null && !pairing && (
+      <PageHeader title={say('Devices', 'Device checks')} actions={canManage && devices !== null && !pairing && (
           <button
             ref={addButtonRef}
             type="button"
@@ -809,8 +795,20 @@ export default function Devices({ user, start = null, listed, onListed }: {
           >
             <Plus size={17} aria-hidden="true" /> Add a device
           </button>
-        )}
-      </section>
+        )}>
+        <p>A small checker on each computer looks at its security settings and tells you here what to fix. It only looks: it never changes anything.</p>
+        <details className="mt-1 text-sm leading-6 text-body">
+            <summary className="cursor-pointer text-link">What it reads, and what it doesn’t</summary>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>It reads settings such as disk encryption, firewall, antivirus, updates and screen lock. On a Mac also the versions of a few well-known apps, such as Chrome and Word.</li>
+              <li>It doesn’t look at files, browsing, messages or location.</li>
+              <li>If you turn on network scanning, the Network page can ask it to look for devices, and to check one you choose. Nothing else can be asked of it.</li>
+            </ul>
+          </details>
+        <p className="mt-2 text-xs text-quiet">
+            The checker works on Macs and Windows PCs. Phones and tablets are checked by hand, below.
+          </p>
+      </PageHeader>
 
       <FormError message={error} />
       <LoadError loading={loading} />
@@ -819,16 +817,18 @@ export default function Devices({ user, start = null, listed, onListed }: {
       {pairing && <PairingPanel pairing={pairing} paired={paired} onClose={closePairing} />}
 
       {devices === null ? (
-        !loading.error && <p role="status" className="text-sm text-quiet">Loading devices…</p>
+        !loading.error && <LoadingState>Loading devices…</LoadingState>
       ) : devices.length === 0 ? (
-        <section className={`${card} text-center`}>
-          <ShieldCheck size={28} className="mx-auto text-quiet" aria-hidden="true" />
-          <h2 className="mt-3 font-semibold text-ink">No computers paired yet</h2>
-          <p className="mt-1 text-sm text-quiet">
+        <section className="card">
+          <EmptyState
+            icon={Laptop}
+            title="No computers here yet"
+            action={canManage && !pairing && <button type="button" onClick={startPairing} disabled={creating} className="btn btn-quiet">Add the first one</button>}
+          >
             {canManage
-              ? 'Add a Mac or Windows PC to see whether it is protected, and what to fix if it isn’t.'
-              : 'An owner can pair Macs and Windows PCs from this page.'}
-          </p>
+              ? 'Add a Mac or a Windows PC. In about two minutes you’ll see what’s fine, and what to fix first.'
+              : 'An owner can add Macs and Windows PCs on this page.'}
+          </EmptyState>
         </section>
       ) : (
         <section aria-labelledby="devices-heading" className="space-y-3">

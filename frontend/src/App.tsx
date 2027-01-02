@@ -27,7 +27,6 @@ import {
   RefreshCw,
   Search,
   Shield,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
   UserCog,
@@ -64,7 +63,9 @@ import ReminderBell from './components/ReminderBell'
 import { DEFAULT_WORKSPACE, WORDING, WorkspaceContext, pageName, sayFor, useWorkspace, type Say, type Workspace } from './workspace'
 import Later from './components/Later'
 import LoadError from './components/LoadError'
-import { LoadingState } from './components/States'
+import PageHeader from './components/PageHeader'
+import { EmptyState, LoadingState } from './components/States'
+import Stats from './components/Stats'
 import {
   Account, ActivityPage, Admin, AdminFeedback, BadDayInside, Devices, DomainCheck, FromSpreadsheet, Guides, Network, OnlineAccounts, Remediation, Reports, RiskRegister,
   SecurityAssessments, Wrapped,
@@ -118,12 +119,6 @@ const emptyForm: AssetPayload = {
   status: 'active',
   notes: '',
 }
-
-/** These pages have their own big heading, so the bar above isn't a second one. */
-const OWN_HEADING = new Set([
-  'Overview', 'Asset Inventory', 'Security Assessments', 'Risk Register', 'Remediation', 'Reports', 'Account', 'Admin', 'Feedback',
-  'I think I got hacked', 'Network', 'Online accounts', 'Guides',
-])
 
 function hasMoreDetails(asset: Asset | null) {
   return Boolean(asset && (asset.manufacturer || asset.model || asset.operating_system || asset.os_version || asset.owner))
@@ -183,6 +178,15 @@ interface AssetTableProps {
 
 function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
   const { say } = useWorkspace()
+  if (assets.length === 0) return onAddFirst ? (
+    <EmptyState
+      icon={Monitor}
+      title="Nothing here yet"
+      action={<button type="button" onClick={onAddFirst} className="btn btn-quiet">Add your first device</button>}
+    >
+      {say('List the laptops, phones and services your business depends on. Start with the one you’d miss most.', 'List your phones, computers and other devices. Start with the one you’d miss most.')}
+    </EmptyState>
+  ) : <p className="px-5 py-10 text-center text-sm text-quiet">Nothing matches your search or filters.</p>
   return (
     <div className="@container relative overflow-x-auto">
       <table className="@max-2xl:stacked-table w-full text-left text-sm">
@@ -245,23 +249,6 @@ function AssetTable({ assets, onEdit, onDelete, onAddFirst }: AssetTableProps) {
               </td>
             </tr>
           ))}
-
-          {assets.length === 0 && (
-            <tr>
-              <td colSpan={6} className="px-5 py-12 text-center text-quiet">
-                {onAddFirst ? (
-                  <>
-                    Nothing here yet.{' '}
-                    <button type="button" onClick={onAddFirst} className="font-semibold text-link hover:underline">
-                      Add your first device
-                    </button>
-                  </>
-                ) : (
-                  'Nothing matches your search or filters.'
-                )}
-              </td>
-            </tr>
-          )}
         </tbody>
       </table>
     </div>
@@ -328,7 +315,6 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
   const { attempt: workspaceAttempt, loaded: workspaceLoaded, failed: workspaceFailed } = workspaceLoading
   const wording = WORDING[workspace.profile]
   const say = sayFor(workspace.profile)
-  const PageTitle = OWN_HEADING.has(activePage) ? 'p' : 'h1'
   useEffect(() => {
     const copy = import.meta.env.VITE_TEST_COPY === '1' ? 'TEST COPY · ' : ''
     document.title = `${copy}${pageName(activePage, workspace.profile)} · Security Hub`
@@ -598,19 +584,16 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     {
       label: say('Assets Tracked', 'Things you own'),
       value: dashboard?.assets_tracked ?? '—',
-      icon: Monitor,
       detail: wording.assetsStatDetail,
     },
     {
       label: say('High Criticality', 'Matter most'),
       value: dashboard?.high_criticality_assets ?? '—',
-      icon: ShieldAlert,
       detail: say('Assets requiring attention', 'Look after these first'),
     },
     {
       label: say('Controls Assessed', 'Checklist'),
       value: dashboard?.controls_assessed ?? '—',
-      icon: ShieldCheck,
       detail: dashboard?.controls_needing_attention
         ? `${dashboard.controls_needing_attention} ${dashboard.controls_needing_attention === 1 ? 'needs' : 'need'} attention`
         : say('Security controls reviewed', 'Questions answered'),
@@ -618,7 +601,6 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
     {
       label: 'Open Risks',
       value: dashboard?.open_risks ?? '—',
-      icon: AlertTriangle,
       detail: 'Risks awaiting resolution',
     },
   ]
@@ -645,7 +627,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
           }`}
           inert={menuAway}
         >
-          <div className="flex h-20 shrink-0 items-center gap-3 border-b border-line px-6">
+          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-6">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-link">
               <Shield size={23} />
             </div>
@@ -664,8 +646,8 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </button>
           </div>
 
-          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-6">
-            <nav aria-label="Menu" className="space-y-5">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 py-3">
+            <nav aria-label="Menu" className="space-y-3">
               {[undefined, ...MENU_GROUPS]
                 .map((group) => ({ group, items: inMenu.filter((item) => item.group === group) }))
                 .filter(({ items }) => items.length > 0)
@@ -674,9 +656,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   return (
                     <div key={group ?? 'first'} role={group && 'group'} aria-labelledby={id}>
                       {group && (
-                        <p id={id} className="mb-1 px-3 text-xs font-bold uppercase tracking-[0.14em] text-quiet">{group}</p>
+                        <p id={id} className="mb-1 px-3 text-xs font-medium text-quiet">{group}</p>
                       )}
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {items.map((item) => {
                           const Icon = item.icon
                           const active = activePage === item.label
@@ -689,7 +671,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                                 setActivePage(item.label)
                                 setMobileMenuOpen(false)
                               }}
-                              className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+                              className={`flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm transition ${
                                 active
                                   ? 'bg-accent-soft font-semibold text-link'
                                   : 'text-quiet hover:bg-raised hover:text-ink'
@@ -697,7 +679,6 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                             >
                               <Icon size={18} aria-hidden="true" />
                               {pageName(item.label, workspace.profile)}
-                              {active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-accent" />}
                             </button>
                           )
                         })}
@@ -717,7 +698,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 openBadDay()
                 setMobileMenuOpen(false)
               }}
-              className="mb-4 flex min-h-11 w-full items-center gap-3 rounded-lg border border-line-strong px-3 py-3 text-left text-sm font-medium text-ink hover:bg-raised"
+              className="mb-2 flex min-h-11 w-full items-center gap-3 rounded-lg border border-line-strong px-3 py-2 text-left text-sm font-medium text-ink hover:bg-raised"
             >
               <LifeBuoy size={18} aria-hidden="true" />
               {BAD_DAY}
@@ -731,7 +712,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
               <CircleHelp size={18} aria-hidden="true" />
               Help with this page<span className="sr-only"> (opens a new tab)</span>
             </a>
-            <div className="mt-3 flex items-center gap-3 px-2">
+            <div className="mt-2 flex items-center gap-3 px-2">
               <div
                 aria-hidden="true"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-raised-strong text-sm font-bold text-ink"
@@ -759,7 +740,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
 
         {/* Main content */}
         <main id="main" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-line bg-page/95 px-5 backdrop-blur md:px-8 print:hidden">
+          <header className="sticky top-0 z-30 flex h-20 items-center sm:h-16 justify-between border-b border-line bg-page/95 px-5 backdrop-blur md:px-8 print:hidden">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -770,9 +751,9 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 <Menu size={22} aria-hidden="true" />
               </button>
               <div>
-                {/* A phone has no room for both, and the title says it. */}
-                <p className="hidden text-xs text-quiet sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
-                <PageTitle className="text-lg font-semibold text-ink">{pageName(activePage, workspace.profile)}</PageTitle>
+                {/* The page has its own heading. This says where you are once that has scrolled away. */}
+                <p className="hidden text-sm text-quiet sm:block">{activePage === 'Admin' || activePage === 'Feedback' ? 'Server' : 'Workspace'} / {pageName(activePage, workspace.profile)}</p>
+                <p className="text-lg font-semibold text-ink sm:hidden">{pageName(activePage, workspace.profile)}</p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -801,7 +782,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             </div>
           </header>
 
-          <div className="mx-auto max-w-[1500px] space-y-7 p-5 md:p-8 print:max-w-none print:p-0">
+          <div className="mx-auto max-w-6xl space-y-7 p-5 md:p-8 print:max-w-none print:p-0">
 
             <PasswordBreachBanner user={user} onChangePassword={openPasswordForm} />
 
@@ -845,16 +826,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                   <LifeBuoy size={18} aria-hidden="true" />
                   {BAD_DAY}
                 </button>
-                <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">
-                      Security Overview
-                    </h1>
-                    <p className="mt-2 text-sm text-quiet">
-                      {wording.overviewIntro}
-                    </p>
-                  </div>
-                  {loading.ready && (
+                <PageHeader title="Security Overview" actions={loading.ready && (
                     <button
                       onClick={() => {
                         setActivePage('Asset Inventory')
@@ -864,8 +836,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                     >
                       <Plus size={17} /> {say('Add Asset', 'Add something')}
                     </button>
-                  )}
-                </section>
+                  )}>{wording.overviewIntro}</PageHeader>
 
                 <LoadError loading={loading} onRetry={loadData} />
                 {!loading.ready && !loading.error && (
@@ -893,23 +864,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 {/* All zeros at first, so they'd only make a new person scroll. */}
                 {!empty && (
                 <>
-                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  {stats.map((stat) => {
-                    const Icon = stat.icon
-                    return (
-                      <div key={stat.label} className="card p-5">
-                        <div className="flex items-center justify-between">
-                          <p className="text-sm text-quiet">{stat.label}</p>
-                          <div className="rounded-lg bg-accent-soft p-2 text-link">
-                            <Icon size={19} />
-                          </div>
-                        </div>
-                        <p className="mt-5 text-3xl font-bold text-ink">{stat.value}</p>
-                        <p className="mt-2 text-xs text-quiet">{stat.detail}</p>
-                      </div>
-                    )
-                  })}
-                </section>
+                <Stats items={stats} />
 
                 <section className="card">
                   <div className="flex items-center justify-between border-b border-line p-5">
@@ -945,15 +900,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
             {/* Asset inventory page */}
             {activePage === 'Asset Inventory' && (
               <>
-                <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                  <div>
-                    <h1 className="text-2xl font-bold text-ink">{say('Asset Inventory', 'Things you own')}</h1>
-                    <p className="mt-2 text-sm text-quiet">
-                      {wording.assetsIntro}
-                    </p>
-                  </div>
-                  {loading.ready && (
-                    <div className="flex flex-col gap-3 sm:flex-row-reverse">
+                <PageHeader title={say('Asset Inventory', 'Things you own')} actions={loading.ready && <>
                       <button
                         onClick={openNewAsset}
                         className="btn btn-main"
@@ -970,9 +917,7 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                       >
                         <FileSpreadsheet size={17} aria-hidden="true" /> Add from a spreadsheet
                       </button>
-                    </div>
-                  )}
-                </section>
+                    </>}>{wording.assetsIntro}</PageHeader>
 
                 <LoadError loading={loading} onRetry={loadData} />
                 {!loading.ready && !loading.error && (
@@ -982,24 +927,11 @@ function App({ user, onUserChange, onSignedOut }: AppProps) {
                 {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
                 {loading.ready && (
                 <>
-                <section className="grid gap-4 sm:grid-cols-3">
-                  <div className="card p-5">
-                    <p className="text-sm text-quiet">{say('Total Assets', 'All')}</p>
-                    <p className="mt-3 text-3xl font-bold text-ink">{assets.length}</p>
-                  </div>
-                  <div className="card p-5">
-                    <p className="text-sm text-quiet">{say('Active Assets', 'In use')}</p>
-                    <p className="mt-3 text-3xl font-bold text-good">
-                      {assets.filter((asset) => asset.status === 'active').length}
-                    </p>
-                  </div>
-                  <div className="card p-5">
-                    <p className="text-sm text-quiet">{say('High Criticality', 'Matter most')}</p>
-                    <p className="mt-3 text-3xl font-bold text-bad">
-                      {assets.filter((asset) => asset.criticality === 'high').length}
-                    </p>
-                  </div>
-                </section>
+                {assets.length > 0 && <Stats items={[
+                  { label: say('Total Assets', 'All'), value: assets.length },
+                  { label: say('Active Assets', 'In use'), value: assets.filter((asset) => asset.status === 'active').length },
+                  { label: say('High Criticality', 'Matter most'), value: assets.filter((asset) => asset.criticality === 'high').length },
+                ]} />}
 
                 <section className="overflow-hidden card">
                   <div className="flex flex-col gap-4 border-b border-line p-5 lg:flex-row lg:items-center">

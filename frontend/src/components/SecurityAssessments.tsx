@@ -7,8 +7,6 @@ import {
 
 import {
   AlertTriangle,
-  CheckCircle2,
-  ClipboardCheck,
   FileSearch,
   Plus,
   RefreshCw,
@@ -44,6 +42,8 @@ import {
 import { latestForProfile } from '../utils/assessments'
 import { useWorkspace, type Say, type Wording } from '../workspace'
 import LoadError from './LoadError'
+import PageHeader from './PageHeader'
+import Stats from './Stats'
 import { LoadingState } from './States'
 import Modal from './Modal'
 import AskSomeone from './AskSomeone'
@@ -241,36 +241,6 @@ function EvidenceBadge({ evidence }: { evidence: EvidenceStatus }) {
       {evidence === 'reviewed' && <FileSearch size={12} />}
       {evidenceLabel(evidence)}
     </span>
-  )
-}
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  description,
-}: {
-  label: string
-  value: string | number
-  icon: typeof ShieldCheck
-  description: string
-}) {
-  return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-quiet">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-quiet">{description}</p>
-        </div>
-
-        <div className="rounded-lg bg-raised p-3">
-          <Icon size={20} className="text-body" />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -781,18 +751,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">
-            {say('Security Assessments', 'Checklist')}
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            {say('Work through the baseline controls, record whether each one is in place, and note what evidence supports the answer.', 'Go through the list at your own pace, and say which of these you already do.')}
-          </p>
-        </div>
-
-        {loading.ready && (
+      <PageHeader title={say('Security Assessments', 'Checklist')} actions={loading.ready && (
           <button
             onClick={() => setEditing({ mode: 'custom' })}
             className="btn btn-quiet"
@@ -800,8 +759,9 @@ export default function SecurityAssessments({ user }: { user: User }) {
             <Plus size={17} />
             {say('Custom Control', 'Add your own item')}
           </button>
-        )}
-      </div>
+        )}>
+        {say('Work through the baseline controls, record whether each one is in place, and note what evidence supports the answer.', 'Go through the list at your own pace, and say which of these you already do.')}
+      </PageHeader>
 
       {checkingUp ? (
         <CheckUp
@@ -870,36 +830,12 @@ export default function SecurityAssessments({ user }: { user: User }) {
         </div>
       </section>
 
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="In place"
-          value={summary.inPlace}
-          icon={CheckCircle2}
-          description={say('Controls fully implemented', 'Done')}
-        />
-
-        <SummaryCard
-          label="Needs attention"
-          value={summary.attention}
-          icon={AlertTriangle}
-          description="Needs improvement or not in place"
-        />
-
-        <SummaryCard
-          label={say('Not assessed', 'Not answered')}
-          value={summary.total - summary.assessed}
-          icon={ClipboardCheck}
-          description="Still to be answered"
-        />
-
-        <SummaryCard
-          label={say('Evidence reviewed', 'Checked by someone')}
-          value={`${summary.reviewed}/${summary.assessed}`}
-          icon={FileSearch}
-          description={say('Assessed controls with reviewed evidence', 'Answers that someone looked at')}
-        />
-      </div>
+      <Stats items={[
+  { label: 'In place', value: summary.inPlace, detail: say('Controls fully implemented', 'Done') },
+  { label: 'Needs attention', value: summary.attention, detail: 'Needs improvement or not in place' },
+  { label: say('Not assessed', 'Not answered'), value: summary.total - summary.assessed, detail: 'Still to be answered' },
+  { label: say('Evidence reviewed', 'Checked by someone'), value: `${summary.reviewed}/${summary.assessed}`, detail: say('Assessed controls with reviewed evidence', 'Answers that someone looked at') },
+]} />
 
       {/* Controls */}
       <section className="overflow-hidden card">
@@ -932,7 +868,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All categories</option>
               {categories.map((category) => (
@@ -948,7 +884,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All statuses</option>
               <option value="attention">Needs attention</option>
@@ -1010,16 +946,15 @@ export default function SecurityAssessments({ user }: { user: User }) {
                         className="flex flex-col gap-4 px-5 py-4 transition hover:bg-raised lg:flex-row lg:items-center"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-quiet">
-                              {row.key}
-                            </span>
+                          {/* A code helps a business talk about a control. At home it's noise. */}
+                          {(profile === 'business' || row.custom) && <div className="flex items-center gap-2">
+                            {profile === 'business' && <span className="font-mono text-xs text-quiet">{row.key}</span>}
                             {row.custom && (
                               <span className="rounded bg-raised px-1.5 py-0.5 text-xs uppercase tracking-wide text-quiet">
-                                Custom
+                                {say('Custom', 'Your own')}
                               </span>
                             )}
-                          </div>
+                          </div>}
 
                           <p className="mt-1 font-medium text-ink">
                             {row.title}
@@ -1034,14 +969,16 @@ export default function SecurityAssessments({ user }: { user: User }) {
                               {row.guidance}
                             </p>
                           ) : null}
-                          <ShowMeHow controlKey={row.key} title={row.title} />
-                          <AskSomeone title={row.title} me={user} people={people} key={people.length} />
+                          <div className="flex flex-wrap items-start gap-x-5 [&>[open]]:w-full">
+                            <ShowMeHow controlKey={row.key} title={row.title} />
+                            <AskSomeone title={row.title} me={user} people={people} key={people.length} />
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 lg:w-[22rem] lg:flex-nowrap lg:justify-end">
                           <StatusBadge status={status} />
 
-                          {row.assessment && status !== 'not_assessed' && (
+                          {profile === 'business' && row.assessment && status !== 'not_assessed' && (
                             <EvidenceBadge
                               evidence={row.assessment.evidence_status}
                             />
@@ -1056,11 +993,7 @@ export default function SecurityAssessments({ user }: { user: User }) {
 
                         <button
                           onClick={() => setEditing({ mode: 'catalog', row })}
-                          className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition lg:w-24 ${
-                            status === 'not_assessed'
-                              ? 'bg-accent text-on-accent hover:bg-accent-hover'
-                              : 'border border-line text-body hover:bg-raised'
-                          }`}
+                          className="btn btn-quiet btn-small shrink-0 lg:w-24"
                         >
                           {status === 'not_assessed' ? say('Assess', 'Answer') : 'Update'}
                         </button>

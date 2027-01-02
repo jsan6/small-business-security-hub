@@ -11,6 +11,7 @@ import {
   type FeedbackStatus,
 } from '../services/api'
 import { FormError } from './auth/fields'
+import PageHeader from './PageHeader'
 import LoadError from './LoadError'
 import { useLoading } from '../utils/useLoading'
 
@@ -97,17 +98,7 @@ export default function AdminFeedback() {
 
   return (
     <div className="space-y-8 text-ink">
-      <div>
-        <div className="flex items-center gap-2 text-sm text-quiet">
-          <span>Server</span>
-          <span aria-hidden="true">/</span>
-          <span className="text-ink">Feedback</span>
-        </div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">Feedback</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-          What people sent with the Feedback button, newest first.
-        </p>
-      </div>
+      <PageHeader title="Feedback">What people sent with the Feedback button, newest first.</PageHeader>
 
       <p className="flex max-w-3xl items-start gap-3 rounded-lg border border-line bg-card p-4 text-sm leading-6 text-body">
         <Lock size={18} className="mt-0.5 shrink-0 text-link" aria-hidden="true" />

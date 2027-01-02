@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { ChevronDown, ChevronRight, Download, History, Search } from 'lucide-react'
+import { ChevronDown, ChevronRight, Download, Search } from 'lucide-react'
 
 import {
   apiErrorMessage,
@@ -318,22 +318,13 @@ export default function AuditLog({ twoStep }: { twoStep: boolean }) {
 
   return (
     <section aria-labelledby="audit-heading" className="space-y-6">
-      <div className="flex flex-col gap-4 card p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
-        <div>
-          <h2 id="audit-heading" className="flex items-center gap-2 text-lg font-semibold text-ink">
-            <History size={19} aria-hidden="true" />
-            Audit log
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-quiet">
-            A record of who signed in and who added, changed or removed what, and when.
-            Entries can't be edited or deleted here. Only owners can see this page.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="audit-heading" className="text-lg font-semibold text-ink">Changes</h2>
         <button
           type="button"
           onClick={() => setExporting(true)}
           disabled={exporting || Boolean(rangeError)}
-          className="btn btn-main shrink-0 self-start"
+          className="btn btn-quiet shrink-0"
         >
           <Download size={16} aria-hidden="true" />
           {exportLabel}

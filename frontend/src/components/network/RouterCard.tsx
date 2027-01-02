@@ -95,7 +95,7 @@ function BrandQuestion({ guess, onSave, busy }: { guess: string | null; onSave: 
         <>
           <p className="text-sm text-ink">Looks like your router is a {ROUTERS[guess].name}. Is that right?</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={() => onSave(guess)} className={primaryButton}>Yes</button>
+            <button type="button" disabled={busy} onClick={() => onSave(guess)} className={secondaryButton}>Yes</button>
             <button type="button" disabled={busy} onClick={() => setChoosing(true)} className={secondaryButton}>No, it’s something else</button>
             <button type="button" disabled={busy} onClick={() => onSave('unknown')} className={secondaryButton}>I don’t know</button>
           </div>

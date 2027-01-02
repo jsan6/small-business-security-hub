@@ -9,8 +9,6 @@ import {
 import {
   AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
-  Clock3,
   Pencil,
   Plus,
   RefreshCw,
@@ -32,8 +30,10 @@ import {
 import { useWorkspace } from '../workspace'
 import { RISK_LEVEL_BADGES, RISK_LEVEL_LABELS, riskLevel, type RiskLevel } from '../utils/risks'
 import { FormError } from './auth/fields'
+import PageHeader from './PageHeader'
+import Stats from './Stats'
 import LoadError from './LoadError'
-import { LoadingState } from './States'
+import { EmptyState, LoadingState } from './States'
 import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
@@ -79,36 +79,6 @@ function StatusBadge({ status }: { status: Risk['status'] }) {
     >
       {formatStatus(status)}
     </span>
-  )
-}
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  description,
-}: {
-  label: string
-  value: number
-  icon: typeof ShieldAlert
-  description: string
-}) {
-  return (
-    <div className="card p-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-quiet">{label}</p>
-          <p className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-quiet">{description}</p>
-        </div>
-
-        <div className="rounded-lg bg-raised p-3">
-          <Icon size={20} className="text-body" />
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -291,18 +261,7 @@ export default function RiskRegister() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">
-            {say('Risk Register', 'Risks')}
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            {wording.risksIntro}
-          </p>
-        </div>
-
-        {loading.ready && (
+      <PageHeader title={say('Risk Register', 'Risks')} actions={loading.ready && (
           <button
             onClick={openNew}
             className="btn btn-main"
@@ -310,8 +269,9 @@ export default function RiskRegister() {
             <Plus size={17} />
             Add Risk
           </button>
-        )}
-      </div>
+        )}>
+        {wording.risksIntro}
+      </PageHeader>
 
       {/* Error message */}
       {error && (
@@ -330,36 +290,12 @@ export default function RiskRegister() {
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
       {loading.ready && (
       <>
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Open Risks"
-          value={summary.open}
-          icon={ShieldAlert}
-          description="Require attention"
-        />
-
-        <SummaryCard
-          label="High or Critical"
-          value={summary.high}
-          icon={AlertTriangle}
-          description="Unresolved high and critical risks"
-        />
-
-        <SummaryCard
-          label="In Progress"
-          value={summary.inProgress}
-          icon={Clock3}
-          description="Currently being addressed"
-        />
-
-        <SummaryCard
-          label="Resolved"
-          value={summary.resolved}
-          icon={CheckCircle2}
-          description="Mitigated or accepted"
-        />
-      </div>
+      <Stats items={[
+  { label: 'Open Risks', value: summary.open, detail: 'Require attention' },
+  { label: 'High or Critical', value: summary.high, detail: 'Unresolved high and critical risks' },
+  { label: 'In Progress', value: summary.inProgress, detail: 'Currently being addressed' },
+  { label: 'Resolved', value: summary.resolved, detail: 'Mitigated or accepted' },
+]} />
 
       {/* Risk table */}
       <section className="overflow-hidden card">
@@ -394,7 +330,7 @@ export default function RiskRegister() {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="all">All statuses</option>
               <option value="open">Open</option>
@@ -418,28 +354,16 @@ export default function RiskRegister() {
         </div>
 
         {filteredRisks.length === 0 ? (
-          <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="rounded-full bg-raised p-4">
-              <ShieldAlert size={25} className="text-quiet" />
-            </div>
-
-            <h3 className="mt-4 font-semibold text-ink">
-              No risks found
-            </h3>
-
-            <p className="mt-2 max-w-sm text-sm text-quiet">
-              Add a security risk or adjust your search and filters.
-            </p>
-
-            {risks.length === 0 && (
-              <button
-                onClick={openNew}
-                className="mt-5 text-sm font-semibold text-link hover:text-link"
-              >
-                Create your first risk
-              </button>
-            )}
-          </div>
+          risks.length === 0 ? (
+            <EmptyState
+              icon={ShieldAlert}
+              title={say('No risks written down yet', 'Nothing written down yet')}
+              action={<button type="button" onClick={openNew} className="btn btn-quiet">Add the first one</button>}
+            >
+              {say('A risk is something that could go wrong, such as “Our only backup is in the office”. Writing it down is the first step to fixing it.',
+                'Write down what could go wrong, such as “All our photos are on one phone”. That’s the first step to fixing it.')}
+            </EmptyState>
+          ) : <p className="px-5 py-10 text-center text-sm text-quiet">Nothing matches your search or filters.</p>
         ) : (
           <div className="@container relative overflow-x-auto">
             <table className="@max-4xl:stacked-table w-full text-left">

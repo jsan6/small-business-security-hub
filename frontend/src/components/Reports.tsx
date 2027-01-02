@@ -36,6 +36,8 @@ import {
 } from '../utils/report'
 import { CHANGES_NOTE, changesSince, lastReportDay, rememberReport, scoreLine } from '../utils/changes'
 import LoadError from './LoadError'
+import { LoadingState } from './States'
+import PageHeader from './PageHeader'
 import { useLoading } from '../utils/useLoading'
 
 // -----------------------------------------
@@ -280,27 +282,14 @@ export default function Reports() {
   }
 
   const inputClass =
-    'w-full rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none placeholder:text-paper-quiet focus:border-accent-line'
+    'w-full field px-3 py-2.5 text-sm text-ink outline-none placeholder:text-paper-quiet focus:border-accent-line'
 
   return (
     <div className="space-y-6 text-ink">
 
       {/* Toolbar (not printed) */}
       <div className="space-y-6 print:hidden">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-ink">
-              Reports
-            </h1>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-              A findings summary built from your current records, with the next
-              three actions to take. Print it, save it as a PDF, or download it
-              as a text file.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
+        <PageHeader title="Reports" actions={<>
             <button
               onClick={loading.reload}
               disabled={loading.busy}
@@ -329,9 +318,11 @@ export default function Reports() {
             >
               <Printer size={17} />
               Print / Save PDF
-            </button>
-          </div>
-        </div>
+            </button></>}>
+          A findings summary built from your current records, with the next
+              three actions to take. Print it, save it as a PDF, or download it
+              as a text file.
+        </PageHeader>
 
         <div className="grid gap-4 card p-5 sm:grid-cols-2">
           <div>
@@ -379,13 +370,9 @@ export default function Reports() {
         </div>
 
         <LoadError loading={loading} />
+        {!report && !loading.error && <LoadingState>Putting your report together…</LoadingState>}
       </div>
 
-      {!report && !loading.error && (
-        <div className="rounded-xl border border-line p-12 text-center text-sm text-quiet">
-          Building report...
-        </div>
-      )}
 
       {/* The report document */}
       {report && (

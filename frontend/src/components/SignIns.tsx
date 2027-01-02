@@ -23,6 +23,8 @@ import { ago } from '../utils/dates'
 import AuditLog from './AuditLog'
 import { FormError } from './auth/fields'
 import LoadError from './LoadError'
+import PageHeader from './PageHeader'
+import { pageName, useWorkspace } from '../workspace'
 import { useLoading } from '../utils/useLoading'
 
 /** Shown wherever sign-ins are listed. Kept in step with login_events.RETENTION. */
@@ -308,6 +310,7 @@ function WorkspaceSignIns() {
 
 /** The Audit Log page: the existing log of changes, and sign-ins. Owners only. */
 export function ActivityPage({ twoStep }: { twoStep: boolean }) {
+  const { profile } = useWorkspace()
   const [tab, setTab] = useState<'changes' | 'sign-ins'>('changes')
   const id = useId()
   const tabs = [
@@ -325,6 +328,9 @@ export function ActivityPage({ twoStep }: { twoStep: boolean }) {
 
   return (
     <div className="space-y-6">
+      <PageHeader title={pageName('Audit Log', profile)}>
+        Who signed in, and who added, changed or removed what. Entries can’t be edited or deleted here. Only owners see this page.
+      </PageHeader>
       <div role="tablist" aria-label="Audit log views" onKeyDown={onKeyDown} className="inline-flex rounded-lg border border-line bg-card p-1">
         {tabs.map(({ value, label, Icon }) => (
           <button

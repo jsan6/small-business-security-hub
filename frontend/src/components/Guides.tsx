@@ -9,9 +9,11 @@ import { daysAheadISO, shortDate, todayISO } from '../utils/dates'
 import { useLoading } from '../utils/useLoading'
 import { useWorkspace } from '../workspace'
 import ClientQuestionnaire from './ClientQuestionnaire'
+import PageHeader from './PageHeader'
 import EmergencyKit from './EmergencyKit'
 import LeavingChecklist from './LeavingChecklist'
 import LoadError from './LoadError'
+import { LoadingState } from './States'
 import SecurityCalendar from './SecurityCalendar'
 
 const card = 'space-y-5 card p-5 text-sm leading-6 text-body sm:p-6'
@@ -191,10 +193,7 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
   if (kit) return <EmergencyKit userId={userId} onBack={() => setKit(false)} />
   return (
     <div className="space-y-8 text-ink">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-ink">Guides</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</p>
-      </div>
+      <PageHeader title="Guides">Things worth doing once, step by step. Your ticks in a guide are saved, and only you can see them. Security Hub doesn’t contact anyone for you.</PageHeader>
       {owner && <SecurityCalendar />}
       {owner && profile === 'business' && (
         <section aria-labelledby="client-heading" className={card}>
@@ -214,6 +213,7 @@ export default function Guides({ owner, userId }: { owner: boolean; userId: numb
         <button type="button" onClick={() => setKit(true)} className={quiet}>Make the page</button>
       </section>
       <LoadError loading={loading} />
+      {!ready && !loading.error && <LoadingState>Loading your guides…</LoadingState>}
       {ready && (
         <>
           <CreditFreeze {...guide('credit_freeze')} />

@@ -340,7 +340,7 @@ export default function Backups({ twoStep }: { twoStep: boolean }) {
             type="button"
             onClick={() => void backUpNow()}
             disabled={busy}
-            className="btn btn-main"
+            className="btn btn-quiet"
           >
             <Download size={16} aria-hidden="true" />
             {busy ? 'Backing up…' : 'Back up now and download'}

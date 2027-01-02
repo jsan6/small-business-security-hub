@@ -612,7 +612,7 @@ export default function Wrapped({ onClose, initialMonth }: { onClose: () => void
               id={monthId}
               value={month}
               onChange={(event) => pickMonth(event.target.value)}
-              className="min-w-0 rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink"
+              className="min-w-0 field px-3 py-2 text-sm text-ink"
             >
               {months.map((value) => (
                 <option key={value} value={value}>

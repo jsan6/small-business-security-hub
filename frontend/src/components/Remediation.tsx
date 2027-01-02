@@ -7,9 +7,6 @@ import {
 
 import {
   AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
-  ListTodo,
   Pencil,
   Plus,
   RefreshCw,
@@ -43,7 +40,9 @@ import { latestForProfile } from '../utils/assessments'
 import { useWorkspace } from '../workspace'
 import { riskLevel, riskScore } from '../utils/risks'
 import LoadError from './LoadError'
-import { LoadingState } from './States'
+import PageHeader from './PageHeader'
+import Stats from './Stats'
+import { EmptyState, LoadingState } from './States'
 import Modal from './Modal'
 import { useLoading } from '../utils/useLoading'
 
@@ -128,48 +127,6 @@ function controlTitle(key: string, latest: Map<string, Assessment>) {
 // -----------------------------------------
 // Small components
 // -----------------------------------------
-
-function SummaryCard({
-  label,
-  value,
-  icon: Icon,
-  description,
-  tone = 'default',
-}: {
-  label: string
-  value: number
-  icon: typeof ShieldAlert
-  description: string
-  tone?: 'default' | 'alert'
-}) {
-  const alert = tone === 'alert' && value > 0
-
-  return (
-    <div
-      className={`rounded-xl border bg-card p-5 ${
-        alert ? 'border-bad-line' : 'border-line'
-      }`}
-    >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-quiet">{label}</p>
-          <p
-            className={`mt-3 text-3xl font-semibold tracking-tight ${
-              alert ? 'text-bad' : 'text-ink'
-            }`}
-          >
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-quiet">{description}</p>
-        </div>
-
-        <div className="rounded-lg bg-raised p-3">
-          <Icon size={20} className={alert ? 'text-bad' : 'text-body'} />
-        </div>
-      </div>
-    </div>
-  )
-}
 
 function PriorityBadge({ priority }: { priority: RemediationPriority }) {
   return (
@@ -855,18 +812,7 @@ export default function Remediation() {
     <div className="space-y-8 text-ink">
 
       {/* Page heading */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">
-            {say('Remediation', 'To do')}
-          </h1>
-
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-quiet">
-            {say('Turn risks and control gaps into concrete actions with an owner and a due date, and track them to done.', 'Everything you’ve decided to do, who’s doing it and by when.')}
-          </p>
-        </div>
-
-        {loading.ready && (
+      <PageHeader title={say('Remediation', 'To do')} actions={loading.ready && (
           <button
             onClick={() => setEditing({ mode: 'new', initial: emptyForm })}
             className="btn btn-main"
@@ -874,8 +820,9 @@ export default function Remediation() {
             <Plus size={17} />
             {say('New Action', 'New task')}
           </button>
-        )}
-      </div>
+        )}>
+        {say('Turn risks and control gaps into concrete actions with an owner and a due date, and track them to done.', 'Everything you’ve decided to do, who’s doing it and by when.')}
+      </PageHeader>
 
       {/* Error message */}
       {error && !editing && (
@@ -894,37 +841,12 @@ export default function Remediation() {
       {/* Nothing below shows until it has loaded: zeros would look like the data had gone. */}
       {loading.ready && (
       <>
-      {/* Summary cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          label="Open Actions"
-          value={summary.open}
-          icon={ListTodo}
-          description="To do, in progress, or blocked"
-        />
-
-        <SummaryCard
-          label="Overdue"
-          value={summary.overdue}
-          icon={AlertTriangle}
-          description="Past their due date"
-          tone="alert"
-        />
-
-        <SummaryCard
-          label="Due This Week"
-          value={summary.dueSoon}
-          icon={CalendarClock}
-          description="Due in the next 7 days"
-        />
-
-        <SummaryCard
-          label="Completed"
-          value={summary.done}
-          icon={CheckCircle2}
-          description="Marked done"
-        />
-      </div>
+      <Stats items={[
+  { label: 'Open Actions', value: summary.open, detail: 'To do, in progress, or blocked' },
+  { label: 'Overdue', value: summary.overdue, detail: 'Past their due date', alert: true },
+  { label: 'Due This Week', value: summary.dueSoon, detail: 'Due in the next 7 days' },
+  { label: 'Completed', value: summary.done, detail: 'Marked done' },
+]} />
 
       {/* Suggestions */}
       {suggestions.length > 0 && (
@@ -980,7 +902,7 @@ export default function Remediation() {
           {suggestions.length > SUGGESTIONS_SHOWN && (
             <button
               onClick={() => setShowAllSuggestions((current) => !current)}
-              className="w-full border-t border-line px-5 py-3 text-left text-sm font-medium text-link hover:text-link"
+              className="w-full border-t border-line px-5 py-3 text-left text-sm font-medium text-link hover:underline"
             >
               {showAllSuggestions
                 ? 'Show fewer'
@@ -1022,7 +944,7 @@ export default function Remediation() {
               onChange={(event) =>
                 setStatusFilter(event.target.value as StatusFilter)
               }
-              className="rounded-lg border border-line bg-sunken px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
+              className="field px-3 py-2.5 text-sm text-ink outline-none focus:border-accent-line"
             >
               <option value="open">Open</option>
               <option value="overdue">Overdue</option>
@@ -1046,21 +968,15 @@ export default function Remediation() {
         </div>
 
         {visibleActions.length === 0 ? (
-          <div className="flex flex-col items-center px-6 py-16 text-center">
-            <div className="rounded-full bg-raised p-4">
-              <Wrench size={25} className="text-quiet" />
-            </div>
-
-            <h3 className="mt-4 font-semibold text-ink">
-              {actions.length === 0 ? say('No remediation actions yet', 'No tasks yet') : 'No actions match'}
-            </h3>
-
-            <p className="mt-2 max-w-sm text-sm text-quiet">
-              {actions.length === 0
-                ? say('Create an action', 'Add a task') + ', or start from an item under "Needs a plan".'
-                : 'Adjust your search or status filter.'}
-            </p>
-          </div>
+          actions.length === 0 ? (
+            <EmptyState
+              icon={Wrench}
+              title={say('No remediation actions yet', 'No tasks yet')}
+              action={<button type="button" onClick={() => setEditing({ mode: 'new', initial: emptyForm })} className="btn btn-quiet">{say('Add the first action', 'Add the first task')}</button>}
+            >
+              A small, clear job with a date gets done. Write your own{suggestions.length > 0 && ', or start from something under “Needs a plan”'}.
+            </EmptyState>
+          ) : <p className="px-5 py-10 text-center text-sm text-quiet">Nothing matches your search or filter.</p>
         ) : (
           <>
           {/* Phone layout */}
